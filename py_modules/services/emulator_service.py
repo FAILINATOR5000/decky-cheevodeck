@@ -163,6 +163,7 @@ class EmulatorService:
         self._flathub = (0.0, None)
         self._sha256s = {}
         self._check_failed = set()
+        self._index_tried = None
         self._plan_run = None
         self.changed = 0
 
@@ -516,6 +517,13 @@ class EmulatorService:
 
     def core_listed(self, core: str) -> bool:
         return core in (self._store.get()["nightly"].get("cores") or {})
+
+    def _listed_cores(self) -> dict:
+        index = self._store.get()["nightly"]
+        if not index and (self._index_tried is None or time.monotonic() - self._index_tried > INDEX_SECONDS):
+            self._index_tried = time.monotonic()
+            index = self._nightly(True, False, CHECK_SECONDS)
+        return index.get("cores") or {}
 
     def _crc(self, path, st) -> str:
         key = (str(path), st.st_mtime_ns, st.st_size)
@@ -1757,7 +1765,7 @@ class EmulatorService:
         return [] if inventory["retroarch"]["configFound"] else None
 
     def _core_step(self, inventory: dict, core: str, do: str = "install_core"):
-        packed = (self._store.get()["nightly"].get("cores") or {})
+        packed = self._listed_cores()
         if not core or core not in packed:
             return None
         row = self._cores_by_name(inventory).get(core) or {}
@@ -1774,7 +1782,7 @@ class EmulatorService:
         return first + [step]
 
     def missing_cores(self, system_id: int, couch: bool) -> list:
-        packed = self._store.get()["nightly"].get("cores") or {}
+        packed = self._listed_cores()
         if not packed:
             return []
         inventory = self.inventory(network=False)
@@ -1795,7 +1803,7 @@ class EmulatorService:
             return None
         ra = session.retroarch(self._user_home)
         infos = self._info_cores(ra) if ra.found and couch else {}
-        packed = (self._store.get()["nightly"].get("cores") or {})
+        packed = self._listed_cores()
         fits = [core for core in system["cores"]
                 if (not couch or ((infos.get(core["core"]) or {}).get("savestate_features") or "").strip()
                     in ("", "deterministic"))
