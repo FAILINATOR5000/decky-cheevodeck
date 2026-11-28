@@ -5357,7 +5357,7 @@ class MultiplayerService:
         decky.logger.info("multiplayer: start, round %s with seats %s", room["round"], room["roster"])
         if room["mode"] == "stream":
             try:
-                if _seed_guest_slots(self._user_home, len(room["roster"])):
+                if _seed_guest_slots(self._user_home, len(room["roster"]), room["emulator"] == "dolphin"):
                     decky.logger.info("stream: wrote %s guest slots into Steam's controller list before the launch",
                                       len(room["roster"]))
             except OSError as e:
@@ -7972,7 +7972,19 @@ def _block_pad(block: list) -> tuple:
     return fields.get("VID", "").lower(), fields.get("PID", "").lower()
 
 
-def _seed_guest_slots(home: Path, guests: int) -> bool:
+def _renamed_guest(block: list, number: int) -> list:
+    renamed = [line for line in block if not line.startswith("name=")]
+    handles = [line for line in renamed if line.startswith("handle=")]
+    try:
+        empty = not handles or int(handles[0].split("=", 1)[1], 16) == 0
+    except ValueError:
+        empty = True
+    if empty:
+        renamed = [line for line in renamed if not line.startswith("handle=")] + [GUEST_SLOT[3].format(number)]
+    return [GUEST_SLOT[0], *renamed]
+
+
+def _seed_guest_slots(home: Path, guests: int, rename: bool = False) -> bool:
     path = home / VIRTUAL_PADS
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -7982,7 +7994,9 @@ def _seed_guest_slots(home: Path, guests: int) -> bool:
     slots = _slot_blocks(text)
     hosts = [block for block in slots if _block_pad(block) != SUNSHINE_PAD]
     kept = [block for block in slots if _block_pad(block) == SUNSHINE_PAD]
-    written = [[line.format(number) for line in GUEST_SLOT] for number in range(1, guests + 1)]
+    if rename:
+        kept = [_renamed_guest(block, number) for number, block in enumerate(kept, 1)]
+    written = [[line.format(number) for line in GUEST_SLOT] for number in range(len(kept) + 1, guests + 1)]
     blocks = hosts + (kept + written)[:guests]
     wanted = "".join(f"[slot {index}]\n" + "".join(line + "\n" for line in block) for index, block in enumerate(blocks))
     if wanted == text:
