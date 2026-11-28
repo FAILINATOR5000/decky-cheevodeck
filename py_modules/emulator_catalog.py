@@ -47,6 +47,7 @@ SYSTEM_DATABASES = {
 RECOMMENDED_CORES = {
     **{system: core for system, core in session.LINK_CORES.items() if not core.endswith("-standalone")},
     **session.COUCH_CORES,
+    27: "fbneo",
     78: session.MELONDS_DS,
     16: "dolphin",
     19: "dolphin",

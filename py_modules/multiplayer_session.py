@@ -151,6 +151,8 @@ DATABASES = {
     23: ("Magnavox - Odyssey2",),
     24: ("Nintendo - Pokemon Mini",),
     25: ("Atari - 2600",),
+    27: ("FBNeo - Arcade Games", "MAME", "MAME 2000", "MAME 2003", "MAME 2003-Plus", "MAME 2003 (Midway)",
+         "MAME 2009", "MAME 2010", "MAME 2015", "MAME 2016"),
     28: ("Nintendo - Virtual Boy",),
     29: ("Microsoft - MSX", "Microsoft - MSX2"),
     33: ("Sega - SG-1000",),
