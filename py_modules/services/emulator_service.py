@@ -929,7 +929,7 @@ class EmulatorService:
         roots.extend(session.dolphin_config(self._user_home, install).parent for install in ("flatpak", "appimage"))
         ra = self._cores_retroarch()
         if ra is not None:
-            roots.extend((ra.cores_dir, ra.info_dir))
+            roots.extend(folder for folder in (ra.cores_dir, ra.info_dir) if not ra.bundled(folder))
         inventory = self._inventory
         for emulator in (inventory or {}).get("emulators") or []:
             for image in emulator["appimages"]:

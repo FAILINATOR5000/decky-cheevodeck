@@ -344,6 +344,7 @@ class RetroArch:
         self.cfg = read_cfg(self.cfg_path) if self.cfg_path else {}
         base = self.cfg_path.parent if self.cfg_path else self.home
         self.base = base
+        self.bundle = self._flatpak_files() if self.cfg_path == self.home / RETROARCH_CONFIGS[0] else None
         self.config_dir = self._dir("rgui_config_directory", base / "config")
         self.info_dir = self._dir("libretro_info_path", base / "info")
         self.cores_dir = self._dir("libretro_directory", base / "cores")
@@ -351,9 +352,21 @@ class RetroArch:
         self.system_dir = self._dir("system_directory", base / "system")
         self._info = {}
 
+    def _flatpak_files(self):
+        for root in (self.home / ".local/share/flatpak", Path("/var/lib/flatpak")):
+            files = root / "app/org.libretro.RetroArch/current/active/files"
+            if files.is_dir():
+                return files
+        return None
+
     def _dir(self, key: str, fallback):
         found = _expand(self.cfg.get(key, ""), self.home, self.base)
+        if found is not None and self.bundle is not None and found.is_relative_to("/app"):
+            return self.bundle / found.relative_to("/app")
         return found if found is not None else fallback
+
+    def bundled(self, path) -> bool:
+        return self.bundle is not None and Path(path).is_relative_to(self.bundle)
 
     @property
     def found(self) -> bool:
