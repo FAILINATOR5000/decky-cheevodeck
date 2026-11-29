@@ -994,6 +994,16 @@ def compose_launch_options(original: str, args: str) -> str:
     return f"{original} {args}".strip()
 
 
+PAD_NAMES_OFF = "SteamVirtualGamepadInfo=/nonexistent"
+
+
+def hide_pad_names(options: str) -> str:
+    options = (options or "").strip()
+    if "%command%" not in options:
+        options = f"%command% {options}".strip()
+    return f"{PAD_NAMES_OFF} {options}"
+
+
 def quote(value: str) -> str:
     for special in ("\\", '"', "$", "`"):
         value = value.replace(special, "\\" + special)

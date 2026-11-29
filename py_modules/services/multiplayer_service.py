@@ -21,6 +21,7 @@ from pathlib import Path
 
 import cheevo_check_tools
 import decky
+import dolphin_ini
 import emulator_catalog as catalog
 import multiplayer_lounge as lounge
 import multiplayer_protocol as proto
@@ -133,6 +134,10 @@ PUT_BACK_SECONDS = 3.0
 WIREPLUMBER_STATE_MAX = 1 << 20
 SILENCE_BYTES = 32768
 RESTORE_SCHEMA = 1
+STEAM_INPUT_OFF = 0
+STEAM_INPUT_DEFAULT = 1
+STEAM_INPUT_ON = 2
+STEAM_INPUT_NAMES = {STEAM_INPUT_OFF: "Off", STEAM_INPUT_DEFAULT: "Use default settings"}
 
 DESKTOP_TOOLS = ("emudeck", "srm")
 SRM_FLATPAK = "com.steamgriddb.steam-rom-manager"
@@ -2681,7 +2686,7 @@ class MultiplayerService:
         decky.logger.info("play: switching to Desktop Mode to open %s", tool)
         return {"ok": True}
 
-    def prepare_play(self, game_id: int, original: str, name: str = "", choice=None) -> dict:
+    def prepare_play(self, game_id: int, original: str, name: str = "", choice=None, steam_input=None) -> dict:
         current = self._session
         if current is not None and not current["exited"]:
             return {"ok": False, "error": ERROR_BUSY}
@@ -2694,10 +2699,11 @@ class MultiplayerService:
         if route is None:
             return {"ok": False, "error": ERROR_GATE, "gate": gate, "detail": detail}
         args = _route_args(route)
-        if not args:
+        target = self._mapping_target(game_id, route)
+        if not args and target is None:
             return {"ok": False, "error": ERROR_NOT_READY}
         game = (self._library() or {}).get(game_id)
-        rename = _status_title(game["title"] if game is not None else "", name)
+        rename = _status_title(game["title"] if game is not None else "", name) if args else ""
         sid = secrets.token_hex(8)
         try:
             ensure_dir(self._session_dir)
@@ -2714,16 +2720,20 @@ class MultiplayerService:
         except OSError as e:
             decky.logger.warning("play: couldn't write the restore record (%s)", type(e).__name__)
             return {"ok": False, "error": ERROR_WRITE_FAILED}
-        decky.logger.info("play: launching %s through the %s shortcut%s", game_id, route["kind"],
+        hidden = self._hide_pad_names(sid, target["systemId"], target["install"], steam_input) \
+            if target is not None else None
+        decky.logger.info("play: launching %s through the %s shortcut%s", game_id, _route_kind(route),
                           f" ({route['picked']} pick)" if route.get("picked") else "")
+        options = session.compose_launch_options(original, args) if args else original
         return {
             "ok": True,
             "appid": route["appid"],
-            "options": session.compose_launch_options(original, args),
+            "options": session.hide_pad_names(options) if hidden is not None else options,
             "original": original,
             "session": sid,
             "rename": rename,
             "name": name,
+            **(hidden or {}),
         }
 
     def _fallback_kinds(self, mode: str, system_id: int) -> tuple:
@@ -4436,7 +4446,7 @@ class MultiplayerService:
         if room is not None:
             decky.logger.info("multiplayer: host launched with %s guests", len(room["roster"]))
             self._steady_start(current["steadyWifi"])
-            pads = _virtual_pads(self._user_home)
+            pads = _virtual_pads(self._user_home) if room["emulator"] != "dolphin" else []
             if pads and pads[0] == SUNSHINE_PAD and not _sunshine_pads():
                 decky.logger.warning("multiplayer: Steam's controller list starts with a Stream Play guest who "
                                      "isn't connected, so the host's controller may have the wrong name in game")
@@ -5396,9 +5406,9 @@ class MultiplayerService:
         room["notice"] = None
         room["playingSince"] = None
         decky.logger.info("multiplayer: start, round %s with seats %s", room["round"], room["roster"])
-        if room["mode"] == "stream":
+        if room["mode"] == "stream" and room["emulator"] != "dolphin":
             try:
-                if _seed_guest_slots(self._user_home, len(room["roster"]), room["emulator"] == "dolphin"):
+                if _seed_guest_slots(self._user_home, len(room["roster"])):
                     decky.logger.info("stream: wrote %s guest slots into Steam's controller list before the launch",
                                       len(room["roster"]))
             except OSError as e:
@@ -6388,7 +6398,8 @@ class MultiplayerService:
                 return False
         return True
 
-    def prepare_launch(self, original: str, hardcore: bool, screen: str = "", name: str = "") -> dict:
+    def prepare_launch(self, original: str, hardcore: bool, screen: str = "", name: str = "",
+                       steam_input=None) -> dict:
         if not self._game_mode():
             return {"ok": False, "error": ERROR_NOT_GAME_MODE}
         stale = self._session
@@ -6460,7 +6471,7 @@ class MultiplayerService:
         if held is not None and held["renamed"]:
             name = held["name"]
         if mode == "stream":
-            return self._prepare_stream(role, local, original, held, screen, name)
+            return self._prepare_stream(role, local, original, held, screen, name, steam_input)
         where = room["where"] if room is not None else joined["row"]["where"]
         if local["emulator"] == "rmg" and room is not None and where != "online" and not self._start_rmg_server(room):
             return {"ok": False, "error": ERROR_RMG_SERVER}
@@ -6614,6 +6625,7 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_WRITE_FAILED}
 
         self._apply_mapping(local, "play")
+        hidden = self._hide_local_pads(sid, local, steam_input)
         self._session = {
             "id": sid,
             "appid": local["appid"],
@@ -6636,6 +6648,8 @@ class MultiplayerService:
         }
         if local["emulator"] != "rmg":
             options = session.compose_launch_options(original, args)
+        if hidden is not None:
+            options = session.hide_pad_names(options)
         decky.logger.info("multiplayer: session %s ready for %s as %s", sid, mode, role)
         return {
             "ok": True,
@@ -6645,6 +6659,7 @@ class MultiplayerService:
             "session": sid,
             "rename": rename,
             "name": name,
+            **(hidden or {}),
         }
 
     def _prepare_moonlight(self, local: dict, original: str, screen: str, name: str) -> dict:
@@ -6702,7 +6717,8 @@ class MultiplayerService:
         return {"ok": True, "appid": local["appid"], "options": options, "original": original, "session": sid,
                 "rename": rename, "name": name}
 
-    def _prepare_stream(self, role: str, local: dict, original: str, held, screen: str, name: str) -> dict:
+    def _prepare_stream(self, role: str, local: dict, original: str, held, screen: str, name: str,
+                        steam_input=None) -> dict:
         if held is not None:
             if held["appid"] != local["appid"]:
                 return {"ok": False, "error": ERROR_BUSY}
@@ -6771,6 +6787,7 @@ class MultiplayerService:
                 self._clock.put_back()
             return {"ok": False, "error": ERROR_WRITE_FAILED}
         self._apply_mapping(local, "stream")
+        hidden = self._hide_local_pads(sid, local, steam_input)
         self._session = {
             "id": sid,
             "appid": local["appid"],
@@ -6788,14 +6805,16 @@ class MultiplayerService:
             "watch": None,
         }
         decky.logger.info("stream: session %s ready as %s", sid, role)
+        options = session.compose_launch_options(original, " ".join(parts)) if parts else original
         return {
             "ok": True,
             "appid": local["appid"],
-            "options": session.compose_launch_options(original, " ".join(parts)) if parts else original,
+            "options": session.hide_pad_names(options) if hidden is not None else options,
             "original": original,
             "session": sid,
             "rename": rename,
             "name": name,
+            **(hidden or {}),
         }
 
     def _rmg_round_here(self, room: dict) -> bool:
@@ -7127,7 +7146,8 @@ class MultiplayerService:
         return {"ok": True, "record": {"appid": raw["appid"], "original": raw["original"], "session": raw["session"],
                                        "play": raw.get("play") is True,
                                        "gameId": game_id if type(game_id) is int else 0,
-                                       "name": name, "renamed": renamed}}
+                                       "name": name, "renamed": renamed,
+                                       "steamInput": _steam_input(raw.get("steamInput"))}}
 
     def warm_library_soon(self) -> None:
         async def warm():
@@ -7148,6 +7168,8 @@ class MultiplayerService:
         raw = load_json_file(path, None)
         if isinstance(raw, dict) and raw.get("session") not in (sid, None):
             return {"ok": False, "error": ERROR_NOT_READY}
+        if isinstance(raw, dict):
+            self._put_pads_back(raw)
         try:
             path.unlink()
         except FileNotFoundError:
@@ -7413,6 +7435,107 @@ class MultiplayerService:
                               "%s mapping is not applied", local["gameId"], slot)
             return False
         return self._mappings.apply(local["gameId"], local["systemId"], local["install"], slot)
+
+    def _slot_pads(self, system_id: int, emulator: str, install: str) -> bool:
+        return self._mappings is not None and dolphin_game_mappings.takes_mappings(system_id, emulator, install)
+
+    def _hide_local_pads(self, sid: str, local: dict, steam_input):
+        if not self._slot_pads(local["systemId"], local["emulator"], local.get("install", "")):
+            return None
+        return self._hide_pad_names(sid, local["systemId"], local["install"], steam_input)
+
+    def _hide_pad_names(self, sid: str, system_id: int, install: str, steam_input):
+        config = session.dolphin_config(self._user_home, install)
+        system = dolphin_game_mappings.mapping_system(system_id)
+        put_back = _steam_input(steam_input)
+        with dolphin_ini.INI_LOCK:
+            found = []
+            for filename in dolphin_ini.slot_files(system):
+                try:
+                    real = user_file_target(config.parent / filename, child_owner())
+                    text = real.read_text(encoding="utf-8")
+                except FileNotFoundError:
+                    continue
+                except (OSError, ValueError) as e:
+                    decky.logger.warning("dolphin pads: couldn't read %s (%s), its ports keep their names",
+                                         filename, type(e).__name__)
+                    continue
+                changes = dolphin_ini.slot_device_changes(text, filename)
+                if changes:
+                    found.append((real, text, changes))
+            try:
+                self._journal_pads(sid, [(real, change) for real, _text, changes in found for change in changes],
+                                   put_back)
+            except OSError as e:
+                decky.logger.warning("dolphin pads: couldn't record the controller changes (%s), launching with "
+                                     "Steam's names", type(e).__name__)
+                return None
+            for real, text, changes in found:
+                swapped, _done = dolphin_ini.replace_section_lines(text, changes)
+                try:
+                    mode = stat.S_IMODE(os.stat(real).st_mode)
+                    with atomic_file(real, trusted=real.parent, keep_mode=mode,
+                                     tmp_name=f".{real.name}.cheevodeck-tmp") as out:
+                        out.write(swapped.encode("utf-8"))
+                except OSError as e:
+                    decky.logger.warning("dolphin pads: couldn't write %s (%s), its ports keep their names",
+                                         real.name, type(e).__name__)
+                    continue
+                for section, was, now in changes:
+                    decky.logger.info("dolphin pads: %s %s now reads %s, was %s", real.name, section,
+                                      now.partition("=")[2].strip(), was.partition("=")[2].strip())
+        decky.logger.info("dolphin pads: Steam's controller names are hidden from this launch")
+        if put_back is not None:
+            decky.logger.info("dolphin pads: Steam Input goes to Enable for this launch, was %s",
+                              STEAM_INPUT_NAMES[put_back])
+            return {"steamInput": STEAM_INPUT_ON}
+        return {}
+
+    def _journal_pads(self, sid: str, lines: list, steam_input) -> None:
+        path = self._session_dir / RESTORE_RECORD
+        record = load_json_file(path, None)
+        if not isinstance(record, dict) or record.get("session") != sid:
+            raise OSError("the restore record isn't this launch's")
+        record["pads"] = [{"file": str(real), "section": section, "was": was, "now": now}
+                          for real, (section, was, now) in lines]
+        if steam_input is not None:
+            record["steamInput"] = steam_input
+        self._write(path, json.dumps(record))
+
+    def _put_pads_back(self, raw: dict) -> None:
+        pads = raw.get("pads")
+        if isinstance(pads, list) and pads:
+            by_file = {}
+            for pad in pads:
+                if not isinstance(pad, dict) or not all(isinstance(pad.get(key), str)
+                                                        for key in ("file", "section", "was", "now")):
+                    continue
+                if Path(pad["file"]).name not in dolphin_ini.SLOT_FILES:
+                    continue
+                by_file.setdefault(pad["file"], []).append((pad["section"], pad["now"], pad["was"]))
+            with dolphin_ini.INI_LOCK:
+                for file, changes in by_file.items():
+                    self._put_lines_back(Path(file), changes)
+        steam_input = _steam_input(raw.get("steamInput"))
+        if steam_input is not None:
+            decky.logger.info("dolphin pads: Steam Input went back to %s", STEAM_INPUT_NAMES[steam_input])
+
+    def _put_lines_back(self, path: Path, changes: list) -> None:
+        try:
+            real = user_file_target(path, child_owner())
+            text = real.read_text(encoding="utf-8")
+            restored, done = dolphin_ini.replace_section_lines(text, changes)
+            if done:
+                mode = stat.S_IMODE(os.stat(real).st_mode)
+                with atomic_file(real, trusted=real.parent, keep_mode=mode,
+                                 tmp_name=f".{real.name}.cheevodeck-tmp") as out:
+                    out.write(restored.encode("utf-8"))
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError) as e:
+            decky.logger.warning("dolphin pads: couldn't put %s back (%s)", path.name, type(e).__name__)
+            return
+        decky.logger.info("dolphin pads: put back %s of %s controller lines in %s", done, len(changes), path.name)
 
     def _steady_start(self, on: bool) -> None:
         if self._steady is not None:
@@ -8028,19 +8151,7 @@ def _block_pad(block: list) -> tuple:
     return fields.get("VID", "").lower(), fields.get("PID", "").lower()
 
 
-def _renamed_guest(block: list, number: int) -> list:
-    renamed = [line for line in block if not line.startswith("name=")]
-    handles = [line for line in renamed if line.startswith("handle=")]
-    try:
-        empty = not handles or int(handles[0].split("=", 1)[1], 16) == 0
-    except ValueError:
-        empty = True
-    if empty:
-        renamed = [line for line in renamed if not line.startswith("handle=")] + [GUEST_SLOT[3].format(number)]
-    return [GUEST_SLOT[0], *renamed]
-
-
-def _seed_guest_slots(home: Path, guests: int, rename: bool = False) -> bool:
+def _seed_guest_slots(home: Path, guests: int) -> bool:
     path = home / VIRTUAL_PADS
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -8050,8 +8161,6 @@ def _seed_guest_slots(home: Path, guests: int, rename: bool = False) -> bool:
     slots = _slot_blocks(text)
     hosts = [block for block in slots if _block_pad(block) != SUNSHINE_PAD]
     kept = [block for block in slots if _block_pad(block) == SUNSHINE_PAD]
-    if rename:
-        kept = [_renamed_guest(block, number) for number, block in enumerate(kept, 1)]
     written = [[line.format(number) for line in GUEST_SLOT] for number in range(len(kept) + 1, guests + 1)]
     blocks = hosts + (kept + written)[:guests]
     wanted = "".join(f"[slot {index}]\n" + "".join(line + "\n" for line in block) for index, block in enumerate(blocks))
@@ -8092,6 +8201,10 @@ def _virtual_pads(home: Path) -> list:
             name, _sep, value = line.partition("=")
             pads[-1][name.strip()] = value.strip().lower()
     return [(pad.get("VID", ""), pad.get("PID", "")) for pad in pads]
+
+
+def _steam_input(value):
+    return value if type(value) is int and value in STEAM_INPUT_NAMES else None
 
 
 def _status_title(title: str, name: str) -> str:

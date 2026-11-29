@@ -52,6 +52,7 @@ import { useFocusClaim } from "../hooks/useFocusClaim";
 import { useSlidingWindow } from "../hooks/useSlidingWindow";
 import { useDolphinMapper } from "../components/mapping/DolphinMapperContext";
 import { DolphinMappingModal } from "../components/mapping/DolphinMappingModal";
+import { LaunchEnhancementsNote } from "../components/mapping/LaunchEnhancementsNote";
 import { MappingCardBody } from "../components/mapping/MappingCardBody";
 import { showManagedModal } from "../utils/modalRegistry";
 import { expectHeirClaim, settleHeirClaim } from "../focusClaims";
@@ -691,6 +692,8 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                     {t(language, "Add Mapping")}
                 </FocusableItem>
             </PanelSectionRow>
+
+            <LaunchEnhancementsNote language={language} mouseKeyboardMode={mouseKeyboardMode} />
 
             {mouseKeyboardMode && mappings.length > 0 && (
                 <LabeledRow

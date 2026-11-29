@@ -194,10 +194,10 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.stream_pad_swap)
 
     async def multiplayer_prepare_launch(self, original: str = "", hardcore: bool = False, screen: str = "",
-                                         name: str = ""):
+                                         name: str = "", steam_input=None):
         return await asyncio.to_thread(
             self.multiplayer_service.prepare_launch, str(original or ""), bool(hardcore), str(screen or "")[:16],
-            str(name or "")[:256],
+            str(name or "")[:256], steam_input,
         )
 
     async def multiplayer_launch_started(self):
@@ -212,10 +212,11 @@ class MultiplayerMixin(PluginContext):
     async def multiplayer_play_info(self, game_id: int = 0, choice=None):
         return await asyncio.to_thread(self.multiplayer_service.play_info, to_int(game_id, 0), _choice(choice))
 
-    async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None):
+    async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None,
+                                       steam_input=None):
         return await asyncio.to_thread(
             self.multiplayer_service.prepare_play, to_int(game_id, 0), str(original or ""), str(name or "")[:256],
-            _choice(choice),
+            _choice(choice), steam_input,
         )
 
     async def multiplayer_play_choices(self, game_id: int = 0):

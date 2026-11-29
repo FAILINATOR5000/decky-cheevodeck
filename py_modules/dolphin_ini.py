@@ -11,6 +11,7 @@ Kept stdlib-only and free of decky imports so it can be exercised in isolation.
 """
 
 import re
+import threading
 
 from pathlib import Path
 
@@ -458,3 +459,56 @@ def other_system(system):
 
 def output_filename(system):
     return "WiimoteNew.ini" if system == "wii" else "GCPadNew.ini"
+
+
+INI_LOCK = threading.Lock()
+
+SLOT_DEVICE = "SDL/{}/Steam Virtual Gamepad"
+SLOT_FILES = {"GCPadNew.ini": "GCPad", "WiimoteNew.ini": "Wiimote"}
+
+
+def slot_files(system):
+    return ("WiimoteNew.ini", "GCPadNew.ini") if system == "wii" else ("GCPadNew.ini",)
+
+
+def slot_device_changes(text, filename):
+    prefix = SLOT_FILES[filename]
+    section = ""
+    fields = {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1]
+            continue
+        key, sep, value = stripped.partition("=")
+        if sep and section:
+            fields.setdefault(section, {})[key.strip()] = (line, value.strip())
+    changes = []
+    for port in range(1, 5):
+        found = fields.get(f"{prefix}{port}", {})
+        device = found.get("Device")
+        if device is None or not device[1].startswith("SDL/"):
+            continue
+        if prefix == "Wiimote" and found.get("Source", ("", ""))[1] == "2":
+            continue
+        swapped = f"Device = {SLOT_DEVICE.format(port - 1)}"
+        if device[0] != swapped:
+            changes.append((f"{prefix}{port}", device[0], swapped))
+    return changes
+
+
+def replace_section_lines(text, changes):
+    wanted = {(section, find): put for section, find, put in changes}
+    section = ""
+    out = []
+    done = 0
+    for line in text.splitlines(keepends=True):
+        bare = line.rstrip("\r\n")
+        stripped = bare.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1]
+        elif (section, bare) in wanted:
+            line = wanted.pop((section, bare)) + line[len(bare):]
+            done += 1
+        out.append(line)
+    return "".join(out), done

@@ -3462,6 +3462,7 @@ export type MultiplayerRestoreRecord = {
     gameId?: number;
     name?: string;
     renamed?: string;
+    steamInput?: number | null;
 };
 
 export type MultiplayerSource = "achievements" | "utils" | "gameOverview";

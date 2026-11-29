@@ -1,7 +1,6 @@
 import asyncio
 import os
 import stat
-import threading
 from pathlib import Path
 
 import decky
@@ -22,7 +21,7 @@ STEAM_VIRTUAL_PADS = Path(".local/share/Steam/config/virtualgamepadinfo.txt")
 
 _chown_warned = False
 
-_dolphin_ini_lock = threading.Lock()
+_dolphin_ini_lock = dolphin_ini.INI_LOCK
 
 
 class DolphinMapperMixin(PluginContext):
@@ -187,14 +186,14 @@ class DolphinMapperMixin(PluginContext):
         target = await asyncio.to_thread(self.multiplayer_service.play_mapping_target, game_id,
                                          choice if isinstance(choice, dict) else None)
         if target is None:
-            return {"ok": True, "applied": False}
+            return {"ok": True, "applied": False, "slots": False}
         if target["automap"]:
             decky.logger.info("dolphin mappings: EmuDeck's AutoMap sets the controls for this launch, game %s's "
                               "play mapping is not applied", game_id)
-            return {"ok": True, "applied": False}
+            return {"ok": True, "applied": False, "slots": True}
         applied = await asyncio.to_thread(self.dolphin_launch_mappings.apply, game_id, target["systemId"],
                                           target["install"], "play")
-        return {"ok": True, "applied": applied}
+        return {"ok": True, "applied": applied, "slots": True}
 
     def _read_sysfs(self, path):
         try:

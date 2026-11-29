@@ -7,6 +7,7 @@ import {
     multiplayerClearRestore,
     multiplayerLaunchEnded,
     multiplayerLaunchStarted,
+    multiplayerLog,
     multiplayerPrepareLaunch,
     multiplayerPreparePlay,
     multiplayerRestoreRecord,
@@ -41,6 +42,7 @@ const PLAY_FOLLOW_EVERY_MS = 30000;
 const PLAY_FOLLOW_FOR_MS = 180000;
 const NO_ACHIEVEMENTS = ["rmg", "melonds"];
 const PLAY_START_WAIT_MS = 60000;
+const STEAM_INPUT_ON = 2;
 
 export type MultiplayerSessionSnapshot = {
     appid: number;
@@ -175,7 +177,7 @@ function readLaunchOptions(appid: number): Promise<string | null> {
     });
 }
 
-function writeLaunchOptions(appid: number, options: string): Promise<boolean> {
+function writeAppDetail(appid: number, applied: (details: SteamAppDetails) => boolean, write: () => void): Promise<boolean> {
     return new Promise((resolve) => {
         let done = false;
         let handle: { unregister(): void } | null = null;
@@ -190,7 +192,7 @@ function writeLaunchOptions(appid: number, options: string): Promise<boolean> {
         };
         const timer = window.setTimeout(() => finish(false), OPTIONS_WAIT_MS);
         handle = SteamClient.Apps.RegisterForAppDetails(appid, (details) => {
-            if (details?.strLaunchOptions === options) {
+            if (details && applied(details)) {
                 finish(true);
             }
         });
@@ -198,8 +200,27 @@ function writeLaunchOptions(appid: number, options: string): Promise<boolean> {
             handle.unregister();
             return;
         }
-        SteamClient.Apps.SetShortcutLaunchOptions(appid, options);
+        write();
     });
+}
+
+function writeLaunchOptions(appid: number, options: string): Promise<boolean> {
+    return writeAppDetail(appid, (details) => details.strLaunchOptions === options,
+        () => SteamClient.Apps.SetShortcutLaunchOptions(appid, options));
+}
+
+function readSteamInput(appid: number): number | null {
+    const value = appDetailsStore.GetAppDetails(appid)?.eEnableThirdPartyControllerConfiguration;
+    return typeof value === "number" ? value : null;
+}
+
+async function writeSteamInput(appid: number, value: number, why: string) {
+    const written = await writeAppDetail(appid, (details) => details.eEnableThirdPartyControllerConfiguration === value,
+        () => SteamClient.Apps.SetThirdPartyControllerConfiguration(appid, value));
+    if (!written) {
+        multiplayerLog(`dolphin pads: Steam didn't confirm Steam Input ${value} ${why} for ${appid}`)
+            .catch((e) => logError("multiplayerLog", e));
+    }
 }
 
 function shortcutName(appid: number): string | null {
@@ -268,6 +289,9 @@ async function restoreOnce(record: MultiplayerRestoreRecord) {
         letGo(record);
         return;
     }
+    if (!gone && typeof record.steamInput === "number" && readSteamInput(record.appid) === STEAM_INPUT_ON) {
+        await writeSteamInput(record.appid, record.steamInput, "back");
+    }
     try {
         await multiplayerClearRestore(record.session);
     }
@@ -327,14 +351,21 @@ async function launchOnce(appid: number, hardcore: boolean): Promise<Multiplayer
         return { ok: false, error: "shortcut_unread" };
     }
     const name = shortcutName(appid) ?? "";
-    const prepared = await multiplayerPrepareLaunch(original, hardcore, screenSize(), name);
+    const steamInput = readSteamInput(appid);
+    const prepared = await multiplayerPrepareLaunch(original, hardcore, screenSize(), name, steamInput);
     if (!prepared.ok || prepared.options === undefined || !prepared.session) {
         return { ok: false, error: prepared.error ?? "launch_failed", gate: prepared.gate, detail: prepared.detail };
     }
-    const record = { appid, original, session: prepared.session, name: prepared.name ?? name, renamed: prepared.rename ?? "" };
+    const record = {
+        appid, original, session: prepared.session, name: prepared.name ?? name, renamed: prepared.rename ?? "",
+        steamInput: prepared.steamInput !== undefined ? steamInput : null
+    };
     if (!(await writeLaunchOptions(appid, prepared.options))) {
         await restore(record);
         return { ok: false, error: "shortcut_unset" };
+    }
+    if (prepared.steamInput !== undefined) {
+        await writeSteamInput(appid, prepared.steamInput, "for the launch");
     }
     const gameId = appStore.GetAppOverviewByAppID(appid)?.gameid;
     if (!gameId) {
@@ -364,8 +395,11 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
     launching = true;
     try {
         await saveBackupsPlayStarted(gameId, choice).catch((e) => logError("play: the save backup before launch", e));
-        await dolphinMappingPlayStarted(gameId, choice).catch((e) => logError("play: the game's Dolphin mapping", e));
-        const result = fallback ? await playThroughEmulator(gameId, appid, choice) : runShortcut(appid);
+        const mapped = await dolphinMappingPlayStarted(gameId, choice).catch((e) => {
+            logError("play: the game's Dolphin mapping", e);
+            return null;
+        });
+        const result = fallback || mapped?.slots ? await playThroughEmulator(gameId, appid, choice) : runShortcut(appid);
         if (result.ok) {
             stopPlayFollow();
             playBackupAppid = appid;
@@ -406,12 +440,14 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
         return { ok: false, error: "shortcut_unread" };
     }
     const name = shortcutName(appid) ?? "";
-    const prepared = await multiplayerPreparePlay(gameId, original, name, choice);
+    const steamInput = readSteamInput(appid);
+    const prepared = await multiplayerPreparePlay(gameId, original, name, choice, steamInput);
     if (!prepared.ok || !prepared.options || !prepared.session) {
         return { ok: false, error: prepared.error ?? "launch_failed", gate: prepared.gate, detail: prepared.detail };
     }
     const record = {
-        appid, original, session: prepared.session, play: true, name: prepared.name ?? name, renamed: prepared.rename ?? ""
+        appid, original, session: prepared.session, play: true, name: prepared.name ?? name, renamed: prepared.rename ?? "",
+        steamInput: prepared.steamInput !== undefined ? steamInput : null
     };
     if (prepared.appid !== appid) {
         await multiplayerClearRestore(prepared.session).catch((e) => logError("multiplayerClearRestore", e));
@@ -420,6 +456,9 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     if (!(await writeLaunchOptions(appid, prepared.options))) {
         await restore(record);
         return { ok: false, error: "shortcut_unset" };
+    }
+    if (prepared.steamInput !== undefined) {
+        await writeSteamInput(appid, prepared.steamInput, "for the launch");
     }
     const steamGameId = appStore.GetAppOverviewByAppID(appid)?.gameid;
     if (!steamGameId) {
