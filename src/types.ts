@@ -3481,6 +3481,9 @@ export type PlayInfo = {
     plan?: FixPlan;
     backups?: boolean;
     dolphinMappings?: boolean;
+    taps?: MultiplayerAdapter[];
+    tapAuto?: string;
+    playAdapter?: MultiplayerAdapter;
 };
 
 export type DolphinGameMappingSlot = "play" | "stream";

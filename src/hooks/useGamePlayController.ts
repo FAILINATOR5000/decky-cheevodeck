@@ -2,12 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { multiplayerCheck, multiplayerPlayInfo, multiplayerSavePlayPick } from "../api";
 import { showPlayWith } from "../components/game/PlayWithModal";
+import { showControls } from "../components/game/ControlsModal";
 import { showDolphinMappings } from "../components/game/DolphinMappingsModal";
 import { showSaveBackups } from "../components/game/SaveBackupsModal";
 import { openFixIt } from "../components/multiplayer/FixItModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { t, type LanguageCode } from "../locales";
-import type { PlayInfo, PlayPick } from "../types";
+import type { MultiplayerAdapter, PlayInfo, PlayPick } from "../types";
 import { logError } from "../utils/errors";
 import { HOST_GATES, useFixPlan } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
@@ -23,11 +24,11 @@ import {
     subscribeRunningApp
 } from "../utils/multiplayerSession";
 
-export type PlayMode = "play" | "host" | "with" | "backups" | "mappings";
+export type PlayMode = "play" | "host" | "with" | "backups" | "controls";
 
 const STANDALONE_CONSOLE = "Standalone";
 
-const NEXT_MODE: Record<PlayMode, PlayMode> = { play: "host", host: "with", with: "backups", backups: "mappings", mappings: "play" };
+const NEXT_MODE: Record<PlayMode, PlayMode> = { play: "host", host: "with", with: "backups", backups: "controls", controls: "play" };
 
 type HostCheck = { gameId: number; gate: string | null };
 
@@ -140,6 +141,15 @@ export function useGamePlayController(props: {
         }
     }
 
+    function savedPlayAdapter(forGame: number, chosen: MultiplayerAdapter) {
+        const cached = playInfos.get(forGame);
+        if (cached) {
+            const next = { ...cached, playAdapter: chosen };
+            playInfos.set(forGame, next);
+            setLoaded({ gameId: forGame, info: next });
+        }
+    }
+
     function openPlayWith(forGame: number) {
         showPlayWith({
             language,
@@ -152,11 +162,19 @@ export function useGamePlayController(props: {
     let label: string;
     let press: (() => void) | null = null;
     let explain: (() => void) | null = null;
-    if (mode === "mappings") {
-        label = t(language, "Dolphin Mappings");
-        if (gameId != null) {
+    if (mode === "controls") {
+        label = t(language, "Controls");
+        if (gameId != null && info?.dolphinMappings) {
             const about = { language, gameId, title: props.title };
             press = () => showDolphinMappings(about);
+        }
+        else if (gameId != null && info?.taps?.length) {
+            const forGame = gameId;
+            const about = {
+                language, gameId, title: props.title, choices: info.taps, tapAuto: info.tapAuto ?? "",
+                chosen: info.playAdapter ?? "auto"
+            };
+            press = () => showControls({ ...about, onSaved: (chosen) => savedPlayAdapter(forGame, chosen) });
         }
     }
     else if (mode === "backups") {
@@ -232,7 +250,8 @@ export function useGamePlayController(props: {
         if (standalone) {
             return next === "play" || next === "host";
         }
-        return (next !== "backups" || Boolean(info?.backups)) && (next !== "mappings" || Boolean(info?.dolphinMappings));
+        return (next !== "backups" || Boolean(info?.backups))
+            && (next !== "controls" || Boolean(info?.dolphinMappings) || Boolean(info?.taps?.length));
     }
 
     function onToggleMode() {

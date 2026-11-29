@@ -1269,6 +1269,7 @@ export const multiplayerPreparePlay = callable<
     [number, string, string, PlayPick | Record<string, never> | null, number | null, number],
     MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number }
 >("multiplayer_prepare_play");
+export const multiplayerSetPlayAdapter = callable<[number, MultiplayerAdapter], { ok: boolean }>("multiplayer_set_play_adapter");
 export const multiplayerRestoreRecord = callable<[], { ok: boolean; record: MultiplayerRestoreRecord | null }>("multiplayer_restore_record");
 export const multiplayerClearRestore = callable<[string], { ok: boolean; error?: string }>("multiplayer_clear_restore");
 

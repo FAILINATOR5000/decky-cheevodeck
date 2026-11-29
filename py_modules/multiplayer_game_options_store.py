@@ -25,6 +25,7 @@ DEFAULTS = {
     "checkFrames": DEFAULT_CHECK_FRAMES,
     "share": False,
     "adapter": "auto",
+    "playAdapter": "auto",
     "watch": False,
     "bitrate": 0,
 }
@@ -35,7 +36,7 @@ def clean_option(key: str, value):
         return clean_pick(value)
     if key == "checkFrames":
         return value if type(value) is int and value in CHECK_FRAMES else None
-    if key == "adapter":
+    if key in ("adapter", "playAdapter"):
         return value if value in ADAPTERS else None
     if key == "bitrate":
         return value if type(value) is int and value in STREAM_BITRATES else None

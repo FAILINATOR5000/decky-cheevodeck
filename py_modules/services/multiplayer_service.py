@@ -2416,23 +2416,45 @@ class MultiplayerService:
             state = "setup" if plan["steps"] else _gate_state(gate, fix, self._emulators is not None and gate in PLANNED_GATES)
             return {"ok": True, "appid": 0, "launchable": False, "fallback": False, "gate": gate, "detail": detail,
                     "tools": self.desktop_tools(), "state": state, "plan": plan, "backups": backups,
-                    "dolphinMappings": False}
+                    "dolphinMappings": False, **self._play_taps(game_id, None)}
         return {"ok": True, "appid": route["appid"], "launchable": True, "fallback": bool(_route_args(route)),
                 "gate": None, "detail": {}, "tools": self.desktop_tools(), "kind": _route_kind(route), "state": "ready",
                 "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None}, "backups": backups,
-                "dolphinMappings": self._mapping_target(game_id, route) is not None}
+                "dolphinMappings": self._mapping_target(game_id, route) is not None, **self._play_taps(game_id, route)}
 
     def play_needs_prepare(self, game_id: int, choice=None, pads: int = 0) -> dict:
         route, _gate, _detail = self._play_route(game_id, choice=choice)
         if route is None:
             return {"target": None, "tap": ""}
-        return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads)}
+        return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads) is not None}
 
-    def _play_tap(self, game_id: int, route: dict, pads: int) -> str:
+    def _play_tap(self, game_id: int, route: dict, pads: int):
         emulator, core = _route_emulator(route)
-        if emulator not in pad_ini.EMULATORS or pads < 3:
-            return ""
-        return _auto_tap(emulator, core, game_id, route["rom"])
+        if not _tap_capable(emulator, core):
+            return None
+        chosen = self._game_options.get(game_id)["playAdapter"]
+        if chosen == "off":
+            return None
+        if chosen in _adapters(emulator, core):
+            return chosen, "(chosen in Controls)"
+        adapter = _auto_tap(emulator, core, game_id, route["rom"])
+        if pads < 3 or not adapter:
+            return None
+        return adapter, f"for {pads} controllers (Auto)"
+
+    def _play_taps(self, game_id: int, route) -> dict:
+        emulator, core = _route_emulator(route) if route is not None else ("", "")
+        if not _tap_capable(emulator, core):
+            return {"taps": [], "tapAuto": "", "playAdapter": "auto"}
+        chosen = self._game_options.get(game_id)["playAdapter"]
+        choices = ["auto", *_adapters(emulator, core), "off"]
+        return {"taps": choices, "tapAuto": _auto_tap(emulator, core, game_id, route["rom"]),
+                "playAdapter": chosen if chosen in choices else "auto"}
+
+    def set_play_adapter(self, game_id: int, adapter: str) -> dict:
+        if adapter not in ("auto", "off", "team", "4way", "port1", "port2"):
+            return {"ok": False, "error": ERROR_NOT_READY}
+        return {"ok": self._game_options.set(game_id, {"playAdapter": adapter})}
 
     def play_mapping_target(self, game_id: int, choice=None):
         route, _gate, _detail = self._play_route(game_id, choice=choice)
@@ -2726,8 +2748,9 @@ class MultiplayerService:
         args = _route_args(route)
         target = self._mapping_target(game_id, route)
         tap = self._play_tap(game_id, route, pads)
-        if not args and target is None and not tap:
+        if not args and target is None and tap is None:
             return {"ok": False, "error": ERROR_NOT_READY}
+        emulator, core = _route_emulator(route)
         game = (self._library() or {}).get(game_id)
         rename = _status_title(game["title"] if game is not None else "", name) if args else ""
         sid = secrets.token_hex(8)
@@ -2735,7 +2758,38 @@ class MultiplayerService:
             ensure_dir(self._session_dir)
             chown_to_data_owner(self._session_dir)
             folder = self._launch_save(game, route, self._retroarch())[1] if game is not None else None
-            if folder is not None:
+            retro_tap = tap is not None and emulator == "retroarch"
+            if retro_tap:
+                ra = self._retroarch()
+                rom = Path(route["rom"])
+                devices = session.multitap(core, tap[0]).get("devices", {})
+                if devices and (session.remap_port_conflict(ra, core=core, rom=rom, devices=devices)
+                                or ra.overriding_key(core, rom, session.MULTITAP_CFG_KEYS)):
+                    decky.logger.info("play: %s's own remap or override sets its controller ports, no multiplayer "
+                                      "adapter", core)
+                    retro_tap = False
+            if retro_tap:
+                cfg_path = self._session_dir / f"session-{sid}.cfg"
+                opt_path = self._session_dir / f"session-{sid}.opt"
+                remap_dir = self._session_dir / f"session-{sid}.remaps"
+                cfg_text, opt_text, remap = session.stream_host_session(ra, core=core, rom=rom, opt_path=opt_path,
+                                                                        remap_dir=remap_dir, adapter=tap[0],
+                                                                        save_dir=folder)
+                files = [cfg_path]
+                if opt_text is not None:
+                    self._write(opt_path, opt_text)
+                    files.append(opt_path)
+                if remap is not None:
+                    files.append(self._write_remap(remap_dir, remap))
+                self._write(cfg_path, cfg_text)
+                if not self._readable_by_owner(files):
+                    raise OSError("session files are not the home owner's")
+                args = f"--appendconfig {session.quote(str(cfg_path))} {args}".strip()
+                decky.logger.info("play: %s gets its multiplayer adapter %s%s", core, tap[1],
+                                  f" ({TAP_NAMES[tap[0]]})" if tap[0] else "")
+                if folder is not None:
+                    decky.logger.info("play: %s plays its own shortcut core's save from %s", game["title"], folder)
+            elif folder is not None:
                 cfg_path = self._session_dir / f"session-{sid}.cfg"
                 self._write(cfg_path, session.save_folder_session(folder))
                 if not self._readable_by_owner([cfg_path]):
@@ -2746,9 +2800,8 @@ class MultiplayerService:
         except OSError as e:
             decky.logger.warning("play: couldn't write the restore record (%s)", type(e).__name__)
             return {"ok": False, "error": ERROR_WRITE_FAILED}
-        if tap:
-            self._plug_multitap(sid, _route_emulator(route)[0], self._route_shortcut(route), tap,
-                                f"for {pads} controllers (Auto)", game_id)
+        if tap is not None and emulator in pad_ini.EMULATORS:
+            self._plug_multitap(sid, emulator, self._route_shortcut(route), tap[0], tap[1], game_id)
         hidden = self._hide_pad_names(sid, target["systemId"], target["install"], steam_input) \
             if target is not None else None
         decky.logger.info("play: launching %s through the %s shortcut%s", game_id, _route_kind(route),
