@@ -19,7 +19,7 @@ from utils import (
 
 CURRENT_SCHEMA_VERSION = 1
 FOLDER = "multiplayer_game_options"
-ADAPTERS = ("auto", "team", "4way", "port1", "port2")
+ADAPTERS = ("auto", "team", "4way", "port1", "port2", "off")
 DEFAULTS = {
     "pick": None,
     "checkFrames": DEFAULT_CHECK_FRAMES,

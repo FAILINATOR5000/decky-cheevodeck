@@ -22,6 +22,7 @@ from pathlib import Path
 import cheevo_check_tools
 import decky
 import dolphin_ini
+import pad_ini
 import emulator_catalog as catalog
 import multiplayer_lounge as lounge
 import multiplayer_protocol as proto
@@ -33,6 +34,7 @@ import steam_shortcuts
 import subprocess_util
 from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id
 from multiplayer_game_options_store import MultiplayerGameOptionsStore
+from multitap_games import FOUR_WAY_GAMES, MULTITAP_GAMES, SINGLE_TAP_GAMES
 from play_picks_store import PlayPicksStore, clean_pick
 from multiplayer_protocol import decode, frame, read_frame
 from nearby_protocol import FrameError, clean_title, is_nonce, verify
@@ -275,8 +277,7 @@ INPUT_DEVICES = Path("/proc/bus/input/devices")
 GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSHINE_PAD[1]}", "handle=0x{}",
               "type=xboxone")
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
-             "port2": "the multitap on port 2"}
-PORT_TWO_GAMES = {6294}
+             "port2": "the multitap on port 2", "on": "its multitap"}
 STREAM_EMULATOR_NAMES = {
     "retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG", "duckstation": "DuckStation",
     "pcsx2": "PCSX2", "melonds": "melonDS",
@@ -2328,22 +2329,33 @@ class MultiplayerService:
         return local, None, {}
 
     def _stream_warnings(self, local: dict) -> list:
-        home = self._user_home
-        files = {
-            "pcsx2": (home / ".config/PCSX2/inis/PCSX2.ini",
-                      home / ".var/app/net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini"),
-            "duckstation": (home / ".local/share/duckstation/settings.ini",
-                            home / ".var/app/org.duckstation.DuckStation/config/duckstation/settings.ini"),
-        }.get(local.get("emulator", ""))
-        if files is None:
+        emulator = local.get("emulator", "")
+        if emulator not in pad_ini.EMULATORS:
             return []
-        found = next((path for path in files if path.is_file()), None)
-        if found is None:
+        shortcut = self._route_shortcut(local.get("route"))
+        install = session.install_type(emulator, shortcut["exe"], shortcut["launchOptions"], self._user_home) \
+            if shortcut is not None else ""
+        found = pad_ini.ini_file(self._user_home, emulator, install)
+        if found is None or not found.is_file():
             return []
-        pad = _ini_section(found, "Pad2")
-        if pad.get("Type", "None") != "None" and any("SDL-1/" in value for value in pad.values()):
-            return []
-        return [{"code": "stream_player_two", "detail": {"emulator": STREAM_EMULATOR_NAMES[local["emulator"]]}}]
+        try:
+            text = found.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        detail = {"emulator": STREAM_EMULATOR_NAMES[emulator]}
+        warnings = []
+        pad = pad_ini.pairs(pad_ini.section(text, "Pad2"))
+        if pad.get("Type", "None") == "None" or not any("SDL-1/" in value for value in pad.values()):
+            warnings.append({"code": "stream_player_two", "detail": detail})
+        room = self._room
+        same = room is not None and room["gameId"] == local["gameId"]
+        adapter = self._room_tap(room) if same else self._tap_auto(local)
+        wanted = adapter in pad_ini.PORTS and (room is None or (room["max"] > 2 and not room["watch"]
+                                                                and not (same and self._room_tap_off(room))))
+        if text and wanted \
+                and pad_ini.multitap_plan(text, emulator, adapter, _tap_order(local["gameId"], adapter))["missing"]:
+            warnings.append({"code": "stream_multitap_unbound", "detail": detail})
+        return warnings
 
     def _stream_gates(self, room):
         if room is not None:
@@ -2409,6 +2421,18 @@ class MultiplayerService:
                 "gate": None, "detail": {}, "tools": self.desktop_tools(), "kind": _route_kind(route), "state": "ready",
                 "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None}, "backups": backups,
                 "dolphinMappings": self._mapping_target(game_id, route) is not None}
+
+    def play_needs_prepare(self, game_id: int, choice=None, pads: int = 0) -> dict:
+        route, _gate, _detail = self._play_route(game_id, choice=choice)
+        if route is None:
+            return {"target": None, "tap": ""}
+        return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads)}
+
+    def _play_tap(self, game_id: int, route: dict, pads: int) -> str:
+        emulator, core = _route_emulator(route)
+        if emulator not in pad_ini.EMULATORS or pads < 3:
+            return ""
+        return _auto_tap(emulator, core, game_id, route["rom"])
 
     def play_mapping_target(self, game_id: int, choice=None):
         route, _gate, _detail = self._play_route(game_id, choice=choice)
@@ -2686,7 +2710,8 @@ class MultiplayerService:
         decky.logger.info("play: switching to Desktop Mode to open %s", tool)
         return {"ok": True}
 
-    def prepare_play(self, game_id: int, original: str, name: str = "", choice=None, steam_input=None) -> dict:
+    def prepare_play(self, game_id: int, original: str, name: str = "", choice=None, steam_input=None,
+                     pads: int = 0) -> dict:
         current = self._session
         if current is not None and not current["exited"]:
             return {"ok": False, "error": ERROR_BUSY}
@@ -2700,7 +2725,8 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_GATE, "gate": gate, "detail": detail}
         args = _route_args(route)
         target = self._mapping_target(game_id, route)
-        if not args and target is None:
+        tap = self._play_tap(game_id, route, pads)
+        if not args and target is None and not tap:
             return {"ok": False, "error": ERROR_NOT_READY}
         game = (self._library() or {}).get(game_id)
         rename = _status_title(game["title"] if game is not None else "", name) if args else ""
@@ -2720,6 +2746,9 @@ class MultiplayerService:
         except OSError as e:
             decky.logger.warning("play: couldn't write the restore record (%s)", type(e).__name__)
             return {"ok": False, "error": ERROR_WRITE_FAILED}
+        if tap:
+            self._plug_multitap(sid, _route_emulator(route)[0], self._route_shortcut(route), tap,
+                                f"for {pads} controllers (Auto)", game_id)
         hidden = self._hide_pad_names(sid, target["systemId"], target["install"], steam_input) \
             if target is not None else None
         decky.logger.info("play: launching %s through the %s shortcut%s", game_id, _route_kind(route),
@@ -3008,9 +3037,12 @@ class MultiplayerService:
         if mode != "couch":
             return 2
         if self._room is not None:
-            return self._room["max"] if _drop_in(self._room) else 1 + len(_guests(self._room))
+            players = self._room["max"] if _drop_in(self._room) else 1 + len(_guests(self._room))
+            return self._tap_players(self._room, players)
         if room is not None and _drop_in(room):
-            return room["max"]
+            joined = self._joined
+            status = joined["status"] if joined is not None and room is joined["row"] else None
+            return status["players"] if status else room["max"]
         if room is not None:
             seated = sum(1 for name in room["seats"] if name)
             joined = self._joined
@@ -3532,7 +3564,7 @@ class MultiplayerService:
                 "owner": ulid if friends else "",
                 "share": bool(share) and mode == "couch",
                 "watch": bool(watch) and mode in ("couch", "stream"),
-                "adapter": saved["adapter"] if saved["adapter"] in session.adapters_for(described["core"]) else "auto",
+                "adapter": _saved_adapter(saved, described),
                 "checkFrames": check_frames if mode == "couch" and check_frames in session.CHECK_FRAMES
                 else session.DEFAULT_CHECK_FRAMES,
                 "bitrate": saved["bitrate"] if mode == "stream" else 0,
@@ -3678,18 +3710,21 @@ class MultiplayerService:
         return None, gate, detail, "never" if state == "never" else "setup"
 
     def _tap_auto(self, local: dict) -> str:
-        if local["emulator"] != "retroarch":
-            return ""
-        if local["core"] in session.TEAM_PLAYER:
-            return "team" if rom_headers.genesis_team_player(local["real"]) else "4way"
-        if local["core"] in session.PORT_TWO:
-            return "port2" if local["gameId"] in PORT_TWO_GAMES else "port1"
-        return ""
+        return _auto_tap(local["emulator"], local["core"], local["gameId"], local["real"])
 
     def _room_tap(self, room: dict) -> str:
-        if room["tapAuto"] and room["adapter"] in session.adapters_for(room["core"]):
+        if room["adapter"] in _adapters(room["emulator"], room["core"]):
             return room["adapter"]
         return room["tapAuto"]
+
+    def _room_taps(self, room) -> bool:
+        return room is not None and room["max"] > 2 and not room["watch"] and not self._room_tap_off(room)
+
+    def _room_tap_off(self, room: dict) -> bool:
+        return room["adapter"] == "off" or (_tap_capable(room["emulator"], room["core"]) and not self._room_tap(room))
+
+    def _tap_players(self, room: dict, players: int) -> int:
+        return min(players, 2) if self._room_tap_off(room) else players
 
     def _current_tap(self) -> str:
         if self._room is not None:
@@ -3739,7 +3774,7 @@ class MultiplayerService:
             room["share"] = changed["share"] = bool(share)
         if watch is not None and bool(watch) != room["watch"]:
             room["watch"] = changed["watch"] = bool(watch)
-        if (adapter == "auto" or adapter in session.adapters_for(room["core"])) and adapter != room["adapter"]:
+        if adapter in ("auto", "off", *_adapters(room["emulator"], room["core"])) and adapter != room["adapter"]:
             room["adapter"] = changed["adapter"] = adapter
         if room["mode"] == "couch" and check_frames in session.CHECK_FRAMES and check_frames != room["checkFrames"]:
             room["checkFrames"] = changed["checkFrames"] = check_frames
@@ -3842,7 +3877,7 @@ class MultiplayerService:
                 saved = await asyncio.to_thread(self._game_options.get, game_id)
                 if self._room is not room or room["state"] != "lobby":
                     return {"ok": False, "error": ERROR_SEATED}
-                self._take_game_options(room, mode, described["core"], saved)
+                self._take_game_options(room, mode, described, saved)
             room.update(described, mode=mode, local=local, hostState=state, hostGate=gate or "", hostDetail=detail)
             if state:
                 decky.logger.info("multiplayer: the host changed to %s, %s, and isn't set up for it (%s)", game_id, mode, gate)
@@ -3851,8 +3886,8 @@ class MultiplayerService:
             self._changed(room)
             return {"ok": True, "room": self._host_view(room)}
 
-    def _take_game_options(self, room: dict, mode: str, core: str, saved: dict) -> None:
-        room["adapter"] = saved["adapter"] if saved["adapter"] in session.adapters_for(core) else "auto"
+    def _take_game_options(self, room: dict, mode: str, described: dict, saved: dict) -> None:
+        room["adapter"] = _saved_adapter(saved, described)
         room["share"] = saved["share"] and mode == "couch"
         room["watch"] = saved["watch"] and mode in ("couch", "stream")
         room["checkFrames"] = saved["checkFrames"] if mode == "couch" else session.DEFAULT_CHECK_FRAMES
@@ -4238,8 +4273,9 @@ class MultiplayerService:
             "checkFrames": room["checkFrames"],
             "bitrate": room["bitrate"],
             "uhd": room["uhd"],
-            "adapterShown": bool(room["tapAuto"]) and room["max"] > 2
-                and (room["mode"] == "stream" or (room["mode"] == "couch" and not room["watch"])),
+            "adapters": list(_adapters(room["emulator"], room["core"])),
+            "adapterShown": room["mode"] in ("couch", "stream") and room["max"] > 2 and not room["watch"]
+                and _tap_capable(room["emulator"], room["core"]),
             "voice": room["voice"],
             "steadyWifi": room["steadyWifi"],
             "locked": room["locked"],
@@ -5251,8 +5287,9 @@ class MultiplayerService:
             "round": room["round"],
             "start": index in roster,
             "port": room["ports"].get(index, 0) if room["state"] != "lobby" else 0,
-            "players": room["players"] if room["state"] != "lobby" else self._players(room["mode"], room),
-            "adapter": self._room_tap(room),
+            "players": self._tap_players(room, room["players"]) if room["state"] != "lobby"
+            else self._players(room["mode"], room),
+            "adapter": _wire_tap(self._room_tap(room)),
             "seats": [
                 {"ready": False, "can": True, "launched": False, "playing": False, "title": "",
                  "seatState": room["hostState"] if position == 0 else ""}
@@ -6434,6 +6471,7 @@ class MultiplayerService:
             check_frames = room["checkFrames"]
             adapter = self._room_tap(room)
             players = room["max"] if _drop_in(room) else 1 + len(roster)
+            tap_players = self._tap_players(room, players)
             peer = None
             relay = self._relay_host() if room["where"] == "online" else ""
         elif joined is not None:
@@ -6455,6 +6493,7 @@ class MultiplayerService:
             check_frames = session.DEFAULT_CHECK_FRAMES
             adapter = status.get("adapter", "")
             players = status["players"]
+            tap_players = players
             peer = joined["row"]
             relay = self._relay_host() if joined["row"]["where"] == "online" else ""
         else:
@@ -6465,7 +6504,7 @@ class MultiplayerService:
             entry = next((row for row in game["paths"] if row["path"] == local["path"]), None) if game else None
             if entry is not None:
                 local["real"] = entry["real"]
-        found, _warnings = self._gates(mode, local, peer, players)
+        found, _warnings = self._gates(mode, local, peer, tap_players)
         if found:
             return {"ok": False, "error": ERROR_GATE, "gate": found[0], "detail": found[1]}
         if held is not None and held["renamed"]:
@@ -6548,13 +6587,17 @@ class MultiplayerService:
                 guest_dir = self._guest_save_folder(sid, local, ra, rom) if guest else None
                 cfg_text, opt_text, remap = session.retroarch_session(
                     ra, core=local["core"], rom=rom, mode=mode, role=role, hardcore=hardcore, opt_path=opt_path,
-                    guests=players - 1, seat=seat, host_ip=host_ip, players=players, game_code=local["gameCode"],
+                    guests=players - 1, seat=seat, host_ip=host_ip, players=tap_players, game_code=local["gameCode"],
                     system_dir=system_dir, share_controls=share, watch_only=watch, remap_dir=remap_dir,
                     adapter=adapter, command_port=save_port, check_frames=check_frames, save_dir=save_dir or guest_dir,
                 )
-                if adapter and mode == "couch" and players > 2 and not watch:
+                if adapter and mode == "couch" and tap_players > 2 and not watch:
                     decky.logger.info("multiplayer: %s plugs in %s for %s players", local["core"],
                                       TAP_NAMES[adapter], players)
+                elif mode == "couch" and players > 2 and tap_players == 2:
+                    decky.logger.info("multiplayer: %s plays with no multiplayer adapter, %s", local["core"],
+                                      "the room has it off" if room["adapter"] == "off"
+                                      else "Auto has none for this game")
                 self._write(opt_path, opt_text)
                 self._write(cfg_path, cfg_text)
                 files = [cfg_path, opt_path]
@@ -6735,8 +6778,7 @@ class MultiplayerService:
             if _route_args(route):
                 parts.append(_route_args(route))
             room = self._room
-            taps = local["emulator"] == "retroarch" and local["core"] in session.MULTITAP \
-                and room is not None and room["max"] > 2
+            taps = local["emulator"] == "retroarch" and local["core"] in session.MULTITAP and self._room_taps(room)
             shaders_off = local["emulator"] == "retroarch" and self._stream_shaders_off()
             game = (self._library() or {}).get(local["gameId"])
             owner, folder = self._launch_save(game, route, self._retroarch()) if game is not None else ("", None)
@@ -6787,6 +6829,16 @@ class MultiplayerService:
                 self._clock.put_back()
             return {"ok": False, "error": ERROR_WRITE_FAILED}
         self._apply_mapping(local, "stream")
+        room = self._room
+        if room is not None and room["max"] > 2 and _tap_capable(local["emulator"], local["core"]) \
+                and not self._room_taps(room):
+            decky.logger.info("stream: no multiplayer adapter for %s seats, %s", room["max"],
+                              "the room is Watch Only" if room["watch"]
+                              else "the room has it off" if room["adapter"] == "off"
+                              else "Auto has none for this game")
+        elif local["emulator"] in pad_ini.EMULATORS and self._room_taps(room):
+            self._plug_multitap(sid, local["emulator"], self._route_shortcut(route), self._room_tap(room),
+                                f"for {room['max']} seats", local["gameId"])
         hidden = self._hide_local_pads(sid, local, steam_input)
         self._session = {
             "id": sid,
@@ -7170,6 +7222,7 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_NOT_READY}
         if isinstance(raw, dict):
             self._put_pads_back(raw)
+            self._put_ini_back(raw)
         try:
             path.unlink()
         except FileNotFoundError:
@@ -7492,15 +7545,94 @@ class MultiplayerService:
         return {}
 
     def _journal_pads(self, sid: str, lines: list, steam_input) -> None:
+        fields = {"pads": [{"file": str(real), "section": section, "was": was, "now": now}
+                           for real, (section, was, now) in lines]}
+        if steam_input is not None:
+            fields["steamInput"] = steam_input
+        self._journal(sid, fields)
+
+    def _journal(self, sid: str, fields: dict) -> None:
         path = self._session_dir / RESTORE_RECORD
         record = load_json_file(path, None)
         if not isinstance(record, dict) or record.get("session") != sid:
             raise OSError("the restore record isn't this launch's")
-        record["pads"] = [{"file": str(real), "section": section, "was": was, "now": now}
-                          for real, (section, was, now) in lines]
-        if steam_input is not None:
-            record["steamInput"] = steam_input
+        record.update(fields)
         self._write(path, json.dumps(record))
+
+    def _plug_multitap(self, sid: str, emulator: str, shortcut, adapter: str, why: str, game_id: int) -> None:
+        home = self._user_home
+        name = STREAM_EMULATOR_NAMES[emulator]
+        install = session.install_type(emulator, shortcut["exe"], shortcut["launchOptions"], home) \
+            if shortcut is not None else ""
+        path = pad_ini.ini_file(home, emulator, install)
+        if path is None:
+            decky.logger.info("multitap: no %s settings file found, no multitap %s", name, why)
+            return
+        own = pad_ini.game_controller_settings(home, emulator, install)
+        if own:
+            decky.logger.info("multitap: %s has per-game controller settings (%s), a game among them keeps its own "
+                              "and gets no multitap", name, ", ".join(own))
+        with pad_ini.INI_LOCK:
+            try:
+                real = user_file_target(path, child_owner())
+                text = real.read_text(encoding="utf-8")
+            except (OSError, ValueError) as e:
+                decky.logger.warning("multitap: couldn't read %s (%s), no multitap", path.name, type(e).__name__)
+                return
+            plan = pad_ini.multitap_plan(text, emulator, adapter, _tap_order(game_id, adapter))
+            if plan["missing"]:
+                decky.logger.info("multitap: %s's player 1 has no SDL-0 controller to copy, %s left empty", name,
+                                  ", ".join(plan["missing"]))
+            if plan["edits"]:
+                try:
+                    self._journal(sid, {"ini": [{"file": str(path), "section": section, "was": was, "now": now}
+                                                for section, was, now in plan["edits"]]})
+                except OSError as e:
+                    decky.logger.warning("multitap: couldn't record the changes (%s), no multitap", type(e).__name__)
+                    return
+                try:
+                    mode = stat.S_IMODE(os.stat(real).st_mode)
+                    with atomic_file(real, trusted=real.parent, keep_mode=mode,
+                                     tmp_name=f".{real.name}.cheevodeck-tmp") as out:
+                        out.write(pad_ini.apply_edits(text, plan["edits"]).encode("utf-8"))
+                except OSError as e:
+                    decky.logger.warning("multitap: couldn't write %s (%s), no multitap", real.name, type(e).__name__)
+                    return
+        decky.logger.info("multitap: %s gets %s %s (%s), filled %s, left as set %s", name, TAP_NAMES[adapter], why,
+                          path.name, ", ".join(plan["filled"]) or "none", ", ".join(plan["kept"]) or "none")
+
+    def _put_ini_back(self, raw: dict) -> None:
+        entries = raw.get("ini")
+        if not isinstance(entries, list) or not entries:
+            return
+        known = {str(path) for emulator in pad_ini.EMULATORS for path in pad_ini.ini_files(self._user_home, emulator)}
+        by_file = {}
+        for entry in entries:
+            if not isinstance(entry, dict) or entry.get("file") not in known or not isinstance(entry.get("section"), str):
+                continue
+            was, now = entry.get("was"), entry.get("now")
+            if not _lines(now) or not (was is None or _lines(was)):
+                continue
+            by_file.setdefault(entry["file"], []).append((entry["section"], was, now))
+        with pad_ini.INI_LOCK:
+            for file, edits in by_file.items():
+                path = Path(file)
+                try:
+                    real = user_file_target(path, child_owner())
+                    text = real.read_text(encoding="utf-8")
+                    restored, done, left = pad_ini.put_back(text, edits)
+                    if restored != text:
+                        mode = stat.S_IMODE(os.stat(real).st_mode)
+                        with atomic_file(real, trusted=real.parent, keep_mode=mode,
+                                         tmp_name=f".{real.name}.cheevodeck-tmp") as out:
+                            out.write(restored.encode("utf-8"))
+                except FileNotFoundError:
+                    continue
+                except (OSError, ValueError) as e:
+                    decky.logger.warning("multitap: couldn't put %s back (%s)", path.name, type(e).__name__)
+                    continue
+                decky.logger.info("multitap: put back %s in %s%s", ", ".join(done) or "nothing", path.name,
+                                  f", left {', '.join(left)} as changed since" if left else "")
 
     def _put_pads_back(self, raw: dict) -> None:
         pads = raw.get("pads")
@@ -8294,6 +8426,48 @@ def _access(room: dict) -> str:
     if room.get("friends"):
         return "friends"
     return "private" if room.get("private") else "public"
+
+
+def _lines(value) -> bool:
+    return isinstance(value, list) and all(isinstance(line, str) for line in value)
+
+
+def _tap_capable(emulator: str, core: str) -> bool:
+    return emulator in pad_ini.EMULATORS or (emulator == "retroarch" and core in session.MULTITAP)
+
+
+def _adapters(emulator: str, core: str) -> tuple:
+    if emulator in pad_ini.EMULATORS:
+        return ("port1", "port2")
+    return session.adapters_for(core) if emulator == "retroarch" else ()
+
+
+def _auto_tap(emulator: str, core: str, game_id: int, rom) -> str:
+    if emulator in pad_ini.EMULATORS or (emulator == "retroarch" and core in session.PORT_TWO):
+        return MULTITAP_GAMES[game_id][0] if game_id in MULTITAP_GAMES else ""
+    if emulator == "retroarch" and core in session.TEAM_PLAYER:
+        if rom_headers.genesis_team_player(rom):
+            return "team"
+        return "4way" if game_id in FOUR_WAY_GAMES else ""
+    if emulator == "retroarch" and core in session.MULTITAP:
+        return "on" if game_id in SINGLE_TAP_GAMES or game_id in MULTITAP_GAMES else ""
+    return ""
+
+
+def _wire_tap(adapter: str) -> str:
+    return "" if adapter == "on" else adapter
+
+
+def _tap_order(game_id: int, adapter: str) -> str:
+    known = MULTITAP_GAMES.get(game_id)
+    return known[1] if known is not None and known[0] == adapter else "usual"
+
+
+def _saved_adapter(saved: dict, described: dict) -> str:
+    adapter = saved["adapter"]
+    if adapter == "off" and _tap_capable(described["emulator"], described["core"]):
+        return adapter
+    return adapter if adapter in _adapters(described["emulator"], described["core"]) else "auto"
 
 
 def _drop_in(room: dict) -> bool:

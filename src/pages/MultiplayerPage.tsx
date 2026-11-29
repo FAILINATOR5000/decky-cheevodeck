@@ -198,7 +198,12 @@ const ADAPTER_LABELS: Record<string, string> = {
     "auto:team": "Multiplayer Adapter: Auto (Team Player)",
     "auto:4way": "Multiplayer Adapter: Auto (4-Way Play)",
     "auto:port1": "Multitap: Auto (Port 1)",
-    "auto:port2": "Multitap: Auto (Port 2)"
+    "auto:port2": "Multitap: Auto (Port 2)",
+    "auto:on": "Multitap: Auto (On)",
+    "auto:off": "Multitap: Auto (Off)",
+    "auto:off:adapter": "Multiplayer Adapter: Auto (Off)",
+    "off:multitap": "Multitap: Off",
+    "off:adapter": "Multiplayer Adapter: Off"
 };
 
 type MultiplayerPageState = {
@@ -1257,11 +1262,15 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         </PanelSectionRow>
     );
 
-    const ps1Tap = hosted?.adapterAuto === "port1" || hosted?.adapterAuto === "port2";
-    const adapterNext: Record<MultiplayerAdapter, MultiplayerAdapter> = ps1Tap
-        ? { auto: "port1", port1: "port2", port2: "auto", team: "auto", "4way": "auto" }
-        : { auto: "team", team: "4way", "4way": "auto", port1: "auto", port2: "auto" };
-    const adapterKey = !hosted ? "" : hosted.adapter === "auto" ? `auto:${hosted.adapterAuto || "4way"}` : hosted.adapter;
+    const adapters = hosted?.adapters ?? [];
+    const adapterCycle: MultiplayerAdapter[] = ["auto", ...adapters, "off"];
+    const genesisTap = adapters.includes("team");
+    const adapterKey = !hosted ? ""
+        : hosted.adapter === "auto" ? `auto:${hosted.adapterAuto || (genesisTap ? "off:adapter" : "off")}`
+        : hosted.adapter === "off" ? (genesisTap ? "off:adapter" : "off:multitap")
+        : hosted.adapter;
+    const adapterHelp = genesisTap ? "help_multiplayer_adapter"
+        : adapters.length > 0 ? "help_multiplayer_multitap" : "help_multiplayer_multitap_on";
     const adapterRow = hosted && (
         <PanelSectionRow>
             <FocusableItem
@@ -1270,8 +1279,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 focusKey="multiplayer:adapter"
                 focusFallback={["multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:toggle:hardcore", "multiplayer:host"]}
                 disabled={roomLocked}
-                onClick={() => actions.setAdapter(adapterNext[hosted.adapter])}
-                help={t(language, roomLocked ? "Close the room to change it" : ps1Tap ? "help_multiplayer_multitap" : "help_multiplayer_adapter")}
+                onClick={() => actions.setAdapter(adapterCycle[(adapterCycle.indexOf(hosted.adapter) + 1) % adapterCycle.length])}
+                help={t(language, roomLocked ? "Close the room to change it" : adapterHelp)}
             >
                 {t(language, ADAPTER_LABELS[adapterKey] ?? ADAPTER_LABELS["auto:4way"])}
             </FocusableItem>

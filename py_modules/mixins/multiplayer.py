@@ -213,10 +213,10 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.play_info, to_int(game_id, 0), _choice(choice))
 
     async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None,
-                                       steam_input=None):
+                                       steam_input=None, pads: int = 0):
         return await asyncio.to_thread(
             self.multiplayer_service.prepare_play, to_int(game_id, 0), str(original or ""), str(name or "")[:256],
-            _choice(choice), steam_input,
+            _choice(choice), steam_input, to_int(pads, 0),
         )
 
     async def multiplayer_play_choices(self, game_id: int = 0):

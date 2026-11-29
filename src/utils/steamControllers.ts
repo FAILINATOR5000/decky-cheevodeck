@@ -46,6 +46,7 @@ const DECK_CONTROLLER_VID = 0x28de;
 const DECK_CONTROLLER_PID = 0x1205;
 
 const HANDLED = 1;
+const UNSEATED = 255;
 
 function service(): ControllerService | null {
     return steamModule<ControllerService>("controller service", (e) =>
@@ -67,7 +68,7 @@ export async function readSteamPads(): Promise<SteamPad[] | null> {
     const pads: SteamPad[] = [];
     for (const raw of message.Body().toObject().controllers ?? []) {
         const slot = raw.xinput_index ?? -1;
-        if (!Number.isInteger(slot) || slot < 0 || raw.controller_index === undefined) {
+        if (!Number.isInteger(slot) || slot < 0 || slot >= UNSEATED || raw.controller_index === undefined) {
             continue;
         }
         const builtIn = raw.vendor_id === DECK_CONTROLLER_VID && raw.product_id === DECK_CONTROLLER_PID;

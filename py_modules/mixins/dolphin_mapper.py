@@ -179,21 +179,22 @@ class DolphinMapperMixin(PluginContext):
             return {"ok": False}
         return {"ok": True, **saved}
 
-    async def dolphin_mapping_play_started(self, game_id: int = 0, choice=None):
+    async def dolphin_mapping_play_started(self, game_id: int = 0, choice=None, pads: int = 0):
         game_id = to_int(game_id, 0)
         if game_id <= 0:
             return {"ok": False}
-        target = await asyncio.to_thread(self.multiplayer_service.play_mapping_target, game_id,
-                                         choice if isinstance(choice, dict) else None)
+        needs = await asyncio.to_thread(self.multiplayer_service.play_needs_prepare, game_id,
+                                        choice if isinstance(choice, dict) else None, to_int(pads, 0))
+        target = needs["target"]
         if target is None:
-            return {"ok": True, "applied": False, "slots": False}
+            return {"ok": True, "applied": False, "prepare": bool(needs["tap"])}
         if target["automap"]:
             decky.logger.info("dolphin mappings: EmuDeck's AutoMap sets the controls for this launch, game %s's "
                               "play mapping is not applied", game_id)
-            return {"ok": True, "applied": False, "slots": True}
+            return {"ok": True, "applied": False, "prepare": True}
         applied = await asyncio.to_thread(self.dolphin_launch_mappings.apply, game_id, target["systemId"],
                                           target["install"], "play")
-        return {"ok": True, "applied": applied, "slots": True}
+        return {"ok": True, "applied": applied, "prepare": True}
 
     def _read_sysfs(self, path):
         try:

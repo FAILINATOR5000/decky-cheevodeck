@@ -3035,7 +3035,7 @@ export type ActivityMonthResponse = ActivityMonth | { ok: false; error?: string;
 export type ActivitySubject = { ulid: string; username: string; own: boolean };
 
 export type MultiplayerMode = "link" | "couch" | "stream";
-export type MultiplayerAdapter = "auto" | "team" | "4way" | "port1" | "port2";
+export type MultiplayerAdapter = "auto" | "team" | "4way" | "port1" | "port2" | "off";
 export type MultiplayerGameOptions = {
     checkFrames: number;
     share: boolean;
@@ -3209,7 +3209,8 @@ export type MultiplayerHostedRoom = {
     hostGate: string;
     hostDetail: Record<string, string>;
     adapter: MultiplayerAdapter;
-    adapterAuto: "" | "team" | "4way" | "port1" | "port2";
+    adapterAuto: "" | "team" | "4way" | "port1" | "port2" | "on";
+    adapters: MultiplayerAdapter[];
     adapterShown: boolean;
     checkFrames: number;
     bitrate: number;

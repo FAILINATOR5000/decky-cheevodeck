@@ -1,5 +1,6 @@
 import { addEventListener, removeEventListener, toaster } from "@decky/api";
 import { runningAppId } from "./steam/runningApp";
+import { readSteamPads } from "./steamControllers";
 
 import {
     checkCurrentGame,
@@ -395,11 +396,15 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
     launching = true;
     try {
         await saveBackupsPlayStarted(gameId, choice).catch((e) => logError("play: the save backup before launch", e));
-        const mapped = await dolphinMappingPlayStarted(gameId, choice).catch((e) => {
+        const pads = await readSteamPads().then((found) => found?.length ?? 0, (e) => {
+            logError("play: reading Steam's controllers", e);
+            return 0;
+        });
+        const mapped = await dolphinMappingPlayStarted(gameId, choice, pads).catch((e) => {
             logError("play: the game's Dolphin mapping", e);
             return null;
         });
-        const result = fallback || mapped?.slots ? await playThroughEmulator(gameId, appid, choice) : runShortcut(appid);
+        const result = fallback || mapped?.prepare ? await playThroughEmulator(gameId, appid, choice, pads) : runShortcut(appid);
         if (result.ok) {
             stopPlayFollow();
             playBackupAppid = appid;
@@ -433,7 +438,7 @@ function runShortcut(appid: number): MultiplayerLaunchResult {
     return { ok: true };
 }
 
-async function playThroughEmulator(gameId: number, appid: number, choice: PlayChoice): Promise<MultiplayerLaunchResult> {
+async function playThroughEmulator(gameId: number, appid: number, choice: PlayChoice, pads: number): Promise<MultiplayerLaunchResult> {
     await restoreLeftover();
     const original = await readLaunchOptions(appid);
     if (original === null) {
@@ -441,8 +446,8 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     }
     const name = shortcutName(appid) ?? "";
     const steamInput = readSteamInput(appid);
-    const prepared = await multiplayerPreparePlay(gameId, original, name, choice, steamInput);
-    if (!prepared.ok || !prepared.options || !prepared.session) {
+    const prepared = await multiplayerPreparePlay(gameId, original, name, choice, steamInput, pads);
+    if (!prepared.ok || prepared.options === undefined || !prepared.session) {
         return { ok: false, error: prepared.error ?? "launch_failed", gate: prepared.gate, detail: prepared.detail };
     }
     const record = {

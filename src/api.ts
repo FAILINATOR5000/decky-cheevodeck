@@ -1249,8 +1249,8 @@ export const saveBackupsPlayStarted = callable<[number, PlayPick | Record<string
 );
 export const saveBackupsPlayEnded = callable<[], { ok: boolean }>("save_backups_play_ended");
 export const dolphinMappingPlayStarted = callable<
-    [number, PlayPick | Record<string, never> | null],
-    { ok: boolean; applied?: boolean; slots?: boolean }
+    [number, PlayPick | Record<string, never> | null, number],
+    { ok: boolean; applied?: boolean; prepare?: boolean }
 >(
     "dolphin_mapping_play_started"
 );
@@ -1266,7 +1266,7 @@ export const multiplayerSavePlayPick = callable<[number, "play" | "couch", PlayP
 export const multiplayerSetStreamPick = callable<[number, PlayPick | null, boolean], { ok: boolean }>("multiplayer_set_stream_pick");
 export const multiplayerOpenInDesktop = callable<[string], { ok: boolean; error?: string }>("multiplayer_open_in_desktop");
 export const multiplayerPreparePlay = callable<
-    [number, string, string, PlayPick | Record<string, never> | null, number | null],
+    [number, string, string, PlayPick | Record<string, never> | null, number | null, number],
     MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number }
 >("multiplayer_prepare_play");
 export const multiplayerRestoreRecord = callable<[], { ok: boolean; record: MultiplayerRestoreRecord | null }>("multiplayer_restore_record");
