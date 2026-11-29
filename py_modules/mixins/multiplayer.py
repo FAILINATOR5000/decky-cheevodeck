@@ -273,6 +273,12 @@ class MultiplayerMixin(PluginContext):
             decky.logger.info("voice: %s", text)
         return {"ok": True}
 
+    async def multiplayer_log(self, line: str = ""):
+        text = " ".join(str(line or "").split())[:400]
+        if text:
+            decky.logger.info("mp: %s", text)
+        return {"ok": True}
+
     async def multiplayer_game_streams(self):
         return await asyncio.to_thread(self.multiplayer_service.game_streams)
 

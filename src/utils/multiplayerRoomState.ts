@@ -2,7 +2,7 @@ import { addEventListener, removeEventListener, toaster } from "@decky/api";
 import { runningAppId } from "./steam/runningApp";
 import { useSyncExternalStore } from "react";
 
-import { multiplayerCloseRoom, multiplayerLeave, multiplayerRoomStatus, multiplayerSetReady, saveMpChatToastsInGame, saveMpSteadyWifi, saveMpStreamShadersOff, saveMpUnreadyStartWarningOff } from "../api";
+import { multiplayerCloseRoom, multiplayerLeave, multiplayerLog, multiplayerRoomStatus, multiplayerSetReady, saveMpChatToastsInGame, saveMpSteadyWifi, saveMpStreamShadersOff, saveMpUnreadyStartWarningOff } from "../api";
 import { getCurrentLanguage, t } from "../locales";
 import type { MultiplayerLounge, MultiplayerLoungeBoard, MultiplayerRoomStatus, MultiplayerVote } from "../types";
 import { logError } from "./errors";
@@ -509,6 +509,10 @@ function fromStatus(status: MultiplayerRoomStatus): MultiplayerRoomMarker {
 
 export function multiplayerRoomMarker(): MultiplayerRoomMarker {
     return marker;
+}
+
+export function logMultiplayer(line: string) {
+    multiplayerLog(line).catch((e) => logError("multiplayer: writing a log line", e));
 }
 
 export async function pressMultiplayerReady(ready: boolean, reason = "", tone = true) {

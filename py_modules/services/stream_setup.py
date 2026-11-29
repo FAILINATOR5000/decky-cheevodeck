@@ -144,6 +144,8 @@ class StreamSetup:
         self._release = None
         self._moonlight_seen = False
         self._moonlight_at = 0.0
+        self._moonlight_said = None
+        self._ready_said = None
 
     def set_hosting(self, hosting, playing) -> None:
         self._hosting = hosting
@@ -199,9 +201,16 @@ class StreamSetup:
     def moonlight_installed(self) -> bool:
         if time.monotonic() - self._moonlight_at < INSTALLED_CACHE_SECONDS:
             return self._moonlight_seen
-        code, _out, _err = self._flatpak(["info", "--user", MOONLIGHT_APP])
+        code, _out, err = self._flatpak(["info", "--user", MOONLIGHT_APP])
         self._moonlight_seen = code == 0
         self._moonlight_at = time.monotonic()
+        if self._moonlight_seen != self._moonlight_said:
+            self._moonlight_said = self._moonlight_seen
+            if self._moonlight_seen:
+                decky.logger.info("stream: Moonlight is installed")
+            else:
+                decky.logger.info("stream: flatpak info says Moonlight isn't installed (exit %s: %s)", code,
+                                  " ".join(str(err or "").split())[:200])
         return self._moonlight_seen
 
     def _forget_installed(self) -> None:
@@ -223,9 +232,14 @@ class StreamSetup:
         moonlight = self.moonlight_installed()
         if not moonlight and not self._busy and self._store.moonlight_ours():
             self._store.update(moonlightOurs=False)
+        ready = sunshine and moonlight and record["moonlightAppid"] > 0
+        if ready != self._ready_said:
+            self._ready_said = ready
+            decky.logger.info("stream: streaming tools ready=%s sunshine=%s moonlight=%s appid=%s busy=%s", ready,
+                              sunshine, moonlight, record["moonlightAppid"], self._busy or "-")
         return {
             "ok": True,
-            "ready": sunshine and moonlight and record["moonlightAppid"] > 0,
+            "ready": ready,
             "sunshine": sunshine,
             "moonlight": moonlight,
             "appid": record["moonlightAppid"],

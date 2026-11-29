@@ -92,10 +92,11 @@ import {
     useSlowConnection,
     useStreamSetup
 } from "../utils/streamPlay";
-import { changeChatToastsInGame, changeStreamShadersOff, unreadyStartWarningShown, useChatToastsInGame, useStreamShadersOff } from "../utils/multiplayerRoomState";
+import { changeChatToastsInGame, changeStreamShadersOff, logMultiplayer, unreadyStartWarningShown, useChatToastsInGame, useStreamShadersOff } from "../utils/multiplayerRoomState";
+import { mainRunningApp, runningAppId } from "../utils/steam/runningApp";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { CoreInstallLine, useCoreInstalls } from "../components/emulators/CoreInstall";
-import { textSize } from "../utils/scale";
+import { modalSize, textSize } from "../utils/scale";
 import { hotspotWithoutInternet, useHotspot } from "../utils/hotspotState";
 import { getCurrentControllerGlyphStyle } from "../utils/controllerGlyphs";
 import { ButtonHints, type ButtonHint } from "../components/ui/ButtonHints";
@@ -271,6 +272,21 @@ function OutputVolumeRow(props: { language: LanguageCode; heading: boolean; styl
             </PanelSectionRow>
         </>
     );
+}
+
+function ReadyOffLog(props: { line: string; back: string }) {
+    const saidRef = useRef("");
+    useEffect(() => {
+        const said = saidRef.current;
+        saidRef.current = props.line;
+        if (props.line) {
+            logMultiplayer(props.line);
+        }
+        else if (said && props.back) {
+            logMultiplayer(props.back);
+        }
+    }, [props.line]);
+    return null;
 }
 
 function MultiplayerPage(props: MultiplayerPageProps) {
@@ -640,6 +656,66 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
     }
 
+    const readyFaded = Boolean(joined && inLobby && !joined.ready) && !readyShown;
+    function explainReady() {
+        const checkAgain = { label: t(language, "Check Again"), onPress: actions.recheck };
+        if (joined?.launched) {
+            showMultiplayerProblem(language, "Ready",
+                t(language, "You're still in the last round's game. Close it to ready up."), false, checkAgain);
+            return;
+        }
+        if (runningOther) {
+            const app = mainRunningApp()?.display_name;
+            showMultiplayerProblem(language, "Ready", app
+                ? t(language, "You're in {{app}}. Close it to ready up.", { app })
+                : t(language, "Ready disabled. Please ensure you are not in any game or application right now."),
+                false, checkAgain);
+            return;
+        }
+        const gate = shownCheck?.gate;
+        if (gate) {
+            showMultiplayerProblem(language, "Ready", whyNot ?? asSentence(language, reasonText(mp.mode, gate, shownCheck?.detail ?? {})),
+                false, [{ label: t(language, "Fix It"), onPress: () => void openReadyFix() }, checkAgain]);
+            return;
+        }
+        if (!mp.checkCurrent || !mp.check?.ok) {
+            showMultiplayerProblem(language, "Ready", t(language, "Your device is still checking if it can play this game. Wait a moment, then select Check Again."), false, checkAgain);
+            return;
+        }
+        showMultiplayerProblem(language, "Ready", [
+            {
+                node: (
+                    <div style={{ fontSize: `${modalSize(16)}px`, lineHeight: 1.4, marginBottom: "1.4em" }}>
+                        {t(language, "Ready disabled. Please ensure you are not in any game or application right now.")}
+                    </div>
+                )
+            },
+            t(language, "Another game or app is open."),
+            t(language, "Streaming tools are still finishing setup."),
+            t(language, "Your device is still checking if it can play this game.")
+        ], false, checkAgain);
+    }
+
+    async function openReadyFix() {
+        const entry = mp.modes?.modes[mp.mode];
+        if ((fixRun?.running && fixRun.target !== "play") || (entry?.gate && entry.state !== "ready")) {
+            openModeReason(mp.mode);
+            return;
+        }
+        const answer = await actions.fixFor(mp.mode, mp.gameId ?? 0);
+        if (answer) {
+            showFixIt(language, { ...fixRequest(mp.mode), answer });
+        }
+    }
+
+    const readyOffLine = readyFaded && joined
+        ? `ready off room=${joined.room.room} local=${local ? 1 : 0} gate=${shownCheck?.gate ?? "-"}`
+            + ` current=${mp.checkCurrent ? 1 : 0} known=${mp.checkKnown ? 1 : 0} key=${mp.mode}|${mp.gameId ?? 0}`
+            + ` runningApp=${runningAppId()} "${mainRunningApp()?.display_name ?? ""}" anyRunning=${anyGameRunning() ? 1 : 0}`
+            + ` session=${session.appid} launched=${joined.launched ? 1 : 0} reason=${joined.reason || "-"}`
+        : "";
+    const readyBackLine = joined ? `ready ${joined.ready ? "pressed" : "shown"} again room=${joined.room.room}` : "";
+
     const playFixable = !canPlay && inLobby && inSession && Boolean(shownCheck?.gate);
     const hostGated = !hosted && Boolean((mp.modes?.modes[mp.mode] ?? shownCheck)?.gate);
     const noGamesWhy = !mp.scanned ? "scan" : mp.games?.length === 0 ? "empty" : null;
@@ -666,9 +742,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const yStarts = canStartShown && !state.mouseKeyboardMode;
     const xReadies = readyShown && !state.mouseKeyboardMode;
     const yExplains = Boolean(hosted) && !yStarts && Boolean(whyNot) && !state.mouseKeyboardMode;
-    const xExplains = Boolean(joined) && !xReadies && Boolean(whyNot) && !state.mouseKeyboardMode;
+    const xExplains = readyFaded && !state.mouseKeyboardMode;
     const yFixes = Boolean(hosted) && !yStarts && playFixable && !state.mouseKeyboardMode;
-    const xFixes = Boolean(joined) && !xReadies && playFixable && !state.mouseKeyboardMode;
     const openOwnFix = () => openModeReason(mp.mode);
     const slotStyle = { display: "flex", width: "100%", marginTop: "8px" };
     const slotButtonStyle = { width: "100%", minWidth: 0 };
@@ -988,6 +1063,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
 
     const playRows = (
         <>
+            <ReadyOffLog line={readyOffLine} back={readyBackLine} />
             <PanelSectionRow>
                 {inSession ? (
                     <Focusable key="multiplayer:play" flow-children="row" style={{ ...slotStyle, gap: "2px" }}>
@@ -997,9 +1073,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                             style={{ display: "flex", flex: 1, minWidth: 0 }}
                         >
                             <DialogButton
-                                focusable={canPlay || playFixable || Boolean(whyNot)}
-                                disabled={!canPlay && !playFixable && !whyNot}
-                                onClick={canPlay ? pressPlay : playFixable ? () => openModeReason(mp.mode) : explainStart}
+                                focusable={canPlay || readyFaded || playFixable || Boolean(whyNot)}
+                                disabled={!canPlay && !readyFaded && !playFixable && !whyNot}
+                                onClick={canPlay ? pressPlay : readyFaded ? explainReady : playFixable ? () => openModeReason(mp.mode) : explainStart}
                                 onGamepadFocus={() => setPlayFocused(true)}
                                 onGamepadBlur={() => setPlayFocused(false)}
                                 style={{
@@ -1980,8 +2056,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             onCancelButton={pressBack}
             onOptionsButton={onPlay && yStarts ? pressPlay : onPlay && yFixes ? openOwnFix : onPlay && yExplains ? explainStart : undefined}
             onOptionsActionDescription={onPlay && (yStarts || yFixes || yExplains) ? t(language, "mp_footer_start") : undefined}
-            onSecondaryButton={onPlay && xReadies ? pressPlay : onPlay && xFixes ? openOwnFix : onPlay && xExplains ? explainStart : undefined}
-            onSecondaryActionDescription={onPlay && (xReadies || xFixes || xExplains)
+            onSecondaryButton={onPlay && xReadies ? pressPlay : onPlay && xExplains ? explainReady : undefined}
+            onSecondaryActionDescription={onPlay && (xReadies || xExplains)
                 ? t(language, joined?.ready ? "mp_footer_unready" : "mp_footer_ready") : undefined}
         >
             <PanelSection>

@@ -63,6 +63,7 @@ SEEN_NONCES_MAX = 4096
 
 POLL_SECONDS = 2
 POLL_BACKOFF_SECONDS = 5
+VERDICT_RECHECK_SECONDS = 10
 VOICE_POLL_SECONDS = 0.4
 VOICE_FAST_SECONDS = 8
 GAMES_FAST_SECONDS = 30
@@ -989,7 +990,8 @@ class MultiplayerService:
                     "gameId": joined["row"]["gameId"], "size": len(members),
                     "taken": sum(1 for name in members if name), **self._guest_game(joined),
                     "vote": _vote_marker(status.get("vote")), "lounge": _lounge_marker(status.get("lounge")),
-                    "pads": status.get("pads") or []}
+                    "pads": status.get("pads") or [],
+                    "gate": "" if joined["can"] else joined["reason"]}
         return {"role": None, "title": "", "host": "", "seated": 0, "error": "", "seat": 0, "ready": False,
                 "seats": [], "rev": 0, "round": 0, "state": "lobby", "chat": None, "voice": None}
 
@@ -3192,8 +3194,43 @@ class MultiplayerService:
         rev = joined["rowRev"]
         local, reason, detail, state = self._verdict(joined)
         if joined["rowRev"] == rev:
+            was = (joined["can"], joined["reason"])
             joined.update(local=local, can=local is not None, reason=reason, detail=detail, seatState=state,
                           changed=changed)
+            self._say_verdict(joined, was)
+
+    def _say_verdict(self, joined: dict, was: tuple) -> None:
+        if (joined["can"], joined["reason"]) == was:
+            return
+        if joined["can"]:
+            decky.logger.info("multiplayer: this seat can play again")
+        else:
+            decky.logger.info("multiplayer: this seat can't play (%s, %s)", joined["reason"], joined["seatState"])
+
+    def _recheck_due(self, joined: dict) -> bool:
+        stream = joined.get("stream")
+        paired = stream is not None and stream.paired
+        newly_paired = paired and not joined["pairedSeen"]
+        joined["pairedSeen"] = paired
+        if joined["launched"] or self._in_game():
+            return False
+        if joined["seatsMoved"]:
+            return True
+        if joined["can"]:
+            return False
+        return newly_paired or time.monotonic() - joined["recheckedAt"] >= VERDICT_RECHECK_SECONDS
+
+    async def _recheck(self, joined: dict) -> None:
+        joined["seatsMoved"] = False
+        joined["recheckedAt"] = time.monotonic()
+        try:
+            await asyncio.to_thread(self._redecide, joined, True)
+        except Exception as e:
+            decky.logger.warning("multiplayer: rechecking this seat failed (%s)", type(e).__name__)
+        finally:
+            joined["rechecking"] = False
+        if self._joined is joined:
+            self._announce()
 
     def redecide_if_changed(self) -> None:
         joined = self._joined
@@ -5145,6 +5182,10 @@ class MultiplayerService:
                     rank=report["rank"], pads=report["pads"])
         if room.get("streams") is not None:
             room["streams"].report(index, report["st"], report["kb"], report["uhd"])
+        said = (report["can"], report["reason"], report["seatState"], report["st"])
+        if said != seat.get("said"):
+            seat["said"] = said
+            decky.logger.info("multiplayer: seat %s reports can=%s reason=%s state=%s stream=%s", index, *said)
         if self._seat_ready(room, seat) != was_ready:
             self._debug("seat %s %s", index, "ready" if not was_ready else "not ready")
         if self._late_ready(room, index, seat):
@@ -5759,6 +5800,10 @@ class MultiplayerService:
                 "countedRound": 0,
                 "countedVote": 0,
                 "countedMatches": {},
+                "recheckedAt": time.monotonic(),
+                "rechecking": False,
+                "pairedSeen": False,
+                "seatsMoved": False,
             }
             if row["mode"] == "stream" and self._stream_setup is not None:
                 self._joined["stream"] = stream_room.GuestStream(
@@ -5770,6 +5815,8 @@ class MultiplayerService:
             self._poller = self._spawn(self._poll(self._joined))
             decky.logger.info("multiplayer: joined a room, seat %s%s", answer["seat"],
                               " through the online lobby" if row["door"] == "server" else "")
+            if local is None:
+                decky.logger.info("multiplayer: this seat can't play (%s, %s)", reason, seat_state)
             self._announce()
             self._count("pt_join")
             return {"ok": True, **self._guest_view(self._joined)}
@@ -5848,6 +5895,9 @@ class MultiplayerService:
                 answered = False
             self._steady_sweep()
             self._round_saves_sweep()
+            if answered and self._joined is joined and not joined["rechecking"] and self._recheck_due(joined):
+                joined["rechecking"] = True
+                self._spawn(self._recheck(joined))
             if not answered:
                 await asyncio.sleep(POLL_BACKOFF_SECONDS)
             elif time.monotonic() < joined["fastUntil"] or _in_lounge_match(joined["status"], joined["seat"]):
@@ -5905,6 +5955,10 @@ class MultiplayerService:
                     and (before["mode"], before["gameId"]) == (joined["row"]["mode"], joined["row"]["gameId"])):
                 joined["readyRev"] = status["rev"]
                 self._spawn(self._push_ready(joined))
+        elif status["room"]["seats"] != joined["row"]["seats"]:
+            joined["row"] = {**joined["row"], "seats": status["room"]["seats"]}
+            if joined["row"]["mode"] == "couch":
+                joined["seatsMoved"] = True
         self._take_status(joined, status)
 
     async def _follow_room(self, joined: dict, status: dict) -> bool:
@@ -5929,8 +5983,10 @@ class MultiplayerService:
         local, reason, detail, state = await asyncio.to_thread(self._verdict, joined)
         if self._joined is not joined or joined["rowRev"] != rev or joined["own"] != own:
             return False
+        was = (joined["can"], joined["reason"])
         joined.update(local=local, can=local is not None, reason=reason, detail=detail, seatState=state)
         self._debug("the room changed, this seat %s", "can play" if local is not None else f"can't ({reason})")
+        self._say_verdict(joined, was)
         return True
 
     def _take_game_pipe(self, joined: dict, status: dict) -> None:

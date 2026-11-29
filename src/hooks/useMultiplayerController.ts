@@ -50,8 +50,8 @@ import {
     startMultiplayerRound,
     subscribeMultiplayerSession
 } from "../utils/multiplayerSession";
-import { changeSteadyWifi, pressMultiplayerReady, subscribeMultiplayerRoom } from "../utils/multiplayerRoomState";
-import { useStreamSetup } from "../utils/streamPlay";
+import { changeSteadyWifi, logMultiplayer, pressMultiplayerReady, subscribeMultiplayerRoom } from "../utils/multiplayerRoomState";
+import { refreshStreamStatus, useStreamSetup } from "../utils/streamPlay";
 import { useEmulatorJobsFinished } from "../utils/emulatorJobs";
 import { useFixPlan, type FixAnswer } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
@@ -60,6 +60,8 @@ const TICK_MS = 2000;
 const DEFAULT_CHECK_FRAMES = 600;
 const RENEW_EVERY = 5;
 const SAME_DIALOG_MS = 8000;
+const CHECK_RETRY_MS = 2000;
+const CHECK_RETRY_MAX_MS = 30000;
 const JOIN_WAIT_MS = 8000;
 
 type MultiplayerProblem = { code: string; detail?: Record<string, string> };
@@ -200,6 +202,8 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
     }
     const session = useSyncExternalStore(subscribeMultiplayerSession, multiplayerSessionSnapshot);
     const checkTokenRef = useRef(0);
+    const checkFailuresRef = useRef(0);
+    const [recheckSeq, setRecheckSeq] = useState(0);
     const changingModeRef = useRef(false);
     const modesTokenRef = useRef(0);
     const [modes, setModes] = useState<{ key: string; answer: MultiplayerModes } | null>(null);
@@ -453,6 +457,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
     const jobsFinished = useEmulatorJobsFinished();
     const gameFilesChanged = useGameFilePick().changed;
     const hostedSeats = hosted?.seats.filter(Boolean).length ?? 0;
+    const joinedSeats = joined?.room.seats.filter(Boolean).length ?? 0;
     useEffect(() => {
         if (!isActive || gameId === null) {
             setCheck(null);
@@ -464,6 +469,10 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         void (async () => {
             try {
                 const result = await multiplayerCheck(mode, gameId, checkCore, checkRoom);
+                if (checkFailuresRef.current > 0) {
+                    logMultiplayer(`check answered again key=${checkKey} after ${checkFailuresRef.current} failed`);
+                    checkFailuresRef.current = 0;
+                }
                 rememberCheck(checkKey, result);
                 if (checkTokenRef.current === token) {
                     setCheck(result);
@@ -480,14 +489,24 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             }
             catch (e) {
                 logError("multiplayerCheck", e);
-                if (checkTokenRef.current === token) {
-                    setCheck(null);
-                    setCheckedFor(checkKey);
+                const failures = checkFailuresRef.current + 1;
+                checkFailuresRef.current = failures;
+                const delay = Math.min(CHECK_RETRY_MAX_MS, CHECK_RETRY_MS * 2 ** (failures - 1));
+                if (failures === 1) {
+                    logMultiplayer(`check failed key=${checkKey}, trying again (${String(e)})`);
                 }
+                if (checkTokenRef.current === token && checkedFor !== checkKey) {
+                    setCheck(null);
+                }
+                window.setTimeout(() => {
+                    if (checkTokenRef.current === token) {
+                        setRecheckSeq((seq) => seq + 1);
+                    }
+                }, delay);
             }
         })();
-    }, [isActive, mode, gameId, checkCore, checkRoom, hosted?.core, hosted?.rev, hostedSeats, joinedState, joined?.status?.rev,
-        joined?.reason, streamReady, fixesFinished, jobsFinished, gameFilesChanged]);
+    }, [isActive, mode, gameId, checkCore, checkRoom, hosted?.core, hosted?.rev, hostedSeats, joinedSeats, joinedState,
+        joined?.status?.rev, joined?.reason, streamReady, fixesFinished, jobsFinished, gameFilesChanged, recheckSeq]);
 
     const hostState = hosted?.hostState ?? "";
     const fixSeenRef = useRef({ fixesFinished, gameFilesChanged });
@@ -519,12 +538,13 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             })
             .catch((e) => {
                 logError("multiplayerModes", e);
+                logMultiplayer(`modes failed key=${key} (${String(e)})`);
                 if (modesTokenRef.current === token) {
                     setModes({ key, answer: NO_MODES });
                 }
             });
     }, [isActive, gameId, checkRoom, games, hosted?.mode, hosted?.core, hosted?.rev, hostedSeats, joinedState,
-        joined?.status?.rev, joined?.reason, streamReady, fixesFinished, gameFilesChanged]);
+        joined?.status?.rev, joined?.reason, streamReady, fixesFinished, gameFilesChanged, recheckSeq]);
 
     useEffect(() => {
         if (!isActive || gameId === null || gameId === currentGameId) {
@@ -789,6 +809,13 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         return run("Couldn't Start", () => pressMultiplayerReady(next));
     }
 
+    function recheck() {
+        checkFailuresRef.current = 0;
+        void refreshStreamStatus();
+        void reloadStatus();
+        setRecheckSeq((seq) => seq + 1);
+    }
+
     return {
         state: {
             tab,
@@ -847,7 +874,8 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             play,
             start,
             joinLate,
-            toggleReady
+            toggleReady,
+            recheck
         }
     };
 }

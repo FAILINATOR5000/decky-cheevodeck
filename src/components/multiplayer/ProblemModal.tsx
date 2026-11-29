@@ -19,10 +19,11 @@ function ProblemModal(props: {
     title: string;
     text: string | ProblemItem[];
     titleFirst: boolean;
-    action?: ProblemAction;
+    action?: ProblemAction | ProblemAction[];
     close: () => void;
 }) {
-    const { language, action, close } = props;
+    const { language, close } = props;
+    const actions = Array.isArray(props.action) ? props.action : props.action ? [props.action] : [];
     const text = typeof props.text === "string" ? props.text : null;
     const items = typeof props.text === "string" ? null : props.text;
     const bulleted = items !== null && items.length > 1;
@@ -60,25 +61,26 @@ function ProblemModal(props: {
                 </div>
             ))}
             <Focusable style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }} flow-children="row">
-                {action && (
+                {actions.map((action, index) => (
                     <DialogButton
+                        key={action.label}
                         onClick={() => {
                             close();
                             action.onPress();
                         }}
-                        autoFocus={closeFirst}
+                        autoFocus={closeFirst && index === 0}
                     >
                         {action.label}
                     </DialogButton>
-                )}
-                <DialogButton onClick={close} autoFocus={closeFirst && !action}>{t(language, "Close")}</DialogButton>
+                ))}
+                <DialogButton onClick={close} autoFocus={closeFirst && actions.length === 0}>{t(language, "Close")}</DialogButton>
             </Focusable>
         </ModalRoot>
     );
 }
 
 export function showMultiplayerProblem(language: LanguageCode, titleKey: string, text: string | ProblemItem[], titleFirst = false,
-    action?: ProblemAction) {
+    action?: ProblemAction | ProblemAction[]) {
     showManagedModal((close) => (
         <ProblemModal language={language} title={t(language, titleKey)} text={text} titleFirst={titleFirst} action={action} close={close} />
     ));

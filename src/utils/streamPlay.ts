@@ -130,7 +130,7 @@ export function setupRunning(snapshot: StreamState, job = "setup"): boolean {
 
 let listening = 0;
 
-async function refreshStreamStatus(): Promise<StreamStatus | null> {
+export async function refreshStreamStatus(): Promise<StreamStatus | null> {
     try {
         const status = await streamStatus();
         const stage = STAGES.find((known) => known === status.stage);

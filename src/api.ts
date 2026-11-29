@@ -984,6 +984,7 @@ export const multiplayerVoiceConfig = callable<[], {
     available?: boolean;
 }>("multiplayer_voice_config");
 export const multiplayerVoiceLog = callable<[string, boolean], { ok: boolean }>("multiplayer_voice_log");
+export const multiplayerLog = callable<[string], { ok: boolean }>("multiplayer_log");
 export const multiplayerGameStreams = callable<[], { ok: boolean; streams?: { id: number; app: string }[] }>(
     "multiplayer_game_streams"
 );
