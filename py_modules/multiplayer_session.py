@@ -337,8 +337,10 @@ def retroarch(home):
 class RetroArch:
     def __init__(self, home):
         self.home = Path(home)
+        flatpak = self._flatpak_files()
+        configs = RETROARCH_CONFIGS if flatpak is not None else RETROARCH_CONFIGS[1:]
         self.cfg_path = None
-        for relative in RETROARCH_CONFIGS:
+        for relative in configs:
             candidate = self.home / relative
             if candidate.is_file():
                 self.cfg_path = candidate
@@ -346,7 +348,7 @@ class RetroArch:
         self.cfg = read_cfg(self.cfg_path) if self.cfg_path else {}
         base = self.cfg_path.parent if self.cfg_path else self.home
         self.base = base
-        self.bundle = self._flatpak_files() if self.cfg_path == self.home / RETROARCH_CONFIGS[0] else None
+        self.bundle = flatpak if self.cfg_path == self.home / RETROARCH_CONFIGS[0] else None
         self.config_dir = self._dir("rgui_config_directory", base / "config")
         self.info_dir = self._dir("libretro_info_path", base / "info")
         self.cores_dir = self._dir("libretro_directory", base / "cores")
