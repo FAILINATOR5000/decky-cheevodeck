@@ -28,6 +28,12 @@ JOURNAL_SECONDS = 2
 JOURNAL_LINES = 200
 REASON_SECONDS = 2
 
+MOVE_GAP_SECONDS = 60
+MOVE_MIN_SIGNAL = -75
+MOVE_CHANNELS = 2
+SCAN_WAIT_SECONDS = 1.0
+FRESH_SECONDS = 2
+
 REASONS = {
     1: "unspecified",
     2: "authentication expired",
@@ -48,6 +54,11 @@ class WifiEvents:
         self._lock = threading.Lock()
         self._watch = None
         self._last_drop = 0.0
+        self._last_move = 0.0
+        self._hotspot = None
+
+    def set_hotspot(self, hotspot) -> None:
+        self._hotspot = hotspot
 
     @property
     def active(self) -> bool:
@@ -199,6 +210,46 @@ class WifiEvents:
             self._say(watch, "wifi: moved to %s", _where(watch.bss))
             self._steering(watch)
         watch.state = state
+        if changed.get("BSSTMStatus", 0) != 0 and state == CONNECTED and not watch.ending.is_set():
+            self._move_away(watch, bus)
+
+    def _move_away(self, watch, bus) -> None:
+        now = time.monotonic()
+        if self._last_move and now - self._last_move < MOVE_GAP_SECONDS:
+            return
+        self._last_move = now
+        if self._hotspot is not None and self._hotspot.status()["state"] == "host":
+            self._say(watch, "wifi: the router asked this device to move without saying where, "
+                             "staying for the Offline Hotspot")
+            return
+        try:
+            channels = []
+            for bss in _alternatives(bus, watch.path):
+                if bss["freq"] not in channels and len(channels) < MOVE_CHANNELS:
+                    channels.append(bss["freq"])
+            target = None
+            if channels:
+                watch.scanned.clear()
+                options = {
+                    "Type": nm_dbus.Variant("s", "passive"),
+                    "Channels": nm_dbus.Variant("a(uu)", [(freq, 0) for freq in channels]),
+                    "AllowRoam": nm_dbus.Variant("b", False),
+                }
+                bus.call(WPA, watch.path, WPA_INTERFACE, "Scan", "a{sv}", (options,), timeout=CALL_SECONDS)
+                watch.scanned.wait(SCAN_WAIT_SECONDS)
+                for bss in _alternatives(bus, watch.path):
+                    if bss["age"] <= FRESH_SECONDS:
+                        target = bss
+                        break
+            if target is None:
+                self._say(watch, "wifi: the router asked this device to move without saying where, "
+                                 "and no other access point is in reach")
+                return
+            bus.call(WPA, watch.path, WPA_INTERFACE, "Roam", "s", (target["bssid"],), timeout=CALL_SECONDS)
+            self._say(watch, "wifi: the router asked this device to move without saying where, moving to %s itself",
+                      _where(target))
+        except nm_dbus.DBusError as e:
+            self._say(watch, "wifi: couldn't move to another access point (%s)", e.name)
 
     def _follow_interface(self, watch, bus, path: str):
         watch.path = path
@@ -289,6 +340,7 @@ class _Watch:
         self.iface = ""
         self.reason = None
         self.reason_at = 0.0
+        self.scanned = threading.Event()
 
 
 def _queue_signal(watch, message) -> None:
@@ -301,17 +353,22 @@ def _queue_signal(watch, message) -> None:
         if len(message.body) >= 2 and isinstance(message.body[1], dict) and message.body[1].get("Ifname") == watch.iface:
             watch.events.put((now, {"_interface": message.body[0]}))
         return
+    if message.member == "ScanDone":
+        watch.scanned.set()
+        return
     if message.member != "PropertiesChanged" or len(message.body) < 2 or message.body[0] != WPA_INTERFACE:
         return
     changed = message.body[1]
     if isinstance(changed, dict) and any(key in changed for key in
-                                         ("State", "CurrentBSS", "CurrentNetwork", "DisconnectReason")):
+                                         ("State", "CurrentBSS", "CurrentNetwork", "DisconnectReason",
+                                          "BSSTMStatus")):
         watch.events.put((now, changed))
 
 
 def _subscribe(bus, path: str) -> None:
     bus.add_match(f"type='signal',sender='{WPA}',interface='{nm_dbus.PROPERTIES}',"
                   f"member='PropertiesChanged',path='{path}',arg0='{WPA_INTERFACE}'")
+    bus.add_match(f"type='signal',sender='{WPA}',interface='{WPA_INTERFACE}',member='ScanDone',path='{path}'")
 
 
 def _read_bss(bus, path):
@@ -321,12 +378,42 @@ def _read_bss(bus, path):
         props = bus.get_all(WPA, path, WPA_BSS, timeout=CALL_SECONDS)
     except nm_dbus.DBusError:
         return None
-    raw = props.get("BSSID", b"")
     return {
-        "bssid": ":".join(f"{byte:02x}" for byte in raw),
+        "bssid": _mac(props),
         "freq": int(props.get("Frequency", 0)),
         "signal": int(props.get("Signal", 0)),
     }
+
+
+def _alternatives(bus, path) -> list:
+    current = bus.get(WPA, path, WPA_INTERFACE, "CurrentBSS", timeout=CALL_SECONDS)
+    rows = []
+    for bss_path in bus.get(WPA, path, WPA_INTERFACE, "BSSs", timeout=CALL_SECONDS):
+        try:
+            rows.append((bss_path, bus.get_all(WPA, bss_path, WPA_BSS, timeout=CALL_SECONDS)))
+        except nm_dbus.DBusError:
+            continue
+    ssid = b""
+    for bss_path, props in rows:
+        if bss_path == current:
+            ssid = bytes(props.get("SSID", b""))
+    found = []
+    for bss_path, props in rows:
+        signal = int(props.get("Signal", 0))
+        if not ssid or bss_path == current or bytes(props.get("SSID", b"")) != ssid or signal < MOVE_MIN_SIGNAL:
+            continue
+        found.append({
+            "bssid": _mac(props),
+            "freq": int(props.get("Frequency", 0)),
+            "signal": signal,
+            "age": int(props.get("Age", 0)),
+        })
+    found.sort(key=lambda bss: (bss["freq"] < 4900, -bss["signal"]))
+    return found
+
+
+def _mac(props) -> str:
+    return ":".join(f"{byte:02x}" for byte in props.get("BSSID", b""))
 
 
 def _bssid(bss) -> str:

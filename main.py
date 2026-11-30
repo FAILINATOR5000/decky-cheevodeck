@@ -922,6 +922,7 @@ class Plugin(
             notifications_store=self.notifications_store,
         )
         self.multiplayer_service.set_hotspot(self.offline_hotspot_service)
+        self.wifi_events.set_hotspot(self.offline_hotspot_service)
         self.multiplayer_friends_service.set_hotspot(self.offline_hotspot_service)
 
         self._memory_share_lock = threading.Lock()
