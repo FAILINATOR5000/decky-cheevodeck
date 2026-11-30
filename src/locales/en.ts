@@ -3171,7 +3171,6 @@ export const EN: LocaleTable = {
     "PCSX2 has no Link Play or Couch Play": "PCSX2 has no Link Play or Couch Play",
     "A RetroArch override for this game sets {{key}}": "A RetroArch override for this game sets {{key}}",
     "A RetroArch remap for this game sets the controller type": "A RetroArch remap for this game sets the controller type",
-    "Turn off EmuDeck's NetPlay first": "Turn off EmuDeck's NetPlay first",
     "The emulator can't read CheevoDeck's session files": "The emulator can't read CheevoDeck's session files",
     "Your RetroArch saves are sorted by core, so {{core}} can't see your save. Use {{shortcutCore}}.": "Your RetroArch saves are sorted by core, so {{core}} can't see your save. Use {{shortcutCore}}.",
     "Close the running game first": "Close the running game first",

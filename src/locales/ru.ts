@@ -3243,7 +3243,6 @@ const RU: LocaleTable = {
     "PCSX2 has no Link Play or Couch Play": "В PCSX2 нет ни связанной игры, ни игры на диване",
     "A RetroArch override for this game sets {{key}}": "Переопределение RetroArch для этой игры задаёт {{key}}",
     "A RetroArch remap for this game sets the controller type": "Переназначение RetroArch для этой игры задаёт тип контроллера",
-    "Turn off EmuDeck's NetPlay first": "Сначала выключи NetPlay в EmuDeck",
     "The emulator can't read CheevoDeck's session files": "Эмулятор не может прочитать файлы сеанса CheevoDeck",
     "Your RetroArch saves are sorted by core, so {{core}} can't see your save. Use {{shortcutCore}}.": "Сохранения RetroArch разложены по ядрам, поэтому {{core}} не видит твоё сохранение. Используй {{shortcutCore}}.",
     "Close the running game first": "Сначала закрой запущенную игру",

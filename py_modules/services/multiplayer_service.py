@@ -3080,8 +3080,6 @@ class MultiplayerService:
                 if not local.get("recommended"):
                     warnings.append({"code": "core_swap_couch" if swapped else "core_override",
                                      "detail": {"core": local["coreName"], "shortcutCore": local["shortcutCoreName"]}})
-            if session.emudeck_netplay_on(self._user_home):
-                return ("emudeck_netplay", {}), warnings
             if not self._flatpak_reads_home(session.RETROARCH_FLATPAK):
                 return ("flatpak_permission", {}), warnings
         elif local["emulator"] == "ppsspp" and not self._flatpak_reads_home(session.PPSSPP_FLATPAK):

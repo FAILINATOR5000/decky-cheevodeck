@@ -41,7 +41,6 @@ const PROBLEM_TEXT: Record<string, string> = {
     pcsx2_no_multiplayer: "PCSX2 has no Link Play or Couch Play",
     override: "A RetroArch override for this game sets {{key}}",
     remap: "A RetroArch remap for this game sets the controller type",
-    emudeck_netplay: "Turn off EmuDeck's NetPlay first",
     flatpak_permission: "The emulator can't read CheevoDeck's session files",
     saves_by_core: "Your RetroArch saves are sorted by core, so {{core}} can't see your save. Use {{shortcutCore}}.",
     other_game: "Close the running game first",

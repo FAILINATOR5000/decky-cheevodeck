@@ -3029,7 +3029,6 @@ const JA: LocaleTable = {
     "PCSX2 has no Link Play or Couch Play": "PCSX2にはリンクプレイもカウチプレイもありません",
     "A RetroArch override for this game sets {{key}}": "このゲームのRetroArchオーバーライドが{{key}}を設定しています",
     "A RetroArch remap for this game sets the controller type": "このゲームのRetroArchリマップがコントローラーの種類を設定しています",
-    "Turn off EmuDeck's NetPlay first": "先にEmuDeckのNetPlayをオフにしてください",
     "The emulator can't read CheevoDeck's session files": "エミュレーターがCheevoDeckのセッションファイルを読み込めません",
     "Your RetroArch saves are sorted by core, so {{core}} can't see your save. Use {{shortcutCore}}.": "RetroArchのセーブがコアごとに分かれているため、{{core}}からはセーブが見えません。{{shortcutCore}}を使ってください。",
     "Close the running game first": "先に起動中のゲームを終了してください",

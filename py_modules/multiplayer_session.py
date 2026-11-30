@@ -1078,32 +1078,6 @@ def emudeck_automap(exe, launch_options, home) -> bool:
     return product not in STEAM_DECK_PRODUCTS
 
 
-_netplay_flags = {}
-
-
-def emudeck_netplay_on(home) -> bool:
-    stamp = tuple(_stat_key(Path(home) / relative) for relative in EMUDECK_SETTINGS)
-    held = _netplay_flags.get(str(home))
-    if held is not None and held[0] == stamp:
-        return held[1]
-    found = _read_emudeck_netplay(home)
-    _netplay_flags[str(home)] = (stamp, found)
-    return found
-
-
-def _read_emudeck_netplay(home) -> bool:
-    for relative in EMUDECK_SETTINGS:
-        try:
-            with open(Path(home) / relative, "r", encoding="utf-8", errors="replace") as handle:
-                for line in handle:
-                    found = re.match(r"^\s*netPlay\s*=\s*['\"]?([A-Za-z]+)", line)
-                    if found:
-                        return found.group(1).lower() == "true"
-        except OSError:
-            continue
-    return False
-
-
 def ppsspp_cpu_flag(home) -> str:
     for relative in PPSSPP_CONFIGS:
         path = Path(home) / relative
