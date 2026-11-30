@@ -6,6 +6,7 @@ from pathlib import Path
 import decky
 import dolphin_ini
 import dolphin_seed
+import multiplayer_session as session
 
 from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
 from mixins._context import PluginContext
@@ -33,9 +34,9 @@ class DolphinMapperMixin(PluginContext):
 
     def _dolphin_config_targets(self):
         home = self.user_home
-        appimage_config = home / ".config" / "dolphin-emu"
+        appimage_config = session.dolphin_config(home, "appimage").parent
         flatpak_root = home / ".var" / "app" / DOLPHIN_FLATPAK_APP_ID
-        flatpak_config = flatpak_root / "config" / "dolphin-emu"
+        flatpak_config = session.dolphin_config(home, "flatpak").parent
         return [
             {"name": "appimage", "marker": appimage_config, "config_dir": appimage_config},
             {"name": "flatpak", "marker": flatpak_root, "config_dir": flatpak_config},
