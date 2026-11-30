@@ -63,6 +63,7 @@ const SAME_DIALOG_MS = 8000;
 const CHECK_RETRY_MS = 2000;
 const CHECK_RETRY_MAX_MS = 30000;
 const JOIN_WAIT_MS = 8000;
+const LATE_SEAT_WAIT_MS = 15000;
 
 type MultiplayerProblem = { code: string; detail?: Record<string, string> };
 type ActionResult = { ok: boolean; error?: string; gate?: string; detail?: Record<string, string> };
@@ -798,7 +799,25 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
     }
 
     function joinLate() {
-        return run("Couldn't Start", () => pressMultiplayerReady(true, "", false));
+        return run("Couldn't Start", async () => {
+            const result = await pressMultiplayerReady(true, "", false);
+            if (!result.ok) {
+                return result;
+            }
+            const deadline = Date.now() + LATE_SEAT_WAIT_MS;
+            while (Date.now() < deadline) {
+                await new Promise((resolve) => window.setTimeout(resolve, 500));
+                const next = await multiplayerRoomStatus();
+                if (!next.ok || next.role !== "guest" || next.launched || next.status?.state !== "playing") {
+                    return result;
+                }
+                const appid = check?.local?.appid ?? 0;
+                if (next.rejoin && appid) {
+                    return launchMultiplayer(appid, hardcore);
+                }
+            }
+            return result;
+        });
     }
 
     function toggleReady() {
