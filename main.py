@@ -47,6 +47,7 @@ from services.stream_setup import StreamSetup
 from services.emulator_service import EmulatorService
 from services.stream_host import StreamHost
 from services.steady_wifi import SteadyWifi
+from services.wifi_events import WifiEvents
 from services.game_clock import GameClock
 from services.round_saves import RoundSaves
 from services.voice_canceller import VoiceCanceller
@@ -609,6 +610,7 @@ class Plugin(
             user_home=self.user_home,
             debug_on=lambda: getattr(self, "_debug_logging", False),
         )
+        self.wifi_events = WifiEvents(debug_on=lambda: getattr(self, "_debug_logging", False))
         self.round_saves = RoundSaves(
             runtime_dir=self.runtime_dir,
             debug_on=lambda: getattr(self, "_debug_logging", False),
@@ -880,6 +882,7 @@ class Plugin(
             save_backups=self.save_backups,
             dolphin_mappings=self.dolphin_launch_mappings,
             steady_wifi=self.steady_wifi,
+            wifi_events=self.wifi_events,
             round_saves=self.round_saves,
             clock=self.game_clock,
         )
@@ -1264,6 +1267,7 @@ class Plugin(
         self.freeze_watchdog_service.stop()
         self.nearby_transfer_service.stop()
         self.steady_wifi.end()
+        self.wifi_events.end_round()
         self.multiplayer_service.stop()
         self.multiplayer_service.settle(1.0)
         self.save_backups.stop()

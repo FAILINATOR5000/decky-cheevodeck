@@ -429,11 +429,12 @@ class MultiplayerService:
         port: int = proto.PORT, peer_port: int = proto.PORT,
         broadcast: str = "255.255.255.255", bin_dir=None, voice_canceller=None, voice_room_changed=None,
         stream_setup=None, stream_host=None, emulator_service=None, save_backups=None, dolphin_mappings=None,
-        steady_wifi=None, round_saves=None, clock=None,
+        steady_wifi=None, wifi_events=None, round_saves=None, clock=None,
     ):
         self._settings_store = settings_store
         self._clock = clock
         self._steady = steady_wifi
+        self._wifi_events = wifi_events
         self._round_saves = round_saves
         self._mappings = dolphin_mappings
         self._emulators = emulator_service
@@ -7725,15 +7726,21 @@ class MultiplayerService:
     def _steady_start(self, on: bool) -> None:
         if self._steady is not None:
             self._steady.start_round(on)
+        if self._wifi_events is not None:
+            self._wifi_events.start_round()
 
     def _steady_end(self) -> None:
         if self._steady is not None:
             self._steady.end_round()
+        if self._wifi_events is not None:
+            self._wifi_events.end_round()
 
     def _steady_sweep(self) -> None:
         if self._steady is not None and self._steady.active and self._session is None:
             self._debug("no round is running, putting Wi-Fi back")
             self._steady.end_round()
+        if self._wifi_events is not None and self._wifi_events.active and self._session is None:
+            self._wifi_events.end_round()
 
     def _round_saves_sweep(self) -> None:
         if self._round_saves is not None and self._round_saves.pending:
@@ -8177,8 +8184,7 @@ class MultiplayerService:
         self._session = current
         current["watch"] = self._spawn(self._watch(current))
         decky.logger.info("multiplayer: re-adopted session %s after a restart", sid)
-        if current.get("steadyWifi"):
-            self._steady_start(True)
+        self._steady_start(bool(current.get("steadyWifi")))
 
     def _write_round_state(self, current: dict) -> None:
         nand = current.get("wiiNand")
