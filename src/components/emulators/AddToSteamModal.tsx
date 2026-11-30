@@ -52,6 +52,19 @@ function AddToSteamModal(props: { language: LanguageCode; offer: AddToSteamOffer
         close();
     }
 
+    function buttons(scope: string) {
+        return (
+            <Focusable flow-children="row" style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+                <FocusTarget focusKey={`${scope}:add`}>
+                    <DialogButton onClick={add}>{t(language, "Add")}</DialogButton>
+                </FocusTarget>
+                <FocusTarget focusKey={`${scope}:cancel`}>
+                    <DialogButton onClick={close}>{t(language, "Cancel")}</DialogButton>
+                </FocusTarget>
+            </Focusable>
+        );
+    }
+
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -63,6 +76,7 @@ function AddToSteamModal(props: { language: LanguageCode; offer: AddToSteamOffer
                 {offer.lines.map((line) => (
                     <div key={line} style={{ fontSize: `${modalSize(15)}px`, lineHeight: 1.4 }}>{line}</div>
                 ))}
+                {buttons("emulators:steam:top")}
                 <div style={smallTextStyle()}>{t(language, "Collection")}</div>
                 <div style={{ maxHeight: "30vh", overflow: "hidden", display: "flex", flexDirection: "column" }}>
                     <ScrollPanelGroup focusable={false} style={{ flex: 1, minHeight: 0 }}>
@@ -97,14 +111,7 @@ function AddToSteamModal(props: { language: LanguageCode; offer: AddToSteamOffer
                 <FocusTarget focusKey="emulators:steam:new-collection">
                     <TextField value={newCollection} onChange={(e: { target: { value: string } }) => setNewCollection(e.target.value.slice(0, 128))} />
                 </FocusTarget>
-                <Focusable flow-children="row" style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-                    <FocusTarget focusKey="emulators:steam:add">
-                        <DialogButton onClick={add}>{t(language, "Add")}</DialogButton>
-                    </FocusTarget>
-                    <FocusTarget focusKey="emulators:steam:cancel">
-                        <DialogButton onClick={close}>{t(language, "Cancel")}</DialogButton>
-                    </FocusTarget>
-                </Focusable>
+                {buttons("emulators:steam")}
             </div>
         </ModalRoot>
     );
