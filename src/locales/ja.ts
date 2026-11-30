@@ -3103,6 +3103,7 @@ const JA: LocaleTable = {
     "mp_footer_start": "開始",
     "Waiting for someone to ready up": "誰かの準備完了を待っています",
     "Close your game first": "先にゲームを閉じて",
+    "Connection lost, rejoining the round": "接続が切れました。ラウンドに再参加します",
     "Change Game": "ゲームを変更",
     "RMG Netplay": "RMG ネットプレイ",
     "rmg_steps_host": "RMGで「Netplay」→「Create Session」を開きます。サーバーとあなたの名前は入力済みです。{{game}}を選び、セッション名を自由に入力し、パスワードは空のまま「Create」を押します。全員が「Players」に表示されたら「Start」を押します。",

@@ -3245,6 +3245,7 @@ export const EN: LocaleTable = {
     "mp_footer_start": "Start",
     "Waiting for someone to ready up": "Waiting for someone to ready up",
     "Close your game first": "Close your game first",
+    "Connection lost, rejoining the round": "Connection lost, rejoining the round",
     "Change Game": "Change Game",
     "RMG Netplay": "RMG Netplay",
     "rmg_steps_host": "In RMG, open Netplay, then Create Session. The server and your name are already filled in. Pick {{game}}, type any session name, leave the password empty and press Create. When everyone shows under Players, press Start.",

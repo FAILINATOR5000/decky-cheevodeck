@@ -30,7 +30,7 @@ import { currentGameMovedSince } from "./currentGameCheck";
 import { logError } from "./errors";
 import { START_SOUND_MS, playStart } from "./lobbySounds";
 import { multiplayerChoices } from "./multiplayerChoices";
-import { multiplayerRoomMarker, pressMultiplayerReady, subscribeMultiplayerRoom } from "./multiplayerRoomState";
+import { logMultiplayer, multiplayerRoomMarker, pressMultiplayerReady, subscribeMultiplayerRoom } from "./multiplayerRoomState";
 
 const SESSION_EVENT = "multiplayer_session";
 const OPTIONS_WAIT_MS = 5000;
@@ -547,6 +547,20 @@ async function autoStart(key: string, appid: number, steps: string, game: string
     }
 }
 
+async function rejoinRound(appid: number) {
+    if (anyGameRunning()) {
+        if (runningAppId() !== appid) {
+            await pressMultiplayerReady(false, "other_game");
+        }
+        return;
+    }
+    toast("Connection lost, rejoining the round");
+    const result = await launchMultiplayer(appid, multiplayerChoices().hardcore);
+    if (!result.ok) {
+        logMultiplayer(`the rejoin didn't launch (${result.gate ?? result.error ?? "launch_failed"})`);
+    }
+}
+
 function followCurrentGame() {
     window.clearTimeout(followTimer);
     const since = Date.now();
@@ -715,6 +729,12 @@ function onSessionEvent(payload: {
     if (payload?.state === "autostart") {
         if (payload.appid) {
             void autoStart(`${payload.room ?? ""}:${Number(payload.round) || 0}`, payload.appid, payload.steps ?? "", payload.game ?? "");
+        }
+        return;
+    }
+    if (payload?.state === "rejoin") {
+        if (payload.appid) {
+            void rejoinRound(payload.appid);
         }
         return;
     }

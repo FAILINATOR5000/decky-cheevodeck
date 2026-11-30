@@ -3317,6 +3317,7 @@ const RU: LocaleTable = {
     "mp_footer_start": "Старт",
     "Waiting for someone to ready up": "Ожидание, пока кто-нибудь будет готов",
     "Close your game first": "Сначала закрой игру",
+    "Connection lost, rejoining the round": "Соединение потеряно, возвращаемся в раунд",
     "Change Game": "Сменить игру",
     "RMG Netplay": "Сетевая игра RMG",
     "rmg_steps_host": "В RMG откройте Netplay, затем Create Session. Сервер и ваше имя уже заполнены. Выберите {{game}}, введите любое название сессии, оставьте пароль пустым и нажмите Create. Когда все появятся в Players, нажмите Start.",

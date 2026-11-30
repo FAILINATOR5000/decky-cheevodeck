@@ -86,6 +86,11 @@ CLOSED_TAIL_SECONDS = 10
 JOIN_TOAST_SECONDS = 5
 
 LAUNCH_WAIT_SECONDS = 300
+REJOIN_WAITS = (1, 15, 30)
+REJOIN_POLL_SECONDS = 1
+REJOIN_EVIDENCE_SECONDS = 30
+REJOIN_FRESH_SECONDS = 120
+REJOIN_LAUNCH_SECONDS = 20
 LAUNCH_START_SECONDS = 60
 SLEEP_JUMP_SECONDS = 60
 
@@ -173,6 +178,8 @@ PARK_UNPAIR_AGAIN_SECONDS = 21
 APP_ENDED_GRACE_SECONDS = 10
 STREAM_GAME_CHECK_SECONDS = 3
 STREAM_GAME_GONE_CHECKS = 2
+CONSOLE_LOG = ".local/share/Steam/logs/console-linux.txt"
+CONSOLE_TAIL_BYTES = 256 * 1024
 FLATPAK_SECONDS = 10
 FLATPAK_RECHECK_SECONDS = 10
 HASH_WAIT_SECONDS = 900
@@ -5881,6 +5888,11 @@ class MultiplayerService:
                 "autostartRound": 0,
                 "launchedRound": 0,
                 "retryRound": 0,
+                "rejoinRound": 0,
+                "rejoinTries": 0,
+                "rejoinAt": 0.0,
+                "rejoining": False,
+                "missedAt": 0.0,
                 "cutRound": 0,
                 "hostLeftRound": 0,
                 "notice": "",
@@ -6000,7 +6012,7 @@ class MultiplayerService:
                 joined["rechecking"] = True
                 self._spawn(self._recheck(joined))
             if not answered:
-                await asyncio.sleep(POLL_BACKOFF_SECONDS)
+                await asyncio.sleep(REJOIN_POLL_SECONDS if joined["rejoining"] else POLL_BACKOFF_SECONDS)
             elif time.monotonic() < joined["fastUntil"] or _in_lounge_match(joined["status"], joined["seat"]):
                 await asyncio.sleep(VOICE_POLL_SECONDS)
             else:
@@ -6026,6 +6038,7 @@ class MultiplayerService:
         now = time.monotonic()
         if status is None:
             joined["failures"] += 1
+            joined["missedAt"] = now
             self._debug("status poll failed (%s in a row)", joined["failures"])
             if joined["error"] == ERROR_HOST_GONE:
                 if now - joined["goneAt"] >= HOST_GONE_GRACE_SECONDS:
@@ -6220,6 +6233,90 @@ class MultiplayerService:
             return False
         if joined["launchedRound"] == status["round"]:
             return _drop_in(joined["row"])
+        return True
+
+    def _rejoinable(self, joined: dict, status) -> bool:
+        return (status is not None and status["state"] == "playing" and status["start"]
+                and not joined["launched"] and self._may_launch(joined, status)
+                and (joined["launchedRound"] == status["round"] or joined["retryRound"] == status["round"]))
+
+    def _stream_ended(self, joined: dict, current: dict) -> None:
+        status = joined["status"]
+        if joined["row"]["mode"] != "stream" or status is None:
+            return
+        self._spawn(self._log_moonlight_end(current))
+        if status["state"] == "playing" and joined["launchedRound"] == status["round"] and not joined["rejoining"]:
+            joined["rejoining"] = True
+            self._spawn(self._rejoin_after_drop(joined, status["round"], time.monotonic(), current))
+
+    async def _log_moonlight_end(self, current: dict) -> None:
+        code = await asyncio.to_thread(_moonlight_ending, self._user_home, current.get("startedAt", 0.0))
+        if code:
+            decky.logger.info("stream: Moonlight ended (Connection terminated: %s)", code)
+        else:
+            decky.logger.info("stream: Moonlight ended without saying why")
+
+    def _drop_evidence(self, joined: dict, ended: float, started: float) -> str:
+        since = max(ended - REJOIN_EVIDENCE_SECONDS, started)
+        if self._wifi_events is not None and self._wifi_events.dropped_since(since):
+            return "this device lost Wi-Fi"
+        if joined["missedAt"] >= since:
+            return "the host stopped answering"
+        return ""
+
+    def _still_in_round(self, joined: dict, number: int) -> bool:
+        status = joined["status"]
+        return (self._joined is joined and self._session is None and status is not None
+                and status["round"] == number and status["state"] == "playing" and not joined["launched"]
+                and joined["local"] is not None and joined["consentRound"] == number
+                and joined["error"] != ERROR_HOST_GONE)
+
+    async def _rejoin_after_drop(self, joined: dict, number: int, ended: float, current: dict) -> None:
+        try:
+            while self._joined is joined and joined["heard"] <= ended:
+                await asyncio.sleep(1)
+            evidence = self._drop_evidence(joined, ended, current.get("started", 0.0))
+            if not evidence or not self._still_in_round(joined, number):
+                return
+            code = await asyncio.to_thread(_moonlight_ending, self._user_home, current.get("startedAt", 0.0))
+            if not code:
+                decky.logger.info("multiplayer: not rejoining, Moonlight was closed on this device (%s)", evidence)
+                return
+            fresh = joined["rejoinRound"] == number and ended - joined["rejoinAt"] < REJOIN_FRESH_SECONDS
+            tries = joined["rejoinTries"] if fresh else 0
+            while tries < len(REJOIN_WAITS):
+                wait = REJOIN_WAITS[tries]
+                tries += 1
+                decky.logger.info("multiplayer: stream dropped (%s), rejoining in %s s (try %s)", evidence, wait, tries)
+                await asyncio.sleep(wait)
+                if not self._still_in_round(joined, number):
+                    decky.logger.info("multiplayer: not rejoining, the round moved on")
+                    return
+                joined.update(rejoinRound=number, rejoinTries=tries, rejoinAt=time.monotonic())
+                if await self._rejoin_once(joined, number):
+                    decky.logger.info("multiplayer: rejoined round %s", number)
+                    return
+            decky.logger.info("multiplayer: gave up rejoining round %s after %s tries", number, tries)
+        finally:
+            joined["rejoining"] = False
+
+    async def _rejoin_once(self, joined: dict, number: int) -> bool:
+        deadline = time.monotonic() + REJOIN_LAUNCH_SECONDS
+        if not joined["status"]["start"]:
+            answer = self.set_ready(True)
+            if not answer["ok"]:
+                decky.logger.info("multiplayer: couldn't ask for the seat back (%s)", answer["error"])
+                return False
+        while not self._rejoinable(joined, joined["status"]):
+            if self._joined is not joined or time.monotonic() >= deadline:
+                return False
+            await asyncio.sleep(0.5)
+        self._emit({"state": "rejoin", "room": joined["row"]["room"], "round": number,
+                    "appid": joined["local"]["appid"]})
+        while not joined["launched"]:
+            if self._joined is not joined or time.monotonic() >= deadline:
+                return False
+            await asyncio.sleep(0.5)
         return True
 
     def _follow_start(self, joined: dict, status: dict) -> None:
@@ -6436,9 +6533,7 @@ class MultiplayerService:
             "ready": joined["ready"],
             "consented": status is not None and joined["consentRound"] == status["round"] and status["start"],
             "streamBusy": joined.get("stream") is not None and joined["stream"].busy,
-            "rejoin": status is not None and status["state"] == "playing" and status["start"]
-                      and not joined["launched"] and self._may_launch(joined, status)
-                      and (joined["launchedRound"] == status["round"] or joined["retryRound"] == status["round"]),
+            "rejoin": self._rejoinable(joined, status),
             "notice": joined["notice"],
             "hardcore": joined["hardcore"],
             "acceptUhd": joined["uhd"],
@@ -7371,10 +7466,18 @@ class MultiplayerService:
     async def _follow_steam_game(self, current: dict) -> None:
         reaper = 0
         gone = 0
+        guest = current["role"] == "guest"
+        console = await asyncio.to_thread(_console_size, self._user_home) if guest else 0
         while self._session is current and not current["exited"] and not self._stopping:
             await asyncio.sleep(STREAM_GAME_CHECK_SECONDS)
             if self._session is not current or current["exited"]:
                 return
+            if guest and not current.get("cutOff"):
+                code, console = await asyncio.to_thread(_moonlight_cut_off, self._user_home, console)
+                if code and self._joined is not None and self._joined.get("stream") is not None:
+                    current["cutOff"] = True
+                    decky.logger.info("stream: Moonlight's connection ended (Connection terminated: %s), closing it", code)
+                    self._end_moonlight(self._joined["stream"])
             if not (reaper and _is_reaper(reaper)):
                 reaper = await asyncio.to_thread(_steam_reaper)
             gone = 0 if reaper else gone + 1
@@ -7778,6 +7881,8 @@ class MultiplayerService:
                 joined["consentRound"] = 0
             if failed:
                 joined["notice"] = failed
+            elif current.get("mode") == "stream":
+                self._stream_ended(joined, current)
             self._spawn(self._ask(joined, "status"))
             self._announce()
         room = self._room
@@ -8527,6 +8632,48 @@ def _saved_adapter(saved: dict, described: dict) -> str:
     if adapter == "off" and _tap_capable(described["emulator"], described["core"]):
         return adapter
     return adapter if adapter in _adapters(described["emulator"], described["core"]) else "auto"
+
+
+def _console_size(home) -> int:
+    try:
+        return os.path.getsize(Path(home) / CONSOLE_LOG)
+    except OSError:
+        return 0
+
+
+def _moonlight_cut_off(home, offset: int) -> tuple:
+    try:
+        with open(Path(home) / CONSOLE_LOG, "rb") as log:
+            size = log.seek(0, os.SEEK_END)
+            if size < offset:
+                offset = 0
+            start = max(offset, size - CONSOLE_TAIL_BYTES)
+            log.seek(start)
+            data = log.read()
+    except OSError:
+        return "", offset
+    end = data.rfind(b"\n") + 1
+    code = ""
+    for line in data[:end].decode("utf-8", "replace").splitlines():
+        if "Connection terminated: " in line:
+            code = line.rpartition("Connection terminated: ")[2].strip()
+    return code, start + end
+
+
+def _moonlight_ending(home, since: float) -> str:
+    try:
+        with open(Path(home) / CONSOLE_LOG, "rb") as log:
+            log.seek(0, os.SEEK_END)
+            log.seek(max(0, log.tell() - CONSOLE_TAIL_BYTES))
+            tail = log.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    stamp = time.strftime("[%Y-%m-%d %H:%M:%S]", time.localtime(since))
+    code = ""
+    for line in tail.splitlines():
+        if "Connection terminated: " in line and line[:len(stamp)] >= stamp:
+            code = line.rpartition("Connection terminated: ")[2].strip()
+    return code
 
 
 def _drop_in(room: dict) -> bool:
