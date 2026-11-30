@@ -867,6 +867,11 @@ def dolphin_user_dir(home, install: str):
     return None
 
 
+def dolphin_nand(user_dir, config) -> Path:
+    root = dict(_ini_pairs(config)).get("NANDRootPath", "").strip() if config is not None else ""
+    return Path(root) if root.startswith("/") else Path(user_dir) / "Wii"
+
+
 def dolphin_game_settings(home, install: str) -> list:
     folder = dolphin_user_dir(home, install)
     return [folder / "GameSettings"] if folder is not None else []

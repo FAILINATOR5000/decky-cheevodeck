@@ -2613,7 +2613,9 @@ class MultiplayerService:
                     "title": disc, "paths": [folder], "match": f"{disc[4:]}-{disc[:4]}-"}
         code = local.get("gameCode") or disc[:4]
         user_dir = session.dolphin_user_dir(self._user_home, install)
-        data = wii_saves.title_data(user_dir, code) if user_dir is not None else None
+        nand = session.dolphin_nand(user_dir, session.dolphin_config(self._user_home, install)) \
+            if user_dir is not None else None
+        data = wii_saves.title_data(nand, code) if nand is not None else None
         if data is None:
             return None
         return {"gameId": local["gameId"], "systemId": system_id, "emulator": "dolphin", "install": install,
@@ -7586,7 +7588,8 @@ class MultiplayerService:
 
     def _put_wii_saves_back(self, current: dict, late: bool = False) -> None:
         nand = current["wiiNand"]
-        own = wii_saves.title_data(nand["user"], nand["code"])
+        root = session.dolphin_nand(nand["user"], nand["config"])
+        own = wii_saves.title_data(root, nand["code"])
 
         def back_up(kind: str, title: str, data: Path) -> bool:
             if self._backups is None:
@@ -7600,7 +7603,7 @@ class MultiplayerService:
             if _ini_section(nand["config"], "NetPlay").get("WriteSaveData", "True").lower() == "false":
                 self._debug("Wii saves: the host's Write Save Data is off")
                 return
-            outcome = wii_saves.put_back(nand["user"], since=current["startedAt"], back_up=back_up,
+            outcome = wii_saves.put_back(nand["user"], root, since=current["startedAt"], back_up=back_up,
                                          before=nand["before"], late=late)
             self._debug("Wii saves: %s", outcome)
         except Exception as e:
