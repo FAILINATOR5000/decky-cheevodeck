@@ -25,6 +25,7 @@ export type SeatCardOptions = {
     friendsOn: boolean;
     openMessages: (() => void) | null;
     voice: boolean;
+    land?: "message";
 };
 
 function SeatCardModal(props: SeatCardOptions & { language: LanguageCode; close: () => void }) {
@@ -130,7 +131,9 @@ function SeatCardModal(props: SeatCardOptions & { language: LanguageCode; close:
                 )}
                 {props.openMessages && (
                     <div data-focus-key="multiplayer:seatcard:message">
-                        <DialogButton onClick={messages} disabled={busy}>{t(language, "Message Center")}</DialogButton>
+                        <DialogButton onClick={messages} disabled={busy} autoFocus={props.land === "message" || undefined}>
+                            {t(language, "Message Center")}
+                        </DialogButton>
                     </div>
                 )}
                 {(failed || shownRetry) && (

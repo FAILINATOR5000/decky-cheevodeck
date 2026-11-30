@@ -770,7 +770,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
     }
 
-    function openSeat(index: number, name: string, game: string, ulid: string, pic: string) {
+    function openSeat(index: number, name: string, game: string, ulid: string, pic: string, land?: "message") {
         const data = friends.state.data;
         const friend = data?.friends.find((row) => row.ulid === ulid);
         const avatars = friends.state.avatars;
@@ -787,8 +787,14 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             canDrop: hosted !== null && index > 0,
             friendsOn: Boolean(data?.on),
             voice: voice.on,
+            land,
             openMessages: friend
-                ? () => openMessageCenter(language, { friend, avatars, selfPic: data?.selfPic ?? "" })
+                ? () => openMessageCenter(language, {
+                    friend,
+                    avatars,
+                    selfPic: data?.selfPic ?? "",
+                    back: () => openSeat(index, name, game, ulid, pic, "message")
+                })
                 : null
         });
     }

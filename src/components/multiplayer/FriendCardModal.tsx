@@ -36,6 +36,7 @@ export type FriendCardOptions = {
     hardcore: boolean;
     heirs: string[];
     openMessages: () => void;
+    land?: "message";
 };
 
 function FriendCardModal(props: FriendCardOptions & { language: LanguageCode; close: () => void }) {
@@ -243,7 +244,7 @@ function FriendCardModal(props: FriendCardOptions & { language: LanguageCode; cl
                     <DialogButton onClick={viewProfile} disabled={busy}>{t(language, "View Profile")}</DialogButton>
                 </div>
                 <div data-focus-key="multiplayer:friendcard:message">
-                    <DialogButton onClick={messages} disabled={busy}>
+                    <DialogButton onClick={messages} disabled={busy} autoFocus={props.land === "message" || undefined}>
                         <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
                             {t(language, "Message Center")}
                             {friend.unread > 0 && <NewPill language={language} count={friend.unread} />}

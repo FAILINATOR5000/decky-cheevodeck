@@ -136,6 +136,24 @@ export function FriendsTab(props: FriendsTabProps) {
         open: (key) => list.openAt(key)
     };
 
+    function openCard(friend: MultiplayerFriend, cardHeirs: string[], land?: "message") {
+        openFriendCard(language, {
+            friend,
+            avatar: avatars[friend.pic],
+            inRoom,
+            linkUp: Boolean(data?.up),
+            hardcore: mp.hardcore,
+            heirs: cardHeirs,
+            land,
+            openMessages: () => openMessageCenter(language, {
+                friend,
+                avatars,
+                selfPic: data?.selfPic ?? "",
+                back: (latest) => openCard(latest, cardHeirs, "message")
+            })
+        });
+    }
+
     function heirs(at: number, kind: Item["kind"]): string[] {
         const keys = [items[at + 1], items[at - 1]]
             .filter((other): other is Item => other !== undefined && other.kind === kind)
@@ -284,19 +302,7 @@ export function FriendsTab(props: FriendsTabProps) {
                                         paddingRight={FRIEND_PADDING_RIGHT}
                                         onGamepadFocus={() => list.onItemFocus(at)}
                                         onGamepadDirection={list.guardTopRow(at)}
-                                        onClick={() => openFriendCard(language, {
-                                            friend,
-                                            avatar: avatars[friend.pic],
-                                            inRoom,
-                                            linkUp: Boolean(data?.up),
-                                            hardcore: mp.hardcore,
-                                            heirs: heirs(at, "friend"),
-                                            openMessages: () => openMessageCenter(language, {
-                                                friend,
-                                                avatars,
-                                                selfPic: data?.selfPic ?? ""
-                                            })
-                                        })}
+                                        onClick={() => openCard(friend, heirs(at, "friend"))}
                                     >
                                         {nameLine}
                                     </FocusableItem>

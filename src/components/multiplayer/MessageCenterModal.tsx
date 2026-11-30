@@ -42,6 +42,7 @@ type MessageCenterOptions = {
     avatars: Record<string, string>;
     selfPic: string;
     land?: string;
+    back?: (friend: MultiplayerFriend) => void;
 };
 
 function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCode; close: () => void }) {
@@ -188,6 +189,10 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
 
     const name = friendName(friend);
     const say = () => openMessageSay(language, ulid, name);
+    const leave = () => {
+        close();
+        props.back?.(friend);
+    };
     const rowAvatar = modalSize(44);
 
     useLayoutEffect(() => {
@@ -199,7 +204,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
     }, [friend, language]);
 
     return (
-        <ModalRoot onCancel={close} onEscKeypress={close}>
+        <ModalRoot onCancel={leave} onEscKeypress={leave}>
             <SnapshotHotkey language={language} />
             <Focusable
                 flow-children="column"
@@ -287,7 +292,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                 </div>
                 <Focusable style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }} flow-children="row">
                     <div data-focus-key={CLOSE_KEY}>
-                        <DialogButton onClick={close} style={compactButtonStyle}>{t(language, "Close")}</DialogButton>
+                        <DialogButton onClick={leave} style={compactButtonStyle}>{t(language, "Close")}</DialogButton>
                     </div>
                 </Focusable>
             </Focusable>
