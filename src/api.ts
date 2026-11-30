@@ -1222,6 +1222,7 @@ export const emulatorsDeleteBackup = callable<[path: string, target: string], Em
 export const emulatorsUninstall = callable<[kind: string, via: "flatpak" | "appimage" | "core", item: string, target: string],
     EmulatorJobStart>("emulators_uninstall");
 export const emulatorsRecordShortcut = callable<[key: string, appid: number], { ok: boolean }>("emulators_record_shortcut");
+export const emulatorsForgetShortcut = callable<[key: string], { ok: boolean }>("emulators_forget_shortcut");
 export const emulatorsShortcutChanges = callable<[kind: string], { ok: boolean; changes: { system: string; current: string }[] }>(
     "emulators_shortcut_changes"
 );

@@ -120,6 +120,10 @@ function rowKey(row: Row): string {
     }
 }
 
+function storeKey(row: InstallRow): string {
+    return `${row.kind}:${row.image === null ? "flatpak" : row.image.key}`;
+}
+
 function isFolded(key: string): boolean {
     return folded.get(key) ?? true;
 }
@@ -444,7 +448,7 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         if (row.type !== "install" || row.install === null || row.appid > 0 || busy(row.key)) {
             return null;
         }
-        return { install: row.install, storeKey: `${row.kind}:${row.image === null ? "flatpak" : row.image.key}` };
+        return { install: row.install, storeKey: storeKey(row) };
     }
 
     function staleCores(): string[] {
@@ -474,9 +478,6 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         }
         if (button === "r2" && row.type === "core") {
             return t(language, "Cores run inside RetroArch, so they don't get their own shortcut.");
-        }
-        if (button === "r2" && row.type === "install" && row.appid > 0) {
-            return t(language, "You already have a shortcut for this.");
         }
         if (button === "l1" && row.type === "install" && row.via === "flatpak") {
             return t(language, "Flatpaks don't keep backups. Only AppImages and cores do.");
@@ -599,6 +600,9 @@ function EmulatorsPage(props: EmulatorsPageProps) {
             const shortcut = row === undefined ? null : shortcutFor(row);
             if (shortcut !== null && row?.type === "install") {
                 emulators.actions.addToSteam(row.kind, row.name, shortcut.install, shortcut.storeKey);
+            }
+            else if (row?.type === "install" && row.appid > 0 && !busy(row.key)) {
+                emulators.actions.removeShortcut(row.appid, storeKey(row));
             }
             else {
                 explain("Non-Steam Shortcut", whyNot(row, "r2"));

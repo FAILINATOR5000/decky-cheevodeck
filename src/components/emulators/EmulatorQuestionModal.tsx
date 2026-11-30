@@ -13,10 +13,11 @@ type EmulatorQuestion = {
     path?: string;
     confirm: string;
     cancel: string;
+    focusCancel?: boolean;
 };
 
 function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boolean) => void; close: () => void }) {
-    const { title, text, path, confirm, cancel, onAnswer, close } = props;
+    const { title, text, path, confirm, cancel, focusCancel, onAnswer, close } = props;
 
     function answer(yes: boolean) {
         onAnswer(yes);
@@ -25,7 +26,7 @@ function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boole
 
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
-            <HeadingStop focusKey="emulators:question:title" autoFocus outerStyle={{ marginBottom: "12px" }}
+            <HeadingStop focusKey="emulators:question:title" autoFocus={!focusCancel} outerStyle={{ marginBottom: "12px" }}
                 style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                 {title}
             </HeadingStop>
@@ -40,7 +41,7 @@ function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boole
                     <DialogButton onClick={() => answer(true)}>{confirm}</DialogButton>
                 </FocusTarget>
                 <FocusTarget focusKey="emulators:question:no">
-                    <DialogButton onClick={() => answer(false)}>{cancel}</DialogButton>
+                    <DialogButton onClick={() => answer(false)} autoFocus={focusCancel || undefined}>{cancel}</DialogButton>
                 </FocusTarget>
             </Focusable>
         </ModalRoot>

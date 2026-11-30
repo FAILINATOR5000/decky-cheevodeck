@@ -9,6 +9,7 @@ import {
     emulatorsInstallFlatpak,
     emulatorsInventory,
     emulatorsPoint,
+    emulatorsForgetShortcut,
     emulatorsRecordShortcut,
     emulatorsRestore,
     emulatorsShortcutChanges,
@@ -29,7 +30,13 @@ import { openPathPicker, type PickedPath } from "../components/pickers/FilePicke
 import { t, type LanguageCode } from "../locales";
 import { showToastAfter } from "../utils/delayedToast";
 import { noteEmulatorJobStarted, onEmulatorJobEnded, useEmulatorJobs } from "../utils/emulatorJobs";
-import { addEmulatorShortcut, launchEmulatorShortcut, steamCollections, type EmulatorInstall } from "../utils/emulatorShortcuts";
+import {
+    addEmulatorShortcut,
+    launchEmulatorShortcut,
+    removeEmulatorShortcut,
+    steamCollections,
+    type EmulatorInstall
+} from "../utils/emulatorShortcuts";
 import { logError } from "../utils/errors";
 
 type EmulatorsLoad = {
@@ -303,6 +310,28 @@ async function addToSteam(language: LanguageCode, kind: EmulatorKind, name: stri
     }
 }
 
+async function removeShortcut(language: LanguageCode, appid: number, key: string) {
+    const yes = await askEmulatorQuestion({
+        language,
+        title: t(language, "Non-Steam Shortcut"),
+        text: t(language, "You already have a shortcut for this. Would you like to remove it?"),
+        confirm: t(language, "Yes"),
+        cancel: t(language, "No"),
+        focusCancel: true
+    });
+    if (!yes) {
+        return;
+    }
+    removeEmulatorShortcut(appid);
+    try {
+        await emulatorsForgetShortcut(key);
+        await loadInventory(false);
+    }
+    catch (e) {
+        logError("emulators: forgetting a removed shortcut", e);
+    }
+}
+
 export type ShortcutToMake = { install: EmulatorInstall; storeKey: string };
 
 async function launch(language: LanguageCode, kind: EmulatorKind, name: string, appid: number, make: ShortcutToMake | null) {
@@ -433,6 +462,7 @@ export function useEmulatorsController(props: { isActive: boolean; language: Lan
                 void addToSteam(language, kind, name, install, key),
             launch: (kind: EmulatorKind, name: string, appid: number, make: ShortcutToMake | null) =>
                 void launch(language, kind, name, appid, make),
+            removeShortcut: (appid: number, key: string) => void removeShortcut(language, appid, key),
             uninstall: (what: UninstallChoice, target: string) => void uninstall(language, what, target),
             backups: (what: BackupsChoice, target: string) => void backups(language, what, target)
         }
