@@ -29,7 +29,7 @@ import { openPathPicker, type PickedPath } from "../components/pickers/FilePicke
 import { t, type LanguageCode } from "../locales";
 import { showToastAfter } from "../utils/delayedToast";
 import { noteEmulatorJobStarted, onEmulatorJobEnded, useEmulatorJobs } from "../utils/emulatorJobs";
-import { addEmulatorShortcut, steamCollections, type EmulatorInstall } from "../utils/emulatorShortcuts";
+import { addEmulatorShortcut, launchEmulatorShortcut, steamCollections, type EmulatorInstall } from "../utils/emulatorShortcuts";
 import { logError } from "../utils/errors";
 
 type EmulatorsLoad = {
@@ -284,21 +284,49 @@ async function addToSteam(language: LanguageCode, kind: EmulatorKind, name: stri
         collections: steamCollections()
     });
     if (choice === null) {
-        return;
+        return 0;
     }
     try {
         const appid = await addEmulatorShortcut(choice.name, install, choice.collection, choice.newCollection);
         if (appid <= 0) {
             notice(language, t(language, "Couldn't add it to Steam."));
-            return;
+            return 0;
         }
         await emulatorsRecordShortcut(key, appid);
         await loadInventory(false);
+        return appid;
     }
     catch (e) {
         logError("emulators: adding a shortcut", e);
         notice(language, t(language, "Couldn't add it to Steam."));
+        return 0;
     }
+}
+
+export type ShortcutToMake = { install: EmulatorInstall; storeKey: string };
+
+async function launch(language: LanguageCode, kind: EmulatorKind, name: string, appid: number, make: ShortcutToMake | null) {
+    let target = appid;
+    if (target <= 0) {
+        if (make === null) {
+            return;
+        }
+        const yes = await askEmulatorQuestion({
+            language,
+            title: t(language, "Launch Emulator"),
+            text: t(language, "There is no non-Steam game shortcut for this yet. Do you want to make one now?"),
+            confirm: t(language, "Add to Steam"),
+            cancel: t(language, "Cancel")
+        });
+        if (!yes) {
+            return;
+        }
+        target = await addToSteam(language, kind, name, make.install, make.storeKey);
+        if (target <= 0) {
+            return;
+        }
+    }
+    launchEmulatorShortcut(target);
 }
 
 export type BackupsChoice = { title: string; path: string; backups: EmulatorBackup[]; core: boolean };
@@ -403,6 +431,8 @@ export function useEmulatorsController(props: { isActive: boolean; language: Lan
             notice: (body: string) => notice(language, body),
             addToSteam: (kind: EmulatorKind, name: string, install: EmulatorInstall, key: string) =>
                 void addToSteam(language, kind, name, install, key),
+            launch: (kind: EmulatorKind, name: string, appid: number, make: ShortcutToMake | null) =>
+                void launch(language, kind, name, appid, make),
             uninstall: (what: UninstallChoice, target: string) => void uninstall(language, what, target),
             backups: (what: BackupsChoice, target: string) => void backups(language, what, target)
         }

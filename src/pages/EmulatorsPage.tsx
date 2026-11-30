@@ -13,7 +13,7 @@ import type {
 import { useEmulators } from "../components/emulators/EmulatorsContext";
 import { OptionToggle } from "../components/options/OptionRows";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
-import type { BackupsChoice, UninstallChoice } from "../hooks/useEmulatorsController";
+import type { BackupsChoice, ShortcutToMake, UninstallChoice } from "../hooks/useEmulatorsController";
 import { skipWhileHidden } from "../components/panel/skipWhileHidden";
 import { BackButton } from "../components/ui/BackButton";
 import { BottomFocusAnchor } from "../components/ui/BottomFocusAnchor";
@@ -30,7 +30,8 @@ import { t, type LanguageCode } from "../locales";
 import type { ButtonSpacing, ControllerGlyphStyle, ViewKey } from "../types";
 import { jobErrorText } from "../utils/emulatorJobs";
 import type { EmulatorInstall } from "../utils/emulatorShortcuts";
-import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_RIGHT } from "../utils/gamepadButtons";
+import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../utils/gamepadButtons";
+import { anyGameRunning } from "../utils/multiplayerSession";
 import { textSize } from "../utils/scale";
 import {
     achievementGreen,
@@ -84,7 +85,7 @@ type InstallRow = {
     checkFailed: boolean;
     newer: boolean;
     version: string;
-    shortcut: boolean;
+    appid: number;
     install: EmulatorInstall | null;
     image: EmulatorAppImage | null;
     leftovers: EmulatorEntry["leftovers"];
@@ -140,7 +141,7 @@ function buildRows(language: LanguageCode, inventory: EmulatorInventory | null):
         checkFailed: ra.flatpak.checkFailed,
         newer: ra.flatpak.newerThanStable,
         version: ra.flatpak.version,
-        shortcut: ra.flatpak.steam !== null,
+        appid: ra.flatpak.steam?.appid ?? 0,
         install: ra.flatpak.installed ? { via: "flatpak", id: ra.flatpak.id, scope: ra.flatpak.scope } : null,
         image: null,
         leftovers: []
@@ -173,7 +174,7 @@ function buildRows(language: LanguageCode, inventory: EmulatorInventory | null):
             checkFailed: flatpak.checkFailed,
             newer: flatpak.newerThanStable,
             version: flatpak.version,
-            shortcut: flatpak.steam !== null,
+            appid: flatpak.steam?.appid ?? 0,
             install: flatpak.installed ? { via: "flatpak", id: flatpak.id, scope: flatpak.scope } : null,
             image: null,
             leftovers: []
@@ -194,7 +195,7 @@ function buildRows(language: LanguageCode, inventory: EmulatorInventory | null):
                 checkFailed: image.checkFailed,
                 newer: image.newerThanStable,
                 version: image.version,
-                shortcut: image.steam !== null,
+                appid: image.steam?.appid ?? 0,
                 install: image.missing ? null : { via: "appimage", path: image.path },
                 image,
                 leftovers: []
@@ -213,7 +214,7 @@ function buildRows(language: LanguageCode, inventory: EmulatorInventory | null):
                 checkFailed: false,
                 newer: false,
                 version: "",
-                shortcut: false,
+                appid: 0,
                 install: null,
                 image: null,
                 leftovers: emulator.leftovers ?? []
@@ -417,7 +418,7 @@ function EmulatorsPage(props: EmulatorsPageProps) {
             title: row.title,
             name: row.name,
             path: row.image?.path ?? "",
-            shortcut: row.shortcut,
+            shortcut: row.appid > 0,
             backups: row.image !== null && row.image.backups.length > 0
         };
     }
@@ -439,8 +440,8 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         return spare ? { title: row.title, path: spare.target, backups: spare.backups, core: false } : null;
     }
 
-    function shortcutFor(row: Row): { install: EmulatorInstall; storeKey: string } | null {
-        if (row.type !== "install" || row.install === null || row.shortcut || busy(row.key)) {
+    function shortcutFor(row: Row): ShortcutToMake | null {
+        if (row.type !== "install" || row.install === null || row.appid > 0 || busy(row.key)) {
             return null;
         }
         return { install: row.install, storeKey: `${row.kind}:${row.image === null ? "flatpak" : row.image.key}` };
@@ -455,7 +456,10 @@ function EmulatorsPage(props: EmulatorsPageProps) {
             .map((core) => core.core))];
     }
 
-    function whyNot(row: Row | undefined, button: "a" | "x" | "l1" | "r1" | "r2"): string {
+    function whyNot(row: Row | undefined, button: "a" | "x" | "l1" | "l2" | "r1" | "r2"): string {
+        if (button === "l2" && row?.type !== "install") {
+            return t(language, "Pick an emulator first.");
+        }
         if (row === undefined || row.type === "system" || row.type === "systems") {
             return button === "r1"
                 ? t(language, "Only AppImage rows can point to a custom install.")
@@ -471,7 +475,7 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         if (button === "r2" && row.type === "core") {
             return t(language, "Cores run inside RetroArch, so they don't get their own shortcut.");
         }
-        if (button === "r2" && row.type === "install" && row.shortcut) {
+        if (button === "r2" && row.type === "install" && row.appid > 0) {
             return t(language, "You already have a shortcut for this.");
         }
         if (button === "l1" && row.type === "install" && row.via === "flatpak") {
@@ -576,6 +580,18 @@ function EmulatorsPage(props: EmulatorsPageProps) {
             }
             else {
                 explain("Backup/Restore", whyNot(row, "l1"));
+            }
+            return;
+        }
+        if (button === BUTTON_TRIGGER_LEFT) {
+            if (row?.type !== "install" || row.install === null || busy(row.key)) {
+                explain("Launch Emulator", whyNot(row, "l2"));
+            }
+            else if (anyGameRunning()) {
+                explain("Launch Emulator", t(language, "Close the running game first"));
+            }
+            else {
+                emulators.actions.launch(row.kind, row.name, row.appid, shortcutFor(row));
             }
             return;
         }
@@ -765,6 +781,7 @@ function EmulatorsPage(props: EmulatorsPageProps) {
                             { button: "x", label: t(language, "Uninstall") },
                             { button: "y", label: t(language, "Update All Cores") },
                             { button: "l1", label: t(language, "Backup/Restore") },
+                            { button: "l2", label: t(language, "Launch Emulator") },
                             { button: "r1", label: t(language, "Point to AppImage") },
                             { button: "r2", label: t(language, "Non-Steam Shortcut") }
                         ]}

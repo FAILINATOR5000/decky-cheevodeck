@@ -1,4 +1,5 @@
 import { logError } from "./errors";
+import { LAUNCH_SOURCE } from "./multiplayerSession";
 
 const OVERVIEW_TRIES = 20;
 const OVERVIEW_WAIT_MS = 150;
@@ -132,6 +133,18 @@ async function fileIntoNewCollection(appid: number, name: string) {
     }
     catch (e) {
         logError("emulators: filing a shortcut into a new collection", e);
+    }
+}
+
+export function launchEmulatorShortcut(appid: number) {
+    try {
+        const gameId = appStore.GetAppOverviewByAppID(appid)?.gameid;
+        if (gameId) {
+            SteamClient.Apps.RunGame(gameId, "", -1, LAUNCH_SOURCE);
+        }
+    }
+    catch (e) {
+        logError("emulators: launching a shortcut", e);
     }
 }
 
