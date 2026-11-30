@@ -849,7 +849,14 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         }
         if (notification.kind === "actionable") {
             const entry = NOTIFICATION_REGISTRY[notification.type];
-            entry?.onClick?.(notification, nav);
+            const pending = entry?.onClick?.(notification, nav);
+            if (pending) {
+                void pending.then((show) => {
+                    close();
+                    show();
+                });
+                return;
+            }
         }
         close();
     }

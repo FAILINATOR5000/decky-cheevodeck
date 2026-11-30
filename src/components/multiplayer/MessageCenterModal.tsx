@@ -300,6 +300,33 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
     );
 }
 
+let conversationLoading = false;
+
+export async function prepareConversation(language: LanguageCode, ulid: string, land: string): Promise<(() => void) | null> {
+    if (conversationLoading) {
+        return null;
+    }
+    conversationLoading = true;
+    try {
+        const state = await multiplayerFriends();
+        const friend = state.friends?.find((row) => row.ulid === ulid);
+        if (!friend) {
+            return null;
+        }
+        const selfPic = state.selfPic ?? "";
+        const pics = [friend.pic, selfPic].filter((pic) => pic);
+        const avatars = pics.length > 0 ? (await multiplayerFriendAvatars(pics)).avatars ?? {} : {};
+        return () => openMessageCenter(language, { friend, avatars, selfPic, land });
+    }
+    catch (e) {
+        logError("multiplayerFriends", e);
+        return null;
+    }
+    finally {
+        conversationLoading = false;
+    }
+}
+
 export function openMessageCenter(language: LanguageCode, options: MessageCenterOptions) {
     showManagedModal((close) => <MessageCenterModal language={language} {...options} close={close} />);
 }

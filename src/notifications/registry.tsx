@@ -1,3 +1,5 @@
+import { prepareConversation } from "../components/multiplayer/MessageCenterModal";
+import { getCurrentLanguage } from "../locales";
 import type { AotwComment, CheevoNotification, GameComment, MilestonesTab, MultiplayerTab, NotificationIconSource, NotificationKind, NotificationType } from "../types";
 import { rememberMultiplayerMessage, rememberMultiplayerPage } from "../utils/multiplayerChoices";
 import {
@@ -43,7 +45,7 @@ type NotificationMultipathContext = {
 type NotificationTypeEntry = {
     labelKey: string;
     kind: NotificationKind;
-    onClick?: (n: CheevoNotification, nav: NotificationNav) => void;
+    onClick?: (n: CheevoNotification, nav: NotificationNav) => void | Promise<() => void>;
 };
 
 function commentFromMeta(meta: Record<string, unknown> | null): AotwComment {
@@ -176,7 +178,7 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEnt
     system: {
         labelKey: "System Notifications",
         kind: "actionable",
-        onClick: (n, nav) => {
+        onClick: (n, nav): void | Promise<() => void> => {
             if (n.target?.view === "cheevoCheck" && nav.openCheevoCheck) {
                 nav.openCheevoCheck();
                 return;
@@ -199,11 +201,18 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEnt
             }
             if (n.target?.view === "multiplayer" && nav.openMultiplayer) {
                 const target = multiplayerTarget(n);
-                if (target) {
-                    rememberMultiplayerPage(target.tab);
-                    rememberMultiplayerMessage(target.message ?? null);
+                const open = () => {
+                    if (target) {
+                        rememberMultiplayerPage(target.tab);
+                        rememberMultiplayerMessage(target.message ?? null);
+                    }
+                    nav.openMultiplayer?.(target?.land);
+                };
+                if (target?.message) {
+                    const { friend, id } = target.message;
+                    return prepareConversation(getCurrentLanguage(), friend, id).then((show) => show ?? open);
                 }
-                nav.openMultiplayer(target?.land);
+                open();
                 return;
             }
             if (n.target?.view === "message" && nav.openMessage) {
