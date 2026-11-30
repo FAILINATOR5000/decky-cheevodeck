@@ -2633,6 +2633,9 @@ class MultiplayerService:
         chosen = core.get("GCIFolderAPath", "").rstrip("/")
         if not chosen:
             return user_dir / "GC" / default_region / "Card A"
+        if re.match(r"/run/user/\d+/doc/", chosen):
+            decky.logger.info("save backups: Dolphin's GCI folder is a document portal path, no backup for %s", disc)
+            return None
         for region in ("USA", "JPN", "EUR", "DEV"):
             if chosen.endswith("/" + region):
                 chosen = chosen[:-len(region) - 1]
