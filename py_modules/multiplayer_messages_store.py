@@ -42,6 +42,10 @@ class MultiplayerMessagesStore:
             self._base_dir = base_dir
             self._ulid = ulid if is_ulid(ulid) else ""
 
+    @property
+    def ulid(self) -> str:
+        return self._ulid
+
     def _dir(self) -> Path:
         return self._base_dir / FOLDER
 

@@ -870,12 +870,15 @@ class MultiplayerFriendsService:
 
     def _take_mail(self, message: dict) -> None:
         mid = message.get("mid")
-        if type(mid) is not int or self._me() != self._session_account:
+        account = self._session_account
+        if type(mid) is not int or self._me() != account:
             return
         try:
             self._mail(message)
         except Exception as e:
             decky.logger.warning("friends: a delivery failed (%s)", type(e).__name__)
+        if self._me() != account or self._messages.ulid != account:
+            return
         self._acks.append(mid)
         if len(self._acks) == 1:
             self._spawn(self._send_acks())
@@ -899,15 +902,15 @@ class MultiplayerFriendsService:
             if type(at) is not int or not 0 < at <= time.time() + CLOCK_SKEW_SECONDS:
                 at = int(time.time())
             if is_ulid(ulid) and ulid != me and name and proto.is_key(key):
-                self._incoming(ulid, name, pic, key, "server", at)
+                self._incoming(ulid, name, pic, key, "server", at, self._session_account)
         elif kind == "accepted":
             if is_ulid(ulid) and name:
                 self._accepted(ulid, name, pic, "server", key if proto.is_key(key) else None)
         elif kind == "friend_added":
-            data = self._data()
+            account, data = self._link_data()
             waiting = self._request_row(data, ulid, "in") if data is not None and is_ulid(ulid) else None
             if waiting is not None and waiting["pairKey"] == key:
-                self._befriend(ulid, waiting["name"], waiting["userPic"], waiting["pairKey"], "server")
+                self._befriend(ulid, waiting["name"], waiting["userPic"], waiting["pairKey"], "server", account)
         elif kind == "request_gone":
             if is_ulid(ulid):
                 self._drop_request(ulid, "in", key if proto.is_key(key) else None)
@@ -917,10 +920,10 @@ class MultiplayerFriendsService:
             if is_ulid(ulid) and proto.is_key(key):
                 self._drop_request(ulid, "out", key)
         elif kind == "removed":
-            data = self._data()
+            account, data = self._link_data()
             friend = self._find(data, ulid) if data is not None and is_ulid(ulid) else None
-            if friend is not None and _signed(friend["pairKey"], "remove", {"to": me}, message.get("t")):
-                self._unfriend(ulid)
+            if friend is not None and _signed(friend["pairKey"], "remove", {"to": account}, message.get("t")):
+                self._unfriend(ulid, account)
             if is_ulid(ulid):
                 self._list_event("removed", [{"u": ulid, "t": message.get("t")}])
         elif kind == "msg":
@@ -955,7 +958,7 @@ class MultiplayerFriendsService:
     def _held(self, data, ulid: str):
         return next((entry for entry in data["outbox"] if entry["op"] == "answer" and entry["ulid"] == ulid), None)
 
-    def _incoming(self, ulid: str, name: str, pic: str, key: str, via: str, at=None) -> bool:
+    def _incoming(self, ulid: str, name: str, pic: str, key: str, via: str, at=None, account=None) -> bool:
         seen = {}
 
         def keep(stored):
@@ -989,7 +992,7 @@ class MultiplayerFriendsService:
                                        "way": "in", "pairKey": key, "via": via, "fromSeat": False})
             seen["new"] = True
             return True
-        self._mutate(keep)
+        self._mutate(keep, ulid=account)
         if "answer" in seen:
             self._spawn(self._send_held(ulid, key, seen["answer"]))
         if "yielded" in seen:
@@ -1054,7 +1057,7 @@ class MultiplayerFriendsService:
             if row["way"] == "out" and row["via"] == "server" and row["pairKey"] != settled:
                 stored["outbox"].append({"op": "withdraw", "ulid": ulid, "key": row["pairKey"]})
 
-    def _befriend(self, ulid: str, name: str, pic: str, key: str, via: str) -> None:
+    def _befriend(self, ulid: str, name: str, pic: str, key: str, via: str, account=None) -> None:
         def keep(stored):
             self._drop_rows(stored, ulid)
             friend = self._find(stored, ulid)
@@ -1066,7 +1069,7 @@ class MultiplayerFriendsService:
                                       "userPic": pic, "added": int(time.time()), "via": via,
                                       "healedAt": 0, "healTriedAt": 0})
             return True
-        if self._mutate(keep):
+        if self._mutate(keep, ulid=account):
             self._flush_soon()
             if via == "local":
                 self._upload_soon(ulid)
@@ -1083,8 +1086,8 @@ class MultiplayerFriendsService:
             return True
         self._mutate(drop)
 
-    def _unfriend(self, ulid: str) -> bool:
-        account = self._me()
+    def _unfriend(self, ulid: str, account=None) -> bool:
+        account = account or self._me()
 
         def drop(stored):
             friend = self._find(stored, ulid)
@@ -1872,10 +1875,12 @@ class MultiplayerFriendsService:
                 continue
             ulid, tag = entry["u"], entry.get("t")
             data = self._data()
+            if self._me() != account:
+                return
             friend = self._find(data, ulid) if data is not None else None
             if friend is not None and (_signed(friend["pairKey"], "remove", {"to": ulid}, tag)
                                        or _signed(friend["pairKey"], "remove", {"to": me}, tag)):
-                self._unfriend(ulid)
+                self._unfriend(ulid, account)
 
     def _drop_friend(self, ulid: str) -> None:
         data = self._data()
@@ -1986,20 +1991,27 @@ class MultiplayerFriendsService:
         def keep(stored):
             if self._find(stored, ulid) is None:
                 return False
-            stored["lastRead"][ulid] = body["at"]
-            stored["newestAt"][ulid] = body["at"]
+            stored["lastRead"][ulid] = max(stored["lastRead"].get(ulid, 0), body["at"])
+            stored["newestAt"][ulid] = max(stored["newestAt"].get(ulid, 0), body["at"])
             stored["unread"].pop(ulid, None)
             return True
         self._messages.add(ulid, {"id": mid, "mine": True, "text": text, "at": body["at"], "got": body["at"]},
                            ulid=account)
-        self._mutate(keep, ulid=account)
+        self._mutate(keep, ulid=account, payload={"conversation": ulid})
         self._mark_read(account, ulid, self._messages.load(ulid))
         if self._milestone_event is not None:
             self._milestone_event("pt_message")
         return {"ok": True}
 
-    def _take_message(self, sender, body, tag) -> None:
+    def _link_data(self):
+        account = self._session_account
         data = self._data()
+        if data is None or self._me() != account:
+            return account, None
+        return account, data
+
+    def _take_message(self, sender, body, tag) -> None:
+        account, data = self._link_data()
         friend = self._find(data, sender) if data is not None and is_ulid(sender) else None
         if friend is None or not _signed(friend["pairKey"], "msg", body, tag):
             return
@@ -2010,29 +2022,32 @@ class MultiplayerFriendsService:
             return
         got = int(time.time())
         at = min(at, got) if at > 0 else got
-        account = self._me()
         if not self._messages.add(sender, {"id": mid, "mine": False, "text": text, "at": at, "got": got},
                                   ulid=account):
-            return
+            if self._messages.ulid != account:
+                return
+            kept = next((row for row in self._messages.load(sender) if row["id"] == mid), None)
+            if kept is None or kept.get("got", kept["at"]) <= data["newestAt"].get(sender, 0):
+                return
+            got = kept.get("got", kept["at"])
 
         def keep(stored):
             if self._find(stored, sender) is None:
                 return False
             stored["unread"][sender] = min(stored["unread"].get(sender, 0) + 1, MAX_MESSAGES)
-            stored["newestAt"][sender] = got
+            stored["newestAt"][sender] = max(stored["newestAt"].get(sender, 0), got)
             return True
         if self._mutate(keep, ulid=account):
             self._hold_message(account, sender, mid, text)
 
     def _take_sent(self, friend_ulid, body, tag) -> None:
-        data = self._data()
+        account, data = self._link_data()
         friend = self._find(data, friend_ulid) if data is not None and is_ulid(friend_ulid) else None
         if friend is None or not isinstance(body, dict):
             return
         if not _signed(friend["pairKey"], "msg", body, tag):
             self._debug("your message to %s from another device doesn't verify here", friend_ulid[:6])
             return
-        account = self._me()
         text = clean_text(body.get("text"))
         mid = body.get("id")
         at = body.get("at")
@@ -2049,7 +2064,7 @@ class MultiplayerFriendsService:
             if self._find(stored, friend_ulid) is None:
                 return False
             stored["lastRead"][friend_ulid] = max(stored["lastRead"].get(friend_ulid, 0), got)
-            stored["newestAt"][friend_ulid] = got
+            stored["newestAt"][friend_ulid] = max(stored["newestAt"].get(friend_ulid, 0), got)
             stored["unread"].pop(friend_ulid, None)
             return True
         self._mutate(keep, ulid=account, payload={"conversation": friend_ulid})
@@ -2138,7 +2153,7 @@ class MultiplayerFriendsService:
             if not self._history_asked:
                 return
             got = self._history_got
-            self._mutate(self._history_settled, ulid=self._me())
+            self._mutate(self._history_settled, ulid=self._session_account)
             decky.logger.info("friends: history from another device: %d conversations, %d messages",
                               len(got["conversations"]), got["messages"])
             return
@@ -2147,10 +2162,9 @@ class MultiplayerFriendsService:
         rows = message.get("rows")
         if not is_ulid(friend_ulid) or (after is not None and not _hex16(after)) or not isinstance(rows, list):
             return
-        data = self._data()
+        account, data = self._link_data()
         if data is None or self._find(data, friend_ulid) is None:
             return
-        account = self._me()
         now = int(time.time())
         clean = []
         since = None
@@ -2190,8 +2204,10 @@ class MultiplayerFriendsService:
             self._changed({"conversation": friend_ulid})
 
     def _read_elsewhere(self, ulid: str, mid: str) -> None:
-        account = self._me()
+        account = self._session_account
         messages = self._messages.load(ulid)
+        if self._me() != account or self._messages.ulid != account:
+            return
         index = next((position for position, message in enumerate(messages) if message["id"] == mid), None)
         left = {}
 
