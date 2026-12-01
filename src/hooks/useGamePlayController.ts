@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { multiplayerCheck, multiplayerPlayInfo, multiplayerSavePlayPick } from "../api";
 import { showPlayWith } from "../components/game/PlayWithModal";
@@ -14,7 +14,7 @@ import { HOST_GATES, useFixPlan } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
 import { rememberMultiplayerGame, rememberMultiplayerPage } from "../utils/multiplayerChoices";
 import { problemText } from "../utils/multiplayerProblems";
-import { useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
+import { logMultiplayer, useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
 import {
     anyGameRunning,
     launchInFlight,
@@ -78,19 +78,39 @@ export function useGamePlayController(props: {
         setHostCheck(null);
     }, [gameFilesChanged, fixesFinished]);
 
+    const queuedHost = useRef<number | null>(null);
+    useEffect(() => {
+        queuedHost.current = null;
+    }, [gameId]);
+
+    function openHost(hostGame: number) {
+        rememberMultiplayerGame(hostGame);
+        rememberMultiplayerPage("play");
+        props.openMultiplayer();
+    }
+
     const hostChecked = host !== null;
     useEffect(() => {
         if (!isActive || mode !== "host" || gameId == null || standalone || roomRole !== null || hostChecked) {
             return;
         }
         let alive = true;
-        multiplayerCheck("couch", gameId, "", "")
+        const forGame = gameId;
+        const asked = Date.now();
+        multiplayerCheck("couch", forGame, "", "")
             .then((checked) => {
                 if (alive) {
-                    setHostCheck({ gameId, gate: checked.gate && HOST_GATES.includes(checked.gate) ? checked.gate : null });
+                    logMultiplayer(`play: host check took ${Date.now() - asked} ms (${checked.gate || "no gate"})`);
+                    setHostCheck({ gameId: forGame, gate: checked.gate && HOST_GATES.includes(checked.gate) ? checked.gate : null });
                 }
             })
-            .catch((e) => logError("play: couldn't check whether this game can host", e));
+            .catch((e) => {
+                logError("play: couldn't check whether this game can host", e);
+                if (alive && queuedHost.current === forGame) {
+                    queuedHost.current = null;
+                    openHost(forGame);
+                }
+            });
         return () => {
             alive = false;
         };
@@ -197,11 +217,7 @@ export function useGamePlayController(props: {
         }
         else if (host !== null && host.gate === null && gameId != null) {
             const hostGame = gameId;
-            press = () => {
-                rememberMultiplayerGame(hostGame);
-                rememberMultiplayerPage("play");
-                props.openMultiplayer();
-            };
+            press = () => openHost(hostGame);
         }
         else if (host?.gate && gameId != null) {
             const about = { target: "couch" as const, gameId, title: props.title, host: true, tools: info?.tools ?? null };
@@ -259,14 +275,26 @@ export function useGamePlayController(props: {
         while (!offered(next)) {
             next = NEXT_MODE[next];
         }
+        queuedHost.current = null;
         setChosen({ gameId, mode: next });
     }
 
+    const hostPending = mode === "host" && roomRole === null && gameId != null && host === null && !gameRunning && !playing;
+
     function onPress() {
+        if (hostPending) {
+            queuedHost.current = gameId;
+            return;
+        }
         (press ?? explain)?.();
     }
 
-    const hostPending = mode === "host" && roomRole === null && gameId != null && host === null && !gameRunning && !playing;
+    useEffect(() => {
+        if (mode === "host" && host !== null && queuedHost.current === host.gameId) {
+            queuedHost.current = null;
+            (press ?? explain)?.();
+        }
+    }, [mode, host]);
     const playLit = Boolean(info?.launchable) && !playing;
 
     const run = fixPlan.run;
