@@ -3318,7 +3318,7 @@ export type MultiplayerFriendsState = {
     suggestions: MultiplayerSuggestion[];
 };
 
-export type MultiplayerMessage = { id: string; mine: boolean; text: string; at: number };
+export type MultiplayerMessage = { id: string; mine: boolean; text: string; at: number; got?: number };
 
 type MultiplayerLocal = {
     gameId: number;

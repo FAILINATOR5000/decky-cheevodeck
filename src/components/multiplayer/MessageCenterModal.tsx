@@ -142,7 +142,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
     const limit = AGES.find((entry) => entry.key === age)?.seconds ?? 0;
     const shown = useMemo(() => {
         const since = limit > 0 ? Date.now() / 1000 - limit : 0;
-        return (messages ?? []).filter((message) => message.at >= since).reverse();
+        return (messages ?? []).filter((message) => (message.got ?? message.at) >= since).reverse();
     }, [messages, limit]);
 
     const list = useSlidingWindow({
@@ -255,7 +255,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                                 const neighbors = [shown[at + 1], shown[at - 1]]
                                     .filter((other): other is MultiplayerMessage => other !== undefined)
                                     .map(rowKey);
-                                const fresh = !message.mine && readBefore !== null && message.at > readBefore;
+                                const fresh = !message.mine && readBefore !== null && (message.got ?? message.at) > readBefore;
                                 return (
                                     <div key={message.id} style={{ paddingBottom: "4px" }}>
                                         <FocusableItem

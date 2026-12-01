@@ -1854,7 +1854,8 @@ class MultiplayerFriendsService:
             stored["newestAt"][ulid] = body["at"]
             stored["unread"].pop(ulid, None)
             return True
-        self._messages.add(ulid, {"id": mid, "mine": True, "text": text, "at": body["at"]}, ulid=account)
+        self._messages.add(ulid, {"id": mid, "mine": True, "text": text, "at": body["at"], "got": body["at"]},
+                           ulid=account)
         self._mutate(keep, ulid=account)
         if self._milestone_event is not None:
             self._milestone_event("pt_message")
@@ -1870,16 +1871,18 @@ class MultiplayerFriendsService:
         at = body.get("at")
         if not text or not _hex16(mid) or body.get("from") != sender or type(at) is not int:
             return
-        at = int(time.time())
+        got = int(time.time())
+        at = min(at, got) if at > 0 else got
         account = self._me()
-        if not self._messages.add(sender, {"id": mid, "mine": False, "text": text, "at": at}, ulid=account):
+        if not self._messages.add(sender, {"id": mid, "mine": False, "text": text, "at": at, "got": got},
+                                  ulid=account):
             return
 
         def keep(stored):
             if self._find(stored, sender) is None:
                 return False
             stored["unread"][sender] = min(stored["unread"].get(sender, 0) + 1, MAX_MESSAGES)
-            stored["newestAt"][sender] = at
+            stored["newestAt"][sender] = got
             return True
         if self._mutate(keep, ulid=account):
             self._notify("message", friend["name"], f"multiplayer:friend:{sender}",

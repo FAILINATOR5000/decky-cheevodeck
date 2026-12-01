@@ -70,7 +70,11 @@ def clean_message(raw):
     text = clean_text(raw.get("text"))
     if not text or type(raw.get("mine")) is not bool:
         return None
-    return {"id": raw["id"], "mine": raw["mine"], "text": text, "at": _ts(raw.get("at"))}
+    message = {"id": raw["id"], "mine": raw["mine"], "text": text, "at": _ts(raw.get("at"))}
+    got = _ts(raw.get("got"))
+    if got:
+        message["got"] = got
+    return message
 
 
 def _hex64(value) -> str:
