@@ -61,6 +61,7 @@ LAN_HERE_SECONDS = 10
 LAN_SEEN_SECONDS = 35
 PRESENCE_WAIT_SECONDS = 60
 OUTBOX_GAP_SECONDS = 0.2
+SEND_FRAMES_PER_SECOND = 15
 ACK_MAX = 500
 FIND_ROUNDS = 3
 SYNC_ROWS = 50
@@ -210,6 +211,7 @@ class MultiplayerFriendsService:
         self._history_answers = {}
         self._history_lock = None
         self._history_got = {"conversations": set(), "messages": 0}
+        self._sent_at = []
 
     def set_event_loop(self, loop) -> None:
         self._loop = loop
@@ -541,6 +543,7 @@ class MultiplayerFriendsService:
             self._lists_off = False
             self._history_asked = False
             self._history_got = {"conversations": set(), "messages": 0}
+            self._sent_at = []
             self._writer = writer
             known = self._server_rows()
             self._set_up(True)
@@ -582,6 +585,7 @@ class MultiplayerFriendsService:
             return False
         async with self._send_lock:
             try:
+                await self._pace(1)
                 writer.write(lobby_client.envelope(message))
                 if message.get("op") == "ping":
                     self._pings += 1
@@ -589,6 +593,18 @@ class MultiplayerFriendsService:
             except (OSError, asyncio.TimeoutError, FrameError):
                 return False
         return True
+
+    async def _pace(self, frames: int) -> None:
+        while True:
+            now = time.monotonic()
+            self._sent_at = [at for at in self._sent_at if now - at < 1.0]
+            wait = self._sent_at[-1] + 1.0 / SEND_FRAMES_PER_SECOND - now if self._sent_at else 0.0
+            if len(self._sent_at) + frames > SEND_FRAMES_PER_SECOND:
+                wait = max(wait, self._sent_at[0] + 1.0 - now)
+            if wait <= 0:
+                self._sent_at.extend(now + index / SEND_FRAMES_PER_SECOND for index in range(frames))
+                return
+            await asyncio.sleep(wait)
 
     async def _confirmed(self, message: dict) -> bool:
         writer = self._writer
@@ -598,6 +614,7 @@ class MultiplayerFriendsService:
         entry = None
         try:
             async with self._send_lock:
+                await self._pace(2)
                 if writer is not self._writer:
                     return False
                 writer.write(lobby_client.envelope(message))
