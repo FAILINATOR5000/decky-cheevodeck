@@ -8,6 +8,7 @@ import { t, type LanguageCode } from "../../locales";
 import type { MultiplayerFriend, MultiplayerMessage } from "../../types";
 import { logError } from "../../utils/errors";
 import { formatRelativeTime } from "../../utils/format";
+import { playTick } from "../../utils/lobbySounds";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { achievementGreen, compactButtonStyle, modalBodyStyle } from "../../utils/style";
@@ -19,6 +20,8 @@ import { openMessageSay } from "./MessageSayModal";
 import { PicAvatar, Pill, friendGame, friendName, friendStatus } from "./PicAvatar";
 
 const FRIENDS_EVENT = "cheevodeck_multiplayer_friends";
+const CHIME_SECONDS = 60;
+const LIVE_SECONDS = 15;
 const NAV_ENTER_MAINTAIN_Y = 3;
 const SAY_KEY = "multiplayer:mc:say";
 const CLOSE_KEY = "multiplayer:mc:close";
@@ -32,6 +35,11 @@ const AGES = [
 ];
 
 let ageFilter = "month";
+
+function chimes(message: MultiplayerMessage, now: number): boolean {
+    const got = message.got ?? message.at;
+    return now - got < CHIME_SECONDS && got - message.at < LIVE_SECONDS;
+}
 
 function rowKey(message: { id: string }): string {
     return `multiplayer:mc:msg:${message.id}`;
@@ -61,6 +69,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
         let again = false;
         let readNewest = -1;
         let force = false;
+        let drawn: Set<string> | null = null;
 
         async function loadMessages() {
             try {
@@ -70,6 +79,13 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                 }
                 const list = loaded.messages ?? [];
                 setMessages(list);
+                const now = Date.now() / 1000;
+                const friendRows = list.filter((message) => !message.mine);
+                const seen = drawn;
+                if (seen && friendRows.some((message) => !seen.has(message.id) && chimes(message, now))) {
+                    playTick();
+                }
+                drawn = new Set(friendRows.map((message) => message.id));
                 const unread = loaded.unreadBefore ?? 0;
                 if (unread > 0) {
                     const theirs = list.filter((message) => !message.mine).slice(-unread).map((message) => message.id);

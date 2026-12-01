@@ -1933,7 +1933,17 @@ class MultiplayerFriendsService:
         messages = self._messages.load(ulid)
         if moved:
             self._mark_read(account, ulid, messages)
+        seen = frozenset(message["id"] for message in messages if not message["mine"])
+        self._soon(functools.partial(self._seen_here, account, ulid, seen))
         return {"ok": True, "messages": messages, "unreadBefore": before["unread"]}
+
+    def _seen_here(self, account: str, ulid: str, seen: frozenset) -> None:
+        held = self._held_messages.get(ulid)
+        if account != self._held_account or not held:
+            return
+        self._held_messages[ulid] = [entry for entry in held if entry["id"] not in seen]
+        if not any(self._held_messages.values()):
+            self._drop_held_messages()
 
     async def send_message(self, ulid: str, text: str) -> dict:
         account = self._me()
