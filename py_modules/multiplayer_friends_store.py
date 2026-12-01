@@ -174,7 +174,7 @@ def normalize(raw: dict) -> dict:
         if is_ulid(ulid) and ulid not in known and ulid not in dismissed:
             dismissed.append(ulid)
     device = raw.get("deviceId")
-    return {
+    data = {
         "schemaVersion": CURRENT_SCHEMA_VERSION,
         "ulid": raw.get("ulid") if is_ulid(raw.get("ulid")) else "",
         "deviceId": device if isinstance(device, str) and _DEVICE_RE.match(device) else None,
@@ -189,6 +189,9 @@ def normalize(raw: dict) -> dict:
         "outbox": outbox[-MAX_OUTBOX:],
         "dismissed": dismissed[-MAX_DISMISSED:],
     }
+    if raw.get("historyWanted") is True:
+        data["historyWanted"] = True
+    return data
 
 
 def friends_digest(friends) -> str:

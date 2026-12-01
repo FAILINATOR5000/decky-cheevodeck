@@ -55,6 +55,8 @@ ACK_GATHER_SECONDS = 0.3
 NOTIFY_GATHER_SECONDS = 1.5
 NOTIFY_GATHER_MAX_SECONDS = 5
 READ_MARK_GATHER_SECONDS = 1.0
+HISTORY_ROWS = 200
+HISTORY_DEVICE = re.compile(r"[0-9a-f]{32}")
 LAN_HERE_SECONDS = 10
 LAN_SEEN_SECONDS = 35
 PRESENCE_WAIT_SECONDS = 60
@@ -203,10 +205,16 @@ class MultiplayerFriendsService:
         self._read_account = ""
         self._read_timer = None
         self._reads_sending = False
+        self._history_asked = False
+        self._history_tried = set()
+        self._history_answers = {}
+        self._history_lock = None
+        self._history_got = {"conversations": set(), "messages": 0}
 
     def set_event_loop(self, loop) -> None:
         self._loop = loop
         self._send_lock = asyncio.Lock()
+        self._history_lock = asyncio.Lock()
         loop.call_soon_threadsafe(self._follow)
 
     def _soon(self, callback) -> None:
@@ -509,6 +517,10 @@ class MultiplayerFriendsService:
             hello["lists"] = True
             if challenge.get("known") is not True:
                 hello["verifier"] = verifier
+                self._mutate(self._want_history, ulid=self._me())
+            elif self._me() not in self._history_tried and self._messages.is_empty(ulid=self._me()):
+                self._history_tried.add(self._me())
+                self._mutate(self._want_history, ulid=self._me())
             writer.write(lobby_client.envelope(hello))
             await asyncio.wait_for(writer.drain(), REPLY_SECONDS)
             welcome = await asyncio.wait_for(lobby_client.read_envelope(reader), REPLY_SECONDS)
@@ -527,6 +539,8 @@ class MultiplayerFriendsService:
             self._session_account = self._me()
             self._acks = []
             self._lists_off = False
+            self._history_asked = False
+            self._history_got = {"conversations": set(), "messages": 0}
             self._writer = writer
             known = self._server_rows()
             self._set_up(True)
@@ -744,6 +758,9 @@ class MultiplayerFriendsService:
             self._take_invite(message.get("from"), message.get("body"), message.get("t"))
         elif op == "notice":
             self._take_notice(message)
+        elif op == "history_old":
+            if self._me() == self._session_account:
+                self._mutate(self._history_settled, ulid=self._session_account)
 
     def hold_notices(self) -> None:
         self._holding_notices = True
@@ -893,6 +910,12 @@ class MultiplayerFriendsService:
             self._take_message(message.get("from"), message.get("body"), message.get("t"))
         elif kind == "sent":
             self._take_sent(message.get("to"), message.get("body"), message.get("t"))
+        elif kind == "history_ask":
+            target = message.get("device")
+            if isinstance(target, str) and HISTORY_DEVICE.fullmatch(target) is not None:
+                self._answer_history_soon(target)
+        elif kind == "history":
+            self._take_history(message)
         elif kind == "read":
             mid = message.get("id")
             if is_ulid(ulid) and _hex16(mid):
@@ -1681,10 +1704,13 @@ class MultiplayerFriendsService:
             return
         self._list_events = []
         self._list_events_account = account
+        answered = None
         try:
             writer = self._writer
             replies = await self._list_call({"op": "friends_sync", "rid": secrets.token_hex(8),
                                              "digest": friends_digest(data["friends"])})
+            if replies is not None and self._writer is writer:
+                answered = replies[-1].get("op")
             if replies is None:
                 if self._writer is writer:
                     self._lists_off = True
@@ -1711,6 +1737,8 @@ class MultiplayerFriendsService:
                     self._merge_list(account, rows)
                 else:
                     self._drop_removed(account, rows)
+            if answered in ("friends_page", "friends_same"):
+                self._ask_history(account)
         data = self._data()
         if data is not None and self._me() == self._session_account:
             await self._upload([friend["ulid"] for friend in data["friends"]
@@ -1999,6 +2027,140 @@ class MultiplayerFriendsService:
             return True
         self._mutate(keep, ulid=account, payload={"conversation": friend_ulid})
         self._debug("your message to %s from another device", friend_ulid[:6])
+
+    def _want_history(self, stored) -> bool:
+        if stored.get("historyWanted") is True:
+            return False
+        stored["historyWanted"] = True
+        return True
+
+    def _history_settled(self, stored) -> bool:
+        return stored.pop("historyWanted", None) is not None
+
+    def _ask_history(self, account: str) -> None:
+        if self._history_asked or self._lists_off or self._me() != account or self._session_account != account:
+            return
+        data = self._data()
+        if data is None or data.get("historyWanted") is not True:
+            return
+        self._history_asked = True
+        self._spawn(self._send({"op": "history_want"}))
+
+    def _answer_history_soon(self, target: str) -> None:
+        old = self._history_answers.pop(target, None)
+        if old is not None:
+            old.cancel()
+        self._history_answers[target] = self._spawn(self._answer_history(target, self._session_account))
+
+    async def _answer_history(self, target: str, account: str) -> None:
+        try:
+            async with self._history_lock:
+                writer = self._writer
+                data = self._data()
+                if writer is None or data is None or self._me() != account or self._session_account != account:
+                    return
+                friends = sorted(data["friends"], key=lambda friend: data["newestAt"].get(friend["ulid"], 0),
+                                 reverse=True)
+                talks = []
+                for friend in friends:
+                    rows = [{"id": message["id"], "mine": message["mine"], "text": message["text"],
+                             "at": message["at"], "got": message.get("got", message["at"])}
+                            for message in self._messages.load(friend["ulid"])[-HISTORY_ROWS:]]
+                    if rows:
+                        talks.append((friend["ulid"], rows))
+                if not talks:
+                    return
+                for friend_ulid, rows in talks:
+                    for after, chunk in self._history_chunks(target, friend_ulid, rows):
+                        if self._writer is not writer or self._me() != account:
+                            return
+                        if not await self._send({"op": "history", "device": target, "ulid": friend_ulid,
+                                                 "after": after, "rows": chunk}):
+                            return
+                        await asyncio.sleep(OUTBOX_GAP_SECONDS)
+                if self._writer is not writer or not await self._send({"op": "history", "device": target,
+                                                                        "done": True}):
+                    return
+                self._debug("sent %d conversations of history to another device", len(talks))
+        finally:
+            if self._history_answers.get(target) is asyncio.current_task():
+                del self._history_answers[target]
+
+    def _history_chunks(self, target: str, friend_ulid: str, rows: list) -> list:
+        frames = []
+        chunk = []
+        after = None
+        size = 0
+        for row in rows:
+            row_size = len(canonical(row)) + 1
+            if chunk and size + row_size > proto.MAX_FRAME_BYTES:
+                frames.append((after, chunk))
+                after = chunk[-1]["id"]
+                chunk = []
+            if not chunk:
+                size = len(canonical({"op": "history", "device": target, "ulid": friend_ulid, "after": after,
+                                      "rows": []}))
+            chunk.append(row)
+            size += row_size
+        if chunk:
+            frames.append((after, chunk))
+        return frames
+
+    def _take_history(self, message: dict) -> None:
+        if message.get("done") is True:
+            if not self._history_asked:
+                return
+            got = self._history_got
+            self._mutate(self._history_settled, ulid=self._me())
+            decky.logger.info("friends: history from another device: %d conversations, %d messages",
+                              len(got["conversations"]), got["messages"])
+            return
+        friend_ulid = message.get("ulid")
+        after = message.get("after")
+        rows = message.get("rows")
+        if not is_ulid(friend_ulid) or (after is not None and not _hex16(after)) or not isinstance(rows, list):
+            return
+        data = self._data()
+        if data is None or self._find(data, friend_ulid) is None:
+            return
+        account = self._me()
+        now = int(time.time())
+        clean = []
+        since = None
+        for raw in rows:
+            if not isinstance(raw, dict):
+                return
+            text = clean_text(raw.get("text"))
+            mid, mine, at, got = raw.get("id"), raw.get("mine"), raw.get("at"), raw.get("got")
+            if not text or not _hex16(mid) or type(mine) is not bool or type(at) is not int or type(got) is not int:
+                return
+            got = min(got, now) if got > 0 else now
+            if since is None and at > 0:
+                since = min(at, now)
+            at = min(at, now) if at > 0 else got
+            clean.append({"id": mid, "mine": mine, "text": text, "at": at, "got": got})
+        added = self._messages.merge_history(friend_ulid, after, clean, since, ulid=account)
+        if added is None:
+            self._debug("history for %s not merged (an earlier part missing, or the file unwritable)",
+                        friend_ulid[:6])
+            return
+        self._history_got["conversations"].add(friend_ulid)
+        self._history_got["messages"] += added
+        newest = max(row["got"] for row in clean)
+
+        def read(stored):
+            if self._find(stored, friend_ulid) is None:
+                return False
+            changed = False
+            if stored["newestAt"].get(friend_ulid, 0) < newest:
+                stored["newestAt"][friend_ulid] = newest
+                changed = True
+            if not stored["unread"].get(friend_ulid) and stored["lastRead"].get(friend_ulid, 0) < newest:
+                stored["lastRead"][friend_ulid] = newest
+                changed = True
+            return changed
+        if not self._mutate(read, ulid=account, payload={"conversation": friend_ulid}):
+            self._changed({"conversation": friend_ulid})
 
     def _read_elsewhere(self, ulid: str, mid: str) -> None:
         account = self._me()

@@ -70,6 +70,17 @@ class MultiplayerMessagesStore:
         with atomic_file(self._path(friend), keep_mode=0o600) as out:
             out.write(json.dumps(body, separators=(",", ":")).encode("utf-8"))
 
+    def is_empty(self, *, ulid=None) -> bool:
+        with self._lock:
+            if not self._ulid or (ulid is not None and ulid != self._ulid):
+                return False
+            try:
+                return not any(path.suffix == ".json" for path in self._dir().iterdir())
+            except FileNotFoundError:
+                return True
+            except OSError:
+                return False
+
     def load(self, friend: str) -> list:
         with self._lock:
             if not self._ready(friend, None):
@@ -91,6 +102,43 @@ class MultiplayerMessagesStore:
                 decky.logger.warning("friends: couldn't save a message (%s)", type(e).__name__)
                 return False
             return True
+
+    def merge_history(self, friend: str, after, rows: list, since, *, ulid=None):
+        incoming = [row for row in (clean_message(raw) for raw in rows) if row is not None]
+        with self._lock:
+            if not incoming or not self._ready(friend, ulid):
+                return None
+            held = self._read(friend)
+            if held is None:
+                return None
+            position = {message["id"]: index for index, message in enumerate(held)}
+            known = [row for row in incoming if row["id"] in position]
+            if after is not None and after not in position and not known:
+                return None
+            if after is not None and after in position:
+                cursor = position[after]
+            elif known:
+                cursor = position[known[0]["id"]] - 1
+            else:
+                newer = next((index for index, message in enumerate(held)
+                              if since is not None and message["at"] > since), None)
+                cursor = (newer if newer is not None else len(held)) - 1
+            added = 0
+            for row in incoming:
+                if row["id"] in position:
+                    cursor = max(cursor, position[row["id"]])
+                    continue
+                held.insert(cursor + 1, row)
+                cursor += 1
+                added += 1
+                position = {message["id"]: index for index, message in enumerate(held)}
+            if added:
+                try:
+                    self._write(friend, held)
+                except Exception as e:
+                    decky.logger.warning("friends: couldn't save history (%s)", type(e).__name__)
+                    return None
+            return added
 
     def delete(self, friend: str, *, ulid=None) -> None:
         with self._lock:
