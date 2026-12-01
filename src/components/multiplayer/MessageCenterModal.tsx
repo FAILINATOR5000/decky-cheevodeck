@@ -60,6 +60,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
         let running = false;
         let again = false;
         let readNewest = -1;
+        let force = false;
 
         async function loadMessages() {
             try {
@@ -122,7 +123,8 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                     pass = false;
                     again = false;
                     const row = await loadFriend();
-                    if (alive && row && (row.newest !== readNewest || row.unread > 0)) {
+                    if (alive && row && (force || row.newest !== readNewest || row.unread > 0)) {
+                        force = false;
                         readNewest = row.newest;
                         await loadMessages();
                     }
@@ -134,7 +136,10 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
         }
 
         void load();
-        const onChanged = () => {
+        const onChanged = (payload?: { conversation?: string }) => {
+            if (payload?.conversation === ulid) {
+                force = true;
+            }
             void load();
         };
         addEventListener(FRIENDS_EVENT, onChanged);

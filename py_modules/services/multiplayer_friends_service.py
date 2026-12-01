@@ -293,7 +293,7 @@ class MultiplayerFriendsService:
             decky.logger.warning("friends: couldn't read the friends file (%s)", type(e).__name__)
             return None
 
-    def _mutate(self, change, ulid=None):
+    def _mutate(self, change, ulid=None, payload=None):
         try:
             data, result = self._store.mutate(change, ulid=ulid)
         except Exception as e:
@@ -304,14 +304,14 @@ class MultiplayerFriendsService:
             self._held_removes = {entry["ulid"] for entry in data["outbox"] if entry["op"] == "remove"}
         if result:
             self._report_stale = True
-            self._changed()
+            self._changed(payload)
         return result
 
-    def _changed(self) -> None:
+    def _changed(self, payload=None) -> None:
         loop = self._loop
         if loop is None or loop.is_closed():
             return
-        asyncio.run_coroutine_threadsafe(decky.emit(FRIENDS_EVENT, {}), loop)
+        asyncio.run_coroutine_threadsafe(decky.emit(FRIENDS_EVENT, payload or {}), loop)
 
     def _wanted(self) -> bool:
         cfg = self._cfg()
@@ -891,6 +891,8 @@ class MultiplayerFriendsService:
                 self._list_event("removed", [{"u": ulid, "t": message.get("t")}])
         elif kind == "msg":
             self._take_message(message.get("from"), message.get("body"), message.get("t"))
+        elif kind == "sent":
+            self._take_sent(message.get("to"), message.get("body"), message.get("t"))
         elif kind == "read":
             mid = message.get("id")
             if is_ulid(ulid) and _hex16(mid):
@@ -1966,6 +1968,37 @@ class MultiplayerFriendsService:
             return True
         if self._mutate(keep, ulid=account):
             self._hold_message(account, sender, mid, text)
+
+    def _take_sent(self, friend_ulid, body, tag) -> None:
+        data = self._data()
+        friend = self._find(data, friend_ulid) if data is not None and is_ulid(friend_ulid) else None
+        if friend is None or not isinstance(body, dict):
+            return
+        if not _signed(friend["pairKey"], "msg", body, tag):
+            self._debug("your message to %s from another device doesn't verify here", friend_ulid[:6])
+            return
+        account = self._me()
+        text = clean_text(body.get("text"))
+        mid = body.get("id")
+        at = body.get("at")
+        if not text or not _hex16(mid) or body.get("from") != account or type(at) is not int:
+            return
+        got = int(time.time())
+        at = min(at, got) if at > 0 else got
+        if not self._messages.add(friend_ulid, {"id": mid, "mine": True, "text": text, "at": at, "got": got},
+                                  ulid=account):
+            return
+        self._held_messages.pop(friend_ulid, None)
+
+        def keep(stored):
+            if self._find(stored, friend_ulid) is None:
+                return False
+            stored["lastRead"][friend_ulid] = max(stored["lastRead"].get(friend_ulid, 0), got)
+            stored["newestAt"][friend_ulid] = got
+            stored["unread"].pop(friend_ulid, None)
+            return True
+        self._mutate(keep, ulid=account, payload={"conversation": friend_ulid})
+        self._debug("your message to %s from another device", friend_ulid[:6])
 
     def _read_elsewhere(self, ulid: str, mid: str) -> None:
         account = self._me()
