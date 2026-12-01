@@ -3462,6 +3462,7 @@ const RU: LocaleTable = {
     "Switch to Desktop Mode from Steam's power menu instead.": "Переключись в режим рабочего стола через меню питания Steam.",
     "Friend Request": "Заявка в друзья",
     "New Message": "Новое сообщение",
+    "New Messages": "Новые сообщения",
     "Room Invite": "Приглашение в комнату",
     "{{name}} said:": "{{name}} пишет:",
     "Friend Request Accepted": "Заявка в друзья принята",
@@ -3470,6 +3471,12 @@ const RU: LocaleTable = {
     "Request from {{name}}.": "Заявка от {{name}}.",
     "{{name}} accepted.": "{{name}}: заявка принята.",
     "Message from {{name}}.": "Сообщение от {{name}}.",
+    "{{count}} messages from {{name}}.": {
+        one: "{{count}} сообщение от {{name}}.",
+        few: "{{count}} сообщения от {{name}}.",
+        many: "{{count}} сообщений от {{name}}.",
+        other: "{{count}} сообщения от {{name}}."
+    },
     "{{name}} invited you.": "{{name}} приглашает тебя.",
     "{{name}} joined.": "{{name}}: вход в комнату.",
     "{{name}} left.": "{{name}}: выход из комнаты.",

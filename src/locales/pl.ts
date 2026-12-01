@@ -3493,6 +3493,7 @@ const PL: LocaleTable = {
     "Switch to Desktop Mode from Steam's power menu instead.": "Przełącz na tryb pulpitu z menu zasilania Steam.",
     "Friend Request": "Prośba o znajomość",
     "New Message": "Nowa wiadomość",
+    "New Messages": "Nowe wiadomości",
     "Room Invite": "Zaproszenie do pokoju",
     "{{name}} said:": "{{name}} pisze:",
     "Friend Request Accepted": "Prośba o znajomość przyjęta",
@@ -3501,6 +3502,12 @@ const PL: LocaleTable = {
     "Request from {{name}}.": "Prośba od {{name}}.",
     "{{name}} accepted.": "{{name}} przyjmuje prośbę.",
     "Message from {{name}}.": "Wiadomość od {{name}}.",
+    "{{count}} messages from {{name}}.": {
+        one: "{{count}} wiadomość od {{name}}.",
+        few: "{{count}} wiadomości od {{name}}.",
+        many: "{{count}} wiadomości od {{name}}.",
+        other: "{{count}} wiadomości od {{name}}."
+    },
     "{{name}} invited you.": "{{name}} zaprasza cię.",
     "{{name}} joined.": "{{name}} dołącza.",
     "{{name}} left.": "{{name}} opuszcza pokój.",

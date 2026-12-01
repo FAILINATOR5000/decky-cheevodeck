@@ -924,7 +924,7 @@ export const multiplayerFriendAnswer = callable<[string, boolean], MultiplayerRe
 export const multiplayerFriendRemove = callable<[string], MultiplayerReply>("multiplayer_friend_remove");
 export const multiplayerFriendDismiss = callable<[string], MultiplayerReply>("multiplayer_friend_dismiss");
 export const multiplayerRunningApp = callable<[string], MultiplayerReply>("multiplayer_running_app");
-export const multiplayerFriendMessages = callable<[string], MultiplayerReply & { messages?: MultiplayerMessage[]; readBefore?: number }>(
+export const multiplayerFriendMessages = callable<[string], MultiplayerReply & { messages?: MultiplayerMessage[]; unreadBefore?: number }>(
     "multiplayer_friend_messages"
 );
 export const multiplayerFriendSend = callable<[string, string], MultiplayerReply>("multiplayer_friend_send");

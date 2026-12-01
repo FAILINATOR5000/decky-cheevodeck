@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import hashlib
 import hmac
 import json
@@ -51,6 +52,9 @@ LIST_MAX = 500
 REPORT_ULIDS_MAX = 520
 SEEN_INVITES = 256
 ACK_GATHER_SECONDS = 0.3
+NOTIFY_GATHER_SECONDS = 1.5
+NOTIFY_GATHER_MAX_SECONDS = 5
+READ_MARK_GATHER_SECONDS = 1.0
 LAN_HERE_SECONDS = 10
 LAN_SEEN_SECONDS = 35
 PRESENCE_WAIT_SECONDS = 60
@@ -64,6 +68,7 @@ TOASTS = {
     "request": ("Friend Request", "Request from {{name}}."),
     "accepted": ("Friend Request Accepted", "{{name}} accepted."),
     "message": ("New Message", "Message from {{name}}."),
+    "messages": ("New Messages", "{{count}} messages from {{name}}."),
     "invite": ("Room Invite", "{{name}} invited you."),
 }
 
@@ -190,6 +195,14 @@ class MultiplayerFriendsService:
         self._sync_at = 0.0
         self._resync_task = None
         self._pressed = {}
+        self._held_messages = {}
+        self._held_account = ""
+        self._held_timer = None
+        self._held_since = 0.0
+        self._read_marks = {}
+        self._read_account = ""
+        self._read_timer = None
+        self._reads_sending = False
 
     def set_event_loop(self, loop) -> None:
         self._loop = loop
@@ -224,6 +237,8 @@ class MultiplayerFriendsService:
             self._link.cancel()
             self._link = None
         self._close_listener()
+        self._drop_held_messages()
+        self._drop_read_marks()
 
     def _restart(self) -> None:
         if self._link is not None:
@@ -236,6 +251,10 @@ class MultiplayerFriendsService:
         self._refused = ""
         self._held_answers = None
         self._held_removes = None
+        if self._me() != self._held_account:
+            self._drop_held_messages()
+        if self._me() != self._read_account:
+            self._drop_read_marks()
         self._set_up(False)
         self._follow()
 
@@ -511,6 +530,8 @@ class MultiplayerFriendsService:
             self._writer = writer
             known = self._server_rows()
             self._set_up(True)
+            if self._read_marks and self._read_timer is None:
+                self._read_timer = self._loop.call_later(READ_MARK_GATHER_SECONDS, self._fire_reads)
             decky.logger.info("friends: online")
             keeper = asyncio.ensure_future(self._keep())
             flusher = asyncio.ensure_future(self._flush_outbox())
@@ -870,6 +891,10 @@ class MultiplayerFriendsService:
                 self._list_event("removed", [{"u": ulid, "t": message.get("t")}])
         elif kind == "msg":
             self._take_message(message.get("from"), message.get("body"), message.get("t"))
+        elif kind == "read":
+            mid = message.get("id")
+            if is_ulid(ulid) and _hex16(mid):
+                self._read_elsewhere(ulid, mid)
 
     def pair_key(self, ulid: str):
         if not self._on():
@@ -1073,6 +1098,10 @@ class MultiplayerFriendsService:
         return True
 
     def _notify(self, kind: str, name: str, land: str, meta: dict, text: str = "", pic: str = "") -> None:
+        self._card(kind, name, land, meta, text, pic)
+        self._toast(kind, name)
+
+    def _card(self, kind: str, name: str, land: str, meta: dict, text: str = "", pic: str = "") -> None:
         if self._notifications is not None and is_type_enabled("system", self._settings_store):
             try:
                 self._notifications.append({
@@ -1087,15 +1116,61 @@ class MultiplayerFriendsService:
                 })
             except Exception as e:
                 decky.logger.warning("friends: the notification could not be filed (%s)", type(e).__name__)
+
+    def _toast(self, kind: str, name: str, count: int = 0) -> None:
+        template_vars = {"name": name}
+        if count:
+            template_vars["count"] = count
         emit_notification(
             ntype="system",
             settings_store=self._settings_store,
             event_loop=self._loop,
             title_key=TOASTS[kind][0],
             line_key=TOASTS[kind][1],
-            template_vars={"name": name},
+            template_vars=template_vars,
             dnd_exempt=True,
         )
+
+    def _hold_message(self, account: str, sender: str, mid: str, text: str) -> None:
+        if self._held_account != account:
+            self._drop_held_messages()
+            self._held_account = account
+        now = time.monotonic()
+        if self._held_timer is None:
+            self._held_since = now
+        else:
+            self._held_timer.cancel()
+        self._held_messages.setdefault(sender, []).append({"id": mid, "text": text})
+        wait = min(NOTIFY_GATHER_SECONDS, self._held_since + NOTIFY_GATHER_MAX_SECONDS - now)
+        self._held_timer = self._loop.call_later(max(wait, 0), self._flush_messages)
+
+    def _flush_messages(self) -> None:
+        self._held_timer = None
+        held, self._held_messages = self._held_messages, {}
+        if self._me() != self._held_account:
+            return
+        data = self._data()
+        if data is None:
+            return
+        for sender, entries in held.items():
+            friend = self._find(data, sender)
+            if friend is None or not entries:
+                continue
+            for entry in entries:
+                self._card("message", friend["name"], f"multiplayer:friend:{sender}",
+                           {"friend": sender, "conversation": True, "message": entry["id"]}, text=entry["text"],
+                           pic=friend["userPic"])
+            if len(entries) == 1:
+                self._toast("message", friend["name"])
+            else:
+                self._toast("messages", friend["name"], count=len(entries))
+            self._debug("%d messages from %s, one toast", len(entries), sender[:6])
+
+    def _drop_held_messages(self) -> None:
+        if self._held_timer is not None:
+            self._held_timer.cancel()
+            self._held_timer = None
+        self._held_messages = {}
 
     def state(self) -> dict:
         cfg = self._cfg()
@@ -1814,17 +1889,21 @@ class MultiplayerFriendsService:
         def mark(stored):
             if self._find(stored, ulid) is None:
                 return False
-            before["at"] = stored["lastRead"].get(ulid, 0)
+            read = stored["lastRead"].get(ulid, 0)
             newest = stored["newestAt"].get(ulid, 0)
-            if newest <= before["at"] and not stored["unread"].get(ulid):
+            before["unread"] = stored["unread"].get(ulid, 0)
+            if newest <= read and not before["unread"]:
                 return False
-            stored["lastRead"][ulid] = max(newest, before["at"])
+            stored["lastRead"][ulid] = max(newest, read)
             stored["unread"].pop(ulid, None)
             return True
-        self._mutate(mark, ulid=account)
-        if "at" not in before:
+        moved = self._mutate(mark, ulid=account)
+        if "unread" not in before:
             return {"ok": False, "error": "not_friend"}
-        return {"ok": True, "messages": self._messages.load(ulid), "readBefore": before["at"]}
+        messages = self._messages.load(ulid)
+        if moved:
+            self._mark_read(account, ulid, messages)
+        return {"ok": True, "messages": messages, "unreadBefore": before["unread"]}
 
     async def send_message(self, ulid: str, text: str) -> dict:
         account = self._me()
@@ -1857,6 +1936,7 @@ class MultiplayerFriendsService:
         self._messages.add(ulid, {"id": mid, "mine": True, "text": text, "at": body["at"], "got": body["at"]},
                            ulid=account)
         self._mutate(keep, ulid=account)
+        self._mark_read(account, ulid, self._messages.load(ulid))
         if self._milestone_event is not None:
             self._milestone_event("pt_message")
         return {"ok": True}
@@ -1885,8 +1965,95 @@ class MultiplayerFriendsService:
             stored["newestAt"][sender] = got
             return True
         if self._mutate(keep, ulid=account):
-            self._notify("message", friend["name"], f"multiplayer:friend:{sender}",
-                         {"friend": sender, "conversation": True, "message": mid}, text=text, pic=friend["userPic"])
+            self._hold_message(account, sender, mid, text)
+
+    def _read_elsewhere(self, ulid: str, mid: str) -> None:
+        account = self._me()
+        messages = self._messages.load(ulid)
+        index = next((position for position, message in enumerate(messages) if message["id"] == mid), None)
+        left = {}
+
+        def mark(stored):
+            if self._find(stored, ulid) is None:
+                return False
+            unread = stored["unread"].get(ulid, 0)
+            read = stored["lastRead"].get(ulid, 0)
+            if index is None:
+                left["n"] = 0
+                upto = max(read, stored["newestAt"].get(ulid, 0))
+            else:
+                left["n"] = min(unread, sum(1 for message in messages[index + 1:] if not message["mine"]))
+                upto = max(read, messages[index].get("got", messages[index]["at"]))
+            if left["n"] == unread and upto == read:
+                return False
+            if left["n"]:
+                stored["unread"][ulid] = left["n"]
+            else:
+                stored["unread"].pop(ulid, None)
+            stored["lastRead"][ulid] = upto
+            return True
+        self._mutate(mark, ulid=account)
+        if "n" not in left:
+            return
+        held = self._held_messages.get(ulid)
+        if held and index is None:
+            self._held_messages[ulid] = []
+        elif held:
+            seen = {message["id"] for message in messages[:index + 1]}
+            self._held_messages[ulid] = [entry for entry in held if entry["id"] not in seen]
+        self._debug("read elsewhere for %s up to %s, unread %d", ulid[:6], mid, left["n"])
+
+    def _mark_read(self, account: str, ulid: str, messages: list) -> None:
+        mid = next((message["id"] for message in reversed(messages) if not message["mine"]), None)
+        if mid is not None:
+            self._soon(functools.partial(self._queue_read, account, ulid, mid))
+
+    def _queue_read(self, account: str, ulid: str, mid: str) -> None:
+        if account != self._me():
+            return
+        if account != self._read_account:
+            self._read_marks = {}
+            self._read_account = account
+        self._read_marks[ulid] = mid
+        if self._read_timer is None:
+            self._read_timer = self._loop.call_later(READ_MARK_GATHER_SECONDS, self._fire_reads)
+
+    def _fire_reads(self) -> None:
+        self._read_timer = None
+        if not self._reads_sending:
+            self._spawn(self._send_reads())
+
+    async def _send_reads(self) -> None:
+        account = self._read_account
+        if self._me() != account:
+            self._read_marks = {}
+            return
+        if not self._up or self._session_account != account:
+            return
+        marks, self._read_marks = self._read_marks, {}
+        unsent = {}
+        self._reads_sending = True
+        try:
+            for ulid, mid in marks.items():
+                if unsent or self._session_account != account or self._me() != account \
+                        or not await self._send({"op": "read", "ulid": ulid, "id": mid}):
+                    unsent[ulid] = mid
+                elif len(marks) > 1:
+                    await asyncio.sleep(OUTBOX_GAP_SECONDS)
+        finally:
+            self._reads_sending = False
+        if self._read_account == account:
+            for ulid, mid in unsent.items():
+                self._read_marks.setdefault(ulid, mid)
+        if self._read_marks and self._up and self._read_timer is None:
+            self._read_timer = self._loop.call_later(READ_MARK_GATHER_SECONDS, self._fire_reads)
+
+    def _drop_read_marks(self) -> None:
+        if self._read_timer is not None:
+            self._read_timer.cancel()
+            self._read_timer = None
+        self._read_marks = {}
+        self._read_account = ""
 
     async def retire(self) -> None:
         if not self._up:

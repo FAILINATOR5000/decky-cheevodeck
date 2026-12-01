@@ -52,7 +52,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
     const known = useRef(props.avatars);
     const [avatars, setAvatars] = useState(props.avatars);
     const [messages, setMessages] = useState<MultiplayerMessage[] | null>(null);
-    const [readBefore, setReadBefore] = useState<number | null>(null);
+    const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
     const [age, setAge] = useState(ageFilter);
 
     useEffect(() => {
@@ -67,8 +67,13 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                 if (!alive) {
                     return;
                 }
-                setMessages(loaded.messages ?? []);
-                setReadBefore((before) => before ?? loaded.readBefore ?? 0);
+                const list = loaded.messages ?? [];
+                setMessages(list);
+                const unread = loaded.unreadBefore ?? 0;
+                if (unread > 0) {
+                    const theirs = list.filter((message) => !message.mine).slice(-unread).map((message) => message.id);
+                    setFreshIds((before) => new Set([...before, ...theirs]));
+                }
             }
             catch (e) {
                 logError("multiplayerFriendMessages", e);
@@ -255,7 +260,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                                 const neighbors = [shown[at + 1], shown[at - 1]]
                                     .filter((other): other is MultiplayerMessage => other !== undefined)
                                     .map(rowKey);
-                                const fresh = !message.mine && readBefore !== null && (message.got ?? message.at) > readBefore;
+                                const fresh = !message.mine && freshIds.has(message.id);
                                 return (
                                     <div key={message.id} style={{ paddingBottom: "4px" }}>
                                         <FocusableItem
