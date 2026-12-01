@@ -57,7 +57,7 @@ function DolphinMappingsModal(props: DolphinMappingsProps) {
         showMappingPicker({
             language,
             title: t(language, label),
-            mappings,
+            mappings: slot === "stream" ? mappings.filter((mapping) => mapping.players.length > 1) : mappings,
             chosen: info?.[slot] ?? "",
             onPick: (mappingId) => choose(slot, mappingId)
         });
