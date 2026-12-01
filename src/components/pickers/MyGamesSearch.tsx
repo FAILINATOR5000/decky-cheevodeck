@@ -430,8 +430,6 @@ type MyGamesGameListProps = {
 
 function MyGamesGameList(props: MyGamesGameListProps) {
     const { systemKey, systemName, rows, titleKeys, progress, elsewhere, query, onQueryChange, language, showIcons, onPick, onBack } = props;
-    const showSystem = systemKey === ALL;
-
     const filtered = useMemo(() => {
         const wanted = searchKey(query.trim());
         if (!wanted) {
@@ -445,7 +443,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
         itemKey: (game) => String(game.gameId),
         focusKeyFor: (game) => `mygames:game:${game.gameId}`,
         windowId: `mygames:games:${systemKey}`,
-        heightScope: ["mygames:games", getCurrentModalScale(), showIcons, language, showSystem].join("|"),
+        heightScope: ["mygames:games", getCurrentModalScale(), showIcons, language].join("|"),
         dynamicLoading: true,
         initialRows: INITIAL_ROWS,
         rowStep: ROW_STEP,
@@ -479,9 +477,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 const counts = progress.get(game.gameId);
                 return (
                     <>
-                        {showSystem && (
-                            <div style={pickerDetailStyle(metrics)}>{game.consoleName || t(language, "Unknown console")}</div>
-                        )}
+                        <div style={pickerDetailStyle(metrics)}>{game.consoleName || t(language, "Unknown console")}</div>
                         {counts && (
                             <div style={pickerDetailStyle(metrics)}>
                                 {counts.maxPossible > 0
@@ -506,7 +502,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 );
             }
         };
-    }, [language, showIcons, progress, elsewhere, showSystem]);
+    }, [language, showIcons, progress, elsewhere]);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "10px" }}>
