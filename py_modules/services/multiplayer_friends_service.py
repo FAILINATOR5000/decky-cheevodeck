@@ -29,6 +29,9 @@ FRIEND_KIND = "cheevodeck.friend"
 FRIENDS_EVENT = "cheevodeck_multiplayer_friends"
 
 PING_SECONDS = 20
+WAKE_CHECK_SECONDS = 2
+WAKE_SLEPT_SECONDS = 2
+WAKE_PONG_SECONDS = 4
 REPORT_REFRESH_SECONDS = 300
 RANK_SECONDS = 60
 SILENT_SECONDS = 75
@@ -159,6 +162,7 @@ class MultiplayerFriendsService:
         self._waiting = {}
         self._pings = 0
         self._pongs = 0
+        self._woke = False
         self._confirming = []
         self._invites = {}
         self._seen_invites = []
@@ -394,6 +398,7 @@ class MultiplayerFriendsService:
 
     async def _run_link(self) -> None:
         attempt = 0
+        self._woke = False
         try:
             await self._refresh_self_pic()
             while self._wanted():
@@ -410,6 +415,9 @@ class MultiplayerFriendsService:
                         self._set_up(False)
                     if self._refused:
                         return
+                if self._woke:
+                    self._woke = False
+                    continue
                 await asyncio.sleep(RETRY_SECONDS[min(attempt, len(RETRY_SECONDS) - 1)])
                 attempt += 1
         finally:
@@ -570,7 +578,7 @@ class MultiplayerFriendsService:
 
     async def _keep(self) -> None:
         while True:
-            await asyncio.sleep(PING_SECONDS)
+            await self._wait_or_wake(PING_SECONDS)
             if not self._wanted():
                 writer = self._writer
                 if writer is not None:
@@ -578,6 +586,31 @@ class MultiplayerFriendsService:
                 return
             await self._send({"op": "ping"})
             await self._update()
+            if self._woke:
+                await self._pong_or_restart()
+
+    async def _pong_or_restart(self) -> None:
+        writer = self._writer
+        end = time.monotonic() + WAKE_PONG_SECONDS
+        while self._woke and time.monotonic() < end:
+            await asyncio.sleep(0.1)
+        if self._woke and writer is not None and self._writer is writer:
+            self._debug("no pong %d s after waking, starting the link over", WAKE_PONG_SECONDS)
+            writer.close()
+
+    async def _wait_or_wake(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while True:
+            start = time.monotonic()
+            if start >= end:
+                return
+            boot = time.clock_gettime(time.CLOCK_BOOTTIME)
+            await asyncio.sleep(min(WAKE_CHECK_SECONDS, end - start))
+            slept = time.clock_gettime(time.CLOCK_BOOTTIME) - boot - (time.monotonic() - start)
+            if slept > WAKE_SLEPT_SECONDS:
+                self._woke = True
+                self._debug("woke after %d s asleep, checking the link", round(slept))
+                return
 
     async def _send(self, message: dict) -> bool:
         writer = self._writer
@@ -736,6 +769,7 @@ class MultiplayerFriendsService:
         op = message.get("op")
         if op == "pong":
             self._pongs += 1
+            self._woke = False
             for target, future in self._confirming:
                 if target <= self._pongs and not future.done():
                     future.set_result(True)
