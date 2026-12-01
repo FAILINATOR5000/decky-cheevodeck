@@ -55,6 +55,7 @@ LIST_MAX = 500
 REPORT_ULIDS_MAX = 520
 SEEN_INVITES = 256
 ACK_GATHER_SECONDS = 0.3
+MAIL_FRIEND_FIELD = {"msg": "from", "sent": "to", "read": "ulid", "history": "ulid"}
 NOTIFY_GATHER_SECONDS = 1.5
 NOTIFY_GATHER_MAX_SECONDS = 5
 READ_MARK_GATHER_SECONDS = 1.0
@@ -212,6 +213,8 @@ class MultiplayerFriendsService:
         self._reads_sending = False
         self._history_asked = False
         self._history_tried = set()
+        self._listed_once = False
+        self._parked = []
         self._history_answers = {}
         self._history_lock = None
         self._history_got = {"conversations": set(), "messages": 0}
@@ -550,6 +553,8 @@ class MultiplayerFriendsService:
             self._acks = []
             self._lists_off = False
             self._history_asked = False
+            self._listed_once = False
+            self._parked = []
             self._history_got = {"conversations": set(), "messages": 0}
             self._sent_at = []
             self._writer = writer
@@ -907,6 +912,9 @@ class MultiplayerFriendsService:
         account = self._session_account
         if type(mid) is not int or self._me() != account:
             return
+        if not self._listed_once and (self._parked or self._unlisted(message)):
+            self._parked.append(message)
+            return
         try:
             self._mail(message)
         except Exception as e:
@@ -916,6 +924,23 @@ class MultiplayerFriendsService:
         self._acks.append(mid)
         if len(self._acks) == 1:
             self._spawn(self._send_acks())
+
+    def _unlisted(self, message: dict) -> bool:
+        friend = message.get(MAIL_FRIEND_FIELD.get(message.get("kind"), ""))
+        if not is_ulid(friend):
+            return False
+        _account, data = self._link_data()
+        return data is not None and self._find(data, friend) is None
+
+    def _release_parked(self) -> None:
+        if self._listed_once:
+            return
+        self._listed_once = True
+        parked, self._parked = self._parked, []
+        if parked:
+            self._debug("%d deliveries waited for the friend list", len(parked))
+        for message in parked:
+            self._take_mail(message)
 
     async def _send_acks(self) -> None:
         await asyncio.sleep(ACK_GATHER_SECONDS)
@@ -1693,6 +1718,7 @@ class MultiplayerFriendsService:
     async def _settle(self, welcome: dict, known: set) -> None:
         if await self._settle_requests(welcome, known):
             await self._sync_friends()
+        self._release_parked()
 
     async def _settle_requests(self, welcome: dict, known: set) -> bool:
         lists = {}
@@ -1791,6 +1817,8 @@ class MultiplayerFriendsService:
                     self._merge_list(account, rows)
                 else:
                     self._drop_removed(account, rows)
+            if self._writer is writer:
+                self._release_parked()
             if answered in ("friends_page", "friends_same"):
                 self._ask_history(account)
         data = self._data()
