@@ -101,7 +101,7 @@ import { hotspotWithoutInternet, useHotspot } from "../utils/hotspotState";
 import { getCurrentControllerGlyphStyle } from "../utils/controllerGlyphs";
 import { ButtonHints, type ButtonHint } from "../components/ui/ButtonHints";
 import { openExternalUrl, raLookupSearchUrl } from "../utils/navigation";
-import { playMoveSound } from "../utils/navSound";
+import { playMoveSound, playOkSound } from "../utils/navSound";
 import { ROOM_ENDED, gateText, problemText, roomGameWhy, streamHostProblemText, warningText } from "../utils/multiplayerProblems";
 import {
     bodyTextStyle,
@@ -2068,7 +2068,10 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 cursorTab.current = tabBodyRef.current?.contains(target) || key === "multiplayer:bottom:anchor" ? roomTab : null;
                 cursorOnChart.current = key.startsWith("multiplayer:mode:");
             }}
-            onCancelButton={pressBack}
+            onCancelButton={() => {
+                playOkSound();
+                pressBack();
+            }}
             onOptionsButton={onPlay && yStarts ? pressPlay : onPlay && yFixes ? openOwnFix : onPlay && yExplains ? explainStart : undefined}
             onOptionsActionDescription={onPlay && (yStarts || yFixes || yExplains) ? t(language, "mp_footer_start") : undefined}
             onSecondaryButton={onPlay && xReadies ? pressPlay : onPlay && xExplains ? explainReady : undefined}
