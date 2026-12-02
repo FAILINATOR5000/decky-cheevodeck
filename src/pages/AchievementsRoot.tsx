@@ -3812,6 +3812,7 @@ function AchievementsRoot() {
     );
 
     function openGameSearch(backSource: GameOverviewSource = "search", navIntent?: NavIntent) {
+        let launching = false;
         showManagedModal((close) => (
             <GameSearchModal
                 language={language}
@@ -3823,9 +3824,10 @@ function AchievementsRoot() {
                     close();
                     goToGameOverview(game.gameId, backSource, null, null, "achievements", navIntent);
                 }}
+                markLaunching={() => { launching = true; }}
                 close={close}
             />
-        ));
+        ), { returnToQam: () => !launching });
     }
 
     function openFriendGamesSearch() {

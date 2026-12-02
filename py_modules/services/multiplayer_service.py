@@ -1183,6 +1183,7 @@ class MultiplayerService:
                 "systemId": system_id,
                 "system": str(game.get("system") or ""),
                 "imageIcon": str(game.get("imageIcon") or ""),
+                "achievements": to_int(game.get("achievements"), 0),
                 "paths": [],
             })
             for raw in game.get("paths") or []:
@@ -1222,6 +1223,7 @@ class MultiplayerService:
                 "systemId": row["systemId"],
                 "system": system.name if system is not None else "",
                 "imageIcon": row["imageIcon"],
+                "achievements": 0,
                 "paths": [],
                 "picked": True,
                 "changed": not unchanged[key],
@@ -1557,6 +1559,7 @@ class MultiplayerService:
                 "systemId": entry["systemId"],
                 "system": entry["system"],
                 "imageIcon": entry["imageIcon"],
+                "achievements": entry["achievements"],
             }
             for entry in library.values()
         ]

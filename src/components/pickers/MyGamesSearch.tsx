@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { DialogButton, Focusable, TextField } from "@decky/ui";
 
+import type { SearchGameActions } from "../../hooks/useSearchGameActions";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import { highestAwardLabel } from "../../pages/AllGamesPage";
@@ -64,7 +65,7 @@ function indexMyGames(games: MyGame[]): MyGamesIndex {
             title: game.title,
             imageIcon: game.imageIcon,
             consoleName: game.system,
-            maxPossible: game.progress?.maxPossible ?? 0
+            maxPossible: game.progress?.maxPossible ?? game.achievements ?? 0
         };
         all.push(row);
         const key = systemKeyOf(game);
@@ -99,6 +100,7 @@ type MyGamesSearchProps = {
     consoles: TrackedSetConsole[];
     stepBackRef: MutableRefObject<() => boolean>;
     onPick: (game: TrackedSetPickerGame) => void;
+    actions?: SearchGameActions;
     close: () => void;
 };
 
@@ -273,6 +275,7 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
                         refresh={refreshButton}
                         refreshStatus={refreshStatus}
                         onPick={onPick}
+                        actions={props.actions}
                         onBack={backToSystems}
                     />
                 </Focusable>
@@ -425,11 +428,12 @@ type MyGamesGameListProps = {
     refresh: ReactNode;
     refreshStatus: ReactNode;
     onPick: (game: TrackedSetPickerGame) => void;
+    actions?: SearchGameActions;
     onBack: () => void;
 };
 
 function MyGamesGameList(props: MyGamesGameListProps) {
-    const { systemKey, systemName, rows, titleKeys, progress, elsewhere, query, onQueryChange, language, showIcons, onPick, onBack } = props;
+    const { systemKey, systemName, rows, titleKeys, progress, elsewhere, query, onQueryChange, language, showIcons, onPick, actions, onBack } = props;
     const filtered = useMemo(() => {
         const wanted = searchKey(query.trim());
         if (!wanted) {
@@ -443,7 +447,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
         itemKey: (game) => String(game.gameId),
         focusKeyFor: (game) => `mygames:game:${game.gameId}`,
         windowId: `mygames:games:${systemKey}`,
-        heightScope: ["mygames:games", getCurrentModalScale(), showIcons, language].join("|"),
+        heightScope: ["mygames:games", getCurrentModalScale(), showIcons, language, Boolean(actions)].join("|"),
         dynamicLoading: true,
         initialRows: INITIAL_ROWS,
         rowStep: ROW_STEP,
@@ -488,6 +492,11 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                                     : t(language, "No awards yet.")}
                             </div>
                         )}
+                        {!counts && game.maxPossible > 0 && (
+                            <div style={pickerStrongStyle(metrics)}>
+                                {t(language, "{{count}} achievements", { count: game.maxPossible })}
+                            </div>
+                        )}
                         {counts && (
                             <div style={pickerStrongStyle(metrics)}>
                                 {t(language, "Status: {{status}}", {
@@ -500,9 +509,10 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                         )}
                     </>
                 );
-            }
+            },
+            actions
         };
-    }, [language, showIcons, progress, elsewhere]);
+    }, [language, showIcons, progress, elsewhere, actions?.version]);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "10px" }}>

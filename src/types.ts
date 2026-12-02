@@ -1986,6 +1986,7 @@ export type MyGame = {
     system: string;
     imageIcon: string;
     onDevice: boolean;
+    achievements?: number;
     progress: {
         numAwarded: number;
         maxPossible: number;

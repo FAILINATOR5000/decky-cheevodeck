@@ -2,9 +2,16 @@ import React, { useCallback, useEffect, useRef, type ReactNode } from "react";
 
 import { prefetchGameIcons } from "../../api";
 import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
+import type { SearchGameActions } from "../../hooks/useSearchGameActions";
+import type { LanguageCode } from "../../locales";
 import type { TrackedSetPickerGame } from "../../types";
+import { useFixPlan } from "../../utils/fixPlan";
+import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
+import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_RIGHT } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
 import { smallTextStyle } from "../../utils/style";
+import { FixRunLine } from "../multiplayer/FixRunLine";
+import { ButtonHints } from "../ui/ButtonHints";
 import { FadeImage } from "../ui/FadeImage";
 import { FocusableItem } from "../ui/FocusableItem";
 
@@ -90,6 +97,14 @@ export function useWarmWindowIcons(mountedGames: TrackedSetPickerGame[], showIco
     }, [mountedGames, showIcons, kickIconPrefetch]);
 }
 
+function PickerFixRunLine(props: { language: LanguageCode; gameId: number }) {
+    const run = useFixPlan().run;
+    if (run === null || run.gameId !== props.gameId || !(run.running || run.failed)) {
+        return null;
+    }
+    return <FixRunLine language={props.language} run={run} />;
+}
+
 export type PickerGameRowListProps = {
     keyPrefix: string;
     showIcons: boolean;
@@ -97,6 +112,7 @@ export type PickerGameRowListProps = {
     onPick: (game: TrackedSetPickerGame) => void;
     onRowFocus: (index: number) => void;
     detail: (game: TrackedSetPickerGame) => ReactNode;
+    actions?: SearchGameActions;
 };
 
 type PickerGameRowProps = {
@@ -114,12 +130,32 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
 
     const fallbackLetter = game.title.trim().charAt(0).toUpperCase() || "?";
 
+    const cardRef = useRef<HTMLDivElement | null>(null);
+    const watch = list.actions?.watch;
+    useEffect(() => {
+        if (!watch || !cardRef.current) {
+            return undefined;
+        }
+        return watch(game, cardRef.current);
+    }, [watch, game]);
+
     function handleClick() {
         list.onPick(game);
     }
 
     function handleFocus() {
         list.onRowFocus(props.index);
+        list.actions?.focus(game);
+    }
+
+    function handleButtonDown(evt: { detail?: { button?: number; is_repeat?: boolean } }) {
+        if (evt?.detail?.is_repeat) {
+            return;
+        }
+        const button = evt?.detail?.button;
+        if (button === BUTTON_OPTIONS || button === BUTTON_SECONDARY || button === BUTTON_TRIGGER_RIGHT) {
+            list.actions?.press(game, button);
+        }
     }
 
     return (
@@ -129,9 +165,11 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
             onFocus={handleFocus}
             onGamepadFocus={handleFocus}
             onGamepadDirection={props.onGamepadDirection}
+            onButtonDown={list.actions ? handleButtonDown : undefined}
             outerStyle={{ width: "100%", minWidth: 0 }}
         >
             <div
+                ref={cardRef}
                 style={{
                     width: "100%",
                     display: "flex",
@@ -197,6 +235,14 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
                         {game.title}
                     </div>
                     {list.detail(game)}
+                    {list.actions && (
+                        <>
+                            <div style={{ marginTop: "6px" }}>
+                                <ButtonHints style={getCurrentControllerGlyphStyle()} hints={list.actions.hints(game)} dense />
+                            </div>
+                            <PickerFixRunLine language={list.actions.language} gameId={game.gameId} />
+                        </>
+                    )}
                 </div>
             </div>
         </FocusableItem>

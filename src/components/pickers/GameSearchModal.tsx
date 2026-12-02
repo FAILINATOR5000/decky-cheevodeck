@@ -7,6 +7,7 @@ import {
     getSetGameList,
     saveLastConsoleId
 } from "../../api";
+import { useSearchGameActions, type SearchGameActions } from "../../hooks/useSearchGameActions";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { useModalBack } from "../../hooks/useModalBack";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
@@ -40,6 +41,7 @@ export type GameSearchModalProps = {
     language: LanguageCode;
     showIcons: boolean;
     onPick: (game: TrackedSetPickerGame) => void;
+    markLaunching?: () => void;
     close: () => void;
 };
 
@@ -58,6 +60,7 @@ function openingTab(listing: MyGamesList | null): SearchTab | null {
 
 export function GameSearchModal(props: GameSearchModalProps) {
     const { language, showIcons, onPick, close } = props;
+    const actions = useSearchGameActions({ language, close, markLaunching: props.markLaunching });
 
     const myGames = useMyGames();
     const [tab, setTab] = useState<SearchTab | null>(() => openingTab(myGames.listing));
@@ -348,6 +351,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                             consoles={consoles}
                             stepBackRef={myGamesStepBackRef}
                             onPick={onPick}
+                            actions={actions}
                             close={close}
                         />
                     </Focusable>
@@ -384,6 +388,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                                 language={language}
                                 showIcons={showIcons}
                                 onPickGame={handlePickGame}
+                                actions={actions}
                                 onBack={handleBackToConsoles}
                             />
                         )}
@@ -543,6 +548,7 @@ type GameStepProps = {
     language: LanguageCode;
     showIcons: boolean;
     onPickGame: (game: TrackedSetPickerGame) => void;
+    actions?: SearchGameActions;
     onBack: () => void;
 };
 
@@ -565,6 +571,7 @@ function GameStep(props: GameStepProps) {
         language,
         showIcons,
         onPickGame,
+        actions,
         onBack
     } = props;
 
@@ -573,7 +580,7 @@ function GameStep(props: GameStepProps) {
         itemKey: (game) => String(game.gameId),
         focusKeyFor: (game) => `searchgame:${game.gameId}`,
         windowId: "gamesearch:games",
-        heightScope: ["gamesearch:games", getCurrentModalScale(), showIcons, language].join("|"),
+        heightScope: ["gamesearch:games", getCurrentModalScale(), showIcons, language, Boolean(actions)].join("|"),
         dynamicLoading: true,
         initialRows: INITIAL_GAME_ROWS,
         rowStep: GAME_ROW_STEP,
@@ -611,9 +618,10 @@ function GameStep(props: GameStepProps) {
                         {t(language, "{{count}} achievements", { count: game.maxPossible })}
                     </div>
                 </>
-            )
+            ),
+            actions
         };
-    }, [language, showIcons]);
+    }, [language, showIcons, actions?.version]);
 
     const refreshButton = (
         <div data-focus-key="searchgame:refresh">
