@@ -1,38 +1,27 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { multiplayerCheck, multiplayerPlayInfo, multiplayerSavePlayPick } from "../api";
-import { showPlayWith } from "../components/game/PlayWithModal";
-import { showControls } from "../components/game/ControlsModal";
-import { showDolphinMappings } from "../components/game/DolphinMappingsModal";
-import { showSaveBackups } from "../components/game/SaveBackupsModal";
+import { multiplayerCheck, multiplayerPlayInfo } from "../api";
+import { showPerGameSettings } from "../components/game/PerGameSettingsModal";
 import { openFixIt } from "../components/multiplayer/FixItModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { t, type LanguageCode } from "../locales";
-import type { MultiplayerAdapter, PlayInfo, PlayPick } from "../types";
+import type { PlayInfo } from "../types";
 import { logError } from "../utils/errors";
 import { HOST_GATES, useFixPlan } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
 import { rememberMultiplayerGame, rememberMultiplayerPage } from "../utils/multiplayerChoices";
-import { problemText } from "../utils/multiplayerProblems";
 import { logMultiplayer, useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
-import {
-    anyGameRunning,
-    launchInFlight,
-    playGame,
-    runningAppSnapshot,
-    type PlayChoice,
-    subscribeRunningApp
-} from "../utils/multiplayerSession";
+import { anyGameRunning, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
+import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
+import { anotherGameRunning, launchGame } from "../utils/playLaunch";
 
-export type PlayMode = "play" | "host" | "with" | "backups" | "controls";
+export type PlayMode = "play" | "host" | "settings";
 
 const STANDALONE_CONSOLE = "Standalone";
 
-const NEXT_MODE: Record<PlayMode, PlayMode> = { play: "host", host: "with", with: "backups", backups: "controls", controls: "play" };
+const NEXT_MODE: Record<PlayMode, PlayMode> = { play: "host", host: "settings", settings: "play" };
 
 type HostCheck = { gameId: number; gate: string | null };
-
-const playInfos = new Map<number, PlayInfo>();
 
 export function useGamePlayController(props: {
     gameId: number | null;
@@ -50,7 +39,7 @@ export function useGamePlayController(props: {
     const [chosen, setChosen] = useState<{ gameId: number | null; mode: PlayMode }>({ gameId, mode: "play" });
     const mode: PlayMode = chosen.gameId === gameId ? chosen.mode : "play";
     const [loaded, setLoaded] = useState<{ gameId: number; info: PlayInfo } | null>(null);
-    const info = gameId == null ? null : loaded?.gameId === gameId ? loaded.info : playInfos.get(gameId) ?? null;
+    const info = gameId == null ? null : loaded?.gameId === gameId ? loaded.info : cachedPlayInfo(gameId);
     const [hostCheck, setHostCheck] = useState<HostCheck | null>(null);
     const host = hostCheck?.gameId === gameId ? hostCheck : null;
     const running = useSyncExternalStore(subscribeRunningApp, runningAppSnapshot);
@@ -63,7 +52,7 @@ export function useGamePlayController(props: {
         let alive = true;
         multiplayerPlayInfo(gameId, null)
             .then((next) => {
-                playInfos.set(gameId, next);
+                rememberPlayInfo(gameId, next);
                 if (alive) {
                     setLoaded({ gameId, info: next });
                 }
@@ -121,87 +110,18 @@ export function useGamePlayController(props: {
         || (gameId != null && running.playedGameId === gameId);
     const gameRunning = anyGameRunning();
 
-    function anotherGameRunning() {
-        showMultiplayerProblem(language, "Another Game Is Running", t(language, "Close the running game first"));
-    }
-
-    function launch(forGame: number, appid: number, fallback: boolean, choice: PlayChoice = null, kind = "") {
-        if (anyGameRunning() || launchInFlight()) {
-            anotherGameRunning();
-            return;
-        }
-        playGame(forGame, appid, fallback, choice, kind)
-            .then((result) => {
-                if (result.error === "busy") {
-                    anotherGameRunning();
-                }
-                else if (!result.ok) {
-                    showMultiplayerProblem(language, "Couldn't Start",
-                        problemText(language, result.gate ?? result.error ?? "launch_failed", result.detail));
-                }
-            })
-            .catch((e) => logError("play: the launch threw", e));
-    }
-
-    async function launchPicked(forGame: number, pick: PlayPick | null, remember: boolean) {
-        try {
-            if (remember) {
-                await multiplayerSavePlayPick(forGame, "play", pick);
-            }
-            const choice = pick ?? {};
-            const picked = await multiplayerPlayInfo(forGame, choice);
-            if (!picked.launchable) {
-                showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
-                return;
-            }
-            launch(forGame, picked.appid, picked.fallback, choice, picked.kind ?? "");
-        }
-        catch (e) {
-            logError("play: Play With couldn't start the pick", e);
-        }
-    }
-
-    function savedPlayAdapter(forGame: number, chosen: MultiplayerAdapter) {
-        const cached = playInfos.get(forGame);
-        if (cached) {
-            const next = { ...cached, playAdapter: chosen };
-            playInfos.set(forGame, next);
-            setLoaded({ gameId: forGame, info: next });
-        }
-    }
-
-    function openPlayWith(forGame: number) {
-        showPlayWith({
-            language,
-            gameId: forGame,
-            purpose: "launch",
-            onPick: (pick, remember) => void launchPicked(forGame, pick, remember)
-        });
-    }
-
     let label: string;
     let press: (() => void) | null = null;
     let explain: (() => void) | null = null;
-    if (mode === "controls") {
-        label = t(language, "Controls");
-        if (gameId != null && info?.dolphinMappings) {
-            const about = { language, gameId, title: props.title };
-            press = () => showDolphinMappings(about);
+    if (mode === "settings") {
+        label = t(language, "Per-Game Settings");
+        if (info?.launchable && gameId != null) {
+            const about = { language, gameId, title: props.title, info };
+            press = () => showPerGameSettings(about);
         }
-        else if (gameId != null && info?.taps?.length) {
-            const forGame = gameId;
-            const about = {
-                language, gameId, title: props.title, choices: info.taps, tapAuto: info.tapAuto ?? "",
-                chosen: info.playAdapter ?? "auto"
-            };
-            press = () => showControls({ ...about, onSaved: (chosen) => savedPlayAdapter(forGame, chosen) });
-        }
-    }
-    else if (mode === "backups") {
-        label = t(language, "play_mode_backups");
-        if (gameId != null) {
-            const about = { language, gameId, title: props.title };
-            press = () => showSaveBackups(about);
+        else if (info && gameId != null) {
+            const about = { target: "play" as const, gameId, title: props.title };
+            explain = () => void openFixIt(language, about);
         }
     }
     else if (mode === "host") {
@@ -213,7 +133,7 @@ export function useGamePlayController(props: {
             explain = () => showMultiplayerProblem(language, "Can't Host", t(language, "You're playing this game right now. Close it first, then host it."));
         }
         else if (gameRunning) {
-            explain = anotherGameRunning;
+            explain = () => anotherGameRunning(language);
         }
         else if (host !== null && host.gate === null && gameId != null) {
             const hostGame = gameId;
@@ -227,29 +147,11 @@ export function useGamePlayController(props: {
     else if (playing) {
         label = t(language, "Playing");
     }
-    else if (mode === "with") {
-        label = t(language, "Play With…");
-        const unscanned = info?.gate === "no_scan" || info?.gate === "not_in_results";
-        if (info && !unscanned && gameId != null) {
-            const forGame = gameId;
-            press = () => {
-                if (anyGameRunning() || launchInFlight()) {
-                    anotherGameRunning();
-                    return;
-                }
-                openPlayWith(forGame);
-            };
-        }
-        else if (info && gameId != null) {
-            const about = { target: "play" as const, gameId, title: props.title };
-            explain = () => void openFixIt(language, about);
-        }
-    }
     else {
         label = t(language, "play_game");
         if (info?.launchable && gameId != null) {
             const ready = { gameId, appid: info.appid, fallback: info.fallback, kind: info.kind ?? "" };
-            press = () => launch(ready.gameId, ready.appid, ready.fallback, null, ready.kind);
+            press = () => launchGame(language, ready.gameId, ready.appid, ready.fallback, null, ready.kind);
         }
         else if (info && gameId != null) {
             const about = { target: "play" as const, gameId, title: props.title };
@@ -263,11 +165,7 @@ export function useGamePlayController(props: {
     }
 
     function offered(next: PlayMode) {
-        if (standalone) {
-            return next === "play" || next === "host";
-        }
-        return (next !== "backups" || Boolean(info?.backups))
-            && (next !== "controls" || Boolean(info?.dolphinMappings) || Boolean(info?.taps?.length));
+        return !standalone || next !== "settings";
     }
 
     function onToggleMode() {

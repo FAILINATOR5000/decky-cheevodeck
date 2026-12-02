@@ -1,4 +1,4 @@
-import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
+import { Focusable } from "@decky/ui";
 import { useEffect, useMemo, useState } from "react";
 
 import { saveBackupsClear, saveBackupsInfo, saveBackupsRestore, saveBackupsSetConsole, saveBackupsSetGame } from "../../api";
@@ -8,17 +8,14 @@ import type { SaveBackupReason, SaveBackupsInfo } from "../../types";
 import { showToastAfter } from "../../utils/delayedToast";
 import { logError } from "../../utils/errors";
 import { formatDateTime } from "../../utils/fileWatcher";
-import { showManagedModal } from "../../utils/modalRegistry";
 import { PRESS_TOAST_DELAY_MS } from "../../utils/navSound";
 import { modalSize } from "../../utils/scale";
 import { confirmAmber, modalBodyStyle, warnAmber } from "../../utils/style";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
 import { ConfirmRow } from "../ui/ConfirmRow";
 import { FocusableItem } from "../ui/FocusableItem";
-import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
-import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { ToggleRow } from "../ui/ToggleRow";
 
 const INTERVALS = [0, 5, 10, 15, 30, 60, 120];
@@ -71,16 +68,14 @@ function rowsOf(info: SaveBackupsInfo | null): Row[] {
     return rows;
 }
 
-type SaveBackupsProps = {
+export function SaveBackupsBody(props: {
     language: LanguageCode;
     gameId: number;
-    title: string;
-    close: () => void;
-};
-
-function SaveBackupsModal(props: SaveBackupsProps) {
-    const { language, gameId, title, close } = props;
-    const [info, setInfo] = useState<SaveBackupsInfo | null>(null);
+    initial?: SaveBackupsInfo;
+    onLoaded?: (info: SaveBackupsInfo) => void;
+}) {
+    const { language, gameId } = props;
+    const [info, setInfo] = useState<SaveBackupsInfo | null>(props.initial ?? null);
     const [armed, setArmed] = useState("");
     const [restoring, setRestoring] = useState(false);
 
@@ -95,6 +90,12 @@ function SaveBackupsModal(props: SaveBackupsProps) {
     }
 
     useEffect(load, [gameId]);
+
+    useEffect(() => {
+        if (info) {
+            props.onLoaded?.(info);
+        }
+    }, [info]);
 
     const rows = useMemo(() => rowsOf(info), [info]);
     const list = useSlidingWindow({
@@ -181,164 +182,148 @@ function SaveBackupsModal(props: SaveBackupsProps) {
     const intervalLabel = interval === 0 ? t(language, "Off") : t(language, "{{count}} min", { count: interval });
 
     return (
-        <ModalRoot onCancel={close} onEscKeypress={close}>
-            <SnapshotHotkey language={language} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
-                <HeadingStop focusKey="savebackups:title" autoFocus style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
-                    {t(language, "Save Backups")}
-                </HeadingStop>
-                <div style={{ ...modalBodyStyle(), overflowWrap: "anywhere" }}>{title}</div>
-                {info?.systemId ? (
-                    <ToggleRow
-                        label={t(language, "Don't Back Up This Console")}
-                        value={consoleOff}
-                        onChange={toggleConsole}
-                        controlled
-                        bottomSeparator="none"
-                        focusKey="savebackups:toggle:consoleOff"
-                        help={t(language, "Stops backups for every {{console}} game. Backups already taken stay and can still be restored.",
-                            { console: info.system || "" })}
-                        modalHelp
-                    />
-                ) : null}
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
+            {info?.systemId ? (
                 <ToggleRow
-                    label={t(language, "Don't Back Up This Game")}
-                    value={gameOff}
-                    onChange={(next) => saveGame(null, next)}
-                    disabled={!info || consoleOff}
+                    label={t(language, "Don't Back Up This Console")}
+                    value={consoleOff}
+                    onChange={toggleConsole}
                     controlled
                     bottomSeparator="none"
-                    focusKey="savebackups:toggle:off"
-                    help={consoleOff
-                        ? t(language, "Turned off by Don't Back Up This Console.")
-                        : t(language, "No backups before, during or after this game's sessions. Backups already taken stay and can still be restored.")}
+                    focusKey="savebackups:toggle:consoleOff"
+                    help={t(language, "Stops backups for every {{console}} game. Backups already taken stay and can still be restored.",
+                        { console: info.system || "" })}
                     modalHelp
                 />
-                <FocusableItem
-                    focusKey="savebackups:interval"
-                    onClick={cycleInterval}
-                    disabled={!info || gameOff || consoleOff}
-                    bottomSeparator="none"
-                    help={t(language, "How often a copy is taken while the game runs, only when its save changed. Backups before and after every session are taken either way.")}
-                    modalHelp
-                >
-                    <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
-                        <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{t(language, "Mid-Session Backups")}</span>
-                        <span style={{ flexShrink: 0 }}>{intervalLabel}</span>
+            ) : null}
+            <ToggleRow
+                label={t(language, "Don't Back Up This Game")}
+                value={gameOff}
+                onChange={(next) => saveGame(null, next)}
+                disabled={!info || consoleOff}
+                controlled
+                bottomSeparator="none"
+                focusKey="savebackups:toggle:off"
+                help={consoleOff
+                    ? t(language, "Turned off by Don't Back Up This Console.")
+                    : t(language, "No backups before, during or after this game's sessions. Backups already taken stay and can still be restored.")}
+                modalHelp
+            />
+            <FocusableItem
+                focusKey="savebackups:interval"
+                onClick={cycleInterval}
+                disabled={!info || gameOff || consoleOff}
+                bottomSeparator="none"
+                help={t(language, "How often a copy is taken while the game runs, only when its save changed. Backups before and after every session are taken either way.")}
+                modalHelp
+            >
+                <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
+                    <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{t(language, "Mid-Session Backups")}</span>
+                    <span style={{ flexShrink: 0 }}>{intervalLabel}</span>
+                </div>
+            </FocusableItem>
+            {info && !hasBackups && (
+                <div style={modalBodyStyle()}>{t(language, "No backups yet")}</div>
+            )}
+            {hasBackups && (
+                <>
+                    <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700, textAlign: "center", marginTop: "6px" }}>
+                        {t(language, "Backups")}
                     </div>
-                </FocusableItem>
-                {running && (
-                    <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
-                        {t(language, "Close the game to restore a backup.")}
+                    <div style={modalBodyStyle()}>
+                        <ButtonPrompt
+                            language={language}
+                            textKey={info?.undoable
+                                ? "If you ever want to restore a backup, press {{button}} on it twice. You can always reverse the restore as well."
+                                : "If you ever want to restore a backup, press {{button}} on it twice."}
+                            button="a"
+                            fontSize={modalSize(12)}
+                            inline
+                        />
                     </div>
-                )}
-                {info && !hasBackups && (
-                    <div style={modalBodyStyle()}>{t(language, "No backups yet")}</div>
-                )}
-                {hasBackups && (
-                    <>
-                        <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700, textAlign: "center", marginTop: "6px" }}>
-                            {t(language, "Backups")}
+                    {running && (
+                        <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
+                            {t(language, "Close the game to restore a backup.")}
                         </div>
-                        <div style={modalBodyStyle()}>
-                            <ButtonPrompt
-                                language={language}
-                                textKey={info?.undoable
-                                    ? "If you ever want to restore a backup, press {{button}} on it twice. You can always reverse the restore as well."
-                                    : "If you ever want to restore a backup, press {{button}} on it twice."}
-                                button="a"
-                                fontSize={modalSize(12)}
-                                inline
-                            />
-                        </div>
-                    </>
-                )}
-                <Focusable
-                    flow-children="column"
-                    resetNavOnEntry
-                    navEntryPreferPosition={NAV_ENTER_MAINTAIN_Y}
-                    style={{ display: hasBackups ? "flex" : "none", flexDirection: "column", gap: "6px" }}
-                >
-                    <SlidingWindowRows list={list}>
-                        {list.mountedItems.map((row, index) => {
-                            const at = list.start + index;
-                            if (row.kind === "group") {
-                                return (
-                                    <HeadingStop
-                                        key={row.key}
-                                        focusKey={row.key}
-                                        onGamepadFocus={() => list.onItemFocus(at)}
-                                        onGamepadDirection={list.guardTopRow(at)}
-                                        outerStyle={{ padding: "6px 0" }}
-                                        style={{ ...modalBodyStyle(), fontWeight: 700, opacity: 1 }}
-                                    >
-                                        {row.label}
-                                    </HeadingStop>
-                                );
-                            }
-                            const isArmed = armed === row.id;
-                            const reason = t(language, REASON_LABELS[row.reason]);
-                            const clockName = CLOCK_NAMES[row.clock];
-                            const clockLine = !row.clock ? undefined : row.reason === "rtc"
-                                ? t(language, "CheevoDeck converted this game's clock from {{from}}'s format to {{to}}'s here. Restoring this puts back the {{from}} clock, and CheevoDeck converts it again the next time it launches the game.",
-                                    { from: clockName, to: CLOCK_NAMES[OTHER_CLOCK[row.clock]] })
-                                : t(language, "This backup's game clock is in {{core}}'s format. Restoring it puts that clock back, and CheevoDeck converts it the next time it launches the game.",
-                                    { core: clockName });
+                    )}
+                </>
+            )}
+            <Focusable
+                flow-children="column"
+                resetNavOnEntry
+                navEntryPreferPosition={NAV_ENTER_MAINTAIN_Y}
+                style={{ display: hasBackups ? "flex" : "none", flexDirection: "column", gap: "6px" }}
+            >
+                <SlidingWindowRows list={list}>
+                    {list.mountedItems.map((row, index) => {
+                        const at = list.start + index;
+                        if (row.kind === "group") {
                             return (
-                                <FocusableItem
+                                <HeadingStop
                                     key={row.key}
                                     focusKey={row.key}
-                                    outerStyle={{ width: "100%", minWidth: 0 }}
-                                    disabled={running}
-                                    onClick={() => pressBackup(row.id)}
                                     onGamepadFocus={() => list.onItemFocus(at)}
-                                    onGamepadBlur={() => setArmed((was) => (was === row.id ? "" : was))}
                                     onGamepadDirection={list.guardTopRow(at)}
-                                    bottomSeparator="none"
-                                    help={clockLine}
-                                    modalHelp
+                                    outerStyle={{ padding: "6px 0" }}
+                                    style={{ ...modalBodyStyle(), fontWeight: 700, opacity: 1 }}
                                 >
-                                    <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
-                                        {isArmed ? (
-                                            <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: confirmAmber }}>
-                                                {t(language, "Press again to restore")}
-                                            </span>
-                                        ) : (
-                                            <>
-                                                <span style={{ flex: 1, minWidth: 0, fontSize: `${modalSize(15)}px` }}>
-                                                    {formatDateTime(row.at, language)}
-                                                </span>
-                                                <span style={{ ...modalBodyStyle(), flexShrink: 0 }}>
-                                                    {clockName ? t(language, "{{reason}} ({{core}})", { reason, core: clockName }) : reason}
-                                                </span>
-                                            </>
-                                        )}
-                                    </div>
-                                </FocusableItem>
+                                    {row.label}
+                                </HeadingStop>
                             );
-                        })}
-                    </SlidingWindowRows>
-                </Focusable>
-                <ConfirmRow
-                    focusKey="savebackups:clear"
-                    idleLabel={t(language, "Clear Backups")}
-                    armedLabel={t(language, "Press again to confirm")}
-                    onConfirm={clearBackups}
-                    disabled={!hasBackups}
-                    bottomSeparator="none"
-                    help={t(language, "Deletes every backup of this game's save. The save itself is left alone. Can't be undone.")}
-                    modalHelp
-                />
-                <Focusable flow-children="row" style={{ display: "flex" }}>
-                    <FocusTarget focusKey="savebackups:close" style={{ display: "flex", flex: 1, minWidth: 0 }}>
-                        <DialogButton onClick={close} style={{ width: "100%" }}>{t(language, "Close")}</DialogButton>
-                    </FocusTarget>
-                </Focusable>
-            </div>
-        </ModalRoot>
+                        }
+                        const isArmed = armed === row.id;
+                        const reason = t(language, REASON_LABELS[row.reason]);
+                        const clockName = CLOCK_NAMES[row.clock];
+                        const clockLine = !row.clock ? undefined : row.reason === "rtc"
+                            ? t(language, "CheevoDeck converted this game's clock from {{from}}'s format to {{to}}'s here. Restoring this puts back the {{from}} clock, and CheevoDeck converts it again the next time it launches the game.",
+                                { from: clockName, to: CLOCK_NAMES[OTHER_CLOCK[row.clock]] })
+                            : t(language, "This backup's game clock is in {{core}}'s format. Restoring it puts that clock back, and CheevoDeck converts it the next time it launches the game.",
+                                { core: clockName });
+                        return (
+                            <FocusableItem
+                                key={row.key}
+                                focusKey={row.key}
+                                outerStyle={{ width: "100%", minWidth: 0 }}
+                                disabled={running}
+                                onClick={() => pressBackup(row.id)}
+                                onGamepadFocus={() => list.onItemFocus(at)}
+                                onGamepadBlur={() => setArmed((was) => (was === row.id ? "" : was))}
+                                onGamepadDirection={list.guardTopRow(at)}
+                                bottomSeparator="none"
+                                help={clockLine}
+                                modalHelp
+                            >
+                                <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px", textAlign: "left" }}>
+                                    {isArmed ? (
+                                        <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: confirmAmber }}>
+                                            {t(language, "Press again to restore")}
+                                        </span>
+                                    ) : (
+                                        <>
+                                            <span style={{ flex: 1, minWidth: 0, fontSize: `${modalSize(15)}px` }}>
+                                                {formatDateTime(row.at, language)}
+                                            </span>
+                                            <span style={{ ...modalBodyStyle(), flexShrink: 0 }}>
+                                                {clockName ? t(language, "{{reason}} ({{core}})", { reason, core: clockName }) : reason}
+                                            </span>
+                                        </>
+                                    )}
+                                </div>
+                            </FocusableItem>
+                        );
+                    })}
+                </SlidingWindowRows>
+            </Focusable>
+            <ConfirmRow
+                focusKey="savebackups:clear"
+                idleLabel={t(language, "Clear Backups")}
+                armedLabel={t(language, "Press again to confirm")}
+                onConfirm={clearBackups}
+                disabled={!hasBackups}
+                bottomSeparator="none"
+                help={t(language, "Deletes every backup of this game's save. The save itself is left alone. Can't be undone.")}
+                modalHelp
+            />
+        </div>
     );
-}
-
-export function showSaveBackups(options: Omit<SaveBackupsProps, "close">) {
-    showManagedModal((close) => <SaveBackupsModal {...options} close={close} />);
 }

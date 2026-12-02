@@ -1,5 +1,5 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { multiplayerPlayChoices, multiplayerSavePlayPick } from "../../api";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
@@ -8,7 +8,7 @@ import type { PlayChoices, PlayPick } from "../../types";
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
-import { BUTTON_SECONDARY } from "../../utils/gamepadButtons";
+import { BUTTON_OPTIONS } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
 import { achievementGreen, modalBodyStyle, warnAmber } from "../../utils/style";
 import { CoreInstallLine, useCoreInstalls } from "../emulators/CoreInstall";
@@ -27,8 +27,22 @@ type PlayWithProps = {
     gameId: number;
     purpose: "launch" | "set";
     onPick: (pick: PlayPick | null, remember: boolean) => void | Promise<void>;
-    launching: () => void;
     close: () => void;
+};
+
+type PlayWithBodyProps = {
+    language: LanguageCode;
+    gameId: number;
+    purpose: "launch" | "set";
+    onPick?: (pick: PlayPick | null, remember: boolean) => void | Promise<void>;
+    onUnavailable: () => void;
+    allowTemporary: boolean;
+    onTabButtons?: (evt: { detail?: { button?: number } }) => void;
+    autoFocusChosen: boolean;
+    onLaunchTemporarily?: (pick: PlayPick | null) => void;
+    footer?: ReactNode;
+    initial?: PlayChoices;
+    onLoaded?: (choices: PlayChoices) => void;
 };
 
 type Row =
@@ -102,9 +116,9 @@ function rowsOf(language: LanguageCode, choices: PlayChoices): Row[] {
 
 const NO_ROWS: Row[] = [];
 
-function PlayWithModal(props: PlayWithProps) {
-    const { language, gameId, purpose, close } = props;
-    const [choices, setChoices] = useState<PlayChoices | null>(null);
+export function PlayWithBody(props: PlayWithBodyProps) {
+    const { language, gameId, purpose, allowTemporary, autoFocusChosen } = props;
+    const [choices, setChoices] = useState<PlayChoices | null>(props.initial ?? null);
     const current = choices === null ? null
         : purpose === "set" && choices.session !== null ? choices.session : choices.saved;
 
@@ -115,7 +129,7 @@ function PlayWithModal(props: PlayWithProps) {
                     setChoices(found);
                 }
                 else if (closeOnFailure) {
-                    close();
+                    props.onUnavailable();
                 }
             })
             .catch((e) => logError("play: listing what can play this game", e));
@@ -128,13 +142,19 @@ function PlayWithModal(props: PlayWithProps) {
         return () => window.clearTimeout(timer);
     }, []);
 
-    const [settled, setSettled] = useState(false);
+    const [settled, setSettled] = useState(props.initial !== undefined);
     useEffect(() => {
         if (choices === null || settled) {
             return;
         }
         const frame = window.requestAnimationFrame(() => setSettled(true));
         return () => window.cancelAnimationFrame(frame);
+    }, [choices]);
+
+    useEffect(() => {
+        if (choices !== null) {
+            props.onLoaded?.(choices);
+        }
     }, [choices]);
 
     const installs = useCoreInstalls(() => load(false));
@@ -157,34 +177,29 @@ function PlayWithModal(props: PlayWithProps) {
 
     function makeDefault(pick: PlayPick | null) {
         const saving = purpose === "set"
-            ? Promise.resolve(props.onPick(pick, true))
+            ? Promise.resolve(props.onPick?.(pick, true))
             : multiplayerSavePlayPick(gameId, "play", pick).then(() => undefined);
         setChoices((was) => (was === null ? was : { ...was, saved: pick, session: null, savedMissing: false }));
         saving.catch((e) => logError("play: making the default", e));
     }
 
-    function launchOnce(pick: PlayPick | null) {
-        props.launching();
-        close();
-        void props.onPick(pick, false);
+    function pressButton(row: Row, evt: { detail?: { button?: number } }) {
+        if (evt?.detail?.button === BUTTON_OPTIONS && row.kind === "choice" && purpose === "launch") {
+            if (allowTemporary) {
+                props.onLaunchTemporarily?.(row.pick);
+            }
+            return;
+        }
+        props.onTabButtons?.(evt);
     }
 
-    const hints: ButtonHint[] = purpose === "launch"
-        ? [{ button: "a", label: t(language, "Make Default") }, { button: "x", label: t(language, "Launch As (Temporarily)") }]
+    const hints: ButtonHint[] = purpose === "launch" && allowTemporary
+        ? [{ button: "a", label: t(language, "Make Default") }, { button: "y", label: t(language, "Launch As (Temporarily)") }]
         : [{ button: "a", label: t(language, "Make Default") }];
     const glyphs = getCurrentControllerGlyphStyle();
 
     return (
-        <ModalRoot onCancel={close} onEscKeypress={close}>
-            <SnapshotHotkey language={language} />
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: purpose === "set" ? "4px" : "8px" }}>
-                {t(language, "Play With…")}
-            </div>
-            {purpose === "set" && (
-                <div style={{ ...modalBodyStyle(), marginBottom: "8px" }}>
-                    {t(language, "Stream Play launches your game the same way the Play button does, so the default you make here is the Play button's default too.")}
-                </div>
-            )}
+        <>
             {choices === null && slow && (
                 <div style={{ marginBottom: "8px" }}>
                     <InlineSpinner label={t(language, "Loading...")} />
@@ -218,14 +233,12 @@ function PlayWithModal(props: PlayWithProps) {
                                 outerStyle={{ width: "100%", minWidth: 0 }}
                                 focusKey={`playwith:${row.key}`}
                                 onClick={() => (row.kind === "choice" ? makeDefault(row.pick) : void installs.install(row.core))}
-                                onButtonDown={row.kind === "choice" && purpose === "launch" ? (evt) => {
-                                    if (evt?.detail?.button === BUTTON_SECONDARY) {
-                                        launchOnce(row.pick);
-                                    }
-                                } : undefined}
+                                onButtonDown={props.onTabButtons || (row.kind === "choice" && purpose === "launch")
+                                    ? (evt) => pressButton(row, evt)
+                                    : undefined}
                                 onGamepadFocus={() => list.onItemFocus(at)}
                                 onGamepadDirection={list.guardTopRow(at)}
-                                autoFocus={chosen}
+                                autoFocus={autoFocusChosen && chosen}
                             >
                                 <div style={{ width: "100%", display: "flex", flexDirection: "column", textAlign: "left" }}>
                                     <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
@@ -260,17 +273,44 @@ function PlayWithModal(props: PlayWithProps) {
                             {t(language, "Switching between Gambatte and SameBoy is safe for this game: CheevoDeck converts its clock when it launches it. Launching it outside CheevoDeck doesn't.")}
                         </div>
                     )}
+                    {props.footer}
+                </>
+            )}
+        </>
+    );
+}
+
+function PlayWithModal(props: PlayWithProps) {
+    const { language, gameId, purpose, onPick, close } = props;
+    return (
+        <ModalRoot onCancel={close} onEscKeypress={close}>
+            <SnapshotHotkey language={language} />
+            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: purpose === "set" ? "4px" : "8px" }}>
+                {t(language, "Play With…")}
+            </div>
+            {purpose === "set" && (
+                <div style={{ ...modalBodyStyle(), marginBottom: "8px" }}>
+                    {t(language, "Stream Play launches your game the same way the Play button does, so the default you make here is the Play button's default too.")}
+                </div>
+            )}
+            <PlayWithBody
+                language={language}
+                gameId={gameId}
+                purpose={purpose}
+                onPick={onPick}
+                onUnavailable={close}
+                allowTemporary={false}
+                autoFocusChosen
+                footer={(
                     <Focusable style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }} flow-children="row">
                         <DialogButton onClick={close}>{t(language, "Close")}</DialogButton>
                     </Focusable>
-                </>
-            )}
+                )}
+            />
         </ModalRoot>
     );
 }
 
-export function showPlayWith(options: Omit<PlayWithProps, "close" | "launching">) {
-    let launching = false;
-    showManagedModal((close) => <PlayWithModal {...options} launching={() => { launching = true; }} close={close} />,
-        { returnToQam: () => !launching });
+export function showPlayWith(options: Omit<PlayWithProps, "close">) {
+    showManagedModal((close) => <PlayWithModal {...options} close={close} />);
 }
