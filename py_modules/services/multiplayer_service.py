@@ -2156,7 +2156,7 @@ class MultiplayerService:
         vehicle = next((row for row in own if self._shortcut_entry(row, ra)["kind"] == "retroarch"), None) \
             or self._emulator_shortcut("retroarch", None)
         cores, missing = [], []
-        if vehicle is not None and ra.found:
+        if vehicle is not None and ra.found and system_id in session.DATABASES:
             cores = [{"appid": vehicle["appid"], "kind": "retroarch", "core": core, "label": ra.core_name(core)}
                      for core in self._compatible(ra, "", system_id)]
             missing = self._missing_cores(system_id, False)
@@ -2844,7 +2844,7 @@ class MultiplayerService:
         if system_id == session.PS1_SYSTEM:
             return ("duckstation", "retroarch")
         if system_id == PS2_SYSTEM:
-            return ("pcsx2", "retroarch")
+            return ("pcsx2",)
         if system_id == PSP_SYSTEM:
             return ("ppsspp", "retroarch")
         if system_id in (session.DS_SYSTEM, DSI_SYSTEM):

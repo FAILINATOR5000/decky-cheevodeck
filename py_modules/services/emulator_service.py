@@ -1798,6 +1798,8 @@ class EmulatorService:
                      in ("", "deterministic"))]
 
     def _system_core_plan(self, inventory: dict, system_id, couch: bool = True):
+        if system_id not in session.DATABASES:
+            return None
         system = next((row for row in inventory["retroarch"]["systems"] if row["id"] == system_id), None)
         if system is None:
             return None
