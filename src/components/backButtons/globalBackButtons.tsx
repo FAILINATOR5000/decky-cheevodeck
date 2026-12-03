@@ -26,7 +26,7 @@ import { showToggleToast } from "../../utils/toggleToast";
 import { playToggleSound, PRESS_TOAST_DELAY_MS } from "../../utils/navSound";
 import { toggleScreenDarken } from "../darken/screenDarken";
 import { openPanelOn, quickAccessIsHidden } from "../../utils/quickAccess";
-import { browserModalOpen, minimizeBrowserModal, openBrowserModal } from "../browser/BrowserModal";
+import { browserJustOpened, browserModalOpen, minimizeBrowserModal, openBrowserModal } from "../browser/BrowserModal";
 import { openCalculatorModal } from "../calculator/CalculatorModal";
 import { GuidesReaderModal } from "../guides/GuidesReaderModal";
 import { openLastMemory } from "../memories/openLastMemory";
@@ -303,6 +303,10 @@ async function onBackButton(payload: BackButtonPayload) {
         return;
     }
     if (typeof action !== "string" || !GLOBAL_SHORTCUT_ACTIONS.includes(action as ShortcutAction)) {
+        return;
+    }
+    if (action === "browser" && browserJustOpened()) {
+        logFocusDebug("backButtons:drop", action, "the panel just opened it");
         return;
     }
     if (action === "browser" && browserModalOpen() && quickAccessIsHidden() && cheevoModalCount() === 1) {

@@ -804,6 +804,7 @@ function announceClosed(): void {
 let minimizeRequested = false;
 
 let minimizeShown: (() => void) | null = null;
+const JUST_OPENED_MS = 500;
 
 let heldTabLimitUrl = "";
 
@@ -848,6 +849,12 @@ export function browserModalOpen(): boolean {
     return mountedBrowsers > 0;
 }
 
+let openedAt = 0;
+
+export function browserJustOpened(): boolean {
+    return Date.now() - openedAt < JUST_OPENED_MS;
+}
+
 export function minimizeBrowserModal(): boolean {
     if (!minimizeShown) {
         return false;
@@ -880,6 +887,7 @@ export function openBrowserModal(language: LanguageCode, startUrl = "") {
         return;
     }
     recordMilestoneEvent("browser_open");
+    openedAt = Date.now();
     if (startUrl && heldTabLimitUrl && startUrl !== heldTabLimitUrl) {
         dropTabLimitQuestion(true);
     }
