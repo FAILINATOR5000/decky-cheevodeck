@@ -3487,6 +3487,7 @@ export type PlayInfo = {
     playAdapter?: MultiplayerAdapter;
     stickShown?: boolean;
     swapShown?: boolean;
+    quitShown?: boolean;
     stickDpad?: StickDpad;
     faceSwap?: FaceSwap;
     streamStickDpad?: StickDpad;

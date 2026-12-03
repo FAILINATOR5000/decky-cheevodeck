@@ -21,6 +21,19 @@ type RetroArchQuitHotkeyProps = {
     size?: number;
     disabled?: boolean;
     outerStyle?: CSSProperties;
+    heading?: ReactNode;
+};
+
+const BUTTON_NAMES: Partial<Record<GlyphButton, string>> = {
+    menu: "Start",
+    view: "Select",
+    l1: "L1",
+    r1: "R1",
+    l2: "L2",
+    r2: "R2",
+    l3: "L3",
+    r3: "R3",
+    y: "Y"
 };
 
 function Glyphs(props: { buttons: GlyphButton[] }) {
@@ -52,11 +65,14 @@ const KEY_STYLE: CSSProperties = {
     fontWeight: 600
 };
 
+const TOGGLE_ROW_PX = 80;
+
 export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
     const { language, focusKey, modal = false } = props;
     const [status, setStatus] = useState<RetroArchQuitStatus | null>(null);
     const [failure, setFailure] = useState("");
     const [saving, setSaving] = useState(false);
+    const [loaded, setLoaded] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -66,7 +82,12 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
                     setStatus(next);
                 }
             })
-            .catch((e) => logError("read RetroArch's quit combo", e));
+            .catch((e) => logError("read RetroArch's quit combo", e))
+            .finally(() => {
+                if (live) {
+                    setLoaded(true);
+                }
+            });
         return () => {
             live = false;
         };
@@ -110,7 +131,10 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
     let label: ReactNode = t(language, "Quit RetroArch with the combo hotkey");
     if (combo) {
         const text = combo.hold ? t(language, "Quit RetroArch by holding {{combo}}") : t(language, "Quit RetroArch with {{combo}}");
-        label = fill(text, "{{combo}}", <Glyphs buttons={combo.buttons} />);
+        const names = combo.buttons
+            .map((button) => (button === "dpadDown" ? t(language, "D-Pad Down") : BUTTON_NAMES[button] ?? button))
+            .join(" + ");
+        label = fill(text, "{{combo}}", <><Glyphs buttons={combo.buttons} /> ({names})</>);
     }
 
     return (
@@ -129,6 +153,7 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
                 ...props.outerStyle
             }}
         >
+            {props.heading}
             {props.intro && (
                 <HeadingStop focusKey={`${focusKey}:intro`} style={textStyle}>
                     {typeof props.intro === "string" ? (
@@ -139,6 +164,7 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
                     ) : props.intro}
                 </HeadingStop>
             )}
+            {!loaded && <div style={{ height: `${TOGGLE_ROW_PX}px` }} />}
             {status?.found && (
                 <ToggleRow
                     focusKey={focusKey}

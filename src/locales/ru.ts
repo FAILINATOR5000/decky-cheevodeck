@@ -4085,6 +4085,8 @@ const RU: LocaleTable = {
     "Stream Play Mapping": "Раскладка для игры по трансляции",
     "Used for Play, Couch Play and Link Play.": "Используется для «Играть», игры на диване и связанной игры.",
     "For Link Play and Couch Play": "Для связанной игры и игры на диване",
+    "Quit Combo (For All Games)": "Комбинация выхода (для всех игр)",
+    "D-Pad Down": "Крестовина вниз",
     "Multitap": "Мультитап",
     "Multiplayer Adapter": "Адаптер для мультиплеера",
     "Used for launching this game with the Play button. Couch Play and Stream Play rooms have their own adapter setting when you host.": "Используется при запуске этой игры кнопкой «Играть». У комнат игры на диване и игры по трансляции своя настройка адаптера, когда вы их создаёте.",

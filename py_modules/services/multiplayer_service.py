@@ -2478,6 +2478,7 @@ class MultiplayerService:
             system_id = 0
         chosen = self._game_options.get(game_id)
         return {"stickShown": system_id in session.STICK_DPAD, "swapShown": session.swaps_faces(system_id),
+                "quitShown": emulator == "retroarch" and self._retroarch().found,
                 **{key: chosen[key] for key in CONTROLS_KEYS}}
 
     def set_controls_option(self, game_id: int, key: str, value: str) -> dict:

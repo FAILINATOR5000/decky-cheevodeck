@@ -4008,6 +4008,8 @@ export const EN: LocaleTable = {
     "Stream Play Mapping": "Stream Play Mapping",
     "Used for Play, Couch Play and Link Play.": "Used for Play, Couch Play and Link Play.",
     "For Link Play and Couch Play": "For Link Play and Couch Play",
+    "Quit Combo (For All Games)": "Quit Combo (For All Games)",
+    "D-Pad Down": "D-Pad Down",
     "Multitap": "Multitap",
     "Multiplayer Adapter": "Multiplayer Adapter",
     "Used for launching this game with the Play button. Couch Play and Stream Play rooms have their own adapter setting when you host.": "Used for launching this game with the Play button. Couch Play and Stream Play rooms have their own adapter setting when you host.",

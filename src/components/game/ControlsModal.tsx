@@ -84,10 +84,14 @@ export function ControlsBody(props: {
     );
 }
 
+export function ControlsTitle(props: { children: ReactNode }) {
+    return <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.children}</div>;
+}
+
 export function ControlsSection(props: { title: string; note: string; children: ReactNode }) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
-            <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.title}</div>
+            <ControlsTitle>{props.title}</ControlsTitle>
             <div style={modalBodyStyle()}>{props.note}</div>
             {props.children}
         </div>

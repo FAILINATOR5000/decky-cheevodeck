@@ -16,11 +16,12 @@ import { rememberControlsOption, rememberPlayAdapter, rememberPlayInfo } from ".
 import { launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
+import { RetroArchQuitHotkey } from "../multiplayer/RetroArchQuitHotkey";
 import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
-import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection } from "./ControlsModal";
+import { ControlsBody, ControlsSection, ControlsTitle, FaceButtonsSection, StickSection } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
@@ -185,6 +186,19 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         stream={info.streamFaceSwap ?? ""}
                         playToo={playToo}
                         onSaved={savedControls}
+                    />
+                );
+            }
+            if (info.quitShown) {
+                sections.push(
+                    <RetroArchQuitHotkey
+                        key="quit"
+                        language={language}
+                        focusKey="controls:quit"
+                        modal
+                        size={12}
+                        heading={<ControlsTitle>{t(language, "Quit Combo (For All Games)")}</ControlsTitle>}
+                        intro={t(language, "retroarch_exit_heads_up")}
                     />
                 );
             }

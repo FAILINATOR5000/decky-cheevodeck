@@ -4116,6 +4116,8 @@ const PL: LocaleTable = {
     "Stream Play Mapping": "Mapowanie do gry w streamingu",
     "Used for Play, Couch Play and Link Play.": "Używane w Graj, Grze na kanapie i Grze połączonej.",
     "For Link Play and Couch Play": "Dla Gry połączonej i Gry na kanapie",
+    "Quit Combo (For All Games)": "Kombinacja wyjścia (dla wszystkich gier)",
+    "D-Pad Down": "Krzyżak w dół",
     "Multitap": "Multitap",
     "Multiplayer Adapter": "Adapter wieloosobowy",
     "Used for launching this game with the Play button. Couch Play and Stream Play rooms have their own adapter setting when you host.": "Używane przy uruchamianiu tej gry przyciskiem „Graj”. Pokoje Gry na kanapie i Gry w streamingu mają własne ustawienie adaptera, gdy je hostujesz.",

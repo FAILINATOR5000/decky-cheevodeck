@@ -3854,6 +3854,8 @@ const JA: LocaleTable = {
     "Stream Play Mapping": "ストリームプレイ用マッピング",
     "Used for Play, Couch Play and Link Play.": "プレイ、カウチプレイ、リンクプレイで使用します。",
     "For Link Play and Couch Play": "リンクプレイ、カウチプレイ用",
+    "Quit Combo (For All Games)": "終了コンボ（すべてのゲーム）",
+    "D-Pad Down": "十字キー下",
     "Multitap": "マルチタップ",
     "Multiplayer Adapter": "マルチプレイアダプター",
     "Used for launching this game with the Play button. Couch Play and Stream Play rooms have their own adapter setting when you host.": "「プレイ」ボタンでこのゲームを起動するときに使用します。カウチプレイとストリームプレイのルームには、ホストするときの独自のアダプター設定があります。",
