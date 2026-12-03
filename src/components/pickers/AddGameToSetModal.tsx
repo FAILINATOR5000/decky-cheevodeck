@@ -202,7 +202,6 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
         setQuery("");
         setGames([]);
         setRefreshState("idle");
-        setAddedGameIds(new Set());
         void loadGames(item.id, false);
     }
 
