@@ -2418,7 +2418,7 @@ class MultiplayerService:
                                 "current": STREAM_EMULATOR_NAMES.get(current, "")})
         return {"ok": True, "changes": changes}
 
-    def play_info(self, game_id: int, choice=None) -> dict:
+    def play_info(self, game_id: int, choice=None, mode: str = "") -> dict:
         route, gate, detail = self._play_route(game_id, choice=choice)
         backups = self._backups is not None and (
             self._backups.has_backups(game_id) or (route is not None and self._route_target(game_id, route) is not None))
@@ -2426,14 +2426,46 @@ class MultiplayerService:
             fix = self._fix(gate, detail, "play", game_id, None)
             plan = self._plan_ahead("play", game_id, "", None, (gate, detail, fix), choice=choice)
             state = "setup" if plan["steps"] else _gate_state(gate, fix, self._emulators is not None and gate in PLANNED_GATES)
-            return {"ok": True, "appid": 0, "launchable": False, "fallback": False, "gate": gate, "detail": detail,
+            info = {"ok": True, "appid": 0, "launchable": False, "fallback": False, "gate": gate, "detail": detail,
                     "tools": self.desktop_tools(), "state": state, "plan": plan, "backups": backups,
                     "dolphinMappings": False, **self._play_taps(game_id, None), **self._play_controls(game_id, None)}
-        return {"ok": True, "appid": route["appid"], "launchable": True, "fallback": bool(_route_args(route)),
-                "gate": None, "detail": {}, "tools": self.desktop_tools(), "kind": _route_kind(route), "state": "ready",
-                "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None}, "backups": backups,
-                "dolphinMappings": self._mapping_target(game_id, route) is not None, **self._play_taps(game_id, route),
-                **self._play_controls(game_id, route)}
+        else:
+            info = {"ok": True, "appid": route["appid"], "launchable": True, "fallback": bool(_route_args(route)),
+                    "gate": None, "detail": {}, "tools": self.desktop_tools(), "kind": _route_kind(route),
+                    "state": "ready", "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None},
+                    "backups": backups, "dolphinMappings": self._mapping_target(game_id, route) is not None,
+                    **self._play_taps(game_id, route), **self._play_controls(game_id, route)}
+        if mode in proto.MODES:
+            info.update(self._room_controls(game_id, mode))
+        return info
+
+    def _room_controls(self, game_id: int, mode: str) -> dict:
+        emulator, core, system_id, mappings = self._room_route(game_id, mode)
+        cored = emulator == "retroarch" and bool(core)
+        return {"stickShown": cored and system_id in session.STICK_DPAD,
+                "swapShown": cored and session.swaps_faces(system_id),
+                "quitShown": emulator == "retroarch" and self._retroarch().found,
+                "dolphinMappings": mappings, "taps": []}
+
+    def _room_route(self, game_id: int, mode: str):
+        room, joined = self._room, self._joined
+        if room is None and joined is not None:
+            local = joined["local"] if joined["row"]["mode"] != "stream" else None
+        elif room is not None and room["gameId"] == game_id and room["mode"] == mode:
+            local = room["local"]
+        elif mode == "stream":
+            route = self._play_route(game_id, self._fallback_on(), session_pick=True)[0]
+            game = (self._library() or {}).get(game_id)
+            if route is None or game is None:
+                return "", "", 0, False
+            emulator, core = _route_emulator(route)
+            return emulator, core, game["systemId"], self._mapping_target(game_id, route) is not None
+        else:
+            local = self._local(mode, game_id, "", None)[0]
+        if local is None:
+            return "", "", 0, False
+        mappings = dolphin_game_mappings.takes_mappings(local["systemId"], local["emulator"], local.get("install", ""))
+        return local["emulator"], local["core"], local["systemId"], mappings
 
     def play_needs_prepare(self, game_id: int, choice=None, pads: int = 0) -> dict:
         route, _gate, _detail = self._play_route(game_id, choice=choice)

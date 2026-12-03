@@ -209,8 +209,9 @@ class MultiplayerMixin(PluginContext):
     async def multiplayer_status(self):
         return self.multiplayer_service.status()
 
-    async def multiplayer_play_info(self, game_id: int = 0, choice=None):
-        return await asyncio.to_thread(self.multiplayer_service.play_info, to_int(game_id, 0), _choice(choice))
+    async def multiplayer_play_info(self, game_id: int = 0, choice=None, mode: str = ""):
+        return await asyncio.to_thread(self.multiplayer_service.play_info, to_int(game_id, 0), _choice(choice),
+                                       str(mode or ""))
 
     async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None,
                                        steam_input=None, pads: int = 0):
