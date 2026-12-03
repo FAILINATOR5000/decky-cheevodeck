@@ -3406,6 +3406,8 @@ const ES: LocaleTable = {
     "help_mp_show_online": "Tus amigos de Play Together ven cuándo estás en línea, a qué juegas y en qué sala estás. Desactivado, apareces desconectado y sigues recibiendo solicitudes y mensajes.",
     "help_mp_suggest_friends": "Sugiere amigos de RetroAchievements que te siguen también y usan CheevoDeck, mientras los dos estéis en línea. Desactivado, tampoco se te sugiere a nadie.",
     "help_mp_shortcut_fallback": "Para crear una sala o unirte a una con un juego que no añadiste a Steam, se usa el acceso directo de RetroArch, PPSSPP, Dolphin o RMG durante esa sesión, y también el de DuckStation o PCSX2 en Stream Play. Desactivado, solo los juegos con su propio acceso directo pueden jugar en una sala.",
+    "Emulator's Controller Layout": "Disposición del mando del emulador",
+    "help_mp_input_profile": "Cuando un juego se inicia desde el acceso directo de un emulador, Steam busca una disposición del mando con el título del juego y no encuentra ninguna. Con esta opción activada, el juego usa la disposición del acceso directo con el que se inicia, y esa disposición se quita del título al cerrar el juego.",
     "play_game": "Jugar",
     "Playing": "Jugando",
     "Another Game Is Running": "Hay otro juego en curso",

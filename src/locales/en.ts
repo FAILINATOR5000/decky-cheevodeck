@@ -3371,6 +3371,8 @@ export const EN: LocaleTable = {
     "help_mp_show_online": "Lets your Play Together friends see when you're online, what you're playing and the room you're in. Off, you show as offline and still get requests and messages.",
     "help_mp_suggest_friends": "Suggests RetroAchievements friends who follow you back and use CheevoDeck, while you're both online. Off, you aren't suggested to anyone either.",
     "help_mp_shortcut_fallback": "Hosting or joining a room with a game you haven't added to Steam borrows the RetroArch, PPSSPP, Dolphin or RMG shortcut for that session, and DuckStation or PCSX2 too for Stream Play. Off, only games with their own shortcut can play in a room.",
+    "Emulator's Controller Layout": "Emulator's Controller Layout",
+    "help_mp_input_profile": "When a game launches through an emulator's shortcut, Steam looks for a controller layout under the game's title and finds none. With this on, the game uses the layout of the shortcut it launches through, and that layout is removed from the title again when the game closes.",
     "play_game": "Play",
     "Playing": "Playing",
     "Another Game Is Running": "Another Game Is Running",

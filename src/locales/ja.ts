@@ -3229,6 +3229,8 @@ const JA: LocaleTable = {
     "help_mp_show_online": "Play Togetherのフレンドに、オンライン状態・プレイ中のゲーム・参加中のルームを表示します。オフにするとオフライン表示になりますが、申請やメッセージは届きます。",
     "help_mp_suggest_friends": "あなたをフォローし返していてCheevoDeckを使っているRetroAchievementsのフレンドを、お互いがオンラインのときに提案します。オフにすると、あなたも誰にも提案されません。",
     "help_mp_shortcut_fallback": "Steamに追加していないゲームでルームをホスト・参加するときは、そのセッションの間だけRetroArch、PPSSPP、Dolphin、RMGのショートカットを借りて起動します（Stream PlayではDuckStationやPCSX2も）。オフにすると、自分のショートカットがあるゲームだけがルームで遊べます。",
+    "Emulator's Controller Layout": "エミュレーターのコントローラレイアウト",
+    "help_mp_input_profile": "エミュレーターのショートカットからゲームを起動すると、Steamはゲームのタイトルでコントローラレイアウトを探しますが、見つかりません。オンにすると、起動に使うショートカットのレイアウトがそのゲームで使われ、ゲームを閉じるとそのレイアウトはタイトルから外されます。",
     "play_game": "プレイ",
     "Playing": "プレイ中",
     "Another Game Is Running": "別のゲームが起動中です",

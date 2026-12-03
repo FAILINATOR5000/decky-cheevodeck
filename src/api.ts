@@ -302,6 +302,7 @@ export const saveMpSuggestFriends = callable<[boolean], { ok: boolean; mpSuggest
 export const saveMpShortcutFallback = callable<[boolean], { ok: boolean; mpShortcutFallback: boolean }>(
     "save_mp_shortcut_fallback"
 );
+export const saveMpInputProfile = callable<[boolean], { ok: boolean; mpInputProfile: boolean }>("save_mp_input_profile");
 export const saveMpVoicePushToTalk = callable<[boolean], { ok: boolean; mpVoicePushToTalk: boolean }>(
     "save_mp_voice_push_to_talk"
 );

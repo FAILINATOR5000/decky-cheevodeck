@@ -3395,6 +3395,8 @@ const PT: LocaleTable = {
     "help_mp_show_online": "Seus amigos do Play Together veem quando você está online, o que está jogando e em que sala está. Desativado, você aparece offline e continua recebendo pedidos e mensagens.",
     "help_mp_suggest_friends": "Sugere amigos do RetroAchievements que seguem você de volta e usam o CheevoDeck, enquanto ambos estão online. Desativado, você também não é sugerido a ninguém.",
     "help_mp_shortcut_fallback": "Hospedar ou entrar numa sala com um jogo que você não adicionou à Steam usa o atalho do RetroArch, PPSSPP, Dolphin ou RMG durante essa sessão, e também o do DuckStation ou PCSX2 no Stream Play. Desativado, só jogos com atalho próprio podem jogar numa sala.",
+    "Emulator's Controller Layout": "Disposição de controle do emulador",
+    "help_mp_input_profile": "Quando um jogo é iniciado pelo atalho de um emulador, a Steam procura uma disposição de controle com o título do jogo e não encontra nenhuma. Com esta opção ativada, o jogo usa a disposição do atalho pelo qual é iniciado, e essa disposição é removida do título quando o jogo fecha.",
     "play_game": "Jogar",
     "Playing": "Jogando",
     "Another Game Is Running": "Outro jogo está em execução",

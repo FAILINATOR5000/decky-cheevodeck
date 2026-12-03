@@ -3395,6 +3395,8 @@ const FR: LocaleTable = {
     "help_mp_show_online": "Tes amis Play Together voient quand tu es en ligne, à quoi tu joues et dans quelle salle tu es. Désactivé, tu apparais hors ligne et reçois quand même demandes et messages.",
     "help_mp_suggest_friends": "Suggère des amis RetroAchievements qui te suivent aussi et utilisent CheevoDeck, quand vous êtes tous les deux en ligne. Désactivé, tu n'es suggéré à personne non plus.",
     "help_mp_shortcut_fallback": "Héberger ou rejoindre une salle avec un jeu non ajouté à Steam emprunte le raccourci de RetroArch, PPSSPP, Dolphin ou RMG le temps de la session, et aussi celui de DuckStation ou PCSX2 en Stream Play. Désactivé, seuls les jeux ayant leur propre raccourci peuvent jouer dans une salle.",
+    "Emulator's Controller Layout": "Configuration du contrôleur de l'émulateur",
+    "help_mp_input_profile": "Quand un jeu se lance par le raccourci d'un émulateur, Steam cherche une configuration du contrôleur sous le titre du jeu et n'en trouve aucune. Avec cette option activée, le jeu utilise la configuration du raccourci par lequel il se lance, et elle est retirée du titre à la fermeture du jeu.",
     "play_game": "Jouer",
     "Playing": "En cours",
     "Another Game Is Running": "Un autre jeu est en cours",

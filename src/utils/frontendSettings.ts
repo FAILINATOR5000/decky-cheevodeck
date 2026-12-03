@@ -39,6 +39,7 @@ import { setStreamSettings } from "./streamPlay";
 import { setChatToastSettings, setSteadyWifiSettings, setStreamShadersSettings } from "./multiplayerRoomState";
 import { setHotspotSettings } from "./hotspotState";
 import { setCardCollageAccount } from "./playTogetherCollage";
+import { setInputProfileSettings } from "./steamInputProfile";
 
 const STARTUP_TRIES = 3;
 
@@ -84,6 +85,7 @@ export function applyFrontendSettings(settings: SettingsResponse): void {
     setStreamSettings(settings);
     setChatToastSettings(settings);
     setSteadyWifiSettings(settings);
+    setInputProfileSettings(settings);
     setStreamShadersSettings(settings);
     setHotspotSettings(settings);
     setCardCollageAccount(settings.activeUlid);

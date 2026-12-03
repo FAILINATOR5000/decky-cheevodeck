@@ -3474,6 +3474,8 @@ const PL: LocaleTable = {
     "help_mp_show_online": "Twoi znajomi w Play Together widzą, kiedy jesteś online, w co grasz i w jakim pokoju jesteś. Wyłączone: wyglądasz na offline, a zaproszenia i wiadomości nadal docierają.",
     "help_mp_suggest_friends": "Proponuje znajomych z RetroAchievements, którzy też cię obserwują i używają CheevoDeck, gdy oboje jesteście online. Wyłączone: ciebie też nikt nie zobaczy w propozycjach.",
     "help_mp_shortcut_fallback": "Przy hostowaniu pokoju lub dołączaniu do niego z grą niedodaną do Steam na czas sesji używany jest skrót RetroArch, PPSSPP, Dolphin lub RMG, a w Stream Play także DuckStation lub PCSX2. Wyłączone: w pokoju mogą grać tylko gry z własnym skrótem.",
+    "Emulator's Controller Layout": "Układ kontrolera emulatora",
+    "help_mp_input_profile": "Gdy gra uruchamia się przez skrót emulatora, Steam szuka układu kontrolera pod tytułem gry i żadnego nie znajduje. Po włączeniu gra używa układu skrótu, przez który się uruchamia, a po zamknięciu gry ten układ jest z powrotem usuwany z tytułu.",
     "play_game": "Graj",
     "Playing": "W grze",
     "Another Game Is Running": "Uruchomiona jest inna gra",

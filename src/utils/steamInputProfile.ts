@@ -1,4 +1,7 @@
+import { useSyncExternalStore } from "react";
+import { saveMpInputProfile } from "../api";
 import type { InputProfileNote } from "../types";
+import { logError } from "./errors";
 import { logMultiplayer } from "./multiplayerRoomState";
 import { readSteamPads, type SteamPad } from "./steamControllers";
 
@@ -10,6 +13,44 @@ const CLEAR_POLL_MS = 100;
 type SelectedConfig = { URL?: string; eSelectionType?: number };
 
 type CloudState = { bSyncDone?: boolean; bSyncError?: boolean; bSyncConflict?: boolean };
+
+let inputProfileOn = true;
+const inputProfileListeners = new Set<() => void>();
+
+function publishInputProfile(on: boolean) {
+    if (on === inputProfileOn) {
+        return;
+    }
+    inputProfileOn = on;
+    for (const listener of inputProfileListeners) {
+        listener();
+    }
+}
+
+export function setInputProfileSettings(next: { mpInputProfile?: boolean }) {
+    publishInputProfile(next.mpInputProfile ?? inputProfileOn);
+}
+
+export function useInputProfile(): boolean {
+    return useSyncExternalStore((listener) => {
+        inputProfileListeners.add(listener);
+        return () => {
+            inputProfileListeners.delete(listener);
+        };
+    }, () => inputProfileOn);
+}
+
+export async function changeInputProfile(on: boolean) {
+    const was = inputProfileOn;
+    publishInputProfile(on);
+    try {
+        publishInputProfile((await saveMpInputProfile(on)).mpInputProfile);
+    }
+    catch (e) {
+        logError("steam input: saving Emulator's Controller Layout", e);
+        publishInputProfile(was);
+    }
+}
 
 export type PadProfile = { serial: string; type: number; index: number; url: string };
 

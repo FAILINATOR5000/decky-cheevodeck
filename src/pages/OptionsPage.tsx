@@ -85,6 +85,7 @@ import { resolveGlyphStyle } from "../utils/controllerGlyphs";
 import { videoMoveErrorKey } from "../utils/memoriesTransferErrors";
 import { armMainListOpenAt, type MainListOpenTarget } from "../utils/mainListOpenAt";
 import { changeUnreadyStartWarning, useUnreadyStartWarning } from "../utils/multiplayerRoomState";
+import { changeInputProfile, useInputProfile } from "../utils/steamInputProfile";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_SECONDARY } from "../utils/gamepadButtons";
 import { playOkSound } from "../utils/navSound";
 import { bodyTextStyle, regularButtonSpacingStyle, smallTextStyle } from "../utils/style";
@@ -2705,6 +2706,7 @@ function CacheTab(props: CacheTabProps) {
 
 function AdvancedTab(props: TabContentProps) {
     const { state, actions, buttonOuterStyle, disabled } = props;
+    const inputProfile = useInputProfile();
 
     return (
         <>
@@ -2791,6 +2793,17 @@ function AdvancedTab(props: TabContentProps) {
                 label={t(state.language, "Game Icon Workers")}
                 value={gameIconWorkersLabel(state.gameIconWorkers)}
                 help={t(state.language, "help_game_icon_workers")}
+                separator
+            />
+            <SectionTitle label={t(state.language, "Controls")} />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:mpInputProfile"
+                label={t(state.language, "Emulator's Controller Layout")}
+                value={inputProfile}
+                onChange={(next: boolean) => void changeInputProfile(next)}
+                disabled={disabled}
+                help={t(state.language, "help_mp_input_profile")}
                 separator
             />
             <SectionTitle label={t(state.language, "Background Services")} />

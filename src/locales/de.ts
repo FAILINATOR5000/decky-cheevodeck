@@ -3362,6 +3362,8 @@ const DE: LocaleTable = {
     "help_mp_show_online": "Deine Play-Together-Freunde sehen, wann du online bist, was du spielst und in welchem Raum du bist. Aus: Du wirkst offline und bekommst trotzdem Anfragen und Nachrichten.",
     "help_mp_suggest_friends": "Schlägt RetroAchievements-Freunde vor, die dir zurückfolgen und CheevoDeck nutzen, während ihr beide online seid. Aus: Du wirst auch niemandem vorgeschlagen.",
     "help_mp_shortcut_fallback": "Wer mit einem Spiel hostet oder beitritt, das nicht zu Steam hinzugefügt ist, nutzt für diese Sitzung die Verknüpfung von RetroArch, PPSSPP, Dolphin oder RMG, bei Stream Play auch die von DuckStation oder PCSX2. Aus: Nur Spiele mit eigener Verknüpfung können in einem Raum spielen.",
+    "Emulator's Controller Layout": "Controller-Layout des Emulators",
+    "help_mp_input_profile": "Startet ein Spiel über die Verknüpfung eines Emulators, sucht Steam unter dem Titel des Spiels nach einem Controller-Layout und findet keins. Ist diese Option an, nutzt das Spiel das Layout der Verknüpfung, über die es startet, und dieses Layout wird beim Schließen des Spiels wieder vom Titel entfernt.",
     "play_game": "Spielen",
     "Playing": "Läuft",
     "Another Game Is Running": "Ein anderes Spiel läuft",
