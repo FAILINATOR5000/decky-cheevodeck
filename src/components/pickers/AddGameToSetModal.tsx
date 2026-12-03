@@ -27,6 +27,7 @@ import { logError } from "../../utils/errors";
 import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
+import { playOkSound } from "../../utils/navSound";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SaveOnStart } from "../ui/SaveOnStart";
 import { ButtonHints } from "../ui/ButtonHints";
@@ -237,6 +238,11 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
 
     const handleCancel = useModalBack(stepBack, close);
 
+    function pressRefreshSystems() {
+        playOkSound();
+        void handleRefreshConsoles();
+    }
+
     function handleRefresh() {
         if (!selectedConsole || refreshState === "refreshing") {
             return;
@@ -305,7 +311,13 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <SaveOnStart canSave label={t(language, "Done")} onSave={close}>
+            <SaveOnStart
+                canSave
+                label={t(language, "Done")}
+                onSave={close}
+                onOptionsButton={step === "console" ? pressRefreshSystems : undefined}
+                onOptionsActionDescription={step === "console" ? t(language, "Refresh Systems") : undefined}
+            >
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
                     {modalTitle}
                 </div>
@@ -318,11 +330,9 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
                             error={consolesError}
                             loadingConsoleId={gamesLoading ? selectedConsole?.id ?? null : null}
                             recentConsoleId={recentConsoleId}
-                            refreshing={consolesRefreshing}
                             language={language}
                             showIcons={showIcons}
                             onPick={handlePickConsole}
-                            onRefresh={handleRefreshConsoles}
                         />
                     )}
 
@@ -378,15 +388,13 @@ type ConsoleStepProps = {
     error: string | null;
     loadingConsoleId: number | null;
     recentConsoleId: number;
-    refreshing: boolean;
     language: LanguageCode;
     showIcons: boolean;
     onPick: (item: TrackedSetConsole) => void;
-    onRefresh: () => void;
 };
 
 function ConsoleStep(props: ConsoleStepProps) {
-    const { consoles, loading, error, loadingConsoleId, recentConsoleId, refreshing, language, showIcons, onPick, onRefresh } = props;
+    const { consoles, loading, error, loadingConsoleId, recentConsoleId, language, showIcons, onPick } = props;
 
     const recentConsole = resolveRecentConsole(consoles, recentConsoleId);
     const listedConsoles = useMemo(() => consolesWithoutRecent(consoles, recentConsole), [consoles, recentConsole]);
@@ -440,19 +448,9 @@ function ConsoleStep(props: ConsoleStepProps) {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <Focusable
-                style={{ display: "flex", flexDirection: "row", gap: "8px", alignItems: "center" }}
-                flow-children="row"
-            >
-                <div style={{ ...modalBodyStyle(), fontWeight: 700, flex: 1, minWidth: 0 }}>
-                    {t(language, "Pick a system")}
-                </div>
-                <div data-focus-key="setssystems:refresh">
-                    <DialogButton onClick={onRefresh} disabled={refreshing} style={compactButtonStyle}>
-                        {refreshing ? t(language, "Refreshing...") : t(language, "Refresh list")}
-                    </DialogButton>
-                </div>
-            </Focusable>
+            <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>
+                {t(language, "Pick a system")}
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 {recentConsole && (
                     <RecentConsoleSection>

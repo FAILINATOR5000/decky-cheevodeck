@@ -36,6 +36,7 @@ import { fetchMyGames, myGamesLoading, readMyGames, rememberSearchTab, useMyGame
 import { modalBodyStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
+import { playOkSound } from "../../utils/navSound";
 
 export type GameSearchModalProps = {
     language: LanguageCode;
@@ -316,8 +317,12 @@ export function GameSearchModal(props: GameSearchModalProps) {
         return games.filter((_game, index) => titleKeys[index].includes(trimmed));
     }, [games, titleKeys, query]);
 
-    const refreshSystems = tab === "all" && step === "console" ? handleRefreshConsoles
+    const runRefresh = tab === "all" && step === "console" ? handleRefreshConsoles
         : tab === "mine" && mineOnSystems ? () => myGamesRefreshRef.current() : undefined;
+    const refreshSystems = runRefresh ? () => {
+        playOkSound();
+        void runRefresh();
+    } : undefined;
     const refreshLabel = refreshSystems ? t(language, "Refresh Systems") : undefined;
 
     const listReady = tab === "all"
