@@ -68,6 +68,7 @@ import { showManagedModal } from "../utils/modalRegistry";
 import { logError } from "../utils/errors";
 import { multiplayerGuestGames, multiplayerTakeRefreshNote } from "../api";
 import { anyGameRunning, otherGameRunning } from "../utils/multiplayerSession";
+import { anotherGameRunning, stopRunningGame } from "../utils/playLaunch";
 import {
     forgetMultiplayerRoomTab,
     multiplayerChoices,
@@ -357,7 +358,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         multiplayerTakeRefreshNote()
             .then((note) => {
                 if (note.ok) {
-                    openImportantNotice(language, { refresh: note.show, exit: Boolean(note.exit) });
+                    openImportantNotice(language, { refresh: note.show, exit: Boolean(note.exit), safeClose: Boolean(note.safeClose) });
                 }
             })
             .catch((e) => logError("multiplayer: the 60 Hz note", e));
@@ -582,6 +583,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         ...(screenHz !== null && (screenHz === 0 || screenHz > 60) ? [sixtyHzNote()] : []),
         ...(runsRmg ? [t(language, "rmg_heads_up")] : []),
         ...(mp.mode === "link" ? [t(language, "link_trade_heads_up")] : []),
+        ...(mp.mode === "stream" && joined ? [] : [t(language, "safe_close_note_body")]),
         ...(exitHeadsUp ? [exitHeadsUp] : []),
         ...(dreamcastHost ? [t(language, "dreamcast_exit_heads_up")] : []),
         ...(mp.mode === "stream" && !joined && !(streamRetroArchHost && streamShadersOff)
@@ -650,6 +652,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             canPlay = false;
         }
     }
+    const stopShown = !canPlay && session.running;
+    if (stopShown) {
+        playLabel = "Stop";
+    }
+    const pressStop = () => void stopRunningGame(language, session.appid);
     function startWhy(): string | null {
         if (!inLobby || playing) {
             return null;
@@ -676,9 +683,13 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         return null;
     }
     const whyNot = canPlay ? null : startWhy();
+    const startBlockedByGame = Boolean(hosted) && inLobby && !canPlay && otherGameRunning();
     function explainStart() {
         if (whyNot) {
             showMultiplayerProblem(language, hosted ? "Start" : "Ready", whyNot);
+        }
+        else if (startBlockedByGame) {
+            anotherGameRunning(language);
         }
     }
 
@@ -763,11 +774,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
     }
     const playGreen = playLabel !== "Unready";
-    const playBackground = !playGreen || playFocused ? undefined : canPlay ? steamPlayGreen : steamPlayGrey;
-    const playColor = !playGreen || playFocused ? undefined : canPlay ? "#ffffff" : steamPlayGreyText;
+    const playBackground = !playGreen || playFocused || stopShown ? undefined : canPlay ? steamPlayGreen : steamPlayGrey;
+    const playColor = !playGreen || playFocused || stopShown ? undefined : canPlay ? "#ffffff" : steamPlayGreyText;
     const yStarts = canStartShown && !state.mouseKeyboardMode;
     const xReadies = readyShown && !state.mouseKeyboardMode;
-    const yExplains = Boolean(hosted) && !yStarts && Boolean(whyNot) && !state.mouseKeyboardMode;
+    const yExplains = Boolean(hosted) && !yStarts && (Boolean(whyNot) || startBlockedByGame) && !state.mouseKeyboardMode;
     const xExplains = readyFaded && !state.mouseKeyboardMode;
     const yFixes = Boolean(hosted) && !yStarts && playFixable && !state.mouseKeyboardMode;
     const openOwnFix = () => openModeReason(mp.mode);
@@ -1097,9 +1108,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                             style={{ display: "flex", flex: 1, minWidth: 0 }}
                         >
                             <DialogButton
-                                focusable={canPlay || readyFaded || playFixable || Boolean(whyNot)}
-                                disabled={!canPlay && !readyFaded && !playFixable && !whyNot}
-                                onClick={canPlay ? pressPlay : readyFaded ? explainReady : playFixable ? () => openModeReason(mp.mode) : explainStart}
+                                focusable={canPlay || stopShown || readyFaded || playFixable || Boolean(whyNot) || startBlockedByGame}
+                                disabled={!canPlay && !stopShown && !readyFaded && !playFixable && !whyNot && !startBlockedByGame}
+                                onClick={canPlay ? pressPlay : stopShown ? pressStop : readyFaded ? explainReady : playFixable ? () => openModeReason(mp.mode) : explainStart}
                                 onGamepadFocus={() => setPlayFocused(true)}
                                 onGamepadBlur={() => setPlayFocused(false)}
                                 style={{

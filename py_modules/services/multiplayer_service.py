@@ -189,6 +189,10 @@ EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG")
 GAME_AUDIO_BINARIES = (*EMULATOR_NAMES, "moonlight")
 FALLBACK_NAMES = {"retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG",
                   "duckstation": "DuckStation", "pcsx2": "PCSX2", "melonds": "melonDS"}
+SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-qt": "pcsx2", "PPSSPPSDL": "ppsspp",
+              "PPSSPPQt": "ppsspp", "dolphin-emu": "dolphin", "RMG": "rmg", "melonDS": "melonds"}
+SAFE_CLOSE_REFUSED = ("melonds",)
+SAFE_CLOSE_WAIT_SECONDS = 10
 
 RMG_SERVER_NAME = "rmg-netplay-server"
 RMG_SERVER_LOG = "rmg-netplay-server.log"
@@ -2837,6 +2841,53 @@ class MultiplayerService:
             return {"ok": False, "error": "switch_failed"}
         decky.logger.info("play: switching to Desktop Mode to open %s", tool)
         return {"ok": True}
+
+    def running_game_closable(self, appid: int) -> dict:
+        if self._moonlight_round(appid):
+            return {"ok": True}
+        target = _safe_close_target(appid)
+        if "pid" not in target:
+            return {"ok": False, **target}
+        return {"ok": True}
+
+    def close_running_game(self, appid: int) -> dict:
+        if self._moonlight_round(appid):
+            decky.logger.info("safe close: ending Moonlight (app %s)", appid)
+            self._joined["stream"].kill_moonlight()
+            return {"ok": True}
+        target = _safe_close_target(appid)
+        if "pid" not in target:
+            return {"ok": False, **target}
+        pid, kind = target["pid"], target["kind"]
+        current = self._session
+        if kind == "retroarch" and current is not None and current.get("pid") == pid and current.get("savePort"):
+            _ask_save(current["savePort"])
+        try:
+            fd = os.pidfd_open(pid)
+        except OSError:
+            return {"ok": False, "error": "not_running"}
+        try:
+            decky.logger.info("safe close: SIGTERM to %s pid %s (app %s)", kind, pid, appid)
+            began = time.monotonic()
+            try:
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+            except ProcessLookupError:
+                return {"ok": True}
+            ready, _, _ = select.select([fd], [], [], SAFE_CLOSE_WAIT_SECONDS)
+        finally:
+            os.close(fd)
+        if not ready:
+            decky.logger.warning("safe close: %s still running after %s s, left alone", kind, SAFE_CLOSE_WAIT_SECONDS)
+            return {"ok": False, "error": "still_running"}
+        decky.logger.info("safe close: %s exited after %d ms", kind, (time.monotonic() - began) * 1000)
+        return {"ok": True}
+
+    def _moonlight_round(self, appid: int) -> bool:
+        current = self._session
+        joined = self._joined
+        return (current is not None and not current["exited"] and current.get("mode") == "stream"
+                and current["role"] == "guest" and current["appid"] == appid
+                and joined is not None and joined.get("stream") is not None)
 
     def prepare_play(self, game_id: int, original: str, name: str = "", choice=None, steam_input=None,
                      pads: int = 0) -> dict:
@@ -8583,6 +8634,79 @@ def _steam_reaper() -> int:
         except OSError:
             continue
     return 0
+
+
+def _launch_reaper(appid: int) -> int:
+    wanted = f"AppId={appid}".encode()
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.isdigit() or not _is_reaper(int(entry)):
+            continue
+        try:
+            with open(f"/proc/{entry}/cmdline", "rb") as handle:
+                args = handle.read(4096).split(b"\0")
+        except OSError:
+            continue
+        if b"SteamLaunch" in args and wanted in args:
+            return int(entry)
+    return 0
+
+
+def _safe_close_target(appid: int) -> dict:
+    reaper = _launch_reaper(appid)
+    if not reaper:
+        return {"error": "not_running"}
+    emulators = []
+    for pid in _descendants(reaper):
+        try:
+            kind = SAFE_CLOSE.get(os.path.basename(os.readlink(f"/proc/{pid}/exe")))
+        except OSError:
+            continue
+        if kind:
+            emulators.append((pid, kind))
+    if len(emulators) != 1:
+        decky.logger.info("safe close: app %s has %s emulators I know, left alone", appid, len(emulators))
+        return {"error": "unsupported"}
+    pid, kind = emulators[0]
+    if kind in SAFE_CLOSE_REFUSED:
+        decky.logger.info("safe close: %s ignores SIGTERM, left alone (app %s)", kind, appid)
+        return {"error": "unsupported", "emulator": kind}
+    return {"pid": pid, "kind": kind}
+
+
+def _descendants(root: int) -> list:
+    children = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", "rb") as handle:
+                fields = handle.read().rpartition(b")")[2].split()
+        except OSError:
+            continue
+        children.setdefault(int(fields[1]), []).append(int(entry))
+    found = []
+    waiting = [root]
+    while waiting:
+        for child in children.get(waiting.pop(), ()):
+            found.append(child)
+            waiting.append(child)
+    return found
+
+
+def _ask_save(port: int) -> None:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(SAVE_REPLY_SECONDS)
+    try:
+        sock.sendto(b"SAVE_FILES", ("127.0.0.1", port))
+        sock.recv(64)
+    except OSError:
+        pass
+    finally:
+        sock.close()
 
 
 def _slot_blocks(text: str) -> list:

@@ -873,6 +873,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     backKey="gameoverview:back"
                                     mode={play.mode}
                                     label={play.label}
+                                    stop={play.stop}
                                     disabled={play.disabled}
                                     onPress={play.onPress}
                                     onToggleMode={play.onToggleMode}

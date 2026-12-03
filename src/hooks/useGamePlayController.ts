@@ -13,7 +13,7 @@ import { rememberMultiplayerGame, rememberMultiplayerPage } from "../utils/multi
 import { logMultiplayer, useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
 import { anyGameRunning, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
 import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
-import { anotherGameRunning, launchGame } from "../utils/playLaunch";
+import { anotherGameRunning, launchGame, stopRunningGame } from "../utils/playLaunch";
 
 export type PlayMode = "play" | "host" | "settings";
 
@@ -113,7 +113,13 @@ export function useGamePlayController(props: {
     let label: string;
     let press: (() => void) | null = null;
     let explain: (() => void) | null = null;
-    if (mode === "settings") {
+    const stop = playing && mode !== "settings" && !standalone;
+    if (stop) {
+        label = t(language, "Stop");
+        const appid = running.appid;
+        press = () => void stopRunningGame(language, appid);
+    }
+    else if (mode === "settings") {
         label = t(language, "Per-Game Settings");
         if (info?.launchable && gameId != null) {
             const about = { language, gameId, title: props.title, info };
@@ -129,9 +135,6 @@ export function useGamePlayController(props: {
         if (roomRole !== null) {
             explain = () => showMultiplayerProblem(language, "Can't Host", t(language, "Cannot host now since you are already in a room."));
         }
-        else if (playing) {
-            explain = () => showMultiplayerProblem(language, "Can't Host", t(language, "You're playing this game right now. Close it first, then host it."));
-        }
         else if (gameRunning) {
             explain = () => anotherGameRunning(language);
         }
@@ -143,9 +146,6 @@ export function useGamePlayController(props: {
             const about = { target: "couch" as const, gameId, title: props.title, host: true, tools: info?.tools ?? null };
             explain = () => void openFixIt(language, about);
         }
-    }
-    else if (playing) {
-        label = t(language, "Playing");
     }
     else {
         label = t(language, "play_game");
@@ -165,6 +165,9 @@ export function useGamePlayController(props: {
     }
 
     function offered(next: PlayMode) {
+        if (playing && next === "host") {
+            return false;
+        }
         return !standalone || next !== "settings";
     }
 
@@ -198,5 +201,5 @@ export function useGamePlayController(props: {
     const run = fixPlan.run;
     const fixRun = run !== null && run.gameId === gameId && (run.running || run.failed) ? run : null;
 
-    return { mode, label, disabled: hostPending ? !playLit : press === null, onPress, onToggleMode, fixRun };
+    return { mode, label, stop, disabled: hostPending ? !playLit : press === null, onPress, onToggleMode, fixRun };
 }

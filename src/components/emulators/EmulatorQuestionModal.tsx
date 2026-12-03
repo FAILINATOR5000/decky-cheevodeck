@@ -14,6 +14,7 @@ type EmulatorQuestion = {
     confirm: string;
     cancel: string;
     focusCancel?: boolean;
+    shutOnYes?: boolean;
 };
 
 function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boolean) => void; close: () => void }) {
@@ -53,7 +54,7 @@ export function askEmulatorQuestion(question: EmulatorQuestion): Promise<boolean
         let said = false;
         showManagedModal(
             (close) => <EmulatorQuestionModal {...question} onAnswer={(yes) => { said = yes; }} close={close} />,
-            { onClose: () => resolve(said) }
+            { onClose: () => resolve(said), returnToQam: () => !(said && question.shutOnYes) }
         );
     });
 }

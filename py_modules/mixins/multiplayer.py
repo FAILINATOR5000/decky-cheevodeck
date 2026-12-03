@@ -155,16 +155,26 @@ class MultiplayerMixin(PluginContext):
         cfg = self.settings_store.load_config()
         refresh = not self.settings_store.get_refresh_note_shown(cfg)
         exit_note = not self.settings_store.get_exit_note_shown(cfg)
+        safe_close = not self.settings_store.get_safe_close_note_shown(cfg)
         if refresh:
             self.settings_store.mark_refresh_note_shown()
         if exit_note:
             self.settings_store.mark_exit_note_shown()
-        return {"ok": True, "show": refresh, "exit": exit_note}
+        if safe_close:
+            self.settings_store.mark_safe_close_note_shown()
+        return {"ok": True, "show": refresh, "exit": exit_note, "safeClose": safe_close}
 
     async def multiplayer_refresh_note_due(self):
         cfg = self.settings_store.load_config()
         return {"ok": True, "show": not self.settings_store.get_refresh_note_shown(cfg),
-                "exit": not self.settings_store.get_exit_note_shown(cfg)}
+                "exit": not self.settings_store.get_exit_note_shown(cfg),
+                "safeClose": not self.settings_store.get_safe_close_note_shown(cfg)}
+
+    async def running_game_closable(self, appid: int = 0):
+        return await asyncio.to_thread(self.multiplayer_service.running_game_closable, to_int(appid, 0))
+
+    async def close_running_game(self, appid: int = 0):
+        return await asyncio.to_thread(self.multiplayer_service.close_running_game, to_int(appid, 0))
 
     async def retroarch_quit_hotkey(self):
         return self._with_combo_confirm(await asyncio.to_thread(quit_hotkey.status, self.user_home))

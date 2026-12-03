@@ -65,20 +65,22 @@ function ImportantNoticeModal(props: { language: LanguageCode; notices: Notice[]
     );
 }
 
-let due: { refresh: boolean; exit: boolean } | null = null;
+type NoticesDue = { refresh: boolean; exit: boolean; safeClose: boolean };
+
+let due: NoticesDue | null = null;
 
 export function learnNoticesDue(): Promise<void> {
     return multiplayerRefreshNoteDue()
         .then((note) => {
             if (note.ok) {
-                due = { refresh: note.show, exit: Boolean(note.exit) };
+                due = { refresh: note.show, exit: Boolean(note.exit), safeClose: Boolean(note.safeClose) };
             }
         })
         .catch((e) => logError("multiplayer: whether the notices are due", e));
 }
 
 export function openNoticesFirst(language: LanguageCode, after?: () => void): boolean {
-    if (!due || (!due.refresh && !due.exit)) {
+    if (!due || (!due.refresh && !due.exit && !due.safeClose)) {
         return false;
     }
     const show = due;
@@ -87,11 +89,14 @@ export function openNoticesFirst(language: LanguageCode, after?: () => void): bo
     return true;
 }
 
-export function openImportantNotice(language: LanguageCode, show: { refresh: boolean; exit: boolean }, after?: () => void) {
-    due = { refresh: false, exit: false };
+export function openImportantNotice(language: LanguageCode, show: NoticesDue, after?: () => void) {
+    due = { refresh: false, exit: false, safeClose: false };
     const notices: Notice[] = [];
     if (show.refresh) {
         notices.push({ key: "refresh", heading: "60 Hz for Best Experience", body: "refresh_note_body" });
+    }
+    if (show.safeClose) {
+        notices.push({ key: "safeclose", heading: "Closing Games Safely", body: "safe_close_note_body" });
     }
     if (show.exit) {
         notices.push({ key: "exit", heading: "WARNING for Couch/Link Play only", body: "exit_note_body" });

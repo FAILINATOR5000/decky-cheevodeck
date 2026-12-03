@@ -13,6 +13,14 @@ function PlayIcon() {
     );
 }
 
+function StopIcon() {
+    return (
+        <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" focusable="false">
+            <rect x="0.5" y="0.5" width="11" height="11" />
+        </svg>
+    );
+}
+
 function CaretDownIcon() {
     return (
         <svg viewBox="0 0 12 8" width="12" height="8" fill="currentColor" focusable="false">
@@ -26,6 +34,7 @@ type PlaySplitButtonProps = {
     backKey: string;
     mode: PlayMode;
     label: string;
+    stop: boolean;
     disabled: boolean;
     onPress: () => void;
     onToggleMode: () => void;
@@ -33,7 +42,7 @@ type PlaySplitButtonProps = {
 };
 
 export function PlaySplitButton(props: PlaySplitButtonProps) {
-    const { focusKeyBase, backKey, mode, label, disabled } = props;
+    const { focusKeyBase, backKey, mode, label, stop, disabled } = props;
     const [focused, setFocused] = useState<"main" | "caret" | null>(null);
     const mainKey = `${focusKeyBase}:play`;
     const caretKey = `${focusKeyBase}:mode`;
@@ -62,11 +71,11 @@ export function PlaySplitButton(props: PlaySplitButtonProps) {
                             gap: "10px",
                             padding: "0 14px",
                             fontWeight: 700,
-                            background: mainLit ? undefined : disabled ? steamPlayGrey : steamPlayGreen,
-                            color: mainLit ? undefined : disabled ? steamPlayGreyText : "#ffffff"
+                            background: mainLit || stop ? undefined : disabled ? steamPlayGrey : steamPlayGreen,
+                            color: mainLit || stop ? undefined : disabled ? steamPlayGreyText : "#ffffff"
                         }}
                     >
-                        {mode === "play" && <PlayIcon />}
+                        {stop ? <StopIcon /> : mode === "play" && <PlayIcon />}
                         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {label}
                         </span>
