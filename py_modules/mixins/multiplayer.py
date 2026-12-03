@@ -152,23 +152,18 @@ class MultiplayerMixin(PluginContext):
         return await self.multiplayer_service.vote(to_int(vote, 0), to_int(pick, 0))
 
     async def multiplayer_take_refresh_note(self):
-        cfg = self.settings_store.load_config()
-        refresh = not self.settings_store.get_refresh_note_shown(cfg)
-        exit_note = not self.settings_store.get_exit_note_shown(cfg)
-        safe_close = not self.settings_store.get_safe_close_note_shown(cfg)
-        if refresh:
+        due = self._notices_due()
+        if due:
             self.settings_store.mark_refresh_note_shown()
-        if exit_note:
             self.settings_store.mark_exit_note_shown()
-        if safe_close:
-            self.settings_store.mark_safe_close_note_shown()
-        return {"ok": True, "show": refresh, "exit": exit_note, "safeClose": safe_close}
+        return {"ok": True, "show": due}
 
     async def multiplayer_refresh_note_due(self):
+        return {"ok": True, "show": self._notices_due()}
+
+    def _notices_due(self) -> bool:
         cfg = self.settings_store.load_config()
-        return {"ok": True, "show": not self.settings_store.get_refresh_note_shown(cfg),
-                "exit": not self.settings_store.get_exit_note_shown(cfg),
-                "safeClose": not self.settings_store.get_safe_close_note_shown(cfg)}
+        return not self.settings_store.get_refresh_note_shown(cfg) and not self.settings_store.get_exit_note_shown(cfg)
 
     async def running_game_closable(self, appid: int = 0):
         return await asyncio.to_thread(self.multiplayer_service.running_game_closable, to_int(appid, 0))

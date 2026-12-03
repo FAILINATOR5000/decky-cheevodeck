@@ -947,8 +947,8 @@ export const multiplayerLeave = callable<[], { ok: boolean; error?: string }>("m
 export const multiplayerVoteStart = callable<["vote" | "pick", number[]], MultiplayerReply>("multiplayer_vote_start");
 export const multiplayerVoteCancel = callable<[], MultiplayerReply>("multiplayer_vote_cancel");
 export const multiplayerVote = callable<[vote: number, pick: number], MultiplayerReply>("multiplayer_vote");
-export const multiplayerTakeRefreshNote = callable<[], { ok: boolean; show: boolean; exit?: boolean; safeClose?: boolean }>("multiplayer_take_refresh_note");
-export const multiplayerRefreshNoteDue = callable<[], { ok: boolean; show: boolean; exit?: boolean; safeClose?: boolean }>("multiplayer_refresh_note_due");
+export const multiplayerTakeRefreshNote = callable<[], { ok: boolean; show: boolean }>("multiplayer_take_refresh_note");
+export const multiplayerRefreshNoteDue = callable<[], { ok: boolean; show: boolean }>("multiplayer_refresh_note_due");
 export const runningGameClosable = callable<[appid: number], { ok: boolean; error?: string; emulator?: string }>("running_game_closable");
 export const closeRunningGame = callable<[appid: number], { ok: boolean; error?: string; emulator?: string }>("close_running_game");
 

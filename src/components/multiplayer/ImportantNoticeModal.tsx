@@ -12,6 +12,12 @@ import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 
 type Notice = { key: string; heading: string; body: string };
 
+const NOTICES: Notice[] = [
+    { key: "refresh", heading: "60 Hz for Best Experience", body: "refresh_note_body" },
+    { key: "safeclose", heading: "Closing Games Safely", body: "safe_close_note_body" },
+    { key: "exit", heading: "WARNING for Couch/Link Play only", body: "exit_note_body" }
+];
+
 function ImportantNoticeModal(props: { language: LanguageCode; notices: Notice[]; close: () => void }) {
     const { language, notices, close } = props;
     const gap = modalSize(15) * 1.4;
@@ -65,44 +71,29 @@ function ImportantNoticeModal(props: { language: LanguageCode; notices: Notice[]
     );
 }
 
-type NoticesDue = { refresh: boolean; exit: boolean; safeClose: boolean };
-
-let due: NoticesDue | null = null;
+let due = false;
 
 export function learnNoticesDue(): Promise<void> {
     return multiplayerRefreshNoteDue()
         .then((note) => {
             if (note.ok) {
-                due = { refresh: note.show, exit: Boolean(note.exit), safeClose: Boolean(note.safeClose) };
+                due = note.show;
             }
         })
         .catch((e) => logError("multiplayer: whether the notices are due", e));
 }
 
 export function openNoticesFirst(language: LanguageCode, after?: () => void): boolean {
-    if (!due || (!due.refresh && !due.exit && !due.safeClose)) {
+    if (!due) {
         return false;
     }
-    const show = due;
     multiplayerTakeRefreshNote().catch((e) => logError("multiplayer: marking the notices shown", e));
-    openImportantNotice(language, show, after);
+    openImportantNotice(language, after);
     return true;
 }
 
-export function openImportantNotice(language: LanguageCode, show: NoticesDue, after?: () => void) {
-    due = { refresh: false, exit: false, safeClose: false };
-    const notices: Notice[] = [];
-    if (show.refresh) {
-        notices.push({ key: "refresh", heading: "60 Hz for Best Experience", body: "refresh_note_body" });
-    }
-    if (show.safeClose) {
-        notices.push({ key: "safeclose", heading: "Closing Games Safely", body: "safe_close_note_body" });
-    }
-    if (show.exit) {
-        notices.push({ key: "exit", heading: "WARNING for Couch/Link Play only", body: "exit_note_body" });
-    }
-    if (notices.length > 0) {
-        showManagedModal((close) => <ImportantNoticeModal language={language} notices={notices} close={close} />,
-            after ? { onClose: after, returnToQam: false } : undefined);
-    }
+export function openImportantNotice(language: LanguageCode, after?: () => void) {
+    due = false;
+    showManagedModal((close) => <ImportantNoticeModal language={language} notices={NOTICES} close={close} />,
+        after ? { onClose: after, returnToQam: false } : undefined);
 }

@@ -357,8 +357,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
         multiplayerTakeRefreshNote()
             .then((note) => {
-                if (note.ok) {
-                    openImportantNotice(language, { refresh: note.show, exit: Boolean(note.exit), safeClose: Boolean(note.safeClose) });
+                if (note.ok && note.show) {
+                    openImportantNotice(language);
                 }
             })
             .catch((e) => logError("multiplayer: the 60 Hz note", e));
