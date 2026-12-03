@@ -1002,6 +1002,7 @@ class MultiplayerService:
                     "chat": dict(joined["chat"][-1]) if joined["chat"] else None, "chatBacklog": joined["chatBacklog"],
                     "autostart": self._pending_start(joined), "voice": self._voice_view(),
                     "roomVoice": bool(joined["row"].get("voice")), "locked": joined["row"]["locked"],
+                    "steadyWifi": bool(joined["row"].get("steadyWifi")),
                     "gameId": joined["row"]["gameId"], "size": len(members),
                     "taken": sum(1 for name in members if name), **self._guest_game(joined),
                     "vote": _vote_marker(status.get("vote")), "lounge": _lounge_marker(status.get("lounge")),
@@ -6269,6 +6270,8 @@ class MultiplayerService:
             joined["row"] = {**joined["row"], "voice": allowed}
         if status["room"]["locked"] != joined["row"]["locked"]:
             joined["row"] = {**joined["row"], "locked": status["room"]["locked"]}
+        if status["room"]["steadyWifi"] != joined["row"].get("steadyWifi"):
+            joined["row"] = {**joined["row"], "steadyWifi": status["room"]["steadyWifi"]}
         if not allowed and joined["vc"]:
             joined["vc"] = False
             decky.logger.info("multiplayer: the host turned voice chat off")

@@ -3121,6 +3121,7 @@ export type MultiplayerRoomRow = {
     share: boolean;
     watch: boolean;
     voice: boolean;
+    steadyWifi?: boolean;
     locked: boolean;
     seats: string[];
     max: number;
@@ -3230,7 +3231,7 @@ export type MultiplayerHostedRoom = {
     lounge: MultiplayerLounge;
 };
 
-type MultiplayerGuestStatus = {
+export type MultiplayerGuestStatus = {
     state: "lobby" | "starting" | "playing";
     hardcore: boolean;
     ip: string;
@@ -3249,6 +3250,7 @@ type MultiplayerGuestStatus = {
     vote: MultiplayerVote | null;
     lounge: MultiplayerLounge;
     uhd?: boolean;
+    adapter?: string;
 };
 
 export type MultiplayerRoomStatus =

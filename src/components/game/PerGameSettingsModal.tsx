@@ -20,7 +20,6 @@ import { useGameFilePick } from "../../utils/gameFilePick";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
-import { useMultiplayerRoomMarker } from "../../utils/multiplayerRoomState";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
 import { rememberControlsOption, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
@@ -28,6 +27,7 @@ import { launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
 import { RetroArchQuitHotkey } from "../multiplayer/RetroArchQuitHotkey";
+import { RoomCloser } from "../multiplayer/RoomCloser";
 import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
@@ -329,27 +329,6 @@ export function showPerGameSettings(options: PerGameSettingsProps) {
     let launching = false;
     showManagedModal((close) => <PerGameSettingsModal {...options} launching={() => { launching = true; }} close={close} />,
         { returnToQam: () => !launching });
-}
-
-function RoomCloser(props: { role: PerGameRoomContext["role"]; close: () => void }) {
-    const marker = useMultiplayerRoomMarker();
-    const opened = useRef(marker);
-    const game = useRef(marker.gameId);
-    const { role, close } = props;
-    useEffect(() => {
-        const was = opened.current;
-        if (!game.current) {
-            game.current = marker.gameId;
-        }
-        const gameChanged = marker.gameId !== 0 && marker.gameId !== game.current;
-        const ended = role !== "none" && marker.role === null;
-        const guest = role === "guest";
-        const roundStarted = guest && (marker.round > was.round || (was.state === "lobby" && marker.state !== "lobby"));
-        if (gameChanged || ended || roundStarted || (guest && marker.rev !== was.rev)) {
-            close();
-        }
-    }, [marker, role, close]);
-    return null;
 }
 
 let roomAsking = false;

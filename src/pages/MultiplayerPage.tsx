@@ -17,6 +17,7 @@ import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { setMultiplayerPageShown, useFixPlan } from "../utils/fixPlan";
 import { forgetGameFile, gameFilePickFailure, useGameFilePick } from "../utils/gameFilePick";
 import { showMultiplayerProblem, type ProblemItem } from "../components/multiplayer/ProblemModal";
+import { HostOptionsNote } from "../components/multiplayer/HostOptionsModal";
 import { RetroArchQuitHotkey } from "../components/multiplayer/RetroArchQuitHotkey";
 import { openStreamSetup } from "../components/multiplayer/StreamSetupModal";
 import { TextViewerModal } from "../components/ui/TextViewerModal";
@@ -1683,7 +1684,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             </FocusableItem>
         </PanelSectionRow>
     );
-    const roomKeys = [showControls ? "multiplayer:controls" : "",
+    const roomHasOptions = showCores || Boolean(linkMissing) || showHardcore || showWatch || hosted !== null;
+    const roomKeys = [inSession && !roomHasOptions ? "multiplayer:hostoptions" : "", showControls ? "multiplayer:controls" : "",
         showShare ? "multiplayer:toggle:share" : "", showWatch ? "multiplayer:toggle:watch" : "",
         showAdapter ? "multiplayer:adapter" : "",
         showCores && mp.mode !== "link" ? "multiplayer:core" : "",
@@ -1692,7 +1694,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         showHardcore ? "multiplayer:toggle:hardcore" : "",
         hosted ? "multiplayer:toggle:voice" : "",
         joined ? "multiplayer:leave" : "multiplayer:host", "multiplayer:back"].filter(Boolean);
-    const roomHasOptions = showCores || Boolean(linkMissing) || showHardcore || showWatch || hosted !== null;
     const afterSliders = ["multiplayer:roomtab:audio", ...roomKeys];
     const duckShown = gameVolume.output === "speaker" || gameVolume.output === "external";
     const voiceSliders = roomVoice && (
@@ -2075,10 +2076,13 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             {(joined || perGameShown) && (
                 <SectionTitle label={t(language, joined ? "Options" : "Per-Game Options")} />
             )}
-            {inSession && !roomHasOptions && (
-                <PanelSectionRow>
-                    <div style={bodyTextStyle()}>{t(language, "The host sets this room's options.")}</div>
-                </PanelSectionRow>
+            {inSession && !roomHasOptions && joined && (
+                <HostOptionsNote
+                    language={language}
+                    room={joined.room}
+                    status={joined.status}
+                    focusFallback={["multiplayer:controls", "multiplayer:toggle:chattoasts", "multiplayer:leave", "multiplayer:back"]}
+                />
             )}
             {controlsRow}
             {showShare && shareRow}
