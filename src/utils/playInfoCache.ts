@@ -1,4 +1,4 @@
-import type { MultiplayerAdapter, PlayInfo } from "../types";
+import type { ControlsOption, FaceSwap, MultiplayerAdapter, PlayInfo, StickDpad } from "../types";
 
 const playInfos = new Map<number, PlayInfo>();
 
@@ -14,5 +14,12 @@ export function rememberPlayAdapter(gameId: number, chosen: MultiplayerAdapter) 
     const cached = playInfos.get(gameId);
     if (cached) {
         playInfos.set(gameId, { ...cached, playAdapter: chosen });
+    }
+}
+
+export function rememberControlsOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap) {
+    const cached = playInfos.get(gameId);
+    if (cached) {
+        playInfos.set(gameId, { ...cached, [key]: value });
     }
 }

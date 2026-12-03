@@ -3485,7 +3485,17 @@ export type PlayInfo = {
     taps?: MultiplayerAdapter[];
     tapAuto?: string;
     playAdapter?: MultiplayerAdapter;
+    stickShown?: boolean;
+    swapShown?: boolean;
+    stickDpad?: StickDpad;
+    faceSwap?: FaceSwap;
+    streamStickDpad?: StickDpad;
+    streamFaceSwap?: FaceSwap;
 };
+
+export type StickDpad = "" | "on" | "off";
+export type FaceSwap = "" | "ab" | "xy" | "abxy";
+export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap";
 
 export type DolphinGameMappingSlot = "play" | "stream";
 

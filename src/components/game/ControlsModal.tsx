@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
-import { multiplayerSetPlayAdapter } from "../../api";
+import { multiplayerSetControlsOption, multiplayerSetPlayAdapter } from "../../api";
 import { t, type LanguageCode } from "../../locales";
-import type { MultiplayerAdapter } from "../../types";
+import type { ControlsOption, FaceSwap, MultiplayerAdapter, StickDpad } from "../../types";
+import type { GlyphButton } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
+import { modalSize } from "../../utils/scale";
 import { achievementGreen, modalBodyStyle } from "../../utils/style";
+import { ButtonPrompt, GlyphGroup } from "../ui/ButtonPrompt";
 import { FocusableItem } from "../ui/FocusableItem";
 
 const AUTO_LABELS: Record<string, string> = {
@@ -63,7 +66,6 @@ export function ControlsBody(props: {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
-            <div style={modalBodyStyle()}>{t(language, "This choice is for launching games via the Play button only. When hosting a room for a game, it has its own options.")}</div>
             {choices.map((choice) => (
                 <FocusableItem
                     key={choice}
@@ -79,5 +81,138 @@ export function ControlsBody(props: {
                 </FocusableItem>
             ))}
         </div>
+    );
+}
+
+export function ControlsSection(props: { title: string; note: string; children: ReactNode }) {
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
+            <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.title}</div>
+            <div style={modalBodyStyle()}>{props.note}</div>
+            {props.children}
+        </div>
+    );
+}
+
+type ControlsSaved = (key: ControlsOption, value: StickDpad | FaceSwap) => void;
+
+const STICK_STEPS: StickDpad[] = ["on", "off", ""];
+const STICK_LABELS: Record<StickDpad, string> = {
+    on: "On",
+    off: "Off",
+    "": "Your RetroArch setting"
+};
+const SWAP_STEPS: FaceSwap[] = ["", "ab", "xy", "abxy"];
+
+function nextStep<T>(steps: T[], current: T): T {
+    return steps[(steps.indexOf(current) + 1) % steps.length];
+}
+
+function saveOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap, onSaved: ControlsSaved) {
+    multiplayerSetControlsOption(gameId, key, value)
+        .then((saved) => {
+            if (saved.ok) {
+                onSaved(key, value);
+            }
+        })
+        .catch((e) => logError(`controls: couldn't save the game's ${key}`, e));
+}
+
+function OptionRow(props: { focusKey: string; label: string; note: string; value: ReactNode; onClick: () => void }) {
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0, marginTop: "6px" }}>
+            <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.label}</div>
+            <div style={modalBodyStyle()}>{props.note}</div>
+            <FocusableItem
+                focusKey={props.focusKey}
+                outerStyle={{ width: "100%", minWidth: 0 }}
+                onClick={props.onClick}
+                bottomSeparator="none"
+            >
+                <span style={{ width: "100%", display: "flex", alignItems: "center", fontWeight: 700 }}>{props.value}</span>
+            </FocusableItem>
+        </div>
+    );
+}
+
+type SectionProps<T> = { language: LanguageCode; gameId: number; play: T; stream: T; playToo: boolean; onSaved: ControlsSaved };
+
+function deviceLabel(language: LanguageCode, playToo: boolean) {
+    return t(language, playToo ? "For Play, Link Play, and Couch Play" : "For Link Play and Couch Play");
+}
+
+export function StickSection(props: SectionProps<StickDpad>) {
+    const { language, gameId, play, stream, playToo, onSaved } = props;
+    return (
+        <ControlsSection title={t(language, "Stick as D-Pad")} note={t(language, "Enabling this allows your left stick to mimic d-pad presses.")}>
+            <OptionRow
+                focusKey="controls:stick:play"
+                label={deviceLabel(language, playToo)}
+                note={t(language, "This affects all controllers connected to your device.")}
+                value={t(language, STICK_LABELS[play])}
+                onClick={() => saveOption(gameId, "stickDpad", nextStep(STICK_STEPS, play), onSaved)}
+            />
+            {playToo && (
+                <OptionRow
+                    focusKey="controls:stick:stream"
+                    label={t(language, "When you host Stream Play")}
+                    note={t(language, "This affects all users locally and online when you are hosting Stream Play.")}
+                    value={t(language, STICK_LABELS[stream])}
+                    onClick={() => saveOption(gameId, "streamStickDpad", nextStep(STICK_STEPS, stream), onSaved)}
+                />
+            )}
+        </ControlsSection>
+    );
+}
+
+function SwapLabel(props: { language: LanguageCode; swap: FaceSwap }) {
+    const { language, swap } = props;
+    if (!swap) {
+        return <>{t(language, "Off")}</>;
+    }
+    const size = 13;
+    const glyph = (button: GlyphButton) => (
+        <span key={button} style={{ display: "inline-flex", verticalAlign: "middle" }}>
+            <GlyphGroup buttons={[button]} fontSize={size} />
+        </span>
+    );
+    if (swap === "abxy") {
+        return (
+            <ButtonPrompt
+                language={language}
+                textKey="Swap {{button}}/{{button}} and {{button}}/{{button}}"
+                groups={[glyph("a"), glyph("b"), glyph("x"), glyph("y")]}
+                fontSize={size}
+            />
+        );
+    }
+    const pair = swap === "ab" ? [glyph("a"), glyph("b")] : [glyph("x"), glyph("y")];
+    return <ButtonPrompt language={language} textKey="Swap {{button}} and {{button}}" groups={pair} fontSize={size} />;
+}
+
+export function FaceButtonsSection(props: SectionProps<FaceSwap>) {
+    const { language, gameId, play, stream, playToo, onSaved } = props;
+    return (
+        <ControlsSection
+            title={t(language, "Swap Face Buttons")}
+            note={t(language, "Swaps the buttons on your controllers. Useful if you are using an Xbox-style controller and want to map Nintendo-style games to your literal controls. For example, A = A, and B = B.")}
+        >
+            <OptionRow
+                focusKey="controls:swap:play"
+                label={deviceLabel(language, playToo)}
+                note={t(language, "This affects all controllers connected to your device.")}
+                value={<SwapLabel language={language} swap={play} />}
+                onClick={() => saveOption(gameId, "faceSwap", nextStep(SWAP_STEPS, play), onSaved)}
+            />
+            {playToo && (
+                <OptionRow
+                    focusKey="controls:swap:stream"
+                    label={t(language, "When you host Stream Play")}
+                    note={t(language, "This affects all users locally and online when you are hosting Stream Play.")}
+                    value={<SwapLabel language={language} swap={stream} />}
+                    onClick={() => saveOption(gameId, "streamFaceSwap", nextStep(SWAP_STEPS, stream), onSaved)}
+                />
+            )}
+        </ControlsSection>
     );
 }

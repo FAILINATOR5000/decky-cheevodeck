@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 
 import { multiplayerPlayChoices, multiplayerPlayInfo, saveBackupsInfo } from "../../api";
 import { t, type LanguageCode } from "../../locales";
-import type { MultiplayerAdapter, PlayChoices, PlayInfo, PlayPick, SaveBackupsInfo } from "../../types";
+import type { ControlsOption, FaceSwap, MultiplayerAdapter, PlayChoices, PlayInfo, PlayPick, SaveBackupsInfo, StickDpad } from "../../types";
 import { logError } from "../../utils/errors";
 import { useFixPlan } from "../../utils/fixPlan";
 import { useGameFilePick } from "../../utils/gameFilePick";
@@ -12,7 +12,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
-import { rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
+import { rememberControlsOption, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
 import { launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
@@ -20,7 +20,7 @@ import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
-import { ControlsBody } from "./ControlsModal";
+import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
@@ -149,25 +149,66 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => ({ ...was, playAdapter: chosen }));
     }
 
+    function savedControls(key: ControlsOption, value: StickDpad | FaceSwap) {
+        rememberControlsOption(gameId, key, value);
+        setInfo((was) => ({ ...was, [key]: value }));
+    }
+
     let body: ReactNode;
     if (tab === "controls") {
         if (info.dolphinMappings) {
             body = <DolphinMappingsBody language={language} gameId={gameId} />;
         }
-        else if (info.taps?.length) {
-            body = (
-                <ControlsBody
-                    language={language}
-                    gameId={gameId}
-                    choices={info.taps}
-                    tapAuto={info.tapAuto ?? ""}
-                    chosen={info.playAdapter ?? "auto"}
-                    onSaved={savedAdapter}
-                />
-            );
-        }
         else {
-            body = <div style={modalBodyStyle()}>{t(language, "No control options for this game.")}</div>;
+            const sections: ReactNode[] = [];
+            const playToo = info.launchable && info.kind === "retroarch";
+            if (info.stickShown) {
+                sections.push(
+                    <StickSection
+                        key="stick"
+                        language={language}
+                        gameId={gameId}
+                        play={info.stickDpad ?? "on"}
+                        stream={info.streamStickDpad ?? "on"}
+                        playToo={playToo}
+                        onSaved={savedControls}
+                    />
+                );
+            }
+            if (info.swapShown) {
+                sections.push(
+                    <FaceButtonsSection
+                        key="swap"
+                        language={language}
+                        gameId={gameId}
+                        play={info.faceSwap ?? ""}
+                        stream={info.streamFaceSwap ?? ""}
+                        playToo={playToo}
+                        onSaved={savedControls}
+                    />
+                );
+            }
+            if (info.taps?.length) {
+                sections.push(
+                    <ControlsSection
+                        key="taps"
+                        title={t(language, info.taps.includes("team") ? "Multiplayer Adapter" : "Multitap")}
+                        note={t(language, "Used for launching this game with the Play button. Couch Play and Stream Play rooms have their own adapter setting when you host.")}
+                    >
+                        <ControlsBody
+                            language={language}
+                            gameId={gameId}
+                            choices={info.taps}
+                            tapAuto={info.tapAuto ?? ""}
+                            chosen={info.playAdapter ?? "auto"}
+                            onSaved={savedAdapter}
+                        />
+                    </ControlsSection>
+                );
+            }
+            body = sections.length
+                ? <div style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0 }}>{sections}</div>
+                : <div style={modalBodyStyle()}>{t(language, "No control options for this game.")}</div>;
         }
     }
     else if (tab === "backups") {
