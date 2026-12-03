@@ -2000,6 +2000,9 @@ class MultiplayerService:
             return overlay.mp_fallback
         return bool(self._pass_config().get("mpShortcutFallback", True))
 
+    def _input_profile_on(self) -> bool:
+        return bool(self._pass_config().get("mpInputProfile", True))
+
     def _pass_config(self) -> dict:
         held = self._held("config")
         if held is not None:
@@ -2938,6 +2941,7 @@ class MultiplayerService:
             "session": sid,
             "rename": rename,
             "name": name,
+            "inputProfile": bool(rename) and self._input_profile_on(),
             **(hidden or {}),
         }
 
@@ -6971,6 +6975,7 @@ class MultiplayerService:
             "session": sid,
             "rename": rename,
             "name": name,
+            "inputProfile": bool(rename) and self._input_profile_on(),
             **(hidden or {}),
         }
 
@@ -7027,7 +7032,7 @@ class MultiplayerService:
             "watch": None,
         }
         return {"ok": True, "appid": local["appid"], "options": options, "original": original, "session": sid,
-                "rename": rename, "name": name}
+                "rename": rename, "name": name, "inputProfile": bool(rename) and self._input_profile_on()}
 
     def _prepare_stream(self, role: str, local: dict, original: str, held, screen: str, name: str,
                         steam_input=None) -> dict:
@@ -7146,6 +7151,7 @@ class MultiplayerService:
             "session": sid,
             "rename": rename,
             "name": name,
+            "inputProfile": bool(rename) and self._input_profile_on(),
             **(hidden or {}),
         }
 
@@ -7479,7 +7485,32 @@ class MultiplayerService:
                                        "play": raw.get("play") is True,
                                        "gameId": game_id if type(game_id) is int else 0,
                                        "name": name, "renamed": renamed,
-                                       "steamInput": _steam_input(raw.get("steamInput"))}}
+                                       "steamInput": _steam_input(raw.get("steamInput")),
+                                       "profiles": _profile_note(raw.get("profiles"))}}
+
+    def note_rename(self, sid: str, renamed: str) -> dict:
+        try:
+            self._journal(sid, {"renamed": renamed})
+        except OSError as e:
+            decky.logger.warning("multiplayer: couldn't note the launch's name (%s)", type(e).__name__)
+            return {"ok": False}
+        return {"ok": True}
+
+    def note_profiles(self, sid: str, profiles) -> dict:
+        note = _profile_note(profiles)
+        if note is None:
+            decky.logger.warning("steam input: the launch's controller note didn't read")
+            return {"ok": False}
+        try:
+            self._journal(sid, {"profiles": note})
+        except OSError as e:
+            decky.logger.warning("steam input: couldn't note the launch's controllers (%s)", type(e).__name__)
+            return {"ok": False}
+        for pad in profiles["pads"]:
+            if isinstance(pad, dict):
+                self._debug("steam input: controller %s (type %s) takes %s for the launch", pad.get("serial"),
+                            pad.get("type"), pad.get("url"))
+        return {"ok": True}
 
     def warm_library_soon(self) -> None:
         async def warm():
@@ -8633,6 +8664,22 @@ def _virtual_pads(home: Path) -> list:
 
 def _steam_input(value):
     return value if type(value) is int and value in STEAM_INPUT_NAMES else None
+
+
+def _profile_note(value):
+    if not isinstance(value, dict) or not isinstance(value.get("pads"), list):
+        return None
+    account = value.get("account")
+    if not isinstance(account, str) or not account:
+        return None
+    pads = []
+    for pad in value["pads"]:
+        if not isinstance(pad, dict):
+            continue
+        serial, kind, index = pad.get("serial"), pad.get("type"), pad.get("index")
+        if isinstance(serial, str) and serial and type(kind) is int and type(index) is int:
+            pads.append({"serial": serial, "type": kind, "index": index})
+    return {"account": account, "pads": pads}
 
 
 def _status_title(title: str, name: str) -> str:

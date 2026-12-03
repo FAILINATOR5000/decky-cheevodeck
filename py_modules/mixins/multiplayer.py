@@ -253,6 +253,13 @@ class MultiplayerMixin(PluginContext):
     async def multiplayer_restore_record(self):
         return await asyncio.to_thread(self.multiplayer_service.restore_record)
 
+    async def multiplayer_note_rename(self, session: str = "", renamed: str = ""):
+        return await asyncio.to_thread(self.multiplayer_service.note_rename, str(session or ""),
+                                       str(renamed or "")[:256])
+
+    async def multiplayer_note_profiles(self, session: str = "", profiles=None):
+        return await asyncio.to_thread(self.multiplayer_service.note_profiles, str(session or ""), profiles)
+
     async def multiplayer_clear_restore(self, session: str = ""):
         result = await asyncio.to_thread(self.multiplayer_service.clear_restore, str(session or ""))
         if result.get("ok"):

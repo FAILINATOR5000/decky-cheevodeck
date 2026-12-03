@@ -8,6 +8,7 @@ type ControllerListMessage = {
 
 type RawController = {
     controller_index?: number;
+    controller_type?: number;
     xinput_index?: number;
     name?: string;
     vendor_id?: number;
@@ -30,6 +31,7 @@ type ControllerService = {
 
 export type SteamPad = {
     index: number;
+    type: number;
     slot: number;
     name: string;
     battery: number | null;
@@ -74,6 +76,7 @@ export async function readSteamPads(): Promise<SteamPad[] | null> {
         const builtIn = raw.vendor_id === DECK_CONTROLLER_VID && raw.product_id === DECK_CONTROLLER_PID;
         pads.push({
             index: raw.controller_index,
+            type: raw.controller_type ?? 0,
             slot,
             name: raw.name ?? "",
             battery: builtIn || raw.battery_level === undefined ? null : raw.battery_level,

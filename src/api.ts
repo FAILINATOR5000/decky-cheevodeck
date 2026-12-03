@@ -1240,7 +1240,7 @@ export const multiplayerRoomVolumesSet = callable<[number, number, number, strin
 export const streamPadSwap = callable<[], { ok: boolean; swap: [number, number] | null; done: boolean }>("stream_pad_swap");
 export const multiplayerPrepareLaunch = callable<
     [string, boolean, string, string, number | null],
-    MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number }
+    MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number; inputProfile?: boolean }
 >("multiplayer_prepare_launch");
 export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number }>("multiplayer_launch_started");
 export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer_launch_ended");
@@ -1271,7 +1271,7 @@ export const multiplayerSetStreamPick = callable<[number, PlayPick | null, boole
 export const multiplayerOpenInDesktop = callable<[string], { ok: boolean; error?: string }>("multiplayer_open_in_desktop");
 export const multiplayerPreparePlay = callable<
     [number, string, string, PlayPick | Record<string, never> | null, number | null, number],
-    MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number }
+    MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number; inputProfile?: boolean }
 >("multiplayer_prepare_play");
 export const multiplayerSetPlayAdapter = callable<[number, MultiplayerAdapter], { ok: boolean }>("multiplayer_set_play_adapter");
 export const multiplayerSetControlsOption = callable<[number, ControlsOption, string], { ok: boolean }>(
@@ -1279,6 +1279,11 @@ export const multiplayerSetControlsOption = callable<[number, ControlsOption, st
 );
 export const multiplayerRestoreRecord = callable<[], { ok: boolean; record: MultiplayerRestoreRecord | null }>("multiplayer_restore_record");
 export const multiplayerClearRestore = callable<[string], { ok: boolean; error?: string }>("multiplayer_clear_restore");
+export const multiplayerNoteRename = callable<[string, string], { ok: boolean }>("multiplayer_note_rename");
+export const multiplayerNoteProfiles = callable<
+    [string, { account: string; pads: { serial: string; type: number; index: number; url: string }[] }],
+    { ok: boolean }
+>("multiplayer_note_profiles");
 
 export const loadMemoryViewPrefs = callable<[], MemoryViewPrefs>("load_memory_view_prefs");
 export const saveMemoryViewPrefs = callable<

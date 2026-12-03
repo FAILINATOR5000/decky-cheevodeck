@@ -927,6 +927,7 @@ export type SettingsResponse = {
     mpShowOnline: boolean;
     mpSuggestFriends: boolean;
     mpShortcutFallback: boolean;
+    mpInputProfile: boolean;
     mpVoicePushToTalk: boolean;
     mpStreamSlowConnection: boolean;
     mpStreamFull4k: boolean;
@@ -3467,6 +3468,12 @@ export type MultiplayerRestoreRecord = {
     name?: string;
     renamed?: string;
     steamInput?: number | null;
+    profiles?: InputProfileNote | null;
+};
+
+export type InputProfileNote = {
+    account: string;
+    pads: { serial: string; type: number; index: number }[];
 };
 
 export type MultiplayerSource = "achievements" | "utils" | "gameOverview";

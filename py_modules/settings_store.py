@@ -475,6 +475,7 @@ _KNOBS = (
     Knob("mpShowOnline", default=True, normalize=True, read=READ_BOOL),
     Knob("mpSuggestFriends", default=True, normalize=True, read=READ_BOOL),
     Knob("mpShortcutFallback", default=True, normalize=True, read=READ_BOOL),
+    Knob("mpInputProfile", default=True, normalize=True, read=READ_BOOL),
     Knob("emulatorKeepBackups", default=True, normalize=True, read=READ_BOOL),
     Knob("mpVoicePushToTalk", default=False, normalize=True, read=READ_BOOL),
     Knob("mpVoicePttToggle", default=True, normalize=True, read=READ_BOOL),
@@ -2417,6 +2418,11 @@ class SettingsStore:
         cfg = self._update_config("mpShortcutFallback", bool(value))
 
         return bool(cfg.get("mpShortcutFallback", True))
+
+    def update_mp_input_profile(self, value: bool) -> bool:
+        cfg = self._update_config("mpInputProfile", bool(value))
+
+        return bool(cfg.get("mpInputProfile", True))
 
     def update_mp_voice_push_to_talk(self, value: bool) -> bool:
         cfg = self._update_config("mpVoicePushToTalk", bool(value))

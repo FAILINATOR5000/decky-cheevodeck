@@ -15,6 +15,7 @@ import {
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { t, type LanguageCode } from "../locales";
 import { logError } from "./errors";
+import { SHORTCUT_APP_TYPE } from "./steam/shortcuts";
 
 const SETUP_EVENT = "stream_setup";
 const SHORTCUT_NAME = "Moonlight (CheevoDeck)";
@@ -23,7 +24,6 @@ const SHORTCUT_DIR = "/usr/bin";
 const SHORTCUT_OPTIONS = "run --user com.moonlight_stream.Moonlight";
 const OVERVIEW_TRIES = 20;
 const OVERVIEW_WAIT_MS = 150;
-const SHORTCUT_APP_TYPE = 1073741824;
 const SWEEP_AGAIN_MS = 60000;
 
 type StreamStage = "" | "sunshine" | "moonlight" | "finishing" | "done" | "failed";

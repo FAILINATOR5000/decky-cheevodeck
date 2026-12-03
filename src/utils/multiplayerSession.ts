@@ -1,6 +1,18 @@
 import { addEventListener, removeEventListener, toaster } from "@decky/api";
 import { runningAppId } from "./steam/runningApp";
+import { SHORTCUT_APP_TYPE } from "./steam/shortcuts";
 import { readSteamPads } from "./steamControllers";
+import {
+    applyProfiles,
+    clearProfiles,
+    closeCloudSync,
+    inTime,
+    openCloudSync,
+    readSource,
+    steamAccountId,
+    TimedOut,
+    type PadProfile
+} from "./steamInputProfile";
 
 import {
     checkCurrentGame,
@@ -9,6 +21,8 @@ import {
     multiplayerLaunchEnded,
     multiplayerLaunchStarted,
     multiplayerLog,
+    multiplayerNoteProfiles,
+    multiplayerNoteRename,
     multiplayerPrepareLaunch,
     multiplayerPreparePlay,
     multiplayerRestoreRecord,
@@ -21,7 +35,7 @@ import {
     streamPadSwap
 } from "../api";
 import { getCurrentLanguage, t } from "../locales";
-import type { MultiplayerRestoreRecord, PlayPick } from "../types";
+import type { InputProfileNote, MultiplayerRestoreRecord, PlayPick } from "../types";
 
 export type PlayChoice = PlayPick | Record<string, never> | null;
 import { showNetplaySteps, type NetplaySteps } from "../components/multiplayer/NetplayStepsModal";
@@ -44,6 +58,9 @@ const PLAY_FOLLOW_FOR_MS = 180000;
 const NO_ACHIEVEMENTS = ["rmg", "melonds"];
 const PLAY_START_WAIT_MS = 60000;
 const STEAM_INPUT_ON = 2;
+const NAME_SUFFIX = " (CheevoDeck)";
+const DERIVE_SYNC_MS = 2000;
+const CLEAR_SYNC_MS = 5000;
 
 export type MultiplayerSessionSnapshot = {
     appid: number;
@@ -252,10 +269,150 @@ function letGo(record: MultiplayerRestoreRecord) {
     }
 }
 
-async function showTitle(record: MultiplayerRestoreRecord) {
-    if (record.renamed && !(await writeShortcutName(record.appid, record.renamed))) {
-        logError("multiplayer: Steam didn't confirm the game's title on the shortcut", record.appid);
+async function showTitle(record: MultiplayerRestoreRecord): Promise<boolean> {
+    if (!record.renamed) {
+        return false;
     }
+    if (await writeShortcutName(record.appid, record.renamed)) {
+        return true;
+    }
+    logError("multiplayer: Steam didn't confirm the game's title on the shortcut", record.appid);
+    return false;
+}
+
+function steamKey(name: string): string {
+    return name.trim().toLowerCase();
+}
+
+function nameTaken(appid: number, name: string): boolean {
+    const key = steamKey(name);
+    return appStore.allApps.some((app: { appid: number; display_name?: string; app_type: number }) => app.appid !== appid
+        && app.app_type === SHORTCUT_APP_TYPE && steamKey(app.display_name ?? "") === key);
+}
+
+function pickName(appid: number, title: string): string {
+    try {
+        if (!nameTaken(appid, title)) {
+            return title;
+        }
+        const suffixed = `${title}${NAME_SUFFIX}`;
+        if (!nameTaken(appid, suffixed)) {
+            logMultiplayer(`launch renames ${shortcutName(appid)} to ${suffixed}: another shortcut is named ${title}`);
+            return suffixed;
+        }
+        logMultiplayer(`launch keeps the name ${shortcutName(appid)}: other shortcuts are named ${title} and ${suffixed}`);
+        return "";
+    }
+    catch (e) {
+        logMultiplayer(`launch keeps the shortcut's name: Steam's shortcut list didn't read (${e})`);
+        return "";
+    }
+}
+
+async function noted(call: string, reply: Promise<{ ok: boolean }>): Promise<boolean> {
+    try {
+        return (await inTime(call, reply)).ok === true;
+    }
+    catch (e) {
+        logMultiplayer(e instanceof TimedOut ? `multiplayer: ${e.message}` : `multiplayer: ${call} failed (${e})`);
+        return false;
+    }
+}
+
+async function showTitleWithLayout(record: MultiplayerRestoreRecord, inputProfile: boolean) {
+    if (record.renamed) {
+        const final = pickName(record.appid, record.renamed);
+        if (final !== record.renamed) {
+            const saved = await noted("multiplayer_note_rename", multiplayerNoteRename(record.session, final));
+            if (!saved) {
+                const wanted = final ? `the name ${final}` : "the skipped rename";
+                logMultiplayer(`launch keeps the name ${record.name}: the restore record didn't take ${wanted}`);
+            }
+            record.renamed = saved ? final : "";
+        }
+    }
+    const account = inputProfile && record.renamed ? layoutAccount(record) : "";
+    if (!account || !(await openCloudSync(DERIVE_SYNC_MS))) {
+        await showTitle(record);
+        return;
+    }
+    try {
+        await carryLayouts(record, account);
+    }
+    finally {
+        closeCloudSync();
+    }
+}
+
+function layoutAccount(record: MultiplayerRestoreRecord): string {
+    const account = steamAccountId();
+    if (!account) {
+        logMultiplayer("steam input: no signed-in Steam account read, the launch keeps Steam's lookup");
+        return "";
+    }
+    if (steamKey(record.renamed ?? "") === steamKey(record.name ?? "")) {
+        logMultiplayer(`steam input: Steam keys ${record.renamed} the same as the shortcut's own name, its layout stays as it is`);
+        return "";
+    }
+    return account;
+}
+
+async function carryLayouts(record: MultiplayerRestoreRecord, account: string) {
+    let source: PadProfile[] | null = null;
+    if (shortcutName(record.appid) === record.name) {
+        source = await readSource(record.appid);
+    }
+    else {
+        logMultiplayer(`steam input: the shortcut isn't named ${record.name} any more, no layouts read`);
+    }
+    const renamed = await showTitle(record);
+    if (!source) {
+        return;
+    }
+    if (!renamed) {
+        logMultiplayer(`steam input: Steam didn't confirm the name ${record.renamed}, no layout set`);
+        return;
+    }
+    if (source.length === 0) {
+        logMultiplayer(`steam input: no controller layouts to carry to ${record.renamed}`);
+        return;
+    }
+    if (!(await noted("multiplayer_note_profiles", multiplayerNoteProfiles(record.session, { account, pads: source })))) {
+        logMultiplayer(`steam input: the restore record didn't take the controllers, ${record.renamed} keeps Steam's lookup`);
+        return;
+    }
+    record.profiles = { account, pads: source.map(({ serial, type, index }) => ({ serial, type, index })) };
+    if (shortcutName(record.appid) !== record.renamed) {
+        logMultiplayer(`steam input: the shortcut isn't named ${record.renamed} any more, no layout set`);
+        return;
+    }
+    const applied = applyProfiles(record.appid, source);
+    logMultiplayer(`steam input: ${record.renamed} takes the emulator's layout on ${applied} of ${source.length} controller(s)`);
+}
+
+async function clearLayouts(record: MultiplayerRestoreRecord, note: InputProfileNote) {
+    const name = record.renamed ?? "";
+    const account = steamAccountId();
+    if (!account) {
+        logMultiplayer(`steam input: no signed-in Steam account read, the layouts under ${name} stay`);
+        return;
+    }
+    if (note.account !== account) {
+        logMultiplayer(`steam input: the layouts under ${name} belong to another Steam account, left alone`);
+        return;
+    }
+    if (!(await openCloudSync(CLEAR_SYNC_MS))) {
+        logMultiplayer(`steam input: the layouts under ${name} stay until its next launch`);
+        return;
+    }
+    let cleared = 0;
+    try {
+        cleared = await clearProfiles(record.appid, note, () => name !== "" && shortcutName(record.appid) === name);
+    }
+    finally {
+        closeCloudSync();
+    }
+    logMultiplayer(`steam input: cleared ${cleared} controller layout(s) from ${name}`);
 }
 
 const restoring = new Set<string>();
@@ -283,6 +440,9 @@ async function restoreOnce(record: MultiplayerRestoreRecord) {
     }
     if (gone) {
         logError("multiplayer: the shortcut whose launch options were changed is gone, forgetting it", record.appid);
+    }
+    if (record.profiles) {
+        await clearLayouts(record, record.profiles);
     }
     if (!gone && record.renamed && record.name && shortcutName(record.appid) === record.renamed
         && !(await writeShortcutName(record.appid, record.name))) {
@@ -357,7 +517,7 @@ async function launchOnce(appid: number, hardcore: boolean): Promise<Multiplayer
     if (!prepared.ok || prepared.options === undefined || !prepared.session) {
         return { ok: false, error: prepared.error ?? "launch_failed", gate: prepared.gate, detail: prepared.detail };
     }
-    const record = {
+    const record: MultiplayerRestoreRecord = {
         appid, original, session: prepared.session, name: prepared.name ?? name, renamed: prepared.rename ?? "",
         steamInput: prepared.steamInput !== undefined ? steamInput : null
     };
@@ -373,7 +533,7 @@ async function launchOnce(appid: number, hardcore: boolean): Promise<Multiplayer
         await restore(record);
         return { ok: false, error: "shortcut_gone" };
     }
-    await showTitle(record);
+    await showTitleWithLayout(record, prepared.inputProfile === true);
     launched = record;
     publish({ appid, running: false });
     const started = await multiplayerLaunchStarted();
@@ -450,7 +610,7 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     if (!prepared.ok || prepared.options === undefined || !prepared.session) {
         return { ok: false, error: prepared.error ?? "launch_failed", gate: prepared.gate, detail: prepared.detail };
     }
-    const record = {
+    const record: MultiplayerRestoreRecord = {
         appid, original, session: prepared.session, play: true, name: prepared.name ?? name, renamed: prepared.rename ?? "",
         steamInput: prepared.steamInput !== undefined ? steamInput : null
     };
@@ -470,7 +630,7 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
         await restore(record);
         return { ok: false, error: "shortcut_gone" };
     }
-    await showTitle(record);
+    await showTitleWithLayout(record, prepared.inputProfile === true);
     played = record;
     playedRunning = false;
     publishRunning({ playedGameId: gameId });

@@ -680,6 +680,14 @@ class OptionsMixin(PluginContext):
             "mpShortcutFallback": value,
         }
 
+    async def save_mp_input_profile(self, mp_input_profile: bool):
+        value = self.settings_store.update_mp_input_profile(mp_input_profile)
+
+        return {
+            "ok": True,
+            "mpInputProfile": value,
+        }
+
     async def save_mp_voice_push_to_talk(self, mp_voice_push_to_talk: bool):
         value = self.settings_store.update_mp_voice_push_to_talk(mp_voice_push_to_talk)
         self.back_button_service.sync()

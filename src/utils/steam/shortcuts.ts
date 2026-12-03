@@ -1,0 +1,1 @@
+export const SHORTCUT_APP_TYPE = 1073741824;
