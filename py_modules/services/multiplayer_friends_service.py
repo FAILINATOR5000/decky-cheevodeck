@@ -1053,7 +1053,7 @@ class MultiplayerFriendsService:
             return True
         self._mutate(keep, ulid=account)
         if "answer" in seen:
-            self._spawn(self._send_held(ulid, key, seen["answer"]))
+            self._spawn(self._send_held(ulid, key, seen["answer"], account or self._me()))
         if "yielded" in seen:
             return True
         if "new" not in seen:
@@ -1581,7 +1581,7 @@ class MultiplayerFriendsService:
             return None
         return reply.get("op") == "answer_ok"
 
-    async def _ask_server(self, data: dict, ulid: str, key: str, at=None) -> dict:
+    async def _ask_server(self, data: dict, ulid: str, key: str, at=None, account=None) -> dict:
         for entry in [entry for entry in data["outbox"] if entry["op"] == "withdraw" and entry["ulid"] == ulid]:
             if not await self._confirmed({"op": "withdraw", "to": ulid, "key": entry["key"]}):
                 return {"ok": False, "error": "offline"}
@@ -1591,7 +1591,7 @@ class MultiplayerFriendsService:
                     return False
                 stored["outbox"].remove(entry)
                 return True
-            self._mutate(sent)
+            self._mutate(sent, ulid=account)
         rid = secrets.token_hex(8)
         asked = {"op": "request", "rid": rid, "to": ulid, "name": self._my_name(), "pic": data["selfPic"], "key": key}
         if at is not None:
@@ -1618,27 +1618,27 @@ class MultiplayerFriendsService:
             return True
         self._mutate(keep)
 
-    def _unhold(self, ulid: str, key: str) -> None:
+    def _unhold(self, ulid: str, key: str, account=None) -> None:
         def drop(stored):
             held = self._held(stored, ulid)
             if held is None or held["key"] != key:
                 return False
             stored["outbox"].remove(held)
             return True
-        self._mutate(drop)
+        self._mutate(drop, ulid=account)
 
-    def _delivered(self, entry: dict, via: str) -> None:
-        self._unhold(entry["ulid"], entry["key"])
+    def _delivered(self, entry: dict, via: str, account=None) -> None:
+        self._unhold(entry["ulid"], entry["key"], account)
         if entry["accept"]:
-            self._befriend(entry["ulid"], entry["name"], entry["pic"], entry["key"], via)
+            self._befriend(entry["ulid"], entry["name"], entry["pic"], entry["key"], via, account)
 
-    async def _send_held(self, ulid: str, key: str, accept: bool) -> None:
-        data = self._data()
+    async def _send_held(self, ulid: str, key: str, accept: bool, account: str) -> None:
+        data = self._data() if self._me() == account else None
         entry = self._held(data, ulid) if data is not None else None
         if not await self._answer_server(ulid, accept, key):
             return
-        if entry is not None and entry["key"] == key:
-            self._delivered(entry, "server")
+        if entry is not None and entry["key"] == key and self._me() == account:
+            self._delivered(entry, "server", account)
 
     async def _deliver_held(self) -> None:
         try:
@@ -1688,18 +1688,18 @@ class MultiplayerFriendsService:
             return set()
         return {(row["ulid"], row["way"], row["pairKey"]) for row in data["requests"] if row["via"] == "server"}
 
-    def _reconcile(self, lists: dict, known: set) -> None:
+    def _reconcile(self, lists: dict, known: set, account=None) -> None:
         def drop(stored):
             before = len(stored["requests"])
             stored["requests"] = [row for row in stored["requests"]
                                   if (row["ulid"], row["way"], row["pairKey"]) not in known
                                   or row["way"] not in lists or row["ulid"] in lists[row["way"]]]
             return len(stored["requests"]) != before
-        self._mutate(drop)
+        self._mutate(drop, ulid=account)
 
-    def _check_friends(self, welcome: dict) -> None:
+    def _check_friends(self, welcome: dict, account: str) -> None:
         data = self._data()
-        if data is None:
+        if data is None or self._me() != account:
             return
         unrequited = welcome.get("unrequited")
         for row in unrequited if isinstance(unrequited, list) else []:
@@ -1708,12 +1708,12 @@ class MultiplayerFriendsService:
             friend = self._find(data, row["u"])
             if friend is not None and row["at"] > friend["added"] + CLOCK_SKEW_SECONDS:
                 decky.logger.info("friends: a friendship the other side doesn't have was dropped")
-                self._drop_friend(row["u"])
+                self._drop_friend(row["u"], account)
         listed_by = welcome.get("listedBy")
         for ulid in listed_by if isinstance(listed_by, list) else []:
             entry = self._held(data, ulid) if is_ulid(ulid) else None
             if entry is not None and entry["accept"]:
-                self._delivered(entry, "local")
+                self._delivered(entry, "local", account)
 
     async def _settle(self, welcome: dict, known: set) -> None:
         if await self._settle_requests(welcome, known):
@@ -1721,21 +1721,24 @@ class MultiplayerFriendsService:
         self._release_parked()
 
     async def _settle_requests(self, welcome: dict, known: set) -> bool:
+        account = self._session_account
         lists = {}
         for way in ("out", "in"):
             listed = welcome.get(way)
             if isinstance(listed, list):
                 lists[way] = {ulid for ulid in listed if is_ulid(ulid)}
-        if not await self._confirmed({"op": "ping"}):
+        if not await self._confirmed({"op": "ping"}) or self._me() != account:
             return False
         if lists:
-            self._reconcile(lists, known)
-        self._check_friends(welcome)
+            self._reconcile(lists, known, account)
+        self._check_friends(welcome, account)
         data = self._data()
         if data is None:
             return False
         for row in [row for row in data["requests"] if row["way"] == "out" and row["via"] == "local"]:
-            asked = await self._ask_server(data, row["ulid"], row["pairKey"], row["at"])
+            asked = await self._ask_server(data, row["ulid"], row["pairKey"], row["at"], account)
+            if self._me() != account:
+                return False
             if asked.get("error") in ("offline", "limit"):
                 return asked["error"] == "limit"
             if asked["ok"] or (asked.get("error") == "pending" and row["ulid"] in lists.get("out", ())):
@@ -1746,14 +1749,14 @@ class MultiplayerFriendsService:
                     mine["via"] = "server"
                     mine["fromSeat"] = True
                     return True
-                self._mutate(moved)
+                self._mutate(moved, ulid=account)
             await asyncio.sleep(OUTBOX_GAP_SECONDS)
         for entry in [entry for entry in data["outbox"] if entry["op"] == "answer"]:
             settled = await self._answer_server(entry["ulid"], entry["accept"], entry["key"])
-            if settled is None:
+            if settled is None or self._me() != account:
                 return False
             if settled:
-                self._delivered(entry, "server")
+                self._delivered(entry, "server", account)
             await asyncio.sleep(OUTBOX_GAP_SECONDS)
         return True
 
@@ -1944,16 +1947,16 @@ class MultiplayerFriendsService:
                                        or _signed(friend["pairKey"], "remove", {"to": me}, tag)):
                 self._unfriend(ulid, account)
 
-    def _drop_friend(self, ulid: str) -> None:
+    def _drop_friend(self, ulid: str, account=None) -> None:
         data = self._data()
         friend = self._find(data, ulid) if data is not None else None
-        if friend is None or not self._unfriend(ulid):
+        if friend is None or not self._unfriend(ulid, account):
             return
 
         def later(stored):
             stored["outbox"].append({"op": "remove", "ulid": ulid, "t": _sign(friend["pairKey"], "remove", {"to": ulid})})
             return True
-        self._mutate(later)
+        self._mutate(later, ulid=account)
         self._flush_soon()
 
     async def remove(self, ulid: str) -> dict:
