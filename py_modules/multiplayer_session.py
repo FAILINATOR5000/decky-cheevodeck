@@ -83,6 +83,21 @@ SAVE_PAIRS = {
 
 SAVE_FILL = {"picodrive": 0x10000}
 
+STICK_DPAD = {
+    1: 1, 9: 1, 10: 1, 11: 1, 15: 1, 33: 1, 3: 1, 7: 1, 81: 1, 4: 1, 6: 1, 5: 1, 24: 1, 28: 1, 69: 1, 8: 1,
+    76: 1, 49: 1, 13: 1, 14: 1, 53: 1, 63: 1, 25: 1, 51: 1, 23: 1, 57: 1, 29: 1, 17: 1, 77: 1, 43: 1, 39: 1,
+    12: 1, 80: 1, 71: 1, 47: 1,
+    DS_SYSTEM: 3, 78: 3, 44: 3,
+}
+STICK_CHOICES = ("", "on", "off")
+
+STEAM_PAD_NAME = "Steam Virtual Gamepad"
+
+FACE_SWAPS = {"ab": (("b", "a"),), "xy": (("y", "x"),), "abxy": (("b", "a"), ("y", "x"))}
+SWAP_CHOICES = ("", "ab", "xy", "abxy")
+NO_FACE_SWAP = frozenset((25, 23, 57, 45, 46, 27, 60))
+_RETROPAD_IDS = {"b": 0, "y": 1, "a": 8, "x": 9}
+
 
 def shares_saves(core: str, other: str, system_id: int) -> bool:
     return core != other and system_id in SAVE_PAIRS.get(frozenset((core, other)), ())
@@ -129,6 +144,13 @@ SESSION_CFG_KEYS = (
 ) + tuple(f"netplay_request_device_p{n}" for n in range(1, 17))
 
 MULTITAP_CFG_KEYS = ("input_remap_binds_enable", "input_remapping_directory")
+
+REMAP_BLOCKERS = {
+    "input_remapping_directory": None,
+    "auto_remaps_enable": ("false", "0"),
+    "input_remap_binds_enable": ("false", "0"),
+    "input_remap_sort_by_controller_enable": ("true", "1"),
+}
 
 DATABASES = {
     1: ("Sega - Mega Drive - Genesis",),
@@ -473,6 +495,74 @@ class RetroArch:
             if key in keys:
                 return key
         return None
+
+    def remaps_on(self, core: str, rom: Path) -> bool:
+        value = cfg_first_values(self.cfg_path).get("auto_remaps_enable", "") if self.cfg_path is not None else ""
+        value = self._override_values(core, rom).get("auto_remaps_enable", value)
+        return value not in ("false", "0")
+
+    def remap_blocker(self, core: str, rom: Path):
+        sort = cfg_first_values(self.cfg_path).get("input_remap_sort_by_controller_enable", "") \
+            if self.cfg_path is not None else ""
+        overrides = self._override_values(core, rom)
+        for key, bad in REMAP_BLOCKERS.items():
+            value = overrides.get(key, sort if key == "input_remap_sort_by_controller_enable" else None)
+            if value is not None and (bad is None or value in bad):
+                return key
+        return None
+
+    def _override_values(self, core: str, rom: Path) -> dict:
+        values = {}
+        if self.loads_overrides():
+            for path in self.override_files(core, rom):
+                values.update(cfg_first_values(path))
+        return values
+
+    def dpad_modes(self, core: str, rom: Path, players: int) -> list:
+        values = dict(cfg_first_values(self.cfg_path)) if self.cfg_path is not None else {}
+        values.update(self._override_values(core, rom))
+        values.update(_first_values(_effective_remap(self, core, rom)[1]))
+        return [values.get(f"input_player{number}_analog_dpad_mode", "0") for number in range(1, players + 1)]
+
+    def face_binds(self, core: str, rom: Path, numbers: list):
+        values = dict(cfg_first_values(self.cfg_path)) if self.cfg_path is not None else {}
+        overrides = self._override_values(core, rom)
+        keys = [f"input_player{number}_{button}_btn" for number in numbers for button in ("b", "a", "y", "x")]
+        if any(key in overrides for key in keys):
+            return None
+        values.update(overrides)
+        profile = self._pad_profile(values)
+        found = {}
+        for number in numbers:
+            binds = {}
+            for button in ("b", "a", "y", "x"):
+                value = values.get(f"input_player{number}_{button}_btn", "nul")
+                if value == "nul":
+                    value = profile.get(f"input_{button}_btn", "")
+                if not value.isdigit():
+                    return None
+                binds[button] = value
+            found[number] = binds
+        return found
+
+    def _pad_profile(self, values: dict) -> dict:
+        if values.get("input_autodetect_enable", "true") in ("false", "0"):
+            return {}
+        root = _expand(values.get("joypad_autoconfig_dir", ""), self.home, self.base) or self.base / "autoconfig"
+        driver = values.get("input_joypad_driver", "")
+        try:
+            paths = sorted((root / driver).glob("*.cfg")) if driver else []
+        except OSError:
+            return {}
+        for path in paths:
+            profile = cfg_first_values(path)
+            if profile.get("input_device") == STEAM_PAD_NAME:
+                return profile
+        return {}
+
+    def max_users(self) -> int:
+        value = cfg_first_values(self.cfg_path).get("input_max_users", "") if self.cfg_path is not None else ""
+        return int(value) if value.isdigit() and 0 < int(value) <= 16 else 16
 
     def effective_options(self, core: str, rom: Path) -> list:
         folder = self._core_dir(core)
@@ -1111,7 +1201,8 @@ def ppsspp_cpu_flag(home) -> str:
 def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcore: bool, opt_path: Path,
                       guests: int, seat: int, host_ip: str, players: int, game_code: str = "", system_dir=None,
                       share_controls: bool = False, watch_only: bool = False, remap_dir=None, adapter: str = "",
-                      command_port: int = 0, check_frames: int = DEFAULT_CHECK_FRAMES, save_dir=None):
+                      command_port: int = 0, check_frames: int = DEFAULT_CHECK_FRAMES, save_dir=None,
+                      controls=None):
     watch_only = watch_only and mode == "couch"
     cfg = [
         ("config_save_on_exit", "false"),
@@ -1145,10 +1236,12 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
         for key in ("input_netplay_game_watch", "input_netplay_game_watch_btn", "input_netplay_game_watch_axis"):
             cfg.append((key, "nul"))
     taps = multitap(core, adapter) if mode == "couch" and players > 2 and not watch_only else {}
+    controls = with_tap_binds(ra, core, rom, controls, taps.get("devices", {}))
+    cfg += face_bind_lines(controls)
     remap = None
-    if taps.get("devices") and remap_dir is not None:
-        cfg += [("input_remap_binds_enable", "true"), ("input_remapping_directory", str(remap_dir))]
-        remap = session_remap(ra, core=core, rom=rom, devices=taps["devices"])
+    if (taps.get("devices") or controls is not None) and remap_dir is not None:
+        cfg += remap_lines(remap_dir)
+        remap = session_remap(ra, core=core, rom=rom, devices=taps.get("devices", {}), controls=controls)
 
     options = dict(ra.effective_options(core, rom))
     if mode == "link" and core == GAMBATTE:
@@ -1174,9 +1267,9 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
 
 
 def stream_host_session(ra, *, core: str, rom: Path, opt_path: Path, remap_dir: Path, adapter: str = "",
-                        taps: bool = True, shaders_off: bool = False, save_dir=None):
+                        taps: bool = True, shaders_off: bool = False, save_dir=None, controls=None):
     taps = multitap(core, adapter) if taps else {}
-    if not taps and not shaders_off and save_dir is None:
+    if not taps and not shaders_off and save_dir is None and controls is None:
         return None
     cfg = [
         ("config_save_on_exit", "false"),
@@ -1185,10 +1278,12 @@ def stream_host_session(ra, *, core: str, rom: Path, opt_path: Path, remap_dir: 
     if shaders_off:
         cfg.append(("video_shader_enable", "false"))
     cfg += save_folder_lines(save_dir)
+    controls = with_tap_binds(ra, core, rom, controls, taps.get("devices", {}))
+    cfg += face_bind_lines(controls)
     remap = None
-    if taps.get("devices"):
-        cfg += [("input_remap_binds_enable", "true"), ("input_remapping_directory", str(remap_dir))]
-        remap = session_remap(ra, core=core, rom=rom, devices=taps["devices"])
+    if taps.get("devices") or controls is not None:
+        cfg += remap_lines(remap_dir)
+        remap = session_remap(ra, core=core, rom=rom, devices=taps.get("devices", {}), controls=controls)
     if not taps.get("options"):
         return write_cfg(cfg), None, remap
     cfg += [
@@ -1216,17 +1311,87 @@ def save_folder_session(save_dir) -> str:
     return write_cfg([("config_save_on_exit", "false"), ("remap_save_on_exit", "false"), *save_folder_lines(save_dir)])
 
 
-def session_remap(ra, *, core: str, rom: Path, devices: dict):
+def session_controls(system_id: int, stick: str, swap: str, players: int):
+    mode = None
+    if system_id in STICK_DPAD and stick in ("on", "off"):
+        mode = STICK_DPAD[system_id] if stick == "on" else 0
+    if swap not in FACE_SWAPS or not swaps_faces(system_id):
+        swap = ""
+    if (mode is None and not swap) or players < 1:
+        return None
+    return {"stick": mode, "swap": swap, "players": players}
+
+
+def changed_controls(ra, core: str, rom: Path, controls):
+    if controls is None or controls["swap"]:
+        return controls
+    wanted = str(controls["stick"])
+    if all(mode == wanted for mode in ra.dpad_modes(core, rom, controls["players"])):
+        return None
+    return controls
+
+
+def swaps_faces(system_id: int) -> bool:
+    return system_id in DATABASES and system_id not in NO_FACE_SWAP
+
+
+def tap_bind_players(devices: dict, players: int) -> list:
+    return sorted(port for port in devices if 1 < port <= players)
+
+
+def with_tap_binds(ra, core: str, rom: Path, controls, devices: dict):
+    if controls is None or not controls["swap"]:
+        return controls
+    numbers = tap_bind_players(devices, controls["players"])
+    binds = ra.face_binds(core, rom, numbers) if numbers else None
+    return {**controls, "binds": binds} if binds else controls
+
+
+def face_bind_lines(controls) -> list:
+    if controls is None or not controls.get("binds"):
+        return []
+    lines = []
+    for number, binds in controls["binds"].items():
+        for first, second in FACE_SWAPS.get(controls["swap"], ()):
+            lines += [(f"input_player{number}_{first}_btn", binds[second]),
+                      (f"input_player{number}_{second}_btn", binds[first])]
+    return lines
+
+
+def remap_lines(remap_dir) -> list:
+    return [("input_remap_binds_enable", "true"), ("input_remapping_directory", str(remap_dir)),
+            ("auto_remaps_enable", "true")]
+
+
+def session_remap(ra, *, core: str, rom: Path, devices: dict, controls=None):
     name = ra.core_name(core)
     chosen, pairs = _effective_remap(ra, core, rom)
-    ports = {f"input_libretro_device_p{port}" for port in devices}
-    pairs = [(key, value) for key, value in pairs if key not in ports]
-    pairs += [(f"input_libretro_device_p{port}", device) for port, device in devices.items()]
+    changed = {f"input_libretro_device_p{port}": device for port, device in devices.items()}
+    if controls is not None:
+        changed.update(_control_lines(_first_values(pairs), controls))
+    pairs = [(key, value) for key, value in pairs if key not in changed]
+    pairs += changed.items()
     return f"{name}/{chosen}", write_cfg(pairs)
+
+
+def _control_lines(values: dict, controls: dict) -> dict:
+    lines = {}
+    for number in range(1, controls["players"] + 1):
+        if controls["stick"] is not None:
+            lines[f"input_player{number}_analog_dpad_mode"] = str(controls["stick"])
+        if number in (controls.get("binds") or {}):
+            continue
+        for first, second in FACE_SWAPS.get(controls["swap"], ()):
+            one, other = f"input_player{number}_btn_{first}", f"input_player{number}_btn_{second}"
+            lines[one] = values.get(other, str(_RETROPAD_IDS[second]))
+            lines[other] = values.get(one, str(_RETROPAD_IDS[first]))
+    return lines
 
 
 def _effective_remap(ra, core: str, rom: Path):
     name = ra.core_name(core)
+    if not ra.remaps_on(core, rom):
+        return f"{name}.rmp", []
     for candidate in (f"{rom.stem}.rmp", f"{rom.parent.name}.rmp", f"{name}.rmp"):
         path = ra.remap_dir / name / candidate
         if path.is_file():

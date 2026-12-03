@@ -285,6 +285,7 @@ GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSH
               "type=xboxone")
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
+CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap")
 STREAM_EMULATOR_NAMES = {
     "retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG", "duckstation": "DuckStation",
     "pcsx2": "PCSX2", "melonds": "melonDS",
@@ -2427,17 +2428,19 @@ class MultiplayerService:
             state = "setup" if plan["steps"] else _gate_state(gate, fix, self._emulators is not None and gate in PLANNED_GATES)
             return {"ok": True, "appid": 0, "launchable": False, "fallback": False, "gate": gate, "detail": detail,
                     "tools": self.desktop_tools(), "state": state, "plan": plan, "backups": backups,
-                    "dolphinMappings": False, **self._play_taps(game_id, None)}
+                    "dolphinMappings": False, **self._play_taps(game_id, None), **self._play_controls(game_id, None)}
         return {"ok": True, "appid": route["appid"], "launchable": True, "fallback": bool(_route_args(route)),
                 "gate": None, "detail": {}, "tools": self.desktop_tools(), "kind": _route_kind(route), "state": "ready",
                 "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None}, "backups": backups,
-                "dolphinMappings": self._mapping_target(game_id, route) is not None, **self._play_taps(game_id, route)}
+                "dolphinMappings": self._mapping_target(game_id, route) is not None, **self._play_taps(game_id, route),
+                **self._play_controls(game_id, route)}
 
     def play_needs_prepare(self, game_id: int, choice=None, pads: int = 0) -> dict:
         route, _gate, _detail = self._play_route(game_id, choice=choice)
         if route is None:
-            return {"target": None, "tap": ""}
-        return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads) is not None}
+            return {"target": None, "tap": "", "controls": False}
+        return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads) is not None,
+                "controls": self._route_controls(game_id, route, pads, "") is not None}
 
     def _play_tap(self, game_id: int, route: dict, pads: int):
         emulator, core = _route_emulator(route)
@@ -2466,6 +2469,65 @@ class MultiplayerService:
         if adapter not in ("auto", "off", "team", "4way", "port1", "port2"):
             return {"ok": False, "error": ERROR_NOT_READY}
         return {"ok": self._game_options.set(game_id, {"playAdapter": adapter})}
+
+    def _play_controls(self, game_id: int, route) -> dict:
+        emulator, core = _route_emulator(route) if route is not None else ("", "")
+        game = (self._library() or {}).get(game_id)
+        system_id = game["systemId"] if game is not None else 0
+        if not (emulator == "retroarch" and core) and not self._rounds_on_retroarch(system_id):
+            system_id = 0
+        chosen = self._game_options.get(game_id)
+        return {"stickShown": system_id in session.STICK_DPAD, "swapShown": session.swaps_faces(system_id),
+                **{key: chosen[key] for key in CONTROLS_KEYS}}
+
+    def set_controls_option(self, game_id: int, key: str, value: str) -> dict:
+        if key not in CONTROLS_KEYS:
+            return {"ok": False, "error": ERROR_NOT_READY}
+        allowed = session.STICK_CHOICES if key in ("stickDpad", "streamStickDpad") else session.SWAP_CHOICES
+        if value not in allowed:
+            return {"ok": False, "error": ERROR_NOT_READY}
+        return {"ok": self._game_options.set(game_id, {key: value})}
+
+    def _rounds_on_retroarch(self, system_id: int) -> bool:
+        orders = []
+        if system_id in session.COUCH_CORES and system_id != session.N64_SYSTEM:
+            orders.append(self._couch_kinds(system_id))
+        if system_id in session.LINK_CORES:
+            orders.append(self._fallback_kinds("link", system_id))
+        for kinds in orders:
+            found = next((kind for kind in kinds if self._emulator_shortcut(kind, None) is not None), "")
+            if found == "retroarch":
+                return True
+        return False
+
+    def _controls(self, game_id: int, system_id: int, emulator: str, core: str, players: int, ra, rom: Path,
+                  tag: str, stream: bool = False):
+        if emulator != "retroarch" or not core or not ra.found:
+            return None
+        chosen = self._game_options.get(game_id)
+        stick, swap = ("streamStickDpad", "streamFaceSwap") if stream else ("stickDpad", "faceSwap")
+        wanted = session.session_controls(system_id, chosen[stick], chosen[swap], players)
+        controls = session.changed_controls(ra, core, rom, wanted)
+        if controls is None:
+            if wanted is not None and tag:
+                self._debug("%s: %s's Controls choices change nothing for this game", tag, core)
+            return None
+        blocker = ra.remap_blocker(core, rom)
+        if blocker:
+            if tag:
+                decky.logger.info("%s: RetroArch's %s keeps a session remap from loading, %s's Controls choices are "
+                                  "left out", tag, blocker, core)
+            return None
+        return controls
+
+    def _route_controls(self, game_id: int, route: dict, pads: int, tag: str):
+        game = (self._library() or {}).get(game_id)
+        if game is None:
+            return None
+        emulator, core = _route_emulator(route)
+        ra = self._retroarch()
+        return self._controls(game_id, game["systemId"], emulator, core, min(max(pads, 1), ra.max_users()), ra,
+                              Path(route["rom"]), tag)
 
     def play_mapping_target(self, game_id: int, choice=None):
         route, _gate, _detail = self._play_route(game_id, choice=choice)
@@ -2764,7 +2826,8 @@ class MultiplayerService:
         args = _route_args(route)
         target = self._mapping_target(game_id, route)
         tap = self._play_tap(game_id, route, pads)
-        if not args and target is None and tap is None:
+        controls = self._route_controls(game_id, route, pads, "play")
+        if not args and target is None and tap is None and controls is None:
             return {"ok": False, "error": ERROR_NOT_READY}
         emulator, core = _route_emulator(route)
         game = (self._library() or {}).get(game_id)
@@ -2775,22 +2838,29 @@ class MultiplayerService:
             chown_to_data_owner(self._session_dir)
             folder = self._launch_save(game, route, self._retroarch())[1] if game is not None else None
             retro_tap = tap is not None and emulator == "retroarch"
+            ra = self._retroarch()
+            rom = Path(route["rom"])
             if retro_tap:
-                ra = self._retroarch()
-                rom = Path(route["rom"])
                 devices = session.multitap(core, tap[0]).get("devices", {})
-                if devices and (session.remap_port_conflict(ra, core=core, rom=rom, devices=devices)
-                                or ra.overriding_key(core, rom, session.MULTITAP_CFG_KEYS)):
+                if devices and session.remap_port_conflict(ra, core=core, rom=rom, devices=devices):
                     decky.logger.info("play: %s's own remap or override sets its controller ports, no multiplayer "
                                       "adapter", core)
                     retro_tap = False
-            if retro_tap:
+                elif devices:
+                    blocker = ra.remap_blocker(core, rom)
+                    if blocker:
+                        decky.logger.info("play: RetroArch's %s keeps a session remap from loading, no multiplayer "
+                                          "adapter for %s", blocker, core)
+                        retro_tap = False
+            if retro_tap or controls is not None:
                 cfg_path = self._session_dir / f"session-{sid}.cfg"
                 opt_path = self._session_dir / f"session-{sid}.opt"
                 remap_dir = self._session_dir / f"session-{sid}.remaps"
                 cfg_text, opt_text, remap = session.stream_host_session(ra, core=core, rom=rom, opt_path=opt_path,
-                                                                        remap_dir=remap_dir, adapter=tap[0],
-                                                                        save_dir=folder)
+                                                                        remap_dir=remap_dir,
+                                                                        adapter=tap[0] if retro_tap else "",
+                                                                        taps=retro_tap, save_dir=folder,
+                                                                        controls=controls)
                 files = [cfg_path]
                 if opt_text is not None:
                     self._write(opt_path, opt_text)
@@ -2801,8 +2871,11 @@ class MultiplayerService:
                 if not self._readable_by_owner(files):
                     raise OSError("session files are not the home owner's")
                 args = f"--appendconfig {session.quote(str(cfg_path))} {args}".strip()
-                decky.logger.info("play: %s gets its multiplayer adapter %s%s", core, tap[1],
-                                  f" ({TAP_NAMES[tap[0]]})" if tap[0] else "")
+                if retro_tap:
+                    decky.logger.info("play: %s gets its multiplayer adapter %s%s", core, tap[1],
+                                      f" ({TAP_NAMES[tap[0]]})" if tap[0] else "")
+                if controls is not None:
+                    _log_controls("play", core, controls)
                 if folder is not None:
                     decky.logger.info("play: %s plays its own shortcut core's save from %s", game["title"], folder)
             elif folder is not None:
@@ -6740,12 +6813,17 @@ class MultiplayerService:
                     clock_held = self._hold_round_clock(local, ra, rom)
                     fill_path = ra.save_paths(local["core"], rom)[0]
                 guest_dir = self._guest_save_folder(sid, local, ra, rom) if guest else None
+                controls = self._controls(local["gameId"], local["systemId"], "retroarch", local["core"], 1, ra, rom,
+                                          "multiplayer")
                 cfg_text, opt_text, remap = session.retroarch_session(
                     ra, core=local["core"], rom=rom, mode=mode, role=role, hardcore=hardcore, opt_path=opt_path,
                     guests=players - 1, seat=seat, host_ip=host_ip, players=tap_players, game_code=local["gameCode"],
                     system_dir=system_dir, share_controls=share, watch_only=watch, remap_dir=remap_dir,
                     adapter=adapter, command_port=save_port, check_frames=check_frames, save_dir=save_dir or guest_dir,
+                    controls=controls,
                 )
+                if controls is not None:
+                    _log_controls("multiplayer", local["core"], controls)
                 if adapter and mode == "couch" and tap_players > 2 and not watch:
                     decky.logger.info("multiplayer: %s plugs in %s for %s players", local["core"],
                                       TAP_NAMES[adapter], players)
@@ -6937,24 +7015,33 @@ class MultiplayerService:
             shaders_off = local["emulator"] == "retroarch" and self._stream_shaders_off()
             game = (self._library() or {}).get(local["gameId"])
             owner, folder = self._launch_save(game, route, self._retroarch()) if game is not None else ("", None)
-            if taps or shaders_off or folder is not None:
-                ra = self._retroarch()
-                rom = Path(local["path"])
+            ra = self._retroarch()
+            rom = Path(local["path"])
+            controls = self._controls(local["gameId"], local["systemId"], local["emulator"], local["core"],
+                                      min(room["max"], ra.max_users()), ra, rom, "stream", stream=True) \
+                if room is not None else None
+            if taps or shaders_off or folder is not None or controls is not None:
                 adapter = self._room_tap(room) if taps else ""
                 devices = session.multitap(local["core"], adapter).get("devices", {}) if taps else {}
-                if devices and (session.remap_port_conflict(ra, core=local["core"], rom=rom, devices=devices)
-                                or ra.overriding_key(local["core"], rom, session.MULTITAP_CFG_KEYS)):
+                if devices and session.remap_port_conflict(ra, core=local["core"], rom=rom, devices=devices):
                     decky.logger.info("stream: %s's own remap or override sets its controller ports, no multiplayer "
                                       "adapter", local["core"])
                     taps = False
-                if taps or shaders_off or folder is not None:
+                elif devices:
+                    blocker = ra.remap_blocker(local["core"], rom)
+                    if blocker:
+                        decky.logger.info("stream: RetroArch's %s keeps a session remap from loading, no multiplayer "
+                                          "adapter for %s", blocker, local["core"])
+                        taps = False
+                if taps or shaders_off or folder is not None or controls is not None:
                     cfg_path = self._session_dir / f"session-{sid}.cfg"
                     opt_path = self._session_dir / f"session-{sid}.opt"
                     remap_dir = self._session_dir / f"session-{sid}.remaps"
                     cfg_text, opt_text, remap = session.stream_host_session(ra, core=local["core"], rom=rom,
                                                                             opt_path=opt_path, remap_dir=remap_dir,
                                                                             adapter=adapter, taps=taps,
-                                                                            shaders_off=shaders_off, save_dir=folder)
+                                                                            shaders_off=shaders_off, save_dir=folder,
+                                                                            controls=controls)
                     files = [cfg_path]
                     if opt_text is not None:
                         self._write(opt_path, opt_text)
@@ -6970,6 +7057,8 @@ class MultiplayerService:
                                           room["max"], f" ({TAP_NAMES[adapter]})" if adapter else "")
                     if shaders_off:
                         decky.logger.info("stream: RetroArch starts with its shaders off for this session")
+                    if controls is not None:
+                        _log_controls("stream", local["core"], controls)
             clock_held = self._check_launch_clock(local["gameId"], route, "together")
             backup = self._backup_target(local, owner if owner != local["core"] else "") \
                 if self._backups is not None else None
@@ -8623,6 +8712,12 @@ def _auto_tap(emulator: str, core: str, game_id: int, rom) -> str:
     if emulator == "retroarch" and core in session.MULTITAP:
         return "on" if game_id in SINGLE_TAP_GAMES or game_id in MULTITAP_GAMES else ""
     return ""
+
+
+def _log_controls(tag: str, core: str, controls: dict) -> None:
+    decky.logger.info("%s: %s gets the Controls choices for %s player%s (stick %s, swap %s)", tag, core,
+                      controls["players"], "" if controls["players"] == 1 else "s",
+                      "unchanged" if controls["stick"] is None else controls["stick"], controls["swap"] or "off")
 
 
 def _wire_tap(adapter: str) -> str:

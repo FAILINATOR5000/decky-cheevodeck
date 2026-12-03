@@ -5,7 +5,7 @@ from pathlib import Path
 
 import decky
 from multiplayer_protocol import is_ulid
-from multiplayer_session import CHECK_FRAMES, DEFAULT_CHECK_FRAMES, STREAM_BITRATES
+from multiplayer_session import CHECK_FRAMES, DEFAULT_CHECK_FRAMES, SWAP_CHOICES, STICK_CHOICES, STREAM_BITRATES
 from play_picks_store import clean_pick
 from utils import (
     NewerSchemaFile,
@@ -28,6 +28,10 @@ DEFAULTS = {
     "playAdapter": "auto",
     "watch": False,
     "bitrate": 0,
+    "stickDpad": "on",
+    "faceSwap": "",
+    "streamStickDpad": "on",
+    "streamFaceSwap": "",
 }
 
 
@@ -42,6 +46,10 @@ def clean_option(key: str, value):
         return value if type(value) is int and value in STREAM_BITRATES else None
     if key in ("share", "watch"):
         return value if type(value) is bool else None
+    if key in ("stickDpad", "streamStickDpad"):
+        return value if value in STICK_CHOICES else None
+    if key in ("faceSwap", "streamFaceSwap"):
+        return value if value in SWAP_CHOICES else None
     return None
 
 

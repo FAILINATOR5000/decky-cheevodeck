@@ -188,7 +188,7 @@ class DolphinMapperMixin(PluginContext):
                                         choice if isinstance(choice, dict) else None, to_int(pads, 0))
         target = needs["target"]
         if target is None:
-            return {"ok": True, "applied": False, "prepare": bool(needs["tap"])}
+            return {"ok": True, "applied": False, "prepare": bool(needs["tap"] or needs["controls"])}
         if target["automap"]:
             decky.logger.info("dolphin mappings: EmuDeck's AutoMap sets the controls for this launch, game %s's "
                               "play mapping is not applied", game_id)
