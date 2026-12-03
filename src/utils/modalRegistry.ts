@@ -23,7 +23,7 @@ export const MODAL_REAP_DELAY_MS = 80;
 
 const SIDE_MENU_QUICK_ACCESS = 2;
 
-let qamReopenDelayMs = 150;
+let qamReopenDelayMs = 0;
 
 export function setQamReturnDelay(ms: number): void {
     qamReopenDelayMs = ms;

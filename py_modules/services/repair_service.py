@@ -107,6 +107,15 @@ class RepairService:
             )
 
         try:
+            if self._settings_store.reset_outdated_qam_return_delay():
+                fixed.append("qam_return_delay")
+        except Exception as e:
+            decky.logger.warning(
+                "repair: post-modal QAM delay reset failed: %s",
+                type(e).__name__,
+            )
+
+        try:
             for name in self._milestones_store.repair():
                 fixed.append("milestones_" + name)
         except Exception as e:

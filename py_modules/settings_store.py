@@ -275,6 +275,8 @@ SHORTCUT_BINDINGS_VERSION = 2
 
 DYNAMIC_INITIAL_ROWS_VERSION = 2
 
+QAM_RETURN_DELAY_VERSION = 1
+
 SETUP_STEPS_VERSION = 2
 
 
@@ -650,7 +652,8 @@ _KNOBS = (
     Knob("ipcSlowThresholdMs", default=250, normalize=True),
     Knob("largeViewportBonusEnabled", default=True, normalize=True),
     Knob("largeViewportBonus", default=8, normalize=True),
-    Knob("qamReturnDelayMs", default=150, normalize=True),
+    Knob("qamReturnDelayMs", default=0, normalize=True),
+    Knob("qamReturnDelayVersion", default=QAM_RETURN_DELAY_VERSION, reset=False, ship=False),
     Knob("parallelRaCalls", default=4, normalize=True),
     Knob("parallelCdnFetches", default=5, normalize=True),
     Knob("maxIconWorkers", default=6, normalize=True),
@@ -1984,7 +1987,7 @@ class SettingsStore:
         return self.get_large_viewport_bonus(cfg)
 
     def update_qam_return_delay_ms(self, value: int) -> int:
-        cfg = self._update_config("qamReturnDelayMs", to_int(value, 150))
+        cfg = self._update_config("qamReturnDelayMs", to_int(value, 0))
 
         return self.get_qam_return_delay_ms(cfg)
 
@@ -4614,6 +4617,22 @@ class SettingsStore:
 
             return True
 
+    def get_qam_return_delay_version(self, cfg: dict) -> int:
+        return to_int(cfg.get("qamReturnDelayVersion"), 0)
+
+    def reset_outdated_qam_return_delay(self) -> bool:
+        with self._config_lock:
+            cfg = self.ensure_display_settings(self.load_config())
+            if self.get_qam_return_delay_version(cfg) >= QAM_RETURN_DELAY_VERSION:
+                return False
+
+            cfg["qamReturnDelayMs"] = 0
+            cfg["qamReturnDelayVersion"] = QAM_RETURN_DELAY_VERSION
+            cfg = self.ensure_display_settings(cfg)
+            self.save_config(cfg)
+
+            return True
+
     def _normalize_shortcut_bindings(self, raw) -> dict:
         source = raw if isinstance(raw, dict) else {}
         bindings = _default_shortcut_bindings()
@@ -5082,8 +5101,8 @@ class SettingsStore:
         return value if value in LARGE_VIEWPORT_BONUS_OPTIONS else 8
 
     def get_qam_return_delay_ms(self, cfg: dict) -> int:
-        value = to_int(cfg.get("qamReturnDelayMs", 150), 150)
-        return value if value in QAM_RETURN_DELAY_MS_OPTIONS else 150
+        value = to_int(cfg.get("qamReturnDelayMs", 0), 0)
+        return value if value in QAM_RETURN_DELAY_MS_OPTIONS else 0
 
     def get_parallel_ra_calls(self, cfg: dict) -> int:
         value = to_int(cfg.get("parallelRaCalls", 4), 4)
