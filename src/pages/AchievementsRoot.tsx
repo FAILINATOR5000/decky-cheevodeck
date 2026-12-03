@@ -233,7 +233,7 @@ import type {
 import { achievementUiMetrics, bodyTextStyle, FADE_IN_KEYFRAMES } from "../utils/style";
 import { logError } from "../utils/errors";
 import { multiplayerChoices, rememberMultiplayerOverview, rememberMultiplayerPage, rememberMultiplayerSource } from "../utils/multiplayerChoices";
-import { SHORTCUT_BUTTON_BY_CODE } from "../utils/gamepadButtons";
+import { BUTTON_OK, BUTTON_OPTIONS, BUTTON_SECONDARY, SHORTCUT_BUTTON_BY_CODE } from "../utils/gamepadButtons";
 import { requestJumpToTop } from "../utils/jumpToTop";
 import { captureSnapshot } from "../utils/snapshot";
 import { playOkSound, playToggleSound, PRESS_TOAST_DELAY_MS } from "../utils/navSound";
@@ -4927,6 +4927,10 @@ function AchievementsRoot() {
                                 if (code === undefined) {
                                     return;
                                 }
+                                if ((code === BUTTON_OK || code === BUTTON_SECONDARY || code === BUTTON_OPTIONS) && modalEchoPending()) {
+                                    evt.stopPropagation?.();
+                                    return;
+                                }
                                 const button = SHORTCUT_BUTTON_BY_CODE[code];
                                 if (!button) {
                                     return;
@@ -4936,6 +4940,9 @@ function AchievementsRoot() {
                                     return;
                                 }
                                 evt.stopPropagation?.();
+                                if (modalEchoPending()) {
+                                    return;
+                                }
                                 runShortcutAction(action);
                             }}
                             onCancelButton={cancelHandlerForView(view)}

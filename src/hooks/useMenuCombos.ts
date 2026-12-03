@@ -3,6 +3,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { ShortcutAction, ShortcutButton } from "../types";
 import { MENU_COMBO_BY_CODE, MENU_HOLD_LIMIT_MS, SHORTCUT_BUTTON_BY_CODE } from "../utils/gamepadButtons";
 import { recordMilestoneEvent } from "../utils/milestoneEvents";
+import { MODAL_ECHO_WINDOW_MS, modalEchoPending } from "../utils/modalRegistry";
 
 type ButtonEvent = CustomEvent<{ button?: number; is_repeat?: boolean }>;
 
@@ -20,6 +21,7 @@ export function useMenuCombos(
             return;
         }
         let hold: { downAt: number; comboUsed: boolean } | null = null;
+        const mountedAt = Date.now();
 
         const onDown = (evt: Event) => {
             const detail = (evt as ButtonEvent).detail;
@@ -29,7 +31,7 @@ export function useMenuCombos(
             }
             const current = latest.current;
             if (SHORTCUT_BUTTON_BY_CODE[code] === "menu") {
-                if (!detail.is_repeat) {
+                if (!detail.is_repeat && !modalEchoPending() && Date.now() - mountedAt >= MODAL_ECHO_WINDOW_MS) {
                     hold = { downAt: Date.now(), comboUsed: false };
                 }
                 const menuAction = current.bindings.menu;
