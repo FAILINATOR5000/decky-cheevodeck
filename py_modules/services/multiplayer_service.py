@@ -2394,7 +2394,8 @@ class MultiplayerService:
         if not ra.found:
             return ""
         compatible = self._compatible(ra, "", system_id)
-        core = self._core_with_save(ra, compatible, rom, session.COUCH_CORES.get(system_id, ""))
+        preferred = session.COUCH_CORES.get(system_id) or catalog.RECOMMENDED_CORES.get(system_id, "")
+        core = self._core_with_save(ra, compatible, rom, preferred)
         if core in compatible:
             return core
         return compatible[0] if compatible else ""
