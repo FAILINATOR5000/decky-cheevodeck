@@ -66,7 +66,7 @@ import type {
 } from "../types";
 import { showManagedModal } from "../utils/modalRegistry";
 import { logError } from "../utils/errors";
-import { multiplayerGuestGames, multiplayerSetStreamPick, multiplayerTakeRefreshNote } from "../api";
+import { multiplayerGuestGames, multiplayerTakeRefreshNote } from "../api";
 import { anyGameRunning, otherGameRunning } from "../utils/multiplayerSession";
 import {
     forgetMultiplayerRoomTab,
@@ -981,15 +981,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         if (mp.gameId === null) {
             return;
         }
-        const forGame = mp.gameId;
-        showPlayWith({
-            language,
-            gameId: forGame,
-            purpose: "set",
-            onPick: (pick, remember) => multiplayerSetStreamPick(forGame, pick, remember)
-                .then(() => undefined)
-                .catch((e) => logError("multiplayer: saving the Stream pick", e))
-        });
+        showPlayWith({ language, gameId: mp.gameId, purpose: "set" });
     }
 
     function describe(code: string, detail?: Record<string, string>) {

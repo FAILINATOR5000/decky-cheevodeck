@@ -1284,7 +1284,6 @@ export const saveBackupsSetGame = callable<[number, number | null, boolean | nul
 export const saveBackupsSetConsole = callable<[number, boolean], { ok: boolean; consoleOff: boolean }>("save_backups_set_console");
 export const multiplayerCouchChoices = callable<[number], CouchChoices>("multiplayer_couch_choices");
 export const multiplayerSavePlayPick = callable<[number, "play" | "couch", PlayPick | null], { ok: boolean }>("multiplayer_save_play_pick");
-export const multiplayerSetStreamPick = callable<[number, PlayPick | null, boolean], { ok: boolean }>("multiplayer_set_stream_pick");
 export const multiplayerOpenInDesktop = callable<[string], { ok: boolean; error?: string }>("multiplayer_open_in_desktop");
 export const multiplayerPreparePlay = callable<
     [number, string, string, PlayPick | Record<string, never> | null, number | null, number],

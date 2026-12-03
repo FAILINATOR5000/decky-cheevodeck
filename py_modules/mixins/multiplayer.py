@@ -251,14 +251,6 @@ class MultiplayerMixin(PluginContext):
         await self.multiplayer_service.refresh_room_pick(game_id)
         return saved
 
-    async def multiplayer_set_stream_pick(self, game_id: int = 0, pick=None, remember: bool = False):
-        game_id = to_int(game_id, 0)
-        saved = await asyncio.to_thread(
-            self.multiplayer_service.set_stream_pick, game_id, _choice(pick), remember is True
-        )
-        await self.multiplayer_service.refresh_room_pick(game_id)
-        return saved
-
     async def multiplayer_open_in_desktop(self, tool: str = ""):
         return await asyncio.to_thread(self.multiplayer_service.open_in_desktop, str(tool or ""))
 

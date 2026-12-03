@@ -26,7 +26,6 @@ type PlayWithProps = {
     language: LanguageCode;
     gameId: number;
     purpose: "launch" | "set";
-    onPick: (pick: PlayPick | null, remember: boolean) => void | Promise<void>;
     close: () => void;
 };
 
@@ -34,7 +33,6 @@ type PlayWithBodyProps = {
     language: LanguageCode;
     gameId: number;
     purpose: "launch" | "set";
-    onPick?: (pick: PlayPick | null, remember: boolean) => void | Promise<void>;
     onUnavailable: () => void;
     allowTemporary: boolean;
     onTabButtons?: (evt: { detail?: { button?: number } }) => void;
@@ -50,8 +48,8 @@ type Row =
     | { kind: "choice"; key: string; label: string; pick: PlayPick | null; mark?: string; note?: string }
     | { kind: "missing"; key: string; label: string; core: string; mark?: string };
 
-function samePick(a: PlayPick | Record<string, never> | null, b: PlayPick | null): boolean {
-    if (a === null || !("appid" in a)) {
+function samePick(a: PlayPick | null, b: PlayPick | null): boolean {
+    if (a === null) {
         return b === null;
     }
     return b !== null && a.appid === b.appid && a.core === b.core;
@@ -119,8 +117,7 @@ const NO_ROWS: Row[] = [];
 export function PlayWithBody(props: PlayWithBodyProps) {
     const { language, gameId, purpose, allowTemporary, autoFocusChosen } = props;
     const [choices, setChoices] = useState<PlayChoices | null>(props.initial ?? null);
-    const current = choices === null ? null
-        : purpose === "set" && choices.session !== null ? choices.session : choices.saved;
+    const current = choices === null ? null : choices.saved;
 
     function load(closeOnFailure: boolean) {
         multiplayerPlayChoices(gameId)
@@ -176,11 +173,9 @@ export function PlayWithBody(props: PlayWithBodyProps) {
     });
 
     function makeDefault(pick: PlayPick | null) {
-        const saving = purpose === "set"
-            ? Promise.resolve(props.onPick?.(pick, true))
-            : multiplayerSavePlayPick(gameId, "play", pick).then(() => undefined);
-        setChoices((was) => (was === null ? was : { ...was, saved: pick, session: null, savedMissing: false }));
-        saving.catch((e) => logError("play: making the default", e));
+        multiplayerSavePlayPick(gameId, "play", pick)
+            .catch((e) => logError("play: making the default", e));
+        setChoices((was) => (was === null ? was : { ...was, saved: pick, savedMissing: false }));
     }
 
     function pressButton(row: Row, evt: { detail?: { button?: number } }) {
@@ -281,7 +276,7 @@ export function PlayWithBody(props: PlayWithBodyProps) {
 }
 
 function PlayWithModal(props: PlayWithProps) {
-    const { language, gameId, purpose, onPick, close } = props;
+    const { language, gameId, purpose, close } = props;
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
@@ -297,7 +292,6 @@ function PlayWithModal(props: PlayWithProps) {
                 language={language}
                 gameId={gameId}
                 purpose={purpose}
-                onPick={onPick}
                 onUnavailable={close}
                 allowTemporary={false}
                 autoFocusChosen

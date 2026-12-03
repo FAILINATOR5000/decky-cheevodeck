@@ -3375,7 +3375,6 @@ export type PlayChoices = {
     standalones: PlayChoiceEntry[];
     saved: PlayPick | null;
     savedMissing: boolean;
-    session: PlayPick | Record<string, never> | null;
     clockSwitchSafe: boolean;
 };
 

@@ -461,7 +461,6 @@ class MultiplayerService:
         self._game_options = MultiplayerGameOptionsStore(base_dir=Path(runtime_dir), settings_store=settings_store)
         self._sunshine_parked = False
         self._park_task = None
-        self._session_picks = {}
         self._volume_lock = threading.Lock()
         self._cheevo_check = cheevo_check_service
         self._cheevo_check_store = cheevo_check_store
@@ -2023,7 +2022,7 @@ class MultiplayerService:
             return overlay.play_fallback
         return bool(self._pass_config().get("playShortcutFallback", True))
 
-    def _play_route(self, game_id: int, fallback_on=None, choice=None, session_pick: bool = False):
+    def _play_route(self, game_id: int, fallback_on=None, choice=None):
         library = self._library()
         if library is None:
             return None, "no_scan", {}
@@ -2036,8 +2035,6 @@ class MultiplayerService:
         if not on_disk:
             return None, "rom_missing", {}
         picked = "chosen"
-        if choice is None and session_pick and game_id in self._session_picks:
-            choice, picked = self._session_picks[game_id], "session"
         if choice is None:
             choice, picked = self._picks.get(game_id, "play"), "saved"
         pick = clean_pick(choice) if choice else None
@@ -2201,7 +2198,6 @@ class MultiplayerService:
             "standalones": standalones,
             "saved": saved,
             "savedMissing": saved_missing,
-            "session": self._session_picks.get(game_id),
             "clockSwitchSafe": self._clock_switch_safe(game, [row["core"] for row in cores]),
         }
 
@@ -2266,14 +2262,6 @@ class MultiplayerService:
     def forget_game_options(self, ulid) -> None:
         self._game_options.remove_account(ulid)
 
-    def set_stream_pick(self, game_id: int, pick, remember: bool) -> dict:
-        cleaned = clean_pick(pick) if pick else None
-        if remember:
-            self._session_picks.pop(game_id, None)
-            return {"ok": self._picks.set(game_id, "play", cleaned)}
-        self._session_picks[game_id] = cleaned or {}
-        return {"ok": True}
-
     def _stream_local(self, game_id: int, room):
         if room is not None:
             return self._stream_guest_local(room)
@@ -2287,7 +2275,7 @@ class MultiplayerService:
         if game is None:
             return None, "not_in_results", {}
         system_id = game["systemId"]
-        route, gate, detail = self._play_route(game_id, self._fallback_on(), session_pick=True)
+        route, gate, detail = self._play_route(game_id, self._fallback_on())
         if route is None:
             return None, gate, detail
         emulator, core = _route_emulator(route)
@@ -2461,7 +2449,7 @@ class MultiplayerService:
         elif room is not None and room["gameId"] == game_id and room["mode"] == mode:
             local = room["local"]
         elif mode == "stream":
-            route = self._play_route(game_id, self._fallback_on(), session_pick=True)[0]
+            route = self._play_route(game_id, self._fallback_on())[0]
             game = (self._library() or {}).get(game_id)
             if route is None or game is None:
                 return "", "", 0, False
