@@ -1328,7 +1328,7 @@ const RU: LocaleTable = {
     "Your Goals ({{count}})": "Твои цели ({{count}})",
     "New Goal": "Новая цель",
     "Add Game": "Добавить игру",
-    "Add Game to {{name}}": "Добавить игру в «{{name}}»",
+    "Add Game(s) to {{name}}": "Добавить игры в «{{name}}»",
     "Search Game": "Найти игру",
     "Select a Game": "Выбери игру",
     "Pick a system": "Выбери систему",

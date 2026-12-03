@@ -429,6 +429,8 @@ function TrackedSetsPageBody(props: TrackedSetsPageProps) {
                 language={language}
                 showIcons={showIcons}
                 onAddGame={(game) => onAddGame(set.id, game)}
+                onRemoveGame={(gameId) => onRemoveGame(set.id, gameId)}
+                inGoal={set.games.map((game) => game.gameId)}
                 close={close}
             />
         ));

@@ -1319,7 +1319,7 @@ const JA: LocaleTable = {
     "Your Goals ({{count}})": "自分の目標（{{count}}）",
     "New Goal": "新しい目標",
     "Add Game": "ゲームを追加",
-    "Add Game to {{name}}": "「{{name}}」にゲームを追加",
+    "Add Game(s) to {{name}}": "「{{name}}」にゲームを追加",
     "Search Game": "ゲームを検索",
     "Select a Game": "ゲームを選ぶ",
     "Pick a system": "機種を選ぶ",

@@ -1357,7 +1357,7 @@ const PL: LocaleTable = {
     "Your Goals ({{count}})": "Twoje cele ({{count}})",
     "New Goal": "Nowy cel",
     "Add Game": "Dodaj grę",
-    "Add Game to {{name}}": "Dodaj grę do celu {{name}}",
+    "Add Game(s) to {{name}}": "Dodaj gry do celu {{name}}",
     "Search Game": "Szukaj gry",
     "Select a Game": "Wybierz grę",
     "Pick a system": "Wybierz system",

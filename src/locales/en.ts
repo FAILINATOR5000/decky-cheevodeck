@@ -1323,7 +1323,7 @@ export const EN: LocaleTable = {
     "Your Goals ({{count}})": "Your Goals ({{count}})",
     "New Goal": "New Goal",
     "Add Game": "Add Game",
-    "Add Game to {{name}}": "Add Game to {{name}}",
+    "Add Game(s) to {{name}}": "Add Game(s) to {{name}}",
     "Search Game": "Search Game",
     "Select a Game": "Select a Game",
     "Pick a system": "Pick a system",

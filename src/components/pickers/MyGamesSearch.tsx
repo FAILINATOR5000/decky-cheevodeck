@@ -377,7 +377,7 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
                     allSystems
                 />
                 {recent && (
-                    <RecentConsoleSection language={language} heading={false}>
+                    <RecentConsoleSection>
                         <ConsoleRow
                             item={recent.item}
                             dimmed={false}

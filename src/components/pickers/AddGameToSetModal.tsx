@@ -28,6 +28,9 @@ import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES }
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
+import { SaveOnStart } from "../ui/SaveOnStart";
+import { ButtonHints } from "../ui/ButtonHints";
+import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 
 type AddGameToSetFn = (
     game: AddTrackedSetGamePayload
@@ -38,13 +41,15 @@ export type AddGameToSetModalProps = {
     language: LanguageCode;
     showIcons: boolean;
     onAddGame: AddGameToSetFn;
+    onRemoveGame: (gameId: number) => Promise<boolean>;
+    inGoal: number[];
     close: () => void;
 };
 
 type Step = "console" | "games";
 
 export function AddGameToSetModal(props: AddGameToSetModalProps) {
-    const { setName, language, showIcons, onAddGame, close } = props;
+    const { setName, language, showIcons, onAddGame, onRemoveGame, inGoal, close } = props;
 
     const [step, setStep] = useState<Step>("console");
 
@@ -62,7 +67,10 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
 
     const [refreshState, setRefreshState] = useState<"idle" | "refreshing">("idle");
 
-    const [addedGameIds, setAddedGameIds] = useState<Set<number>>(new Set());
+    const [addedGameIds, setAddedGameIds] = useState<Set<number>>(() => new Set(inGoal));
+    const addedHereRef = useRef(new Set<number>());
+    const pendingRef = useRef(new Set<number>());
+    const [armedGameId, setArmedGameId] = useState<number | null>(null);
 
     const [recentConsoleId, setRecentConsoleId] = useState(getCurrentLastConsoleId);
 
@@ -237,20 +245,45 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
     }
 
     async function handlePickGame(game: TrackedSetPickerGame) {
-        if (addedGameIds.has(game.gameId)) {
+        const id = game.gameId;
+        if (pendingRef.current.has(id)) {
             return;
         }
+        if (addedGameIds.has(id)) {
+            if (!addedHereRef.current.has(id) && armedGameId !== id) {
+                setArmedGameId(id);
+                return;
+            }
+            setArmedGameId(null);
+            pendingRef.current.add(id);
+            const removed = await onRemoveGame(id);
+            pendingRef.current.delete(id);
+            if (removed) {
+                addedHereRef.current.delete(id);
+                setAddedGameIds((prev) => {
+                    const next = new Set(prev);
+                    next.delete(id);
+                    return next;
+                });
+            }
+            return;
+        }
+        pendingRef.current.add(id);
         const result = await onAddGame({
-            gameId: game.gameId,
+            gameId: id,
             title: game.title,
             imageIcon: game.imageIcon,
             consoleName: game.consoleName,
             maxPossible: game.maxPossible
         });
+        pendingRef.current.delete(id);
         if (result.ok) {
+            if (!result.alreadyPresent) {
+                addedHereRef.current.add(id);
+            }
             setAddedGameIds((prev) => {
                 const next = new Set(prev);
-                next.add(game.gameId);
+                next.add(id);
                 return next;
             });
         }
@@ -266,65 +299,69 @@ export function AddGameToSetModal(props: AddGameToSetModalProps) {
         return games.filter((_game, index) => titleKeys[index].includes(trimmed));
     }, [games, titleKeys, query]);
 
-    const modalTitle = t(language, "Add Game to {{name}}", { name: setName });
+    const modalTitle = t(language, "Add Game(s) to {{name}}", { name: setName });
 
     return (
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {modalTitle}
-            </div>
+            <SaveOnStart canSave label={t(language, "Done")} onSave={close}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {modalTitle}
+                </div>
 
-            <div ref={bodyRef}>
-                {step === "console" && (
-                    <ConsoleStep
-                        consoles={consoles}
-                        loading={consolesLoading}
-                        error={consolesError}
-                        loadingConsoleId={gamesLoading ? selectedConsole?.id ?? null : null}
-                        recentConsoleId={recentConsoleId}
-                        refreshing={consolesRefreshing}
-                        language={language}
-                        showIcons={showIcons}
-                        onPick={handlePickConsole}
-                        onRefresh={handleRefreshConsoles}
-                    />
-                )}
+                <div ref={bodyRef}>
+                    {step === "console" && (
+                        <ConsoleStep
+                            consoles={consoles}
+                            loading={consolesLoading}
+                            error={consolesError}
+                            loadingConsoleId={gamesLoading ? selectedConsole?.id ?? null : null}
+                            recentConsoleId={recentConsoleId}
+                            refreshing={consolesRefreshing}
+                            language={language}
+                            showIcons={showIcons}
+                            onPick={handlePickConsole}
+                            onRefresh={handleRefreshConsoles}
+                        />
+                    )}
 
-                {step === "games" && selectedConsole && (
-                    <GameStep
-                        consoleName={selectedConsole.name}
-                        games={filteredGames}
-                        totalGames={games.length}
-                        loading={gamesLoading}
-                        error={gamesError}
-                        query={query}
-                        onQueryChange={setQuery}
-                        refreshState={refreshState}
-                        onRefresh={handleRefresh}
-                        addedGameIds={addedGameIds}
-                        language={language}
-                        showIcons={showIcons}
-                        onPickGame={handlePickGame}
-                        onBack={handleBackToConsoles}
-                    />
-                )}
-            </div>
+                    {step === "games" && selectedConsole && (
+                        <GameStep
+                            consoleName={selectedConsole.name}
+                            games={filteredGames}
+                            totalGames={games.length}
+                            loading={gamesLoading}
+                            error={gamesError}
+                            query={query}
+                            onQueryChange={setQuery}
+                            refreshState={refreshState}
+                            onRefresh={handleRefresh}
+                            addedGameIds={addedGameIds}
+                            armedGameId={armedGameId}
+                            onRowBlur={(gameId) => setArmedGameId((armed) => (armed === gameId ? null : armed))}
+                            language={language}
+                            showIcons={showIcons}
+                            onPickGame={handlePickGame}
+                            onBack={handleBackToConsoles}
+                        />
+                    )}
+                </div>
 
-            <Focusable
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-start",
-                    gap: "8px",
-                    marginTop: "16px"
-                }}
-                flow-children="row"
-            >
-                <DialogButton onClick={close}>
-                    {t(language, "Done")}
-                </DialogButton>
-            </Focusable>
+                <Focusable
+                    style={{
+                        display: "flex",
+                        justifyContent: "flex-start",
+                        gap: "8px",
+                        marginTop: "16px"
+                    }}
+                    flow-children="row"
+                >
+                    <DialogButton onClick={close}>
+                        {t(language, "Done")}
+                    </DialogButton>
+                </Focusable>
+            </SaveOnStart>
         </ModalRoot>
     );
 }
@@ -418,12 +455,13 @@ function ConsoleStep(props: ConsoleStepProps) {
             </Focusable>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 {recentConsole && (
-                    <RecentConsoleSection language={language}>
+                    <RecentConsoleSection>
                         <ConsoleRow
                             key={`setsconsole:recent:${recentConsole.id}`}
                             item={recentConsole}
                             dimmed={loadingConsoleId !== null && recentConsole.id !== loadingConsoleId}
                             list={rowList}
+                            recent
                         />
                     </RecentConsoleSection>
                 )}
@@ -480,6 +518,8 @@ type GameStepProps = {
     refreshState: "idle" | "refreshing";
     onRefresh: () => void;
     addedGameIds: Set<number>;
+    armedGameId: number | null;
+    onRowBlur: (gameId: number) => void;
     language: LanguageCode;
     showIcons: boolean;
     onPickGame: (game: TrackedSetPickerGame) => void;
@@ -503,6 +543,7 @@ function GameStep(props: GameStepProps) {
         refreshState,
         onRefresh,
         addedGameIds,
+        armedGameId,
         language,
         showIcons,
         onPickGame,
@@ -569,6 +610,8 @@ function GameStep(props: GameStepProps) {
 
     const gamePickRef = useRef(onPickGame);
     gamePickRef.current = onPickGame;
+    const rowBlurRef = useRef(props.onRowBlur);
+    rowBlurRef.current = props.onRowBlur;
     const gameFocusRef = useRef(gameWindow.onItemFocus);
     gameFocusRef.current = gameWindow.onItemFocus;
 
@@ -581,6 +624,9 @@ function GameStep(props: GameStepProps) {
         },
         onRowFocus: (index) => {
             gameFocusRef.current(index);
+        },
+        onRowBlur: (gameId) => {
+            rowBlurRef.current(gameId);
         }
     }), [language, showIcons]);
 
@@ -664,6 +710,7 @@ function GameStep(props: GameStepProps) {
                                 <PickerGameRow
                                     game={game}
                                     added={addedGameIds.has(game.gameId)}
+                                    armed={armedGameId === game.gameId}
                                     index={gameWindow.start + index}
                                     list={gameRowList}
                                     onGamepadDirection={gameWindow.guardTopRow(gameWindow.start + index)}
@@ -683,18 +730,20 @@ type PickerGameRowListProps = {
     metrics: PickerRowMetrics;
     onPick: (game: TrackedSetPickerGame) => void;
     onRowFocus: (index: number) => void;
+    onRowBlur: (gameId: number) => void;
 };
 
 type PickerGameRowProps = {
     game: TrackedSetPickerGame;
     added: boolean;
+    armed: boolean;
     index: number;
     list: PickerGameRowListProps;
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
 };
 
 const PickerGameRow = React.memo(function PickerGameRow(props: PickerGameRowProps) {
-    const { game, added, list } = props;
+    const { game, added, armed, list } = props;
     const { language, showIcons, metrics } = list;
 
     const { iconDataUri, cold } = useResilientGameIcon(game.gameId, game.imageIcon, "getGameIconCached (set picker row)");
@@ -702,9 +751,6 @@ const PickerGameRow = React.memo(function PickerGameRow(props: PickerGameRowProp
     const fallbackLetter = game.title.trim().charAt(0).toUpperCase() || "?";
 
     function handleClick() {
-        if (added) {
-            return;
-        }
         list.onPick(game);
     }
 
@@ -718,6 +764,7 @@ const PickerGameRow = React.memo(function PickerGameRow(props: PickerGameRowProp
             onClick={handleClick}
             onFocus={handleFocus}
             onGamepadFocus={handleFocus}
+            onGamepadBlur={armed ? () => list.onRowBlur(game.gameId) : undefined}
             onGamepadDirection={props.onGamepadDirection}
             outerStyle={{ width: "100%", minWidth: 0 }}
         >
@@ -813,6 +860,14 @@ const PickerGameRow = React.memo(function PickerGameRow(props: PickerGameRowProp
                             ? t(language, "Added")
                             : t(language, "{{count}} achievements", { count: game.maxPossible })}
                     </div>
+                    <ButtonHints
+                        style={getCurrentControllerGlyphStyle()}
+                        hints={[{
+                            button: "a",
+                            label: !added ? t(language, "Add") : armed ? t(language, "Press again to confirm") : t(language, "Remove")
+                        }]}
+                        dense
+                    />
                 </div>
             </div>
         </FocusableItem>

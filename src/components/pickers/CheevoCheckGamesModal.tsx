@@ -402,12 +402,13 @@ function ConsoleStep(props: ConsoleStepProps) {
                     />
                 </Focusable>
                 {recentSystem && (
-                    <RecentConsoleSection language={language}>
+                    <RecentConsoleSection>
                         <ConsoleRow
                             key={`searchconsole:recent:${recentSystem.id}`}
                             item={recentSystem}
                             iconUrl={consoleIcons[recentSystem.id] ?? null}
                             list={rowList}
+                            recent
                         />
                     </RecentConsoleSection>
                 )}
@@ -463,6 +464,7 @@ type ConsoleRowProps = {
     item: SystemGroup;
     iconUrl: string | null;
     list: ConsoleRowListProps;
+    recent?: boolean;
     index?: number;
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
 };
@@ -472,6 +474,7 @@ const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps) {
     const { language, showIcons, metrics } = list;
 
     const fallbackLetter = item.name.trim().charAt(0).toUpperCase() || "?";
+    const name = item.name || t(language, "Unknown console");
 
     function handleClick() {
         list.onPick(item);
@@ -556,7 +559,7 @@ const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps) {
                             wordBreak: "break-word"
                         }}
                     >
-                        {item.name || t(language, "Unknown console")}
+                        {props.recent ? t(language, "{{system}} · Recent", { system: name }) : name}
                     </div>
                     <div
                         style={{

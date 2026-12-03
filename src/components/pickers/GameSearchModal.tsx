@@ -501,7 +501,7 @@ function ConsoleStep(props: ConsoleStepProps) {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 {recentConsole && (
-                    <RecentConsoleSection language={language} heading={false}>
+                    <RecentConsoleSection>
                         <ConsoleRow
                             key={`searchconsole:recent:${recentConsole.id}`}
                             item={recentConsole}

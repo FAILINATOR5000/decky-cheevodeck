@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { t, type LanguageCode } from "../../locales";
-import { headerCase, smallTextStyle } from "../../utils/style";
 
 export function resolveRecentConsole<T extends { id: number }>(
     consoles: T[],
@@ -22,22 +20,9 @@ export function consolesWithoutRecent<T extends { id: number }>(
     return consoles.filter((item) => item.id !== recent.id);
 }
 
-export function RecentConsoleSection(props: { language: LanguageCode; heading?: boolean; children: ReactNode }) {
+export function RecentConsoleSection(props: { children: ReactNode }) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-            {props.heading !== false && (
-                <div
-                    style={{
-                        ...smallTextStyle(),
-                        fontWeight: 700,
-                        textTransform: headerCase(),
-                        letterSpacing: "0.5px",
-                        opacity: 0.75
-                    }}
-                >
-                    {t(props.language, "Recent")}
-                </div>
-            )}
             {props.children}
             <div
                 style={{
