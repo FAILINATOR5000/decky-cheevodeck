@@ -1244,7 +1244,9 @@ export const multiplayerPrepareLaunch = callable<
 >("multiplayer_prepare_launch");
 export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number }>("multiplayer_launch_started");
 export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer_launch_ended");
-export const multiplayerPlayInfo = callable<[number, PlayPick | Record<string, never> | null], PlayInfo>("multiplayer_play_info");
+export const multiplayerPlayInfo = callable<[number, PlayPick | Record<string, never> | null, (MultiplayerMode | "")?], PlayInfo>(
+    "multiplayer_play_info"
+);
 export const multiplayerPlayChoices = callable<[number], PlayChoices>("multiplayer_play_choices");
 export const saveBackupsPlayStarted = callable<[number, PlayPick | Record<string, never> | null], { ok: boolean }>(
     "save_backups_play_started"

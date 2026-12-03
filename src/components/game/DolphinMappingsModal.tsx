@@ -15,8 +15,9 @@ const SLOTS: { slot: DolphinGameMappingSlot; label: string; help: string }[] = [
     { slot: "stream", label: "Stream Play Mapping", help: "Used when you host Stream Play." }
 ];
 
-export function DolphinMappingsBody(props: { language: LanguageCode; gameId: number }) {
+export function DolphinMappingsBody(props: { language: LanguageCode; gameId: number; slot?: DolphinGameMappingSlot }) {
     const { language, gameId } = props;
+    const slots = props.slot ? SLOTS.filter((each) => each.slot === props.slot) : SLOTS;
     const [info, setInfo] = useState<DolphinGameMappings | null>(null);
 
     useEffect(() => {
@@ -58,7 +59,7 @@ export function DolphinMappingsBody(props: { language: LanguageCode; gameId: num
                     {t(language, "EmuDeck's AutoMap sets this game's controls when it launches, so these mappings aren't used. Turn off AutoMap for Dolphin in EmuDeck to use them.")}
                 </div>
             )}
-            {SLOTS.map(({ slot, label, help }) => {
+            {slots.map(({ slot, label, help }) => {
                 const chosen = mappings.find((mapping) => mapping.id === info?.[slot]);
                 return (
                     <div key={slot} style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "6px" }}>

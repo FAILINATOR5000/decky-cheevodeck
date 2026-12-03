@@ -139,24 +139,41 @@ function OptionRow(props: { focusKey: string; label: string; note: string; value
     );
 }
 
-type SectionProps<T> = { language: LanguageCode; gameId: number; play: T; stream: T; playToo: boolean; onSaved: ControlsSaved };
+export type ControlsRows = "both" | "device" | "stream";
+
+type SectionProps<T> = {
+    language: LanguageCode;
+    gameId: number;
+    play: T;
+    stream: T;
+    playToo: boolean;
+    rows: ControlsRows;
+    onSaved: ControlsSaved;
+};
+
+function showsRows(rows: ControlsRows, playToo: boolean) {
+    return { device: rows !== "stream", stream: rows === "stream" || (rows === "both" && playToo) };
+}
 
 function deviceLabel(language: LanguageCode, playToo: boolean) {
     return t(language, playToo ? "For Play, Link Play, and Couch Play" : "For Link Play and Couch Play");
 }
 
 export function StickSection(props: SectionProps<StickDpad>) {
-    const { language, gameId, play, stream, playToo, onSaved } = props;
+    const { language, gameId, play, stream, playToo, rows, onSaved } = props;
+    const shows = showsRows(rows, playToo);
     return (
         <ControlsSection title={t(language, "Stick as D-Pad")} note={t(language, "Enabling this allows your left stick to mimic d-pad presses.")}>
-            <OptionRow
-                focusKey="controls:stick:play"
-                label={deviceLabel(language, playToo)}
-                note={t(language, "This affects all controllers connected to your device.")}
-                value={t(language, STICK_LABELS[play])}
-                onClick={() => saveOption(gameId, "stickDpad", nextStep(STICK_STEPS, play), onSaved)}
-            />
-            {playToo && (
+            {shows.device && (
+                <OptionRow
+                    focusKey="controls:stick:play"
+                    label={deviceLabel(language, playToo)}
+                    note={t(language, "This affects all controllers connected to your device.")}
+                    value={t(language, STICK_LABELS[play])}
+                    onClick={() => saveOption(gameId, "stickDpad", nextStep(STICK_STEPS, play), onSaved)}
+                />
+            )}
+            {shows.stream && (
                 <OptionRow
                     focusKey="controls:stick:stream"
                     label={t(language, "When you host Stream Play")}
@@ -195,20 +212,23 @@ function SwapLabel(props: { language: LanguageCode; swap: FaceSwap }) {
 }
 
 export function FaceButtonsSection(props: SectionProps<FaceSwap>) {
-    const { language, gameId, play, stream, playToo, onSaved } = props;
+    const { language, gameId, play, stream, playToo, rows, onSaved } = props;
+    const shows = showsRows(rows, playToo);
     return (
         <ControlsSection
             title={t(language, "Swap Face Buttons")}
             note={t(language, "Swaps the buttons on your controllers. Useful if you are using an Xbox-style controller and want to map Nintendo-style games to your literal controls. For example, A = A, and B = B.")}
         >
-            <OptionRow
-                focusKey="controls:swap:play"
-                label={deviceLabel(language, playToo)}
-                note={t(language, "This affects all controllers connected to your device.")}
-                value={<SwapLabel language={language} swap={play} />}
-                onClick={() => saveOption(gameId, "faceSwap", nextStep(SWAP_STEPS, play), onSaved)}
-            />
-            {playToo && (
+            {shows.device && (
+                <OptionRow
+                    focusKey="controls:swap:play"
+                    label={deviceLabel(language, playToo)}
+                    note={t(language, "This affects all controllers connected to your device.")}
+                    value={<SwapLabel language={language} swap={play} />}
+                    onClick={() => saveOption(gameId, "faceSwap", nextStep(SWAP_STEPS, play), onSaved)}
+                />
+            )}
+            {shows.stream && (
                 <OptionRow
                     focusKey="controls:swap:stream"
                     label={t(language, "When you host Stream Play")}

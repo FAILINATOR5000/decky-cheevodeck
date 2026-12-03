@@ -3,13 +3,24 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 
 import { multiplayerPlayChoices, multiplayerPlayInfo, saveBackupsInfo } from "../../api";
 import { t, type LanguageCode } from "../../locales";
-import type { ControlsOption, FaceSwap, MultiplayerAdapter, PlayChoices, PlayInfo, PlayPick, SaveBackupsInfo, StickDpad } from "../../types";
+import type {
+    ControlsOption,
+    FaceSwap,
+    MultiplayerAdapter,
+    MultiplayerMode,
+    PlayChoices,
+    PlayInfo,
+    PlayPick,
+    SaveBackupsInfo,
+    StickDpad
+} from "../../types";
 import { logError } from "../../utils/errors";
 import { useFixPlan } from "../../utils/fixPlan";
 import { useGameFilePick } from "../../utils/gameFilePick";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
+import { useMultiplayerRoomMarker } from "../../utils/multiplayerRoomState";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
 import { rememberControlsOption, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
@@ -21,7 +32,7 @@ import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
-import { ControlsBody, ControlsSection, ControlsTitle, FaceButtonsSection, StickSection } from "./ControlsModal";
+import { ControlsBody, ControlsSection, ControlsTitle, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
@@ -36,16 +47,23 @@ const TAB_LABELS: Record<SettingsTab, string> = {
     emulator: "Emulator/Core Config"
 };
 
+type PerGameRoomContext = {
+    mode: MultiplayerMode;
+    role: "none" | "host" | "guest";
+};
+
 type PerGameSettingsProps = {
     language: LanguageCode;
     gameId: number;
     title: string;
     info: PlayInfo;
     onLaunching?: () => void;
+    context?: PerGameRoomContext;
 };
 
 function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => void; close: () => void }) {
-    const { language, gameId, title, close } = props;
+    const { language, gameId, title, close, context } = props;
+    const tabs: SettingsTab[] = context ? ["controls"] : TABS;
     const [info, setInfo] = useState(props.info);
     const [tab, setTab] = useState<SettingsTab>("controls");
     const [asked, setAsked] = useState(0);
@@ -56,6 +74,9 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
 
     const loaded = useRef<{ choices?: PlayChoices; backups?: SaveBackupsInfo }>({});
     useEffect(() => {
+        if (context) {
+            return;
+        }
         multiplayerPlayChoices(gameId)
             .then((found) => {
                 if (found.ok && !loaded.current.choices) {
@@ -81,9 +102,11 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             return;
         }
         let alive = true;
-        multiplayerPlayInfo(gameId, null)
+        multiplayerPlayInfo(gameId, null, context?.mode ?? "")
             .then((next) => {
-                rememberPlayInfo(gameId, next);
+                if (!context) {
+                    rememberPlayInfo(gameId, next);
+                }
                 if (alive) {
                     setInfo(next);
                 }
@@ -105,13 +128,13 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     }
 
     function handleTabButtons(evt: { detail?: { button?: number } }) {
-        const at = TABS.indexOf(tab);
+        const at = tabs.indexOf(tab);
         const button = evt?.detail?.button;
         if (button === BUTTON_BUMPER_LEFT && at > 0) {
-            goToTab(TABS[at - 1]);
+            goToTab(tabs[at - 1]);
         }
-        else if (button === BUTTON_BUMPER_RIGHT && at < TABS.length - 1) {
-            goToTab(TABS[at + 1]);
+        else if (button === BUTTON_BUMPER_RIGHT && at < tabs.length - 1) {
+            goToTab(tabs[at + 1]);
         }
     }
 
@@ -158,11 +181,13 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     let body: ReactNode;
     if (tab === "controls") {
         if (info.dolphinMappings) {
-            body = <DolphinMappingsBody language={language} gameId={gameId} />;
+            const slot = !context ? undefined : context.mode === "stream" ? "stream" : "play";
+            body = <DolphinMappingsBody language={language} gameId={gameId} slot={slot} />;
         }
         else {
             const sections: ReactNode[] = [];
             const playToo = info.launchable && info.kind === "retroarch";
+            const rows: ControlsRows = !context ? "both" : context.mode === "stream" ? "stream" : "device";
             if (info.stickShown) {
                 sections.push(
                     <StickSection
@@ -172,6 +197,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         play={info.stickDpad ?? "on"}
                         stream={info.streamStickDpad ?? "on"}
                         playToo={playToo}
+                        rows={rows}
                         onSaved={savedControls}
                     />
                 );
@@ -185,6 +211,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         play={info.faceSwap ?? ""}
                         stream={info.streamFaceSwap ?? ""}
                         playToo={playToo}
+                        rows={rows}
                         onSaved={savedControls}
                     />
                 );
@@ -260,28 +287,31 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
+            {context && <RoomCloser role={context.role} close={close} />}
             <Focusable
                 flow-children="column"
-                onButtonDown={handleTabButtons}
-                actionDescriptionMap={tabLegend}
+                onButtonDown={context ? undefined : handleTabButtons}
+                actionDescriptionMap={context ? undefined : tabLegend}
                 style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}
             >
-                <HeadingStop focusKey="pgs:title" style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
-                    {t(language, "Per-Game Settings")}
+                <HeadingStop focusKey="pgs:title" autoFocus={Boolean(context)} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
+                    {t(language, context ? "Controls" : "Per-Game Settings")}
                 </HeadingStop>
                 <div ref={titleRef} style={{ ...modalBodyStyle(), overflowWrap: "anywhere" }}>{title}</div>
-                <Focusable flow-children="row" style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
-                    {TABS.map((each) => (
-                        <SubTabButton
-                            key={each}
-                            focusKey={`pgs:tab:${each}`}
-                            label={t(language, TAB_LABELS[each])}
-                            active={tab === each}
-                            onClick={() => goToTab(each)}
-                            autoFocus={each === "controls"}
-                        />
-                    ))}
-                </Focusable>
+                {!context && (
+                    <Focusable flow-children="row" style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
+                        {TABS.map((each) => (
+                            <SubTabButton
+                                key={each}
+                                focusKey={`pgs:tab:${each}`}
+                                label={t(language, TAB_LABELS[each])}
+                                active={tab === each}
+                                onClick={() => goToTab(each)}
+                                autoFocus={each === "controls"}
+                            />
+                        ))}
+                    </Focusable>
+                )}
                 <Focusable key={tab} flow-children="column" style={{ display: "flex", flexDirection: "column", minWidth: 0, marginTop: "4px" }}>
                     {body}
                 </Focusable>
@@ -299,4 +329,40 @@ export function showPerGameSettings(options: PerGameSettingsProps) {
     let launching = false;
     showManagedModal((close) => <PerGameSettingsModal {...options} launching={() => { launching = true; }} close={close} />,
         { returnToQam: () => !launching });
+}
+
+function RoomCloser(props: { role: PerGameRoomContext["role"]; close: () => void }) {
+    const marker = useMultiplayerRoomMarker();
+    const opened = useRef(marker);
+    const game = useRef(marker.gameId);
+    const { role, close } = props;
+    useEffect(() => {
+        const was = opened.current;
+        if (!game.current) {
+            game.current = marker.gameId;
+        }
+        const gameChanged = marker.gameId !== 0 && marker.gameId !== game.current;
+        const ended = role !== "none" && marker.role === null;
+        const guest = role === "guest";
+        const roundStarted = guest && (marker.round > was.round || (was.state === "lobby" && marker.state !== "lobby"));
+        if (gameChanged || ended || roundStarted || (guest && marker.rev !== was.rev)) {
+            close();
+        }
+    }, [marker, role, close]);
+    return null;
+}
+
+let roomAsking = false;
+
+export function showRoomControls(options: { language: LanguageCode; gameId: number; title: string; context: PerGameRoomContext }) {
+    if (roomAsking) {
+        return;
+    }
+    roomAsking = true;
+    multiplayerPlayInfo(options.gameId, null, options.context.mode)
+        .then((info) => showPerGameSettings({ ...options, info }))
+        .catch((e) => logError("room controls: couldn't ask what this room's controls are", e))
+        .finally(() => {
+            roomAsking = false;
+        });
 }

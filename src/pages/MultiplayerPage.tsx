@@ -23,6 +23,7 @@ import { TextViewerModal } from "../components/ui/TextViewerModal";
 import { ToggleRow } from "../components/ui/ToggleRow";
 import { GameHeaderCard, useGameHeaderArt } from "../components/games/GameHeaderCard";
 import { openCorePicker } from "../components/multiplayer/CorePickerModal";
+import { showRoomControls } from "../components/game/PerGameSettingsModal";
 import { showPlayWith } from "../components/game/PlayWithModal";
 import { RoomChatBox } from "../components/multiplayer/RoomChatBox";
 import { RoomTable, type RoomTableVoice, type StreamSeatState } from "../components/multiplayer/RoomTable";
@@ -176,6 +177,24 @@ const UPDATE_LINES: Record<string, { key: string; color?: string }> = {
 const MODE_FACTS = ["link_system", "link_gc_no_lan", "ds_no_couch", "pcsx2_no_multiplayer", "link_gba_cant_link"];
 
 const SYNC_FREQUENCIES = [600, 1800, 3600, 7200, 10800, 14400, 18000, 36000, 54000];
+
+const PER_GAME_KEYS = ["multiplayer:controls", "multiplayer:toggle:share", "multiplayer:toggle:watch", "multiplayer:adapter",
+    "multiplayer:core", "multiplayer:linkgames", "multiplayer:linkcore", "multiplayer:runswith", "multiplayer:streambitrate",
+    "multiplayer:toggle:synccheck", "multiplayer:synccheck"];
+
+function perGameFallback(key: string, joined: boolean): string[] {
+    const at = PER_GAME_KEYS.indexOf(key);
+    const near: string[] = [];
+    for (let step = 1; step < PER_GAME_KEYS.length; step++) {
+        if (at + step < PER_GAME_KEYS.length) {
+            near.push(PER_GAME_KEYS[at + step]);
+        }
+        if (at - step >= 0) {
+            near.push(PER_GAME_KEYS[at - step]);
+        }
+    }
+    return [...near, "multiplayer:toggle:hardcore", joined ? "multiplayer:leave" : "multiplayer:host", "multiplayer:back"];
+}
 
 function syncFrequencyLabel(language: LanguageCode, frames: number) {
     if (frames === 0) {
@@ -1028,7 +1047,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:linkcore"
-                focusFallback={["multiplayer:host", "multiplayer:back"]}
+                focusFallback={perGameFallback("multiplayer:linkcore", Boolean(joined))}
                 onClick={() => void linkInstalls.install(linkMissing.core)}
             >
                 <div style={{ width: "100%", display: "flex", flexDirection: "column" }}>
@@ -1047,7 +1066,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                         bottomSeparator="none"
                         outerStyle={buttonStyle}
                         focusKey="multiplayer:core"
-                        focusFallback={["multiplayer:runswith", "multiplayer:host", "multiplayer:back"]}
+                        focusFallback={perGameFallback("multiplayer:core", Boolean(joined))}
                         disabled={roomLocked}
                         onClick={openCores}
                         help={roomLocked ? t(language, "Close the room to change it") : undefined}
@@ -1062,7 +1081,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                         bottomSeparator="none"
                         outerStyle={buttonStyle}
                         focusKey="multiplayer:linkgames"
-                        focusFallback={["multiplayer:host", "multiplayer:back"]}
+                        focusFallback={perGameFallback("multiplayer:linkgames", Boolean(joined))}
                         onClick={openLinkGames}
                     >
                         {t(language, "Games that can link")}
@@ -1156,7 +1175,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:runswith"
-                focusFallback={["multiplayer:host", "multiplayer:back"]}
+                focusFallback={perGameFallback("multiplayer:runswith", Boolean(joined))}
                 disabled={roomLocked}
                 onClick={openRunsWith}
                 help={roomLocked ? t(language, "Close the room to change it") : undefined}
@@ -1175,7 +1194,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:streambitrate"
-                focusFallback={["multiplayer:runswith", "multiplayer:toggle:watch", "multiplayer:host", "multiplayer:back"]}
+                focusFallback={perGameFallback("multiplayer:streambitrate", Boolean(joined))}
                 disabled={roomLocked}
                 onClick={() => openStreamBitrate({ language, chosen: mp.streamBitrate, fourK: Boolean(hosted?.uhd), onPick: actions.setStreamBitrate })}
                 help={t(language, roomLocked ? "Close the room to change it"
@@ -1194,7 +1213,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             disabled={hardcoreLocked}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:hardcore"
-            focusFallback={["multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", joined ? "multiplayer:leave" : "multiplayer:host"]}
+            focusFallback={[...[...PER_GAME_KEYS].reverse(), joined ? "multiplayer:leave" : "multiplayer:host"]}
             onChange={actions.setHardcore}
             help={t(language, hardcoreLocked ? "Close the room to change it" : "help_multiplayer_hardcore")}
         />
@@ -1209,7 +1228,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             disabled={roomLocked || mp.watchOnly}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:share"
-            focusFallback={["multiplayer:toggle:hardcore", "multiplayer:host"]}
+            focusFallback={perGameFallback("multiplayer:toggle:share", Boolean(joined))}
             onChange={actions.setShare}
             help={t(language, roomLocked ? "Close the room to change it"
                 : mp.watchOnly ? "Watch Only is on, so nobody else controls the game" : "help_multiplayer_share")}
@@ -1225,7 +1244,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             disabled={roomLocked}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:watch"
-            focusFallback={["multiplayer:toggle:share", "multiplayer:toggle:hardcore", "multiplayer:host"]}
+            focusFallback={perGameFallback("multiplayer:toggle:watch", Boolean(joined))}
             onChange={actions.setWatch}
             help={t(language, roomLocked ? "Close the room to change it" : "help_multiplayer_watch")}
         />
@@ -1240,7 +1259,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             disabled={roomLocked}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:synccheck"
-            focusFallback={["multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:toggle:hardcore", "multiplayer:host"]}
+            focusFallback={perGameFallback("multiplayer:toggle:synccheck", Boolean(joined))}
             onChange={(next) => actions.setSyncCheck(next ? 0 : 600)}
             help={t(language, roomLocked ? "Close the room to change it"
                 : "Fixes audio stutter for some games, but risks desync between players if core versions or settings differ.")}
@@ -1253,7 +1272,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:synccheck"
-                focusFallback={["multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:toggle:hardcore", "multiplayer:host"]}
+                focusFallback={perGameFallback("multiplayer:synccheck", Boolean(joined))}
                 disabled={roomLocked || mp.checkFrames === 0}
                 onClick={() => actions.setSyncCheck(
                     SYNC_FREQUENCIES[(SYNC_FREQUENCIES.indexOf(mp.checkFrames) + 1) % SYNC_FREQUENCIES.length])}
@@ -1283,7 +1302,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:adapter"
-                focusFallback={["multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:toggle:hardcore", "multiplayer:host"]}
+                focusFallback={perGameFallback("multiplayer:adapter", Boolean(joined))}
                 disabled={roomLocked}
                 onClick={() => actions.setAdapter(adapterCycle[(adapterCycle.indexOf(hosted.adapter) + 1) % adapterCycle.length])}
                 help={t(language, roomLocked ? "Close the room to change it" : adapterHelp)}
@@ -1644,11 +1663,33 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const showWatch = showShare || (mp.mode === "stream" && !joined);
     const showChangeGame = hosted !== null || (joined !== null && mp.mode === "link");
     const showAdapter = Boolean(hosted?.adapterShown);
-    const roomKeys = [showCores && mp.mode !== "link" ? "multiplayer:core" : "",
-        showRunsWith ? "multiplayer:runswith" : "",
+    const showControls = Boolean(local && (local.emulator === "retroarch" || local.dolphinMappings))
+        && !(mp.mode === "stream" && joined);
+    const controlsRow = showControls && local && (
+        <PanelSectionRow>
+            <FocusableItem
+                bottomSeparator="none"
+                outerStyle={buttonStyle}
+                focusKey="multiplayer:controls"
+                focusFallback={perGameFallback("multiplayer:controls", Boolean(joined))}
+                onClick={() => showRoomControls({
+                    language,
+                    gameId: local.gameId,
+                    title: title ?? "",
+                    context: { mode: mp.mode, role: hosted ? "host" : joined ? "guest" : "none" }
+                })}
+            >
+                {t(language, "Controls")}
+            </FocusableItem>
+        </PanelSectionRow>
+    );
+    const roomKeys = [showControls ? "multiplayer:controls" : "",
         showShare ? "multiplayer:toggle:share" : "", showWatch ? "multiplayer:toggle:watch" : "",
+        showAdapter ? "multiplayer:adapter" : "",
+        showCores && mp.mode !== "link" ? "multiplayer:core" : "",
+        showRunsWith ? "multiplayer:runswith" : "",
         showShare ? "multiplayer:toggle:synccheck" : "", showShare ? "multiplayer:synccheck" : "",
-        showAdapter ? "multiplayer:adapter" : "", showHardcore ? "multiplayer:toggle:hardcore" : "",
+        showHardcore ? "multiplayer:toggle:hardcore" : "",
         hosted ? "multiplayer:toggle:voice" : "",
         joined ? "multiplayer:leave" : "multiplayer:host", "multiplayer:back"].filter(Boolean);
     const roomHasOptions = showCores || Boolean(linkMissing) || showHardcore || showWatch || hosted !== null;
@@ -2028,7 +2069,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             </FocusableItem>
         </PanelSectionRow>
     );
-    const perGameShown = !joined && (showCores || Boolean(linkMissing) || showRunsWith || showWatch || showAdapter);
+    const perGameShown = !joined && (showControls || showCores || Boolean(linkMissing) || showRunsWith || showWatch || showAdapter);
     const optionRows = (roomHasOptions || inSession) && (
         <>
             {(joined || perGameShown) && (
@@ -2039,15 +2080,16 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                     <div style={bodyTextStyle()}>{t(language, "The host sets this room's options.")}</div>
                 </PanelSectionRow>
             )}
+            {controlsRow}
+            {showShare && shareRow}
+            {showWatch && watchRow}
+            {showAdapter && adapterRow}
             {coreRows}
             {linkInstallRow}
             {runsWithRow}
             {bitrateRow}
-            {showShare && shareRow}
-            {showWatch && watchRow}
             {showShare && syncOffRow}
             {showShare && syncFrequencyRow}
-            {showAdapter && adapterRow}
             {!joined && (showHardcore || voiceRow || chatToastRow || streamShadersRow || lockRow) && <SectionTitle label={t(language, "Options")} />}
             {showHardcore && hardcoreRow}
             {voiceRow}
