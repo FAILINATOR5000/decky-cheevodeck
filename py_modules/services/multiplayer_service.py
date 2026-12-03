@@ -1443,6 +1443,9 @@ class MultiplayerService:
             return overlay.versions[app]
         return self._flatpak_listing()[1].get(app, "")
 
+    def retroarch_version(self) -> str:
+        return self._flatpak_version(session.RETROARCH_FLATPAK)
+
     def _flatpak_installed(self, app: str):
         overlay = self._overlay()
         if overlay is not None and app in overlay.flatpaks:

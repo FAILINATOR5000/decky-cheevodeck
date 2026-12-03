@@ -12,8 +12,9 @@ from services.emulator_login_sync_service import (
 from services.emulator_service import running
 
 COMBO_KEY = "input_quit_gamepad_combo"
-CONFIRM_KEY = "quit_press_twice"
-START_SELECT = "4"
+MENU_KEY = "input_menu_toggle_gamepad_combo"
+CONFIRM_KEYS = ("quit_press_twice", "confirm_quit")
+COMBO_CONFIRM_BROKEN_THROUGH = (1, 22, 2)
 
 COMBOS = {
     "1": (["dpadDown", "y", "l1", "r1"], False),
@@ -28,16 +29,14 @@ COMBOS = {
     "10": (["l2", "r2"], False),
 }
 
+CHOICES = [{"value": value, "buttons": buttons, "hold": hold} for value, (buttons, hold) in COMBOS.items()]
+
 SDL_BUTTONS = {
     "0": "a", "1": "b", "2": "x", "3": "y", "4": "view", "6": "menu", "7": "l3", "8": "r3",
     "9": "l1", "10": "r1", "11": "dpadUp", "12": "dpadDown", "13": "dpadLeft", "14": "dpadRight",
     "h0up": "dpadUp", "h0down": "dpadDown", "h0left": "dpadLeft", "h0right": "dpadRight",
 }
 SDL_AXES = {"+4": "l2", "+5": "r2"}
-
-
-def _combo_on(value: str) -> bool:
-    return bool(value) and value != "0"
 
 
 def _bind(values: dict, name: str):
@@ -50,44 +49,48 @@ def _bind(values: dict, name: str):
     return ""
 
 
-def _binds_note(values: dict):
+def _binds_note(values: dict, name: str):
     if values.get("input_joypad_driver") != "sdl2":
         return None
-    exit_button = _bind(values, "input_exit_emulator")
+    exit_button = _bind(values, name)
     enable = _bind(values, "input_enable_hotkey")
     if not exit_button or enable is None:
         return None
     return {"kind": "binds", "buttons": [enable, exit_button] if enable else [exit_button]}
 
 
-def _status(values: dict, record: dict) -> dict:
-    current = values.get(COMBO_KEY) or "0"
-    on = _combo_on(current)
-    if on:
-        shown = current
-    elif _combo_on(record["comboLast"]):
-        shown = record["comboLast"]
-    else:
-        shown = START_SELECT
-    known = COMBOS.get(shown)
+def _confirm(values: dict) -> bool:
+    for key in CONFIRM_KEYS:
+        word = values.get(key)
+        if word in ("true", "1"):
+            return True
+        if word in ("false", "0"):
+            return False
+    return True
+
+
+def _status(values: dict) -> dict:
+    value = values.get(COMBO_KEY) or "0"
+    known = COMBOS.get(value)
     combo = {"buttons": known[0], "hold": known[1]} if known else None
 
     others = []
-    binds = _binds_note(values)
-    if binds and not (on and combo and set(binds["buttons"]) == set(combo["buttons"])):
+    binds = _binds_note(values, "input_exit_emulator")
+    if binds and not (combo and set(binds["buttons"]) == set(combo["buttons"])):
         others.append(binds)
     key = values.get("input_exit_emulator") or "escape"
     if key not in ("nul", "escape"):
         others.append({"kind": "keyboard", "key": key})
 
-    return {"found": True, "on": on, "combo": combo, "others": others}
+    return {"found": True, "value": value, "combo": combo, "confirm": _confirm(values),
+            "menu": values.get(MENU_KEY) or "0", "others": others, "choices": CHOICES}
 
 
-def status(home, record: dict) -> dict:
+def status(home) -> dict:
     path = session.retroarch(home).cfg_path
     if path is None:
-        return {"found": False, "on": False, "combo": None, "others": []}
-    return _status(session.cfg_first_values(path), record)
+        return {"found": False, "value": "0", "combo": None, "confirm": True, "menu": "0", "others": [], "choices": CHOICES}
+    return _status(session.cfg_first_values(path))
 
 
 def _set_every(text: str, key: str, value: str) -> str:
@@ -114,45 +117,47 @@ def _write(path: Path, text: str, home) -> None:
     _atomic_write_text(path, text, owner=owner)
 
 
-def set_quit_hotkey(home, on: bool, record: dict):
+def combo_confirms(version: str) -> bool:
+    parts = version.split(".")[:3]
+    if len(parts) < 3 or not all(part.isdigit() for part in parts):
+        return False
+    return tuple(int(part) for part in parts) > COMBO_CONFIRM_BROKEN_THROUGH
+
+
+def _change(home, changes: dict, told: str, report, clash_key: str = "") -> dict:
     path = session.retroarch(home).cfg_path
     if path is None:
-        return {"ok": False, "error": "no_config"}, record
+        return {"ok": False, "error": "no_config"}
     if running("retroarch"):
-        return {"ok": False, "error": "running"}, record
+        return {"ok": False, "error": "running"}
     try:
         before = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        return {"ok": False, "error": "unreadable"}, record
-
-    values = session.cfg_first_values(path)
-    current = values.get(COMBO_KEY) or "0"
-    if on == _combo_on(current):
-        return {"ok": True, **_status(values, record)}, record
-
-    record = dict(record)
-    if on:
-        combo = record["comboLast"] if _combo_on(record["comboLast"]) else START_SELECT
-        if not record["confirmSet"]:
-            record["confirmBefore"] = values.get(CONFIRM_KEY, "")
-            record["confirmSet"] = True
-        changes = {COMBO_KEY: combo, CONFIRM_KEY: "true"}
-        told = f'retroarch: quit combo on ("{combo}", confirm on; confirm was "{record["confirmBefore"]}")'
-    else:
-        record["comboLast"] = current
-        changes = {COMBO_KEY: "0"}
-        if record["confirmSet"]:
-            changes[CONFIRM_KEY] = record["confirmBefore"] or "false"
-            record["confirmSet"] = False
-            record["confirmBefore"] = ""
-            told = f'retroarch: quit combo off (was "{current}", confirm put back to "{changes[CONFIRM_KEY]}")'
-        else:
-            told = f'retroarch: quit combo off (was "{current}", confirm left as is)'
-
+        return {"ok": False, "error": "unreadable"}
+    taken = "0"
+    if clash_key:
+        taken = session.cfg_first_values(path).get(clash_key) or "0"
+    if taken != "0" and taken in changes.values():
+        return {"ok": False, "error": "same_combo"}
     after = before
     for key, value in changes.items():
         after = _set_every(after, key, value)
     _assert_only_allowed_lines_changed(before, after, lambda line: _flat_key_of(line) in changes or line.strip() == "")
     _write(path, after, home)
     decky.logger.info(told)
-    return {"ok": True, **_status(session.cfg_first_values(path), record)}, record
+    return {"ok": True, **report(session.cfg_first_values(path))}
+
+
+def set_quit_combo(home, value: str) -> dict:
+    if value != "0" and value not in COMBOS:
+        return {"ok": False, "error": "unknown_combo"}
+    return _change(home, {COMBO_KEY: value}, f'retroarch: quit combo set to "{value}"', _status, MENU_KEY)
+
+
+def set_quit_confirm(home, on: bool) -> dict:
+    path = session.retroarch(home).cfg_path
+    values = session.cfg_first_values(path) if path is not None else {}
+    keys = [key for key in CONFIRM_KEYS if key in values] or [CONFIRM_KEYS[0]]
+    word = "true" if on else "false"
+    return _change(home, {key: word for key in keys}, f'retroarch: confirm quit set to "{word}" ({", ".join(keys)})',
+                   _status)

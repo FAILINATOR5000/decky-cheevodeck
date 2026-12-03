@@ -951,15 +951,31 @@ export const multiplayerTakeRefreshNote = callable<[], { ok: boolean; show: bool
 export const multiplayerRefreshNoteDue = callable<[], { ok: boolean; show: boolean; exit?: boolean }>("multiplayer_refresh_note_due");
 
 type RetroArchQuitNote = { kind: "binds"; buttons: GlyphButton[] } | { kind: "keyboard"; key: string };
+export type RetroArchCombo = { value: string; buttons: GlyphButton[]; hold: boolean };
 export type RetroArchQuitStatus = {
     found: boolean;
-    on: boolean;
+    value: string;
     combo: { buttons: GlyphButton[]; hold: boolean } | null;
+    confirm: boolean;
+    confirmCombo?: boolean;
+    menu: string;
     others: RetroArchQuitNote[];
+    choices: RetroArchCombo[];
 };
+export type RetroArchMenuStatus = {
+    found: boolean;
+    value: string;
+    quit: string;
+    others: RetroArchQuitNote[];
+    choices: RetroArchCombo[];
+};
+type RetroArchQuitChange = ({ ok: true } & RetroArchQuitStatus) | { ok: false; error: string };
 export const retroarchQuitHotkey = callable<[], RetroArchQuitStatus>("retroarch_quit_hotkey");
-export const setRetroarchQuitHotkey = callable<[on: boolean], ({ ok: true } & RetroArchQuitStatus) | { ok: false; error: string }>(
-    "set_retroarch_quit_hotkey"
+export const setRetroarchQuitCombo = callable<[value: string], RetroArchQuitChange>("set_retroarch_quit_combo");
+export const setRetroarchQuitConfirm = callable<[on: boolean], RetroArchQuitChange>("set_retroarch_quit_confirm");
+export const retroarchMenuHotkey = callable<[], RetroArchMenuStatus>("retroarch_menu_hotkey");
+export const setRetroarchMenuCombo = callable<[value: string], ({ ok: true } & RetroArchMenuStatus) | { ok: false; error: string }>(
+    "set_retroarch_menu_combo"
 );
 
 export const multiplayerLounge = callable<[game: MultiplayerLoungeGame, act: "move" | "start" | "clear" | "join", cell: number, to: number], MultiplayerReply>(

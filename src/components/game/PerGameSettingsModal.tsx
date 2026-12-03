@@ -26,13 +26,14 @@ import { rememberControlsOption, rememberPlayAdapter, rememberPlayInfo } from ".
 import { launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
+import { RetroArchMenuHotkey } from "../multiplayer/RetroArchMenuHotkey";
 import { RetroArchQuitHotkey } from "../multiplayer/RetroArchQuitHotkey";
 import { RoomCloser } from "../multiplayer/RoomCloser";
 import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
-import { ControlsBody, ControlsSection, ControlsTitle, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
+import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
@@ -224,8 +225,14 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         focusKey="controls:quit"
                         modal
                         size={12}
-                        heading={<ControlsTitle>{t(language, "Quit Combo (For All Games)")}</ControlsTitle>}
-                        intro={t(language, "retroarch_exit_heads_up")}
+                    />,
+                    <RetroArchMenuHotkey
+                        key="menu"
+                        language={language}
+                        focusKey="controls:menu"
+                        focusFallback={["controls:quit:confirm", "controls:quit", "pgs:tab:controls", "pgs:title"]}
+                        modal
+                        size={12}
                     />
                 );
             }

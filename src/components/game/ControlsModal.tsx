@@ -84,7 +84,7 @@ export function ControlsBody(props: {
     );
 }
 
-export function ControlsTitle(props: { children: ReactNode }) {
+function ControlsTitle(props: { children: ReactNode }) {
     return <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.children}</div>;
 }
 
@@ -122,15 +122,27 @@ function saveOption(gameId: number, key: ControlsOption, value: StickDpad | Face
         .catch((e) => logError(`controls: couldn't save the game's ${key}`, e));
 }
 
-function OptionRow(props: { focusKey: string; label: string; note: string; value: ReactNode; onClick: () => void }) {
+type OptionRowProps = {
+    focusKey: string;
+    focusFallback?: string[];
+    label: string;
+    note: ReactNode;
+    value: ReactNode;
+    disabled?: boolean;
+    onClick: () => void;
+};
+
+export function OptionRow(props: OptionRowProps) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0, marginTop: "6px" }}>
             <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.label}</div>
             <div style={modalBodyStyle()}>{props.note}</div>
             <FocusableItem
                 focusKey={props.focusKey}
+                focusFallback={props.focusFallback}
                 outerStyle={{ width: "100%", minWidth: 0 }}
                 onClick={props.onClick}
+                disabled={props.disabled}
                 bottomSeparator="none"
             >
                 <span style={{ width: "100%", display: "flex", alignItems: "center", fontWeight: 700 }}>{props.value}</span>
@@ -155,6 +167,18 @@ function showsRows(rows: ControlsRows, playToo: boolean) {
     return { device: rows !== "stream", stream: rows === "stream" || (rows === "both" && playToo) };
 }
 
+function scoped(language: LanguageCode, name: string, scope: string) {
+    return t(language, "{{name}}: {{scope}}", { name, scope });
+}
+
+function sentences(language: LanguageCode, first: string, second: string) {
+    return t(language, "{{first}} {{second}}", { first, second });
+}
+
+function RowStack(props: { children: ReactNode }) {
+    return <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>{props.children}</div>;
+}
+
 function deviceLabel(language: LanguageCode, playToo: boolean) {
     return t(language, playToo ? "For Play, Link Play, and Couch Play" : "For Link Play and Couch Play");
 }
@@ -162,13 +186,15 @@ function deviceLabel(language: LanguageCode, playToo: boolean) {
 export function StickSection(props: SectionProps<StickDpad>) {
     const { language, gameId, play, stream, playToo, rows, onSaved } = props;
     const shows = showsRows(rows, playToo);
+    const name = t(language, "Stick as D-Pad");
+    const about = t(language, "Enabling this allows your left stick to mimic d-pad presses.");
     return (
-        <ControlsSection title={t(language, "Stick as D-Pad")} note={t(language, "Enabling this allows your left stick to mimic d-pad presses.")}>
+        <RowStack>
             {shows.device && (
                 <OptionRow
                     focusKey="controls:stick:play"
-                    label={deviceLabel(language, playToo)}
-                    note={t(language, "This affects all controllers connected to your device.")}
+                    label={scoped(language, name, deviceLabel(language, playToo))}
+                    note={sentences(language, about, t(language, "This affects all controllers connected to your device."))}
                     value={t(language, STICK_LABELS[play])}
                     onClick={() => saveOption(gameId, "stickDpad", nextStep(STICK_STEPS, play), onSaved)}
                 />
@@ -176,13 +202,13 @@ export function StickSection(props: SectionProps<StickDpad>) {
             {shows.stream && (
                 <OptionRow
                     focusKey="controls:stick:stream"
-                    label={t(language, "When you host Stream Play")}
-                    note={t(language, "This affects all users locally and online when you are hosting Stream Play.")}
+                    label={scoped(language, name, t(language, "When you host Stream Play"))}
+                    note={sentences(language, about, t(language, "This affects all users locally and online when you are hosting Stream Play."))}
                     value={t(language, STICK_LABELS[stream])}
                     onClick={() => saveOption(gameId, "streamStickDpad", nextStep(STICK_STEPS, stream), onSaved)}
                 />
             )}
-        </ControlsSection>
+        </RowStack>
     );
 }
 
@@ -214,16 +240,15 @@ function SwapLabel(props: { language: LanguageCode; swap: FaceSwap }) {
 export function FaceButtonsSection(props: SectionProps<FaceSwap>) {
     const { language, gameId, play, stream, playToo, rows, onSaved } = props;
     const shows = showsRows(rows, playToo);
+    const name = t(language, "Swap Face Buttons");
+    const about = t(language, "Swaps the buttons on your controllers. Useful if you are using an Xbox-style controller and want to map Nintendo-style games to your literal controls. For example, A = A, and B = B.");
     return (
-        <ControlsSection
-            title={t(language, "Swap Face Buttons")}
-            note={t(language, "Swaps the buttons on your controllers. Useful if you are using an Xbox-style controller and want to map Nintendo-style games to your literal controls. For example, A = A, and B = B.")}
-        >
+        <RowStack>
             {shows.device && (
                 <OptionRow
                     focusKey="controls:swap:play"
-                    label={deviceLabel(language, playToo)}
-                    note={t(language, "This affects all controllers connected to your device.")}
+                    label={scoped(language, name, deviceLabel(language, playToo))}
+                    note={sentences(language, about, t(language, "This affects all controllers connected to your device."))}
                     value={<SwapLabel language={language} swap={play} />}
                     onClick={() => saveOption(gameId, "faceSwap", nextStep(SWAP_STEPS, play), onSaved)}
                 />
@@ -231,12 +256,12 @@ export function FaceButtonsSection(props: SectionProps<FaceSwap>) {
             {shows.stream && (
                 <OptionRow
                     focusKey="controls:swap:stream"
-                    label={t(language, "When you host Stream Play")}
-                    note={t(language, "This affects all users locally and online when you are hosting Stream Play.")}
+                    label={scoped(language, name, t(language, "When you host Stream Play"))}
+                    note={sentences(language, about, t(language, "This affects all users locally and online when you are hosting Stream Play."))}
                     value={<SwapLabel language={language} swap={stream} />}
                     onClick={() => saveOption(gameId, "streamFaceSwap", nextStep(SWAP_STEPS, stream), onSaved)}
                 />
             )}
-        </ControlsSection>
+        </RowStack>
     );
 }

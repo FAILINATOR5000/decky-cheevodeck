@@ -2,6 +2,7 @@ import asyncio
 import urllib.error
 
 import decky
+import retroarch_menu_hotkey as menu_hotkey
 import retroarch_quit_hotkey as quit_hotkey
 from mixins._context import PluginContext
 from utils import to_int
@@ -166,20 +167,31 @@ class MultiplayerMixin(PluginContext):
                 "exit": not self.settings_store.get_exit_note_shown(cfg)}
 
     async def retroarch_quit_hotkey(self):
-        record = self.settings_store.get_ra_quit_record(self.settings_store.load_config())
-        return await asyncio.to_thread(quit_hotkey.status, self.user_home, record)
+        return self._with_combo_confirm(await asyncio.to_thread(quit_hotkey.status, self.user_home))
 
-    async def set_retroarch_quit_hotkey(self, on: bool = False):
-        store = self.settings_store
-        record = store.get_ra_quit_record(store.load_config())
-        try:
-            result, record = await asyncio.to_thread(quit_hotkey.set_quit_hotkey, self.user_home, bool(on), record)
-        except Exception as e:
-            decky.logger.warning("retroarch: couldn't change the quit combo (%s: %s)", type(e).__name__, e)
-            return {"ok": False, "error": "failed"}
-        if result["ok"]:
-            store.update_ra_quit_record(record)
+    async def set_retroarch_quit_combo(self, value: str = ""):
+        return self._with_combo_confirm(await self._change_retroarch_hotkey(quit_hotkey.set_quit_combo, str(value or "")))
+
+    async def set_retroarch_quit_confirm(self, on: bool = False):
+        return self._with_combo_confirm(await self._change_retroarch_hotkey(quit_hotkey.set_quit_confirm, on is True))
+
+    def _with_combo_confirm(self, result: dict) -> dict:
+        if "value" in result:
+            result["confirmCombo"] = quit_hotkey.combo_confirms(self.multiplayer_service.retroarch_version())
         return result
+
+    async def retroarch_menu_hotkey(self):
+        return await asyncio.to_thread(menu_hotkey.status, self.user_home)
+
+    async def set_retroarch_menu_combo(self, value: str = ""):
+        return await self._change_retroarch_hotkey(menu_hotkey.set_menu_combo, str(value or ""))
+
+    async def _change_retroarch_hotkey(self, change, value):
+        try:
+            return await asyncio.to_thread(change, self.user_home, value)
+        except Exception as e:
+            decky.logger.warning("retroarch: couldn't change a combo setting (%s: %s)", type(e).__name__, e)
+            return {"ok": False, "error": "failed"}
 
     async def multiplayer_lounge(self, game: str = "", act: str = "", cell: int = 0, to: int = 0):
         return await self.multiplayer_service.lounge_press(str(game or ""), str(act or ""), to_int(cell, 0), to_int(to, 0))
