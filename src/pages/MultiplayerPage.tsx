@@ -596,7 +596,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 ? "In Dolphin, open Tools, then Start NetPlay, then Connect. The host's address is filled in."
                 : "In Dolphin, open Tools, then Start NetPlay, then Host. Pick the game and press Start once everyone has joined.")]
             : []),
-        ...(runsRmg ? [t(language, joined ? "rmg_steps_guest" : "rmg_steps_host", { game: roomTitle })] : [])
+        ...(runsRmg ? [t(language, joined ? "rmg_steps_guest" : "rmg_steps_host", { game: roomTitle })] : []),
+        ...(mp.mode === "stream" && !joined ? [t(language, "stream_band_tip")] : [])
     ];
 
     let playLabel = "Host & Play";
