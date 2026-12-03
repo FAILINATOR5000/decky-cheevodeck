@@ -22,20 +22,22 @@ export function consolesWithoutRecent<T extends { id: number }>(
     return consoles.filter((item) => item.id !== recent.id);
 }
 
-export function RecentConsoleSection(props: { language: LanguageCode; children: ReactNode }) {
+export function RecentConsoleSection(props: { language: LanguageCode; heading?: boolean; children: ReactNode }) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-            <div
-                style={{
-                    ...smallTextStyle(),
-                    fontWeight: 700,
-                    textTransform: headerCase(),
-                    letterSpacing: "0.5px",
-                    opacity: 0.75
-                }}
-            >
-                {t(props.language, "Recent")}
-            </div>
+            {props.heading !== false && (
+                <div
+                    style={{
+                        ...smallTextStyle(),
+                        fontWeight: 700,
+                        textTransform: headerCase(),
+                        letterSpacing: "0.5px",
+                        opacity: 0.75
+                    }}
+                >
+                    {t(props.language, "Recent")}
+                </div>
+            )}
             {props.children}
             <div
                 style={{

@@ -39,6 +39,7 @@ type ConsoleRowProps = {
     rowKey?: string;
     count?: number;
     allSystems?: boolean;
+    recent?: boolean;
     index?: number;
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
 };
@@ -60,6 +61,9 @@ export const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps)
     }
 
     const name = item.name || t(language, "Unknown console");
+    const counted = props.count === undefined
+        ? name
+        : t(language, "{{label}} ({{count}})", { label: name, count: formatInteger(props.count) });
 
     return (
         <FocusableItem
@@ -127,9 +131,7 @@ export const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps)
                         wordBreak: "break-word"
                     }}
                 >
-                    {props.count === undefined
-                        ? name
-                        : t(language, "{{label}} ({{count}})", { label: name, count: formatInteger(props.count) })}
+                    {props.recent ? t(language, "{{system}} · Recent", { system: counted }) : counted}
                 </div>
             </div>
         </FocusableItem>

@@ -99,6 +99,8 @@ type MyGamesSearchProps = {
     canLoad: boolean;
     consoles: TrackedSetConsole[];
     stepBackRef: MutableRefObject<() => boolean>;
+    refreshRef: MutableRefObject<() => void>;
+    onSystemsShown: (shown: boolean) => void;
     onPick: (game: TrackedSetPickerGame) => void;
     actions?: SearchGameActions;
     close: () => void;
@@ -187,6 +189,12 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
         fetchMyGames(true);
     }
 
+    props.refreshRef.current = refresh;
+
+    useEffect(function reportLevel() {
+        props.onSystemsShown(systemKey === null);
+    }, [systemKey]);
+
     function runCheevoCheck() {
         requestRoute({ kind: "cheevoCheck" });
         close();
@@ -252,7 +260,6 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
                         language={language}
                         showIcons={showIcons}
                         openFirst={pendingFocusRef.current ?? undefined}
-                        refresh={refreshButton}
                         refreshStatus={refreshStatus}
                         onOpen={openSystem}
                     />
@@ -291,7 +298,6 @@ type MyGamesSystemsProps = {
     language: LanguageCode;
     showIcons: boolean;
     openFirst?: string;
-    refresh: ReactNode;
     refreshStatus: ReactNode;
     onOpen: (key: string) => void;
 };
@@ -357,15 +363,9 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
-            <Focusable
-                style={{ display: "flex", flexDirection: "row", gap: "8px", alignItems: "center" }}
-                flow-children="row"
-            >
-                <div style={{ ...modalBodyStyle(), fontWeight: 700, flex: 1, minWidth: 0 }}>
-                    {t(language, "Pick a system")}
-                </div>
-                {props.refresh}
-            </Focusable>
+            <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>
+                {t(language, "Pick a system")}
+            </div>
             {props.refreshStatus}
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 <ConsoleRow
@@ -377,13 +377,14 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
                     allSystems
                 />
                 {recent && (
-                    <RecentConsoleSection language={language}>
+                    <RecentConsoleSection language={language} heading={false}>
                         <ConsoleRow
                             item={recent.item}
                             dimmed={false}
                             list={rowList}
                             rowKey={recent.entry.key}
                             count={recent.entry.count}
+                            recent
                         />
                     </RecentConsoleSection>
                 )}

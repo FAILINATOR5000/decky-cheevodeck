@@ -66,6 +66,8 @@ export function GameSearchModal(props: GameSearchModalProps) {
     const [tab, setTab] = useState<SearchTab | null>(() => openingTab(myGames.listing));
     const [tabFromOpen, setTabFromOpen] = useState(true);
     const myGamesStepBackRef = useRef<() => boolean>(() => false);
+    const myGamesRefreshRef = useRef<() => void>(() => undefined);
+    const [mineOnSystems, setMineOnSystems] = useState(true);
     const [openSettled, setOpenSettled] = useState(false);
 
     const [step, setStep] = useState<Step>("console");
@@ -314,6 +316,10 @@ export function GameSearchModal(props: GameSearchModalProps) {
         return games.filter((_game, index) => titleKeys[index].includes(trimmed));
     }, [games, titleKeys, query]);
 
+    const refreshSystems = tab === "all" && step === "console" ? handleRefreshConsoles
+        : tab === "mine" && mineOnSystems ? () => myGamesRefreshRef.current() : undefined;
+    const refreshLabel = refreshSystems ? t(language, "Refresh Systems") : undefined;
+
     const listReady = tab === "all"
         ? !(consolesLoading && consoles.length === 0)
         : tab === "mine" && openSettled && !myGamesLoading(myGames);
@@ -326,7 +332,13 @@ export function GameSearchModal(props: GameSearchModalProps) {
                 {t(language, "Select a Game")}
             </div>
 
-            <Focusable ref={tabsRef} flow-children="row" style={{ display: "flex", gap: "6px", marginBottom: "12px" }}>
+            <Focusable
+                ref={tabsRef}
+                flow-children="row"
+                style={{ display: "flex", gap: "6px", marginBottom: "12px" }}
+                onOptionsButton={refreshSystems}
+                onOptionsActionDescription={refreshLabel}
+            >
                 <SubTabButton
                     label={t(language, "My Games")}
                     active={tab === "mine"}
@@ -334,7 +346,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                     focusKey="mygames:tab:mine"
                 />
                 <SubTabButton
-                    label={t(language, "All Games")}
+                    label={t(language, "All Games (RA)")}
                     active={tab === "all"}
                     onClick={() => handlePickTab("all")}
                     focusKey="mygames:tab:all"
@@ -343,13 +355,15 @@ export function GameSearchModal(props: GameSearchModalProps) {
 
             <div ref={bodyRef}>
                 {tab === "mine" && (
-                    <Focusable key="gamesearch:tab:mine">
+                    <Focusable key="gamesearch:tab:mine" onOptionsButton={refreshSystems} onOptionsActionDescription={refreshLabel}>
                         <MyGamesSearch
                             language={language}
                             showIcons={showIcons}
                             canLoad={openSettled || !tabFromOpen}
                             consoles={consoles}
                             stepBackRef={myGamesStepBackRef}
+                            refreshRef={myGamesRefreshRef}
+                            onSystemsShown={setMineOnSystems}
                             onPick={onPick}
                             actions={actions}
                             close={close}
@@ -358,7 +372,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                 )}
 
                 {tab === "all" && (
-                    <Focusable key="gamesearch:tab:all">
+                    <Focusable key="gamesearch:tab:all" onOptionsButton={refreshSystems} onOptionsActionDescription={refreshLabel}>
                         {step === "console" && (
                             <ConsoleStep
                                 consoles={consoles}
@@ -366,11 +380,9 @@ export function GameSearchModal(props: GameSearchModalProps) {
                                 error={consolesError}
                                 loadingConsoleId={gamesLoading ? selectedConsole?.id ?? null : null}
                                 recentConsoleId={recentConsoleId}
-                                refreshing={consolesRefreshing}
                                 language={language}
                                 showIcons={showIcons}
                                 onPick={handlePickConsole}
-                                onRefresh={handleRefreshConsoles}
                             />
                         )}
 
@@ -424,15 +436,13 @@ type ConsoleStepProps = {
     error: string | null;
     loadingConsoleId: number | null;
     recentConsoleId: number;
-    refreshing: boolean;
     language: LanguageCode;
     showIcons: boolean;
     onPick: (item: TrackedSetConsole) => void;
-    onRefresh: () => void;
 };
 
 function ConsoleStep(props: ConsoleStepProps) {
-    const { consoles, loading, error, loadingConsoleId, recentConsoleId, refreshing, language, showIcons, onPick, onRefresh } = props;
+    const { consoles, loading, error, loadingConsoleId, recentConsoleId, language, showIcons, onPick } = props;
 
     const recentConsole = resolveRecentConsole(consoles, recentConsoleId);
     const listedConsoles = useMemo(() => consolesWithoutRecent(consoles, recentConsole), [consoles, recentConsole]);
@@ -486,27 +496,18 @@ function ConsoleStep(props: ConsoleStepProps) {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <Focusable
-                style={{ display: "flex", flexDirection: "row", gap: "8px", alignItems: "center" }}
-                flow-children="row"
-            >
-                <div style={{ ...modalBodyStyle(), fontWeight: 700, flex: 1, minWidth: 0 }}>
-                    {t(language, "Pick a system")}
-                </div>
-                <div data-focus-key="searchsystems:refresh">
-                    <DialogButton onClick={onRefresh} disabled={refreshing} style={compactButtonStyle}>
-                        {refreshing ? t(language, "Refreshing...") : t(language, "Refresh list")}
-                    </DialogButton>
-                </div>
-            </Focusable>
+            <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>
+                {t(language, "Pick a system")}
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 {recentConsole && (
-                    <RecentConsoleSection language={language}>
+                    <RecentConsoleSection language={language} heading={false}>
                         <ConsoleRow
                             key={`searchconsole:recent:${recentConsole.id}`}
                             item={recentConsole}
                             dimmed={loadingConsoleId !== null && recentConsole.id !== loadingConsoleId}
                             list={rowList}
+                            recent
                         />
                     </RecentConsoleSection>
                 )}
