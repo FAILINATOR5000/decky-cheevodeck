@@ -128,6 +128,7 @@ declare module "@decky/ui" {
 
     export const TextField: any;
     export const quickAccessMenuClasses: any;
+    export const quickAccessControlsClasses: Partial<Record<"PanelSection" | "PanelSectionTitle" | "Text", string>> | undefined;
     export const showModal: any;
 
     export const afterPatch: (
