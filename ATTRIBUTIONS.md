@@ -96,6 +96,12 @@ Same arm's-length arrangement as RAHasher: a separate process, no linking, none 
 
 The ARM64 build at `bin/aarch64/rmg-netplay-server` is upstream's own ARM64 release binary from the same tag, with its own provenance file and license texts beside it.
 
+## SweetFX FakeHDR — the Fake HDR shader
+
+Fake HDR, in a GameCube or Wii game's Per-Game Settings, runs **FakeHDR** from [**SweetFX**](https://github.com/CeeJayDK/SweetFX) by **Christian Cann Schuldt Jensen (CeeJay.dk)**, ported to Dolphin's post-processing shader format. The effect, its three settings and their default values are CeeJay.dk's; the port changes only the format, so the shader reads the picture through Dolphin's functions instead of ReShade's.
+
+SweetFX is under the [**MIT License**](https://github.com/CeeJayDK/SweetFX/blob/master/LICENSE), Copyright (c) 2014 CeeJayDK. The shader ships in `defaults/shaders/dolphin/` with that license text beside it as `CheevoDeck-FakeHDR.COPYING`. When a launch uses Fake HDR, CheevoDeck copies the shader into Dolphin's own `Shaders` folder under the name `CheevoDeck-FakeHDR.glsl`, so it never replaces a shader of yours.
+
 ## Sunshine — the host side of Stream Play
 
 Stream Play's host runs [**Sunshine**](https://github.com/SunshineStream/Sunshine), **SunshineStream**'s game-stream server, to capture the game and send it to each guest. CheevoDeck doesn't ship it. When you set up streaming, the plugin downloads the latest stable AppImage for the device's processor (x86_64 or ARM) from Sunshine's own GitHub release, checks it against the sha256 digest GitHub publishes for that file, and unpacks it into a root-owned folder under `/var/lib/cheevodeck/sunshine`. Update Streaming does the same for a newer release, and Remove Stream Tools deletes it.

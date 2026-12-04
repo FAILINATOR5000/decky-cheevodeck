@@ -934,7 +934,6 @@ export type SettingsResponse = {
     mpStreamOverlay: boolean;
     mpChatToastsInGame: boolean;
     mpSteadyWifi: boolean;
-    mpStreamShadersOff: boolean;
     mpStreamScreenWarningOff: boolean;
     mpUnreadyStartWarningOff: boolean;
     hotspotIntroOff: boolean;
@@ -3500,9 +3499,12 @@ export type PlayInfo = {
     faceSwap?: FaceSwap;
     streamStickDpad?: StickDpad;
     streamFaceSwap?: FaceSwap;
+    fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
 };
 
 export type StickDpad = "" | "on" | "off";
+export type FakeHdr = "" | "on";
+export type DolphinOption = "dolphinFakeHdr" | "streamDolphinFakeHdr";
 export type FaceSwap = "" | "ab" | "xy" | "abxy";
 export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap";
 

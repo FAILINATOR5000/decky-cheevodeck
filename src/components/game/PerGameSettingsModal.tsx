@@ -5,7 +5,9 @@ import { multiplayerPlayChoices, multiplayerPlayInfo, saveBackupsInfo, type Play
 import { t, type LanguageCode } from "../../locales";
 import type {
     ControlsOption,
+    DolphinOption,
     FaceSwap,
+    FakeHdr,
     MultiplayerAdapter,
     MultiplayerMode,
     PlayChoices,
@@ -22,7 +24,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
-import { rememberControlsOption, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
+import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
 import { launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
@@ -35,17 +37,19 @@ import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
 import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
+import { EffectsBody } from "./EffectsBody";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
 
-type SettingsTab = "controls" | "backups" | "emulator";
+type SettingsTab = "controls" | "backups" | "emulator" | "effects";
 
-const TABS: SettingsTab[] = ["controls", "backups", "emulator"];
+const TABS: SettingsTab[] = ["controls", "backups", "emulator", "effects"];
 
 const TAB_LABELS: Record<SettingsTab, string> = {
     controls: "Controls",
     backups: "Game Save Backups",
-    emulator: "Emulator/Core Config"
+    emulator: "Emulator/Core Config",
+    effects: "Effects"
 };
 
 type PerGameRoomContext = {
@@ -181,6 +185,12 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => ({ ...was, [key]: value }));
     }
 
+    function savedFakeHdr(key: DolphinOption, value: FakeHdr) {
+        rememberFakeHdr(gameId, key, value);
+        const field = key === "dolphinFakeHdr" ? "current" : "stream";
+        setInfo((was) => (was.fakeHdr ? { ...was, fakeHdr: { ...was.fakeHdr, [field]: value } } : was));
+    }
+
     let body: ReactNode;
     if (tab === "controls") {
         if (info.dolphinMappings) {
@@ -197,7 +207,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         key="stick"
                         language={language}
                         gameId={gameId}
-                        play={info.stickDpad ?? "on"}
+                        play={info.stickDpad ?? ""}
                         stream={info.streamStickDpad ?? "on"}
                         playToo={playToo}
                         rows={rows}
@@ -256,9 +266,21 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                     </ControlsSection>
                 );
             }
-            body = sections.length
-                ? <div style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0 }}>{sections}</div>
-                : <div style={modalBodyStyle()}>{t(language, "No control options for this game.")}</div>;
+            const overrides = Boolean(info.stickShown || info.swapShown || info.quitShown
+                || ((info.taps?.length ?? 0) > 0 && info.kind === "retroarch"));
+            body = (
+                <div style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0 }}>
+                    {overrides && (
+                        <ControlsSection
+                            title={t(language, "Session Overrides")}
+                            note={t(language, info.quitShown
+                                ? "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games."
+                                : "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.")}
+                        />
+                    )}
+                    {sections.length ? sections : <div style={modalBodyStyle()}>{t(language, "No control options for this game.")}</div>}
+                </div>
+            );
         }
     }
     else if (tab === "backups") {
@@ -272,6 +294,9 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                 />
             )
             : <div style={modalBodyStyle()}>{t(language, "Save backups aren't available for this game.")}</div>;
+    }
+    else if (tab === "effects") {
+        body = <EffectsBody language={language} gameId={gameId} fakeHdr={info.fakeHdr} onSaved={savedFakeHdr} />;
     }
     else if (!info.launchable) {
         body = <div style={modalBodyStyle()}>{problemText(language, info.gate ?? "launch_failed", info.detail)}</div>;
@@ -292,6 +317,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                 initialInstalls={loaded.current.installs}
                 onInstallsLoaded={(found) => { loaded.current.installs = found; }}
                 onBusyChange={setPlayWithBusy}
+                onPicked={() => setAsked((was) => was + 1)}
             />
         );
     }

@@ -95,7 +95,7 @@ import {
     useSlowConnection,
     useStreamSetup
 } from "../utils/streamPlay";
-import { changeChatToastsInGame, changeStreamShadersOff, logMultiplayer, unreadyStartWarningShown, useChatToastsInGame, useStreamShadersOff } from "../utils/multiplayerRoomState";
+import { changeChatToastsInGame, logMultiplayer, unreadyStartWarningShown, useChatToastsInGame } from "../utils/multiplayerRoomState";
 import { mainRunningApp, runningAppId } from "../utils/steam/runningApp";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { CoreInstallLine, useCoreInstalls } from "../components/emulators/CoreInstall";
@@ -342,7 +342,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const stream = useStreamSetup(visible && mp.mode === "stream");
     const slowConnection = useSlowConnection();
     const chatToastsInGame = useChatToastsInGame();
-    const streamShadersOff = useStreamShadersOff();
     const hotspot = useHotspot();
 
     useEffect(() => {
@@ -586,8 +585,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         ...(mp.mode === "stream" && joined ? [] : [t(language, "safe_close_note_body")]),
         ...(exitHeadsUp ? [exitHeadsUp] : []),
         ...(dreamcastHost ? [t(language, "dreamcast_exit_heads_up")] : []),
-        ...(mp.mode === "stream" && !joined && !(streamRetroArchHost && streamShadersOff)
-            ? [t(language, streamRetroArchHost ? "stream_shaders_heads_up" : "stream_shaders_heads_up_plain")] : []),
+        ...(mp.mode === "stream" && !joined
+            ? [t(language, streamRetroArchHost ? "Shaders are off while you host, so the stream stays sharp." : "stream_shaders_heads_up_plain")] : []),
         ...(mp.mode === "link" && HANDHELD_LINK_CORES.includes(roomCore) ? [t(language, "link_online_heads_up")] : [])
     ];
     const tips = [
@@ -2043,26 +2042,13 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             help={t(language, "If enabled, whenever someone sends a chat message in the room, it will be pushed as a toast while you are playing your game.")}
         />
     );
-    const streamShadersRow = streamRetroArchHost && (
-        <ToggleRow
-            bottomSeparator="none"
-            controlled
-            label={t(language, "Turn Off Shaders While Hosting")}
-            value={streamShadersOff}
-            outerStyle={buttonStyle}
-            focusKey="multiplayer:toggle:streamshaders"
-            focusFallback={["multiplayer:toggle:chattoasts", "multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", "multiplayer:toggle:watch", "multiplayer:runswith", "multiplayer:host", exitKey]}
-            onChange={(next) => void changeStreamShadersOff(next)}
-            help={t(language, "Starts RetroArch with its shaders off for this session only, so the stream stays sharp. Your shader settings aren't changed.")}
-        />
-    );
     const lockRow = hosted && (
         <PanelSectionRow>
             <FocusableItem
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:lockroom"
-                focusFallback={["multiplayer:toggle:streamshaders", "multiplayer:toggle:chattoasts", "multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", exitKey]}
+                focusFallback={["multiplayer:toggle:chattoasts", "multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", exitKey]}
                 onClick={() => {
                     if (!mp.busy) {
                         actions.setLocked(!hosted.locked);
@@ -2098,12 +2084,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             {bitrateRow}
             {showShare && syncOffRow}
             {showShare && syncFrequencyRow}
-            {!joined && (showHardcore || voiceRow || chatToastRow || streamShadersRow || lockRow) && <SectionTitle label={t(language, "Options")} />}
+            {!joined && (showHardcore || voiceRow || chatToastRow || lockRow) && <SectionTitle label={t(language, "Options")} />}
             {showHardcore && hardcoreRow}
             {voiceRow}
             {steadyWifiRow}
             {chatToastRow}
-            {streamShadersRow}
             {lockRow}
         </>
     );

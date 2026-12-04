@@ -45,6 +45,7 @@ type PlayWithBodyProps = {
     initialInstalls?: PlayInstallRow[];
     onInstallsLoaded?: (installs: PlayInstallRow[]) => void;
     onBusyChange?: (busy: boolean) => void;
+    onPicked?: () => void;
 };
 
 type Row =
@@ -207,6 +208,7 @@ export function PlayWithBody(props: PlayWithBodyProps) {
 
     function makeDefault(pick: PlayPick | null) {
         multiplayerSavePlayPick(gameId, "play", pick)
+            .then(() => props.onPicked?.())
             .catch((e) => logError("play: making the default", e));
         setChoices((was) => (was === null ? was : { ...was, saved: pick, savedMissing: false }));
     }
@@ -214,6 +216,7 @@ export function PlayWithBody(props: PlayWithBodyProps) {
     async function madeDefault(appid: number, kind: string) {
         const pick = { appid, kind, core: "" };
         await multiplayerSavePlayPick(gameId, "play", pick);
+        props.onPicked?.();
         const found = await multiplayerPlayChoices(gameId);
         if (!found.ok) {
             return undefined;

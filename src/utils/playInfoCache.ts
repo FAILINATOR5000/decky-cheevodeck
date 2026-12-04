@@ -1,4 +1,4 @@
-import type { ControlsOption, FaceSwap, MultiplayerAdapter, PlayInfo, StickDpad } from "../types";
+import type { ControlsOption, DolphinOption, FaceSwap, FakeHdr, MultiplayerAdapter, PlayInfo, StickDpad } from "../types";
 
 const playInfos = new Map<number, PlayInfo>();
 
@@ -21,5 +21,13 @@ export function rememberControlsOption(gameId: number, key: ControlsOption, valu
     const cached = playInfos.get(gameId);
     if (cached) {
         playInfos.set(gameId, { ...cached, [key]: value });
+    }
+}
+
+export function rememberFakeHdr(gameId: number, key: DolphinOption, value: FakeHdr) {
+    const cached = playInfos.get(gameId);
+    const field = key === "dolphinFakeHdr" ? "current" : "stream";
+    if (cached?.fakeHdr) {
+        playInfos.set(gameId, { ...cached, fakeHdr: { ...cached.fakeHdr, [field]: value } });
     }
 }

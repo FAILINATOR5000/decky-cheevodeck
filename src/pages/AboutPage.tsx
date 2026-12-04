@@ -59,6 +59,7 @@ const CC_BY_SA_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 const LGPL_LICENSE_URL = "https://github.com/spdx/license-list-data/blob/main/text/LGPL-2.1-only.txt";
 const GPL_2_LICENSE_URL = "https://github.com/spdx/license-list-data/blob/main/text/GPL-2.0-only.txt";
 const GPL_3_LICENSE_URL = "https://github.com/spdx/license-list-data/blob/main/text/GPL-3.0-only.txt";
+const SWEETFX_LICENSE_URL = "https://github.com/CeeJayDK/SweetFX/blob/master/LICENSE";
 
 type AboutPageState = {
     view: ViewKey;
@@ -451,6 +452,17 @@ function AboutPage(props: AboutPageProps) {
                         <div style={{ ...bodyTextStyle(), marginTop: "2px" }}>
                             <AttributionLink url={GPL_2_LICENSE_URL} focusKey="about:license:gpl-2">
                                 {t(state.language, "View the GPL-2.0 license")}
+                            </AttributionLink>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style={{ ...bodyTextStyle() }}>
+                            {t(state.language, "Fake HDR shader: SweetFX by CeeJay.dk (MIT), ported to Dolphin.")}
+                        </div>
+                        <div style={{ ...bodyTextStyle(), marginTop: "2px" }}>
+                            <AttributionLink url={SWEETFX_LICENSE_URL} focusKey="about:license:mit">
+                                {t(state.language, "View the MIT license")}
                             </AttributionLink>
                         </div>
                     </div>

@@ -88,7 +88,7 @@ function ControlsTitle(props: { children: ReactNode }) {
     return <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{props.children}</div>;
 }
 
-export function ControlsSection(props: { title: string; note: string; children: ReactNode }) {
+export function ControlsSection(props: { title: string; note: string; children?: ReactNode }) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
             <ControlsTitle>{props.title}</ControlsTitle>
@@ -167,7 +167,7 @@ function showsRows(rows: ControlsRows, playToo: boolean) {
     return { device: rows !== "stream", stream: rows === "stream" || (rows === "both" && playToo) };
 }
 
-function scoped(language: LanguageCode, name: string, scope: string) {
+export function scoped(language: LanguageCode, name: string, scope: string) {
     return t(language, "{{name}}: {{scope}}", { name, scope });
 }
 

@@ -26,6 +26,8 @@ import type {
     AllTrackedGamesResponse,
     ControllerGlyphStyle,
     ControlsOption,
+    DolphinOption,
+    FakeHdr,
     BulkToggleTrackedAction,
     GameGuidesRecord,
     GuidesMapping,
@@ -1048,9 +1050,6 @@ export const saveMpChatToastsInGame = callable<[boolean], { ok: boolean; mpChatT
     "save_mp_chat_toasts_in_game"
 );
 export const saveMpSteadyWifi = callable<[boolean], { ok: boolean; mpSteadyWifi: boolean }>("save_mp_steady_wifi");
-export const saveMpStreamShadersOff = callable<[boolean], { ok: boolean; mpStreamShadersOff: boolean }>(
-    "save_mp_stream_shaders_off"
-);
 export const saveMpStreamSlowConnection = callable<[boolean], { ok: boolean; mpStreamSlowConnection: boolean }>(
     "save_mp_stream_slow_connection"
 );
@@ -1300,6 +1299,9 @@ export const multiplayerPreparePlay = callable<
 export const multiplayerSetPlayAdapter = callable<[number, MultiplayerAdapter], { ok: boolean }>("multiplayer_set_play_adapter");
 export const multiplayerSetControlsOption = callable<[number, ControlsOption, string], { ok: boolean }>(
     "multiplayer_set_controls_option"
+);
+export const multiplayerSetDolphinOption = callable<[number, DolphinOption, FakeHdr], { ok: boolean }>(
+    "multiplayer_set_dolphin_option"
 );
 export const multiplayerRestoreRecord = callable<[], { ok: boolean; record: MultiplayerRestoreRecord | null }>("multiplayer_restore_record");
 export const multiplayerClearRestore = callable<[string], { ok: boolean; error?: string }>("multiplayer_clear_restore");
