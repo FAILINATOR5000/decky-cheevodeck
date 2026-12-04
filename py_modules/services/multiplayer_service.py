@@ -179,6 +179,7 @@ APP_ENDED_GRACE_SECONDS = 10
 STREAM_GAME_CHECK_SECONDS = 3
 STREAM_GAME_GONE_CHECKS = 2
 CONSOLE_LOG = ".local/share/Steam/logs/console-linux.txt"
+CONSOLE_PREVIOUS = ".local/share/Steam/logs/console-linux.previous.txt"
 CONSOLE_TAIL_BYTES = 256 * 1024
 FLATPAK_SECONDS = 10
 FLATPAK_RECHECK_SECONDS = 10
@@ -9117,13 +9118,15 @@ def _moonlight_cut_off(home, offset: int) -> tuple:
 
 
 def _moonlight_ending(home, since: float) -> str:
-    try:
-        with open(Path(home) / CONSOLE_LOG, "rb") as log:
-            log.seek(0, os.SEEK_END)
-            log.seek(max(0, log.tell() - CONSOLE_TAIL_BYTES))
-            tail = log.read().decode("utf-8", "replace")
-    except OSError:
-        return ""
+    tail = ""
+    for name in (CONSOLE_PREVIOUS, CONSOLE_LOG):
+        try:
+            with open(Path(home) / name, "rb") as log:
+                log.seek(0, os.SEEK_END)
+                log.seek(max(0, log.tell() - CONSOLE_TAIL_BYTES))
+                tail += log.read().decode("utf-8", "replace") + "\n"
+        except OSError:
+            continue
     stamp = time.strftime("[%Y-%m-%d %H:%M:%S]", time.localtime(since))
     code = ""
     for line in tail.splitlines():
