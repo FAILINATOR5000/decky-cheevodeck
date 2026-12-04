@@ -1,6 +1,7 @@
 import { t, type LanguageCode } from "../locales";
 import { logError } from "./errors";
-import { LAUNCH_SOURCE } from "./multiplayerSession";
+
+export const LAUNCH_SOURCE = 100;
 
 const OVERVIEW_TRIES = 20;
 const OVERVIEW_WAIT_MS = 150;
