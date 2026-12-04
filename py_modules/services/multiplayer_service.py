@@ -2049,6 +2049,10 @@ class MultiplayerService:
         if pick is not None:
             route = self._choice_route(game, pick)
             if route is not None:
+                shortcut = self._route_shortcut(route) if route["fallback"] else None
+                gone = self._gone(shortcut) if shortcut is not None else None
+                if gone is not None:
+                    return None, "emulator_missing", gone
                 route["picked"] = picked
                 return route, None, {}
         linked = next((entry for entry in on_disk if entry["shortcut"]), None)
@@ -2155,7 +2159,7 @@ class MultiplayerService:
             label = _emulator_label(kind, install) if install in INSTALL_NAMES \
                 else shortcut["name"] or STREAM_EMULATOR_NAMES.get(kind, kind)
             entries.append({"appid": shortcut["appid"], "kind": kind, "core": "", "label": label, "install": install,
-                            "noAchievements": kind in ("rmg", "melonds")})
+                            "noAchievements": kind in ("rmg", "melonds"), "gone": self._gone(shortcut) is not None})
         return entries
 
     def play_choices(self, game_id: int) -> dict:
@@ -2193,7 +2197,8 @@ class MultiplayerService:
                     saved = None
             elif emulator and shortcut is not None:
                 install = session.install_type(emulator, shortcut["exe"], shortcut["launchOptions"], self._user_home)
-                same = {row["appid"] for row in standalones if row["kind"] == emulator and row["install"] == install}
+                same = {row["appid"] for row in standalones
+                        if row["kind"] == emulator and row["install"] == install and not row["gone"]}
                 standalones = [row for row in standalones if row["appid"] not in same]
                 if saved is not None and saved["appid"] in same:
                     saved = None
@@ -2232,8 +2237,10 @@ class MultiplayerService:
         saved = self._game_options.get(game_id)["pick"]
         if local is not None and local["emulator"] in ("dolphin", "rmg"):
             install = local.get("install", "")
-            same = {row["appid"] for row in emulators
-                    if row["kind"] == local["emulator"] and row["install"] == install} if install else {local["appid"]}
+            same = {local["appid"]}
+            if install:
+                same |= {row["appid"] for row in emulators
+                         if row["kind"] == local["emulator"] and row["install"] == install and not row["gone"]}
             emulators = [row for row in emulators if row["appid"] not in same]
             if saved is not None and saved["appid"] == local["appid"]:
                 saved = None

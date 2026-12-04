@@ -3358,7 +3358,7 @@ export type MultiplayerCheck = {
 
 export type PlayPick = { appid: number; kind: string; core: string };
 
-type PlayChoiceEntry = PlayPick & { label: string; noAchievements?: boolean };
+type PlayChoiceEntry = PlayPick & { label: string; noAchievements?: boolean; gone?: boolean };
 
 type PlayShortcutEntry = PlayPick & { name: string; detail: string; default: boolean };
 

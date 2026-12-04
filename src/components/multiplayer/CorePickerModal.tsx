@@ -13,7 +13,7 @@ import type { CouchChoices, PlayPick } from "../../types";
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
-import { achievementGreen, modalBodyStyle } from "../../utils/style";
+import { achievementGreen, modalBodyStyle, warnAmber } from "../../utils/style";
 
 const ROWS_INITIAL = 30;
 const ROWS_STEP = 30;
@@ -28,7 +28,7 @@ type CorePickerModalProps = {
 
 type Row =
     | { kind: "heading"; key: string; label: string }
-    | { kind: "choice"; key: string; label: string; pick: PlayPick | null; marks: string[] }
+    | { kind: "choice"; key: string; label: string; pick: PlayPick | null; marks: string[]; warn?: string }
     | { kind: "missing"; key: string; label: string; core: string; marks: string[] }
     | { kind: "install"; key: string; label: string; entry: PlayInstallRow; marks: string[] };
 
@@ -54,7 +54,8 @@ function rowsOf(language: LanguageCode, choices: CouchChoices, installs: PlayIns
     }
     for (const row of choices.emulators) {
         rows.push({ kind: "choice", key: `emulator:${row.appid}`, label: row.label, marks: [],
-            pick: { appid: row.appid, kind: row.kind, core: "" } });
+            pick: { appid: row.appid, kind: row.kind, core: "" },
+            warn: row.gone ? t(language, "{{emulator}} isn't installed", { emulator: row.label }) : undefined });
     }
     for (const row of installs) {
         rows.push({ kind: "install", key: `emulator:install:${row.kind}:${row.via}`, label: row.label, entry: row, marks: [] });
@@ -226,6 +227,9 @@ function CorePickerModal(props: CorePickerModalProps) {
                                         ))}
                                         {active && <span style={{ color: achievementGreen, flexShrink: 0 }}>{"✔"}</span>}
                                     </div>
+                                    {row.kind === "choice" && row.warn && (
+                                        <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1, marginTop: "4px" }}>{row.warn}</div>
+                                    )}
                                     {row.kind === "missing" && (
                                         <CoreInstallLine language={language} state={installs.states[row.core]} fontSize={modalSize(12)} />
                                     )}

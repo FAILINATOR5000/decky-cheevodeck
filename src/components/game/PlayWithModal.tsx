@@ -49,7 +49,7 @@ type PlayWithBodyProps = {
 
 type Row =
     | { kind: "heading"; key: string; label: string }
-    | { kind: "choice"; key: string; label: string; pick: PlayPick | null; mark?: string; note?: string }
+    | { kind: "choice"; key: string; label: string; pick: PlayPick | null; mark?: string; note?: string; warn?: string }
     | { kind: "missing"; key: string; label: string; core: string; mark?: string }
     | { kind: "install"; key: string; label: string; entry: PlayInstallRow; mark?: string; note?: string };
 
@@ -110,7 +110,8 @@ function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInst
                 key: `standalone:${row.appid}`,
                 label: row.label,
                 pick: { appid: row.appid, kind: row.kind, core: "" },
-                note: row.noAchievements ? t(language, "No achievements") : undefined
+                note: row.noAchievements ? t(language, "No achievements") : undefined,
+                warn: row.gone ? t(language, "{{emulator}} isn't installed", { emulator: row.label }) : undefined
             });
         }
         for (const row of installs) {
@@ -315,6 +316,9 @@ export function PlayWithBody(props: PlayWithBodyProps) {
                                         {row.mark && <span style={{ ...modalBodyStyle(), flexShrink: 0 }}>{row.mark}</span>}
                                         {chosen && <span style={{ color: achievementGreen, flexShrink: 0 }}>{"✔"}</span>}
                                     </div>
+                                    {row.kind === "choice" && row.warn && (
+                                        <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1, marginTop: "4px" }}>{row.warn}</div>
+                                    )}
                                     {row.kind === "choice" && (
                                         <div style={{ marginTop: "4px" }}>
                                             <ButtonHints style={glyphs} hints={hints} dense />
