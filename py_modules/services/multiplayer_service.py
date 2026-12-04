@@ -1826,7 +1826,8 @@ class MultiplayerService:
                 return None, "no_couch_core", {}
             if system_id != PSP_SYSTEM:
                 return None, "unsupported_emulator", {}
-            local.update(core=session.PPSSPP_STANDALONE, coreName="PPSSPP", shortcutCoreName="PPSSPP",
+            local.update(core=session.PPSSPP_STANDALONE, coreName=self._installed_name("ppsspp", pick["shortcut"]),
+                         shortcutCoreName="PPSSPP",
                          emuVersion=self._flatpak_version(session.PPSSPP_FLATPAK))
             return local, None, {}
         if emulator == "dolphin":
@@ -1918,7 +1919,8 @@ class MultiplayerService:
         disc = rom_headers.disc_game_id(pick["real"])
         if disc and session.dolphin_sets_adapter(session.dolphin_game_settings(self._user_home, install), disc):
             return None, "dolphin_game_setting", {}
-        local.update(core=session.DOLPHIN_STANDALONE, coreName="Dolphin", shortcutCoreName="Dolphin",
+        local.update(core=session.DOLPHIN_STANDALONE, coreName=_emulator_label("dolphin", install),
+                     shortcutCoreName="Dolphin",
                      install=install, gameCode=disc[:4], automap=self._automap(pick["shortcut"]),
                      emuVersion=self._flatpak_version(session.DOLPHIN_FLATPAK) if install == "flatpak" else "")
         return local, None, {}
@@ -1942,7 +1944,8 @@ class MultiplayerService:
         if folder and not (overlay is not None and folder in overlay.dolphin_folders):
             return None, "dolphin_game_list", {"folder": folder, "install": install}
         disc = rom_headers.disc_game_id(pick["real"])
-        local.update(core=session.DOLPHIN_STANDALONE, coreName="Dolphin", shortcutCoreName="Dolphin",
+        local.update(core=session.DOLPHIN_STANDALONE, coreName=_emulator_label("dolphin", install),
+                     shortcutCoreName="Dolphin",
                      install=install, gameCode=disc[:4], gameAppid=local["appid"], appid=emulator["appid"],
                      automap=self._automap(emulator), emuVersion=self._dolphin_version(install, emulator))
         return local, None, {}
@@ -1957,7 +1960,8 @@ class MultiplayerService:
             return None, "no_rmg_shortcut", {}
         install = session.rmg_install(emulator["exe"], emulator["launchOptions"], self._user_home)
         local.update(
-            emulator="rmg", core=session.RMG_STANDALONE, coreName="RMG", shortcutCore="", shortcutCoreName="RMG",
+            emulator="rmg", core=session.RMG_STANDALONE, coreName=_emulator_label("rmg", install), shortcutCore="",
+            shortcutCoreName="RMG",
             install=install, gameAppid=local["appid"], appid=emulator["appid"],
             emuVersion=self._rmg_version(install, emulator),
         )
@@ -2123,8 +2127,13 @@ class MultiplayerService:
         if route.get("core"):
             return ra.core_name(route["core"]) if ra.found else route["core"]
         if route["fallback"]:
-            return STREAM_EMULATOR_NAMES.get(route["kind"], route["kind"])
+            return self._installed_name(route["kind"], self._route_shortcut(route))
         return self._shortcut_entry(route["shortcut"], ra)["detail"]
+
+    def _installed_name(self, kind: str, shortcut) -> str:
+        install = session.install_type(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home) \
+            if shortcut is not None else ""
+        return _emulator_label(kind, install)
 
     def _shortcut_entry(self, shortcut: dict, ra) -> dict:
         detected = session.detect(shortcut["exe"], shortcut["launchOptions"])
@@ -2133,10 +2142,7 @@ class MultiplayerService:
         if core:
             detail = f"RetroArch · {ra.core_name(core) if ra.found else core}"
         else:
-            name = STREAM_EMULATOR_NAMES.get(kind, "")
-            install = session.install_type(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home) \
-                if name else ""
-            detail = f"{name} {INSTALL_NAMES[install]}" if install in INSTALL_NAMES else name or shortcut["name"]
+            detail = self._installed_name(kind, shortcut) if kind in STREAM_EMULATOR_NAMES else shortcut["name"]
         return {"appid": shortcut["appid"], "name": shortcut["name"], "kind": kind, "core": "", "detail": detail}
 
     def _standalone_entries(self, kinds) -> list:
@@ -2146,9 +2152,8 @@ class MultiplayerService:
             if kind not in kinds or kind == "retroarch":
                 continue
             install = session.install_type(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home)
-            name = STREAM_EMULATOR_NAMES.get(kind, kind)
-            label = f"{name} ({INSTALL_NAMES[install]})" if install in INSTALL_NAMES \
-                else shortcut["name"] or name
+            label = _emulator_label(kind, install) if install in INSTALL_NAMES \
+                else shortcut["name"] or STREAM_EMULATOR_NAMES.get(kind, kind)
             entries.append({"appid": shortcut["appid"], "kind": kind, "core": "", "label": label, "install": install,
                             "noAchievements": kind in ("rmg", "melonds")})
         return entries
@@ -2276,8 +2281,7 @@ class MultiplayerService:
         for row in self._emulators.install_rows(kinds):
             if (row["kind"], row["via"]) == same or (row["kind"], row["via"]) in listed:
                 continue
-            name = STREAM_EMULATOR_NAMES.get(row["kind"], row["kind"])
-            installs.append({**row, "label": f"{name} ({INSTALL_NAMES[row['via']]})"})
+            installs.append({**row, "label": _emulator_label(row["kind"], row["via"])})
         return {"ok": True, "installs": installs}
 
     def _missing_cores(self, system_id: int, couch: bool) -> list:
@@ -2327,7 +2331,7 @@ class MultiplayerService:
             return None, gate, detail
         emulator, core = _route_emulator(route)
         rom = route["rom"]
-        core_name = STREAM_EMULATOR_NAMES.get(emulator, "")
+        core_name = self._installed_name(emulator, self._route_shortcut(route)) if emulator else ""
         if core:
             ra = self._retroarch()
             core_name = ra.core_name(core) if ra.found else core
@@ -8889,6 +8893,11 @@ def _route_kind(route: dict) -> str:
 
 def _power_of_two(size: int) -> bool:
     return size > 0 and size & (size - 1) == 0
+
+
+def _emulator_label(kind: str, install: str) -> str:
+    name = STREAM_EMULATOR_NAMES.get(kind, kind)
+    return f"{name} {INSTALL_NAMES[install]}" if install in INSTALL_NAMES else name
 
 
 def _route_emulator(route: dict):

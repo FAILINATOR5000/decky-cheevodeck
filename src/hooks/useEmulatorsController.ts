@@ -32,6 +32,7 @@ import { showToastAfter } from "../utils/delayedToast";
 import { noteEmulatorJobStarted, onEmulatorJobEnded, useEmulatorJobs } from "../utils/emulatorJobs";
 import {
     addEmulatorShortcut,
+    emulatorShortcutName,
     launchEmulatorShortcut,
     removeEmulatorShortcut,
     steamCollections,
@@ -291,7 +292,7 @@ export async function addEmulatorToSteam(language: LanguageCode, kind: EmulatorK
     key: string): Promise<number | null> {
     const lines = await changeLines(language, kind, name);
     const choice = await askAddToSteam(language, {
-        defaultName: t(language, "{{name}} (Emulator)", { name }),
+        defaultName: emulatorShortcutName(language, name, install.via),
         lines,
         collections: steamCollections()
     });

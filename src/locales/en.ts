@@ -3658,7 +3658,7 @@ export const EN: LocaleTable = {
     "Play With…": "Play With…",
     "Your shortcut ({{emulator}})": "Your shortcut ({{emulator}})",
     "Your shortcuts": "Your shortcuts",
-    "Recommended ({{emulator}})": "Recommended ({{emulator}})",
+    "{{emulator}} (Recommended)": "{{emulator}} (Recommended)",
     "Standalone": "Standalone",
     "No achievements": "No achievements",
     "Make Default": "Make Default",

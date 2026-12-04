@@ -3682,7 +3682,7 @@ const FR: LocaleTable = {
     "Play With…": "Jouer avec…",
     "Your shortcut ({{emulator}})": "Ton raccourci ({{emulator}})",
     "Your shortcuts": "Tes raccourcis",
-    "Recommended ({{emulator}})": "Recommandé ({{emulator}})",
+    "{{emulator}} (Recommended)": "{{emulator}} (Recommandé)",
     "Standalone": "Autonomes",
     "No achievements": "Pas de succès",
     "Make Default": "Définir par défaut",

@@ -81,7 +81,7 @@ function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInst
     }
     else if (choices.recommended) {
         rows.push({ kind: "choice", key: "recommended", pick: null,
-            label: t(language, "Recommended ({{emulator}})", { emulator: choices.recommended }) });
+            label: t(language, "{{emulator}} (Recommended)", { emulator: choices.recommended }) });
     }
     if (choices.cores.length > 0 || choices.missing.length > 0) {
         const recommended = choices.recommendedCore;

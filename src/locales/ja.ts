@@ -3516,7 +3516,7 @@ const JA: LocaleTable = {
     "Play With…": "エミュレーターを選んでプレイ…",
     "Your shortcut ({{emulator}})": "あなたのショートカット（{{emulator}}）",
     "Your shortcuts": "あなたのショートカット",
-    "Recommended ({{emulator}})": "おすすめ（{{emulator}}）",
+    "{{emulator}} (Recommended)": "{{emulator}}（おすすめ）",
     "Standalone": "スタンドアロン",
     "No achievements": "実績なし",
     "Make Default": "標準にする",

@@ -3735,7 +3735,7 @@ const RU: LocaleTable = {
     "Play With…": "Играть через…",
     "Your shortcut ({{emulator}})": "Ваш ярлык ({{emulator}})",
     "Your shortcuts": "Ваши ярлыки",
-    "Recommended ({{emulator}})": "Рекомендуется ({{emulator}})",
+    "{{emulator}} (Recommended)": "{{emulator}} (Рекомендуется)",
     "Standalone": "Отдельные",
     "No achievements": "Без достижений",
     "Make Default": "Сделать основным",

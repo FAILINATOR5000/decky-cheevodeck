@@ -19,7 +19,7 @@ import { getCurrentLanguage, t, type LanguageCode } from "../locales";
 import type { FixChoice, FixPlan, FixStep, MultiplayerMode } from "../types";
 import { showToastAfter } from "./delayedToast";
 import { watchEmulatorJob } from "./emulatorJobs";
-import { addEmulatorShortcut, removeEmulatorShortcut, steamCollections } from "./emulatorShortcuts";
+import { addEmulatorShortcut, emulatorShortcutName, removeEmulatorShortcut, steamCollections } from "./emulatorShortcuts";
 import { logError } from "./errors";
 import { pickGameFile } from "./gameFilePick";
 import { quickAccessIsHidden } from "./quickAccess";
@@ -242,7 +242,7 @@ async function runClientStep(language: LanguageCode, plan: string, step: FixStep
         const install = step.via === "flatpak"
             ? { via: "flatpak" as const, id: step.id ?? "", scope: step.scope ?? "user" }
             : { via: "appimage" as const, path: step.path ?? "" };
-        const name = shortcut?.name || t(language, "{{name}} (Emulator)", { name: step.name ?? "" });
+        const name = shortcut?.name || emulatorShortcutName(language, step.name ?? "", step.via);
         const appid = await addEmulatorShortcut(name, install, shortcut?.collection ?? "", shortcut?.newCollection ?? "");
         if (appid <= 0) {
             return "failed";
@@ -296,7 +296,7 @@ async function askShortcutNames(language: LanguageCode, steps: FixStep[], offset
         }
         bringWindowBack();
         const choice = await askAddToSteam(language, {
-            defaultName: t(language, "{{name}} (Emulator)", { name: step.name ?? "" }),
+            defaultName: emulatorShortcutName(language, step.name ?? "", step.via),
             lines: [],
             collections: steamCollections()
         });

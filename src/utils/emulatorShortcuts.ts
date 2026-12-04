@@ -1,3 +1,4 @@
+import { t, type LanguageCode } from "../locales";
 import { logError } from "./errors";
 import { LAUNCH_SOURCE } from "./multiplayerSession";
 
@@ -9,6 +10,11 @@ export type SteamCollection = { id: string; name: string };
 export type EmulatorInstall =
     | { via: "flatpak"; id: string; scope: string }
     | { via: "appimage"; path: string };
+
+export function emulatorShortcutName(language: LanguageCode, name: string, via?: "flatpak" | "appimage"): string {
+    const install = via === "flatpak" ? " Flatpak" : via === "appimage" ? " AppImage" : "";
+    return t(language, "{{name}} (Emulator)", { name: name + install });
+}
 
 function shortcutExists(appid: number): boolean {
     try {
