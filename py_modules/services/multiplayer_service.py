@@ -2472,6 +2472,14 @@ class MultiplayerService:
                                 "current": STREAM_EMULATOR_NAMES.get(current, "")})
         return {"ok": True, "changes": changes}
 
+    def search_marks(self, game_ids: list) -> dict:
+        marks = []
+        for game_id in game_ids:
+            route, _gate, _detail = self._play_route(game_id)
+            local, gate, _detail = self._local("couch", game_id, "", None)
+            marks.append({"gameId": game_id, "launchable": route is not None, "host": gate if local is None else None})
+        return {"ok": True, "marks": marks, "tools": self.desktop_tools()}
+
     def play_info(self, game_id: int, choice=None, mode: str = "") -> dict:
         route, gate, detail = self._play_route(game_id, choice=choice)
         backups = self._backups is not None and (

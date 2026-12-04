@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
 
-import { multiplayerCheck, multiplayerPlayInfo } from "../api";
+import { multiplayerCheck, multiplayerPlayInfo, multiplayerSearchMarks } from "../api";
 import { showPerGameSettings } from "../components/game/PerGameSettingsModal";
 import { openFixIt } from "../components/multiplayer/FixItModal";
 import { openNoticesFirst } from "../components/multiplayer/ImportantNoticeModal";
@@ -27,6 +27,8 @@ export type SearchGameActions = {
     press: (game: TrackedSetPickerGame, button: number) => void;
     focus: (game: TrackedSetPickerGame) => void;
     watch: (game: TrackedSetPickerGame, element: HTMLElement) => () => void;
+    subscribe: (gameId: number, listener: () => void) => () => void;
+    answer: (gameId: number) => Answers | undefined;
     version: string;
 };
 
@@ -36,7 +38,7 @@ type SearchGameActionsProps = {
     markLaunching?: () => void;
 };
 
-type Answers = { play?: PlayInfo; host?: string | null };
+type Answers = { launchable?: boolean; host?: string | null };
 
 type Live = {
     props: SearchGameActionsProps;
@@ -56,6 +58,8 @@ function withMark(label: string, mark: boolean): ReactNode {
 
 function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     const answers = new Map<number, Answers>();
+    const listeners = new Map<number, Set<() => void>>();
+    let desktopTools: { emudeck?: boolean; srm?: boolean } | null = null;
     const tried = new Set<number>();
     let generation = 0;
     let focused: TrackedSetPickerGame | null = null;
@@ -72,43 +76,61 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             return;
         }
         answers.set(gameId, { ...answers.get(gameId), ...next });
-        changed();
+        tell(gameId);
     }
 
-    function ask(game: TrackedSetPickerGame): Promise<unknown> {
-        const gameId = game.gameId;
-        const known = answers.get(gameId);
-        tried.add(gameId);
+    function tell(gameId: number) {
+        for (const listener of listeners.get(gameId) ?? []) {
+            listener();
+        }
+    }
+
+    function subscribe(gameId: number, listener: () => void) {
+        const set = listeners.get(gameId) ?? new Set<() => void>();
+        listeners.set(gameId, set);
+        set.add(listener);
+        return () => {
+            set.delete(listener);
+            if (set.size === 0) {
+                listeners.delete(gameId);
+            }
+        };
+    }
+
+    function answer(gameId: number) {
+        return answers.get(gameId);
+    }
+
+    function ask(gameIds: number[]): Promise<void> {
+        for (const gameId of gameIds) {
+            tried.add(gameId);
+        }
         const asked = generation;
-        const asks: Promise<void>[] = [];
-        if (known?.play === undefined) {
-            asks.push(multiplayerPlayInfo(gameId, null)
-                .then((info) => {
-                    rememberPlayInfo(gameId, info);
-                    remember(gameId, asked, { play: info });
-                })
-                .catch((e) => logError("search: couldn't ask whether this game can launch", e)));
-        }
-        if (known?.host === undefined && !live.current.inRoom) {
-            asks.push(multiplayerCheck("couch", gameId, "", "")
-                .then((checked) => {
-                    remember(gameId, asked, { host: checked.gate && HOST_GATES.includes(checked.gate) ? checked.gate : null });
-                })
-                .catch((e) => logError("search: couldn't check whether this game can host", e)));
-        }
-        return Promise.all(asks);
+        const inRoom = live.current.inRoom;
+        return multiplayerSearchMarks(gameIds)
+            .then((found) => {
+                desktopTools = found.tools;
+                for (const mark of found.marks) {
+                    const host = mark.host && HOST_GATES.includes(mark.host) ? mark.host : null;
+                    remember(mark.gameId, asked, inRoom ? { launchable: mark.launchable } : { launchable: mark.launchable, host });
+                }
+            })
+            .catch((e) => logError("search: couldn't check which games can launch and host", e));
     }
 
-    function wanted(game: TrackedSetPickerGame) {
-        return live.current.owned.has(game.gameId) && !tried.has(game.gameId);
+    function wanted(gameId: number) {
+        return live.current.owned.has(gameId) && !tried.has(gameId);
     }
 
     function pump() {
         if (checking || !alive) {
             return;
         }
-        const next = focused !== null && wanted(focused) ? focused : [...onScreen.values()].find(wanted);
-        if (next === undefined) {
+        const next = [...onScreen.keys()].filter((gameId) => wanted(gameId) && gameId !== focused?.gameId);
+        if (focused !== null && wanted(focused.gameId)) {
+            next.unshift(focused.gameId);
+        }
+        if (next.length === 0) {
             return;
         }
         checking = true;
@@ -157,9 +179,10 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     function forget() {
         generation += 1;
         tried.clear();
-        if (answers.size > 0) {
-            answers.clear();
-            changed();
+        const had = [...answers.keys()];
+        answers.clear();
+        for (const gameId of had) {
+            tell(gameId);
         }
         pump();
     }
@@ -191,7 +214,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             return shown;
         }
         const known = answers.get(game.gameId);
-        const unplayable = known?.play !== undefined && !known.play.launchable;
+        const unplayable = known?.launchable === false;
         if (!blocked) {
             const hostMark = inRoom || (known?.host !== undefined && known.host !== null);
             shown.push({ button: "y", label: withMark(t(language, "play_game"), unplayable) });
@@ -208,7 +231,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         try {
             const info = await multiplayerPlayInfo(gameId, null);
             rememberPlayInfo(gameId, info);
-            remember(gameId, asked, { play: info });
+            remember(gameId, asked, { launchable: info.launchable });
             if (!alive) {
                 return;
             }
@@ -280,7 +303,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
                 openHost(gameId);
                 return;
             }
-            const tools = answers.get(gameId)?.play?.tools ?? cachedPlayInfo(gameId)?.tools ?? null;
+            const tools = cachedPlayInfo(gameId)?.tools ?? desktopTools;
             await openFixIt(live.current.props.language, { target: "couch", gameId, title: game.title, host: true, tools });
         }
         catch (e) {
@@ -313,7 +336,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         }
     }
 
-    return { hints, press, focus, watch, forget, ownedChanged, leftRoom, stop };
+    return { hints, press, focus, watch, subscribe, answer, forget, ownedChanged, leftRoom, stop };
 }
 
 export function useSearchGameActions(props: SearchGameActionsProps): SearchGameActions | undefined {
@@ -321,7 +344,7 @@ export function useSearchGameActions(props: SearchGameActionsProps): SearchGameA
     const roomRole = useMultiplayerRoomRole();
     const fixPlan = useFixPlan();
     const gameFilesChanged = useGameFilePick().changed;
-    const [answered, setAnswered] = useState(0);
+    const [listed, setListed] = useState(0);
     const blocked = anyGameRunning() || launchInFlight();
     const listing = useMyGames().listing;
     const owned = useMemo(() => new Set((listing?.scanned ? listing.games : [])
@@ -329,7 +352,7 @@ export function useSearchGameActions(props: SearchGameActionsProps): SearchGameA
     const inRoom = roomRole !== null;
     const live = useRef<Live>({ props, blocked, inRoom, owned });
     live.current = { props, blocked, inRoom, owned };
-    const [calls] = useState(() => searchCalls(live, () => setAnswered((was) => was + 1)));
+    const [calls] = useState(() => searchCalls(live, () => setListed((was) => was + 1)));
 
     useEffect(() => {
         calls.forget();
@@ -352,8 +375,11 @@ export function useSearchGameActions(props: SearchGameActionsProps): SearchGameA
     }
     const run = fixPlan.run;
     const version = [
-        answered, running.appid, running.playedGameId, blocked, roomRole ?? "",
+        listed, running.appid, running.playedGameId, blocked, roomRole ?? "",
         run?.gameId ?? 0, run?.current ?? 0, run?.running ?? false, run?.failed ?? false
     ].join("|");
-    return { hints: calls.hints, press: calls.press, focus: calls.focus, watch: calls.watch, language: props.language, version };
+    return {
+        hints: calls.hints, press: calls.press, focus: calls.focus, watch: calls.watch,
+        subscribe: calls.subscribe, answer: calls.answer, language: props.language, version
+    };
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, type ReactNode } from "react";
+import React, { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { prefetchGameIcons } from "../../api";
 import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
@@ -103,6 +103,12 @@ function PickerFixRunLine(props: { language: LanguageCode; gameId: number }) {
         return null;
     }
     return <FixRunLine language={props.language} run={run} />;
+}
+
+function PickerRowHints(props: { actions: SearchGameActions; game: TrackedSetPickerGame }) {
+    const { actions, game } = props;
+    useSyncExternalStore((listener) => actions.subscribe(game.gameId, listener), () => actions.answer(game.gameId));
+    return <ButtonHints style={getCurrentControllerGlyphStyle()} hints={actions.hints(game)} dense />;
 }
 
 export type PickerGameRowListProps = {
@@ -238,7 +244,7 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
                     {list.actions && (
                         <>
                             <div style={{ marginTop: "6px" }}>
-                                <ButtonHints style={getCurrentControllerGlyphStyle()} hints={list.actions.hints(game)} dense />
+                                <PickerRowHints actions={list.actions} game={game} />
                             </div>
                             <PickerFixRunLine language={list.actions.language} gameId={game.gameId} />
                         </>

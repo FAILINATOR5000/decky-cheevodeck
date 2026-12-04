@@ -230,6 +230,10 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.play_info, to_int(game_id, 0), _choice(choice),
                                        str(mode or ""))
 
+    async def multiplayer_search_marks(self, game_ids=None):
+        wanted = [to_int(value, 0) for value in game_ids] if isinstance(game_ids, list) else []
+        return await asyncio.to_thread(self.multiplayer_service.search_marks, [gid for gid in wanted if gid > 0][:60])
+
     async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None,
                                        steam_input=None, pads: int = 0):
         return await asyncio.to_thread(

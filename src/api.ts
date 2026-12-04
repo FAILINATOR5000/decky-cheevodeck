@@ -1266,6 +1266,11 @@ export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer
 export const multiplayerPlayInfo = callable<[number, PlayPick | Record<string, never> | null, (MultiplayerMode | "")?], PlayInfo>(
     "multiplayer_play_info"
 );
+export const multiplayerSearchMarks = callable<[number[]], {
+    ok: boolean;
+    marks: { gameId: number; launchable: boolean; host: string | null }[];
+    tools: { emudeck?: boolean; srm?: boolean };
+}>("multiplayer_search_marks");
 export const multiplayerPlayChoices = callable<[number], PlayChoices>("multiplayer_play_choices");
 export const saveBackupsPlayStarted = callable<[number, PlayPick | Record<string, never> | null], { ok: boolean }>(
     "save_backups_play_started"
