@@ -3864,7 +3864,7 @@ const JA: LocaleTable = {
     "Save Backups": "セーブデータのバックアップ",
     "Per-Game Settings": "ゲームごとの設定",
     "Change Tabs": "タブを切り替える",
-    "Game Save Backups": "セーブのバックアップ",
+    "Game Save Backups": "バックアップ",
     "Emulator/Core Config": "エミュレーター/コア",
     "No control options for this game.": "このゲームにはコントロールのオプションがありません。",
     "Effects": "エフェクト",
