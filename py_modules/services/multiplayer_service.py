@@ -5595,10 +5595,10 @@ class MultiplayerService:
                     rank=report["rank"], pads=report["pads"])
         if room.get("streams") is not None:
             room["streams"].report(index, report["st"], report["kb"], report["uhd"])
-        said = (report["can"], report["reason"], report["seatState"], report["st"])
-        if said != seat.get("said"):
-            seat["said"] = said
-            decky.logger.info("multiplayer: seat %s reports can=%s reason=%s state=%s stream=%s", index, *said)
+        logged = (report["can"], report["reason"], report["seatState"], report["st"])
+        if logged != seat.get("logged"):
+            seat["logged"] = logged
+            decky.logger.info("multiplayer: seat %s reports can=%s reason=%s state=%s stream=%s", index, *logged)
         if self._seat_ready(room, seat) != was_ready:
             self._debug("seat %s %s", index, "ready" if not was_ready else "not ready")
         if self._late_ready(room, index, seat):
