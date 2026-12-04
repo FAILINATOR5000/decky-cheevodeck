@@ -1,7 +1,7 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { multiplayerPlayChoices, multiplayerPlayInfo, saveBackupsInfo } from "../../api";
+import { multiplayerPlayChoices, multiplayerPlayInfo, saveBackupsInfo, type PlayInstallRow } from "../../api";
 import { t, type LanguageCode } from "../../locales";
 import type {
     ControlsOption,
@@ -73,7 +73,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     useSyncExternalStore(subscribeRunningApp, runningAppSnapshot);
     const titleRef = useRef<HTMLDivElement | null>(null);
 
-    const loaded = useRef<{ choices?: PlayChoices; backups?: SaveBackupsInfo }>({});
+    const loaded = useRef<{ choices?: PlayChoices; installs?: PlayInstallRow[]; backups?: SaveBackupsInfo }>({});
     useEffect(() => {
         if (context) {
             return;
@@ -120,8 +120,10 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
 
     const allowTemporary = !anyGameRunning() && !launchInFlight();
 
+    const [playWithBusy, setPlayWithBusy] = useState(false);
+
     function goToTab(next: SettingsTab) {
-        if (next === tab) {
+        if (next === tab || playWithBusy) {
             return;
         }
         playOkSound();
@@ -287,6 +289,9 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                 onLaunchTemporarily={launchTemporarily}
                 initial={loaded.current.choices}
                 onLoaded={(found) => { loaded.current.choices = found; }}
+                initialInstalls={loaded.current.installs}
+                onInstallsLoaded={(found) => { loaded.current.installs = found; }}
+                onBusyChange={setPlayWithBusy}
             />
         );
     }

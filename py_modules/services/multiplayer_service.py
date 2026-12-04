@@ -2237,6 +2237,41 @@ class MultiplayerService:
             "clockSwitchSafe": self._clock_switch_safe(game, [row["core"] for row in cores]),
         }
 
+    def install_rows(self, mode: str, game_id: int) -> dict:
+        game = (self._library() or {}).get(game_id)
+        if game is None or self._emulators is None:
+            return {"ok": False, "installs": []}
+        if self._joined is not None:
+            return {"ok": True, "installs": []}
+        system_id = game["systemId"]
+        same = None
+        if mode == "couch":
+            if system_id in session.DOLPHIN_SYSTEMS:
+                kinds = ("dolphin",)
+            elif system_id == session.N64_SYSTEM:
+                kinds = ("rmg",)
+            else:
+                return {"ok": True, "installs": []}
+            local, _gate, _detail = self._route("couch", game_id, "", None, use_saved=False)
+            if local is not None:
+                same = (local["emulator"], local.get("install", ""))
+        else:
+            kinds = self._play_kinds(system_id)
+            route, _gate, _detail = self._play_route(game_id, choice={})
+            emulator = _route_emulator(route)[0] if route is not None else ""
+            shortcut = self._route_shortcut(route)
+            if emulator and shortcut is not None:
+                same = (emulator, session.install_type(emulator, shortcut["exe"], shortcut["launchOptions"],
+                                                       self._user_home))
+        listed = {(row["kind"], row["install"]) for row in self._standalone_entries(kinds)}
+        installs = []
+        for row in self._emulators.install_rows(kinds):
+            if (row["kind"], row["via"]) == same or (row["kind"], row["via"]) in listed:
+                continue
+            name = STREAM_EMULATOR_NAMES.get(row["kind"], row["kind"])
+            installs.append({**row, "label": f"{name} ({INSTALL_NAMES[row['via']]})"})
+        return {"ok": True, "installs": installs}
+
     def _missing_cores(self, system_id: int, couch: bool) -> list:
         return self._emulators.missing_cores(system_id, couch) if self._emulators is not None else []
 

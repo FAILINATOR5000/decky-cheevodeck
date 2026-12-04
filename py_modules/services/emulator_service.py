@@ -1797,6 +1797,32 @@ class EmulatorService:
                 and (not couch or ((infos.get(core["core"]) or {}).get("savestate_features") or "").strip()
                      in ("", "deterministic"))]
 
+    def install_rows(self, kinds) -> list:
+        inventory = self.inventory(network=False)
+        rows = []
+        for kind in kinds:
+            if kind not in catalog.STANDALONES:
+                continue
+            entry = catalog.BY_KIND[kind]
+            vias = ("flatpak", "appimage") if entry["via"] == "flatpak" else ("appimage", "flatpak")
+            for via in vias:
+                plan = self._shortcut_plan(inventory, kind, via)
+                if plan is None:
+                    continue
+                row = {"kind": kind, "via": via, "name": entry["name"], "noAchievements": not entry["achievements"]}
+                if plan[0]["do"] == "add_to_steam":
+                    step = plan[0]
+                    if via == "flatpak":
+                        row.update(install={"via": "flatpak", "id": step["id"], "scope": step["scope"]},
+                                   key=f"{kind}:flatpak")
+                    else:
+                        row.update(install={"via": "appimage", "path": step["path"]},
+                                   key=f"{kind}:{path_key(step['path'])}")
+                    rows.append({**row, "state": "add"})
+                elif len(plan) > 1:
+                    rows.append({**row, "state": "install"})
+        return rows
+
     def _system_core_plan(self, inventory: dict, system_id, couch: bool = True):
         if system_id not in session.DATABASES:
             return None

@@ -3857,6 +3857,8 @@ const PL: LocaleTable = {
     "{{name}} {{installed}} is newer than the stable {{stable}}, probably a nightly or dev build you installed. CheevoDeck leaves it alone unless you choose to replace it.": "{{name}} {{installed}} jest nowszy niż stabilna wersja {{stable}}, to pewnie wersja nightly lub deweloperska, którą zainstalowałeś. CheevoDeck zostawia go w spokoju, chyba że zdecydujesz się go zastąpić.",
     "Replace with {{version}}": "Zastąp wersją {{version}}",
     "Add to Steam": "Dodaj do Steam",
+    "Not in Steam yet": "Jeszcze nie ma w Steam",
+    "Adding to Steam…": "Dodawanie do Steam…",
     "Collection": "Kolekcja",
     "{{name}} (Emulator)": "{{name}} (Emulator)",
     "Games without their own shortcut or a remembered Play With… pick will play in RetroArch.": "Gry bez własnego skrótu i bez zapamiętanego wyboru „Graj w…” będą uruchamiane w RetroArch.",

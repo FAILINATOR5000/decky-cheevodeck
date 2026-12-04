@@ -250,6 +250,9 @@ class MultiplayerMixin(PluginContext):
     async def multiplayer_couch_choices(self, game_id: int = 0):
         return await asyncio.to_thread(self.multiplayer_service.couch_choices, to_int(game_id, 0))
 
+    async def multiplayer_install_rows(self, mode: str = "", game_id: int = 0):
+        return await asyncio.to_thread(self.multiplayer_service.install_rows, str(mode or ""), to_int(game_id, 0))
+
     async def multiplayer_save_play_pick(self, game_id: int = 0, use: str = "", pick=None):
         game_id = to_int(game_id, 0)
         saved = await asyncio.to_thread(self.multiplayer_service.save_play_pick, game_id, str(use or ""), _choice(pick))

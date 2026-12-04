@@ -1,7 +1,7 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { multiplayerPlayChoices, multiplayerSavePlayPick } from "../../api";
+import { multiplayerPlayChoices, multiplayerSavePlayPick, type PlayInstallRow } from "../../api";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import type { PlayChoices, PlayPick } from "../../types";
@@ -12,6 +12,7 @@ import { BUTTON_OPTIONS } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
 import { achievementGreen, modalBodyStyle, warnAmber } from "../../utils/style";
 import { CoreInstallLine, useCoreInstalls } from "../emulators/CoreInstall";
+import { InstallRowLine, useInstallRows } from "../emulators/InstallRows";
 import { ButtonHints, type ButtonHint } from "../ui/ButtonHints";
 import { FocusableItem } from "../ui/FocusableItem";
 import { InlineSpinner } from "../ui/InlineSpinner";
@@ -41,12 +42,16 @@ type PlayWithBodyProps = {
     footer?: ReactNode;
     initial?: PlayChoices;
     onLoaded?: (choices: PlayChoices) => void;
+    initialInstalls?: PlayInstallRow[];
+    onInstallsLoaded?: (installs: PlayInstallRow[]) => void;
+    onBusyChange?: (busy: boolean) => void;
 };
 
 type Row =
     | { kind: "heading"; key: string; label: string }
     | { kind: "choice"; key: string; label: string; pick: PlayPick | null; mark?: string; note?: string }
-    | { kind: "missing"; key: string; label: string; core: string; mark?: string };
+    | { kind: "missing"; key: string; label: string; core: string; mark?: string }
+    | { kind: "install"; key: string; label: string; entry: PlayInstallRow; mark?: string; note?: string };
 
 function samePick(a: PlayPick | null, b: PlayPick | null): boolean {
     if (a === null) {
@@ -55,7 +60,7 @@ function samePick(a: PlayPick | null, b: PlayPick | null): boolean {
     return b !== null && a.appid === b.appid && a.core === b.core;
 }
 
-function rowsOf(language: LanguageCode, choices: PlayChoices): Row[] {
+function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInstallRow[]): Row[] {
     const own = choices.shortcuts;
     const rows: Row[] = [];
     if (own.length === 1) {
@@ -97,7 +102,7 @@ function rowsOf(language: LanguageCode, choices: PlayChoices): Row[] {
             .sort((a, b) => a.label.localeCompare(b.label));
         rows.push(...installed.filter(first), ...missing.filter(first), ...rest);
     }
-    if (choices.standalones.length > 0) {
+    if (choices.standalones.length > 0 || installs.length > 0) {
         rows.push({ kind: "heading", key: "heading:standalone", label: t(language, "Standalone") });
         for (const row of choices.standalones) {
             rows.push({
@@ -108,11 +113,21 @@ function rowsOf(language: LanguageCode, choices: PlayChoices): Row[] {
                 note: row.noAchievements ? t(language, "No achievements") : undefined
             });
         }
+        for (const row of installs) {
+            rows.push({
+                kind: "install",
+                key: `standalone:install:${row.kind}:${row.via}`,
+                label: row.label,
+                entry: row,
+                note: row.noAchievements ? t(language, "No achievements") : undefined
+            });
+        }
     }
     return rows;
 }
 
 const NO_ROWS: Row[] = [];
+const NO_INSTALLS: PlayInstallRow[] = [];
 
 export function PlayWithBody(props: PlayWithBodyProps) {
     const { language, gameId, purpose, allowTemporary, autoFocusChosen } = props;
@@ -155,8 +170,25 @@ export function PlayWithBody(props: PlayWithBodyProps) {
     }, [choices]);
 
     const installs = useCoreInstalls(() => load(false));
+    const emulatorInstalls = useInstallRows({
+        language,
+        mode: "play",
+        gameId,
+        ready: choices !== null,
+        initial: props.initialInstalls,
+        onLoaded: props.onInstallsLoaded
+    });
 
-    const rows = useMemo(() => (choices === null ? NO_ROWS : rowsOf(language, choices)), [language, choices]);
+    useEffect(() => {
+        props.onBusyChange?.(emulatorInstalls.adding);
+    }, [emulatorInstalls.adding]);
+    useEffect(() => () => props.onBusyChange?.(false), []);
+
+    const [landKey, setLandKey] = useState<string | null>(null);
+    const [pressedInstall, setPressedInstall] = useState(false);
+
+    const rows = useMemo(() => (choices === null ? NO_ROWS : rowsOf(language, choices, emulatorInstalls.rows)),
+        [language, choices, emulatorInstalls.rows]);
     const list = useSlidingWindow({
         items: rows,
         itemKey: (row) => row.key,
@@ -178,7 +210,45 @@ export function PlayWithBody(props: PlayWithBodyProps) {
         setChoices((was) => (was === null ? was : { ...was, saved: pick, savedMissing: false }));
     }
 
+    async function madeDefault(appid: number, kind: string) {
+        const pick = { appid, kind, core: "" };
+        await multiplayerSavePlayPick(gameId, "play", pick);
+        const found = await multiplayerPlayChoices(gameId);
+        if (!found.ok) {
+            return undefined;
+        }
+        const choiceRows = rowsOf(language, found, NO_INSTALLS).filter((row) => row.kind === "choice");
+        const landing = choiceRows.find((row) => row.kind === "choice" && samePick(found.saved, row.pick)) ?? choiceRows[0];
+        return () => {
+            setChoices(found);
+            setLandKey(landing ? landing.key : null);
+        };
+    }
+
+    function pressRow(row: Row) {
+        if (row.kind === "install") {
+            if (emulatorInstalls.adding) {
+                return;
+            }
+            setPressedInstall(true);
+            setLandKey(null);
+            emulatorInstalls.press(row.entry, (appid) => madeDefault(appid, row.entry.kind));
+        }
+        else if (emulatorInstalls.adding) {
+            return;
+        }
+        else if (row.kind === "choice") {
+            makeDefault(row.pick);
+        }
+        else if (row.kind === "missing") {
+            void installs.install(row.core);
+        }
+    }
+
     function pressButton(row: Row, evt: { detail?: { button?: number } }) {
+        if (emulatorInstalls.adding) {
+            return;
+        }
         if (evt?.detail?.button === BUTTON_OPTIONS && row.kind === "choice" && purpose === "launch") {
             if (allowTemporary) {
                 props.onLaunchTemporarily?.(row.pick);
@@ -200,7 +270,7 @@ export function PlayWithBody(props: PlayWithBodyProps) {
                     <InlineSpinner label={t(language, "Loading...")} />
                 </div>
             )}
-            {choices?.savedMissing && (
+            {choices?.savedMissing && !(choices.saved && emulatorInstalls.wasAdded(choices.saved.appid)) && (
                 <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1, marginBottom: "6px" }}>
                     {t(language, "Your saved pick is missing, so the usual choice runs.")}
                 </div>
@@ -227,20 +297,21 @@ export function PlayWithBody(props: PlayWithBodyProps) {
                                 key={row.key}
                                 outerStyle={{ width: "100%", minWidth: 0 }}
                                 focusKey={`playwith:${row.key}`}
-                                onClick={() => (row.kind === "choice" ? makeDefault(row.pick) : void installs.install(row.core))}
+                                onClick={() => pressRow(row)}
                                 onButtonDown={props.onTabButtons || (row.kind === "choice" && purpose === "launch")
                                     ? (evt) => pressButton(row, evt)
                                     : undefined}
                                 onGamepadFocus={() => list.onItemFocus(at)}
                                 onGamepadDirection={list.guardTopRow(at)}
-                                autoFocus={autoFocusChosen && chosen}
+                                autoFocus={emulatorInstalls.adding ? false
+                                    : landKey !== null ? row.key === landKey : autoFocusChosen && chosen && !pressedInstall}
                             >
                                 <div style={{ width: "100%", display: "flex", flexDirection: "column", textAlign: "left" }}>
                                     <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
                                         <span style={{ fontSize: `${modalSize(15)}px`, fontWeight: chosen ? 700 : 500, minWidth: 0, flex: 1 }}>
                                             {row.label}
                                         </span>
-                                        {row.kind === "choice" && row.note && <span style={{ ...modalBodyStyle(), flexShrink: 0 }}>{row.note}</span>}
+                                        {(row.kind === "choice" || row.kind === "install") && row.note && <span style={{ ...modalBodyStyle(), flexShrink: 0 }}>{row.note}</span>}
                                         {row.mark && <span style={{ ...modalBodyStyle(), flexShrink: 0 }}>{row.mark}</span>}
                                         {chosen && <span style={{ color: achievementGreen, flexShrink: 0 }}>{"✔"}</span>}
                                     </div>
@@ -251,6 +322,14 @@ export function PlayWithBody(props: PlayWithBodyProps) {
                                     )}
                                     {row.kind === "missing" && (
                                         <CoreInstallLine language={language} state={installs.states[row.core]} fontSize={modalSize(12)} />
+                                    )}
+                                    {row.kind === "install" && (
+                                        <InstallRowLine
+                                            language={language}
+                                            row={row.entry}
+                                            state={emulatorInstalls.stateOf(row.entry)}
+                                            fontSize={modalSize(12)}
+                                        />
                                     )}
                                 </div>
                             </FocusableItem>

@@ -8,7 +8,7 @@ import { modalBodyStyle, warnAmber } from "../../utils/style";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
 import { ProgressBar } from "../ui/ProgressBar";
 
-type CoreInstallState = { running: boolean; progress: number; failed: boolean; error: string };
+export type CoreInstallState = { running: boolean; progress: number; failed: boolean; error: string };
 
 const JOB_TARGET = "core-list";
 
@@ -77,10 +77,11 @@ type CoreInstallLineProps = {
     language: LanguageCode;
     state: CoreInstallState | undefined;
     fontSize: number;
+    emulator?: string;
 };
 
 export function CoreInstallLine(props: CoreInstallLineProps) {
-    const { language, state, fontSize } = props;
+    const { language, state, fontSize, emulator } = props;
     const style = { ...modalBodyStyle(), fontSize: `${fontSize}px` };
     if (state?.running) {
         const percent = Math.max(0, state.progress);
@@ -92,7 +93,7 @@ export function CoreInstallLine(props: CoreInstallLineProps) {
         );
     }
     if (state?.failed) {
-        const reason = jobErrorText(language, state.error, "", true);
+        const reason = jobErrorText(language, state.error, emulator ?? "", emulator === undefined);
         return (
             <div style={{ ...style, color: warnAmber, opacity: 1 }}>
                 <ButtonPrompt

@@ -255,6 +255,10 @@ export function installEmulatorFlatpak(language: LanguageCode, kind: EmulatorKin
     return startEmulatorJob(language, name, () => emulatorsInstallFlatpak(kind, target));
 }
 
+export function installEmulatorAppimage(language: LanguageCode, kind: EmulatorKind, name: string, target: string) {
+    return startEmulatorJob(language, name, () => emulatorsInstallAppimage(kind, target));
+}
+
 async function changeLines(language: LanguageCode, kind: EmulatorKind, name: string): Promise<string[]> {
     let changes: { system: string; current: string }[] = [];
     try {
@@ -283,7 +287,8 @@ async function changeLines(language: LanguageCode, kind: EmulatorKind, name: str
         }));
 }
 
-async function addToSteam(language: LanguageCode, kind: EmulatorKind, name: string, install: EmulatorInstall, key: string) {
+export async function addEmulatorToSteam(language: LanguageCode, kind: EmulatorKind, name: string, install: EmulatorInstall,
+    key: string): Promise<number | null> {
     const lines = await changeLines(language, kind, name);
     const choice = await askAddToSteam(language, {
         defaultName: t(language, "{{name}} (Emulator)", { name }),
@@ -291,23 +296,35 @@ async function addToSteam(language: LanguageCode, kind: EmulatorKind, name: stri
         collections: steamCollections()
     });
     if (choice === null) {
-        return 0;
+        return null;
     }
     try {
         const appid = await addEmulatorShortcut(choice.name, install, choice.collection, choice.newCollection);
         if (appid <= 0) {
-            notice(language, t(language, "Couldn't add it to Steam."));
             return 0;
         }
-        await emulatorsRecordShortcut(key, appid);
-        await loadInventory(false);
+        const recorded = await emulatorsRecordShortcut(key, appid);
+        if (!recorded?.ok) {
+            removeEmulatorShortcut(appid);
+            return 0;
+        }
+        if (loaded.inventory !== null) {
+            void loadInventory(false);
+        }
         return appid;
     }
     catch (e) {
         logError("emulators: adding a shortcut", e);
-        notice(language, t(language, "Couldn't add it to Steam."));
         return 0;
     }
+}
+
+async function addToSteam(language: LanguageCode, kind: EmulatorKind, name: string, install: EmulatorInstall, key: string) {
+    const appid = await addEmulatorToSteam(language, kind, name, install, key);
+    if (appid === 0) {
+        notice(language, t(language, "Couldn't add it to Steam."));
+    }
+    return appid ?? 0;
 }
 
 async function removeShortcut(language: LanguageCode, appid: number, key: string) {
@@ -454,7 +471,7 @@ export function useEmulatorsController(props: { isActive: boolean; language: Lan
             updateFlatpak: (kind: EmulatorKind, name: string, target: string) =>
                 void startEmulatorJob(language, name, (force) => emulatorsUpdateFlatpak(kind, force, target)),
             installAppImage: (kind: EmulatorKind, name: string, target: string) =>
-                void startEmulatorJob(language, name, () => emulatorsInstallAppimage(kind, target)),
+                void installEmulatorAppimage(language, kind, name, target),
             updateAppImage: (path: string, name: string, target: string) =>
                 void startEmulatorJob(language, name, (force) => emulatorsUpdateAppimage(path, force, target)),
             notice: (body: string) => notice(language, body),

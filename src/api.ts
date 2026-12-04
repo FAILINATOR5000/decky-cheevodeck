@@ -1,6 +1,7 @@
 import { callable } from "@decky/api";
 import type { LanguageCode } from "./locales";
 import type { GuideListEntry } from "./utils/guidesFetch";
+import type { EmulatorInstall } from "./utils/emulatorShortcuts";
 import type { GlyphButton } from "./utils/controllerGlyphs";
 import { logError } from "./utils/errors";
 
@@ -1285,6 +1286,11 @@ export const saveBackupsSetGame = callable<[number, number | null, boolean | nul
 );
 export const saveBackupsSetConsole = callable<[number, boolean], { ok: boolean; consoleOff: boolean }>("save_backups_set_console");
 export const multiplayerCouchChoices = callable<[number], CouchChoices>("multiplayer_couch_choices");
+export type PlayInstallRow = { kind: EmulatorKind; via: "flatpak" | "appimage"; label: string; name: string; noAchievements: boolean }
+    & ({ state: "add"; install: EmulatorInstall; key: string } | { state: "install" });
+export const multiplayerInstallRows = callable<["play" | "couch", number], { ok: boolean; installs: PlayInstallRow[] }>(
+    "multiplayer_install_rows"
+);
 export const multiplayerSavePlayPick = callable<[number, "play" | "couch", PlayPick | null], { ok: boolean }>("multiplayer_save_play_pick");
 export const multiplayerOpenInDesktop = callable<[string], { ok: boolean; error?: string }>("multiplayer_open_in_desktop");
 export const multiplayerPreparePlay = callable<
