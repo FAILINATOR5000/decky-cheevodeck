@@ -158,6 +158,7 @@ class DolphinMapperMixin(PluginContext):
             return {"ok": True, "file": filename, "cleared": other_filename, "targets": written}
 
     def _dolphin_game_mappings_sync(self, game_id):
+        self._seed_dolphin_mappings_if_needed()
         system_id, _name = self.multiplayer_service.game_system(game_id)
         system = mapping_system(system_id)
         slots = self.dolphin_launch_mappings.slots(game_id)
