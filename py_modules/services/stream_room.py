@@ -664,7 +664,9 @@ class GuestStream:
         width, height = self._picture(*screen, top)
         relayed = self.path != "direct" or (self.low and not self.uhd)
         kbps = tier_kbps(height, relayed)
-        if self.max:
+        if self.max and not relayed:
+            kbps = self.max if self.uhd else min(self.max, tier_kbps(STREAM_HEIGHT_MAX, False))
+        elif self.max:
             kbps = min(kbps, self.max)
         if slow:
             kbps //= 2
