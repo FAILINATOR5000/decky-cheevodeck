@@ -290,6 +290,7 @@ GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSH
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
 CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap")
+DOLPHIN_OPTION_KEYS = ("dolphinFakeHdr", "streamDolphinFakeHdr")
 STREAM_EMULATOR_NAMES = {
     "retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG", "duckstation": "DuckStation",
     "pcsx2": "PCSX2", "melonds": "melonDS",
@@ -441,7 +442,7 @@ class MultiplayerService:
         port: int = proto.PORT, peer_port: int = proto.PORT,
         broadcast: str = "255.255.255.255", bin_dir=None, voice_canceller=None, voice_room_changed=None,
         stream_setup=None, stream_host=None, emulator_service=None, save_backups=None, dolphin_mappings=None,
-        steady_wifi=None, wifi_events=None, round_saves=None, clock=None,
+        steady_wifi=None, wifi_events=None, round_saves=None, clock=None, shaders_dir=None,
     ):
         self._settings_store = settings_store
         self._clock = clock
@@ -472,6 +473,8 @@ class MultiplayerService:
         self._peer_port = peer_port
         self._broadcast = broadcast
         self._bin_dir = Path(bin_dir) if bin_dir is not None else None
+        self._shaders_dir = Path(shaders_dir) if shaders_dir is not None else None
+        self._disc_ids = {}
         self._rmg_server = None
 
         self._loop = None
@@ -2021,9 +2024,6 @@ class MultiplayerService:
         self._hold("config", cfg)
         return cfg
 
-    def _stream_shaders_off(self) -> bool:
-        return bool(self._settings_store.load_config().get("mpStreamShadersOff", True))
-
     def _play_fallback_on(self) -> bool:
         overlay = self._overlay()
         if overlay is not None and overlay.play_fallback is not None:
@@ -2488,7 +2488,8 @@ class MultiplayerService:
                     "gate": None, "detail": {}, "tools": self.desktop_tools(), "kind": _route_kind(route),
                     "state": "ready", "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None},
                     "backups": backups, "dolphinMappings": self._mapping_target(game_id, route) is not None,
-                    **self._play_taps(game_id, route), **self._play_controls(game_id, route)}
+                    **self._play_taps(game_id, route), **self._play_controls(game_id, route),
+                    **self._play_fake_hdr(game_id, route)}
         if mode in proto.MODES:
             info.update(self._room_controls(game_id, mode))
         return info
@@ -2566,6 +2567,85 @@ class MultiplayerService:
         return {"stickShown": system_id in session.STICK_DPAD, "swapShown": session.swaps_faces(system_id),
                 "quitShown": emulator == "retroarch" and self._retroarch().found,
                 **{key: chosen[key] for key in CONTROLS_KEYS}}
+
+    def _play_fake_hdr(self, game_id: int, route: dict) -> dict:
+        emulator, _core = _route_emulator(route)
+        install = self._route_install(route) if emulator == "dolphin" else ""
+        if install not in dolphin_game_mappings.INSTALLS:
+            return {}
+        disc = self._disc_id(route["rom"])
+        own = bool(disc) and session.dolphin_sets_shader(session.dolphin_game_settings(self._user_home, install), disc)
+        chosen = self._game_options.get(game_id)
+        return {"fakeHdr": {"current": chosen["dolphinFakeHdr"], "stream": chosen["streamDolphinFakeHdr"], "own": own}}
+
+    def set_dolphin_option(self, game_id: int, key: str, value: str) -> dict:
+        if key not in DOLPHIN_OPTION_KEYS or value not in ("", "on"):
+            return {"ok": False, "error": ERROR_NOT_READY}
+        return {"ok": self._game_options.set(game_id, {key: value})}
+
+    def _disc_id(self, rom) -> str:
+        try:
+            changed = os.stat(rom).st_mtime_ns
+        except OSError:
+            return ""
+        key = (str(rom), changed)
+        if key not in self._disc_ids:
+            self._disc_ids[key] = rom_headers.disc_game_id(rom)
+        return self._disc_ids[key]
+
+    def _fake_hdr(self, game_id: int, install: str, rom, tag: str, key: str = "dolphinFakeHdr") -> bool:
+        if self._game_options.get(game_id)[key] != "on":
+            return False
+        disc = self._disc_id(rom)
+        if disc and session.dolphin_sets_shader(session.dolphin_game_settings(self._user_home, install), disc):
+            decky.logger.info("%s: the game's own Dolphin setting picks its shader, no Fake HDR", tag)
+            return False
+        if session.dolphin_stereo_mode(self._user_home, install) in session.DOLPHIN_STEREO_OWN_SHADERS:
+            decky.logger.info("%s: Dolphin's 3D mode looks for its own shaders, no Fake HDR", tag)
+            return False
+        return self._place_fake_hdr(install, tag)
+
+    def _place_fake_hdr(self, install: str, tag: str) -> bool:
+        user_dir = session.dolphin_user_dir(self._user_home, install)
+        if self._shaders_dir is None or user_dir is None:
+            return False
+        bundled = self._shaders_dir / "dolphin"
+        folder = user_dir / "Shaders"
+        owner = child_owner()
+        try:
+            data = (bundled / f"{session.FAKE_HDR_SHADER}.glsl").read_bytes()
+            earlier = (bundled / f"{session.FAKE_HDR_SHADER}.hashes").read_text().split()
+            if folder.is_symlink() and not folder.exists():
+                decky.logger.info("%s: Dolphin's Shaders folder links to nothing, no Fake HDR", tag)
+                return False
+            probe = folder
+            while not os.path.lexists(probe):
+                probe = probe.parent
+            user_file_target(probe, owner)
+            ensure_dir(folder)
+            real = user_file_target(folder, owner)
+            target = real / f"{session.FAKE_HDR_SHADER}.glsl"
+            try:
+                found = os.lstat(target)
+            except FileNotFoundError:
+                found = None
+            if found is not None:
+                if not stat.S_ISREG(found.st_mode):
+                    decky.logger.info("%s: %s isn't a plain file, left as it is", tag, target.name)
+                    return True
+                kept = hashlib.sha256(target.read_bytes()).hexdigest()
+                if kept == hashlib.sha256(data).hexdigest():
+                    return True
+                if kept not in earlier:
+                    decky.logger.info("%s: %s was changed by hand, left as it is", tag, target.name)
+                    return True
+            with atomic_file(target, trusted=real, tmp_name=f".{target.name}.cheevodeck-tmp") as out:
+                out.write(data)
+            decky.logger.info("%s: put %s in Dolphin's Shaders folder", tag, target.name)
+            return True
+        except OSError as e:
+            decky.logger.warning("%s: couldn't put the Fake HDR shader in place (%s)", tag, type(e).__name__)
+            return False
 
     def set_controls_option(self, game_id: int, key: str, value: str) -> dict:
         if key not in CONTROLS_KEYS:
@@ -2966,6 +3046,8 @@ class MultiplayerService:
         emulator, core = _route_emulator(route)
         game = (self._library() or {}).get(game_id)
         rename = _status_title(game["title"] if game is not None else "", name) if args else ""
+        fake_hdr = target is not None and emulator == "dolphin" \
+            and self._fake_hdr(game_id, target["install"], route["rom"], "play")
         sid = secrets.token_hex(8)
         try:
             ensure_dir(self._session_dir)
@@ -3029,6 +3111,8 @@ class MultiplayerService:
             if target is not None else None
         decky.logger.info("play: launching %s through the %s shortcut%s", game_id, _route_kind(route),
                           f" ({route['picked']} pick)" if route.get("picked") else "")
+        if fake_hdr:
+            args = f"{args} -C {session.FAKE_HDR_KEY}".strip()
         options = session.compose_launch_options(original, args) if args else original
         return {
             "ok": True,
@@ -6988,15 +7072,17 @@ class MultiplayerService:
                         wii_nand = {"user": user_dir, "config": config, "install": local["install"],
                                     "before": wii_saves.session_id(user_dir), "gameId": local["gameId"],
                                     "code": local["gameCode"]}
+                fake_hdr = self._fake_hdr(local["gameId"], local["install"], rom, "multiplayer")
                 if mode == "couch":
                     args = session.dolphin_netplay_args(
                         host_ip=own_ip if role == "host" else host_ip, nick=nick, hardcore=hardcore, marker=marker,
                         connect_port=DOLPHIN_TUNNEL_PORT if relayed else proto.DOLPHIN_NETPLAY_PORT,
+                        fake_hdr=fake_hdr,
                     )
                 else:
                     args = session.dolphin_bba_args(own_ip=own_ip, mac=session.bba_mac(self._machine_id()),
                                                     hardcore=hardcore, marker=marker,
-                                                    rom=rom if local["fallback"] else None)
+                                                    rom=rom if local["fallback"] else None, fake_hdr=fake_hdr)
             elif local["emulator"] == "rmg":
                 home = self._session_dir / f"session-{sid}.rmg"
                 if where != "online":
@@ -7150,7 +7236,6 @@ class MultiplayerService:
                 parts.append(_route_args(route))
             room = self._room
             taps = local["emulator"] == "retroarch" and local["core"] in session.MULTITAP and self._room_taps(room)
-            shaders_off = local["emulator"] == "retroarch" and self._stream_shaders_off()
             game = (self._library() or {}).get(local["gameId"])
             owner, folder = self._launch_save(game, route, self._retroarch()) if game is not None else ("", None)
             ra = self._retroarch()
@@ -7158,7 +7243,7 @@ class MultiplayerService:
             controls = self._controls(local["gameId"], local["systemId"], local["emulator"], local["core"],
                                       min(room["max"], ra.max_users()), ra, rom, "stream", stream=True) \
                 if room is not None else None
-            if taps or shaders_off or folder is not None or controls is not None:
+            if taps or folder is not None or controls is not None:
                 adapter = self._room_tap(room) if taps else ""
                 devices = session.multitap(local["core"], adapter).get("devices", {}) if taps else {}
                 if devices and session.remap_port_conflict(ra, core=local["core"], rom=rom, devices=devices):
@@ -7171,15 +7256,14 @@ class MultiplayerService:
                         decky.logger.info("stream: RetroArch's %s keeps a session remap from loading, no multiplayer "
                                           "adapter for %s", blocker, local["core"])
                         taps = False
-                if taps or shaders_off or folder is not None or controls is not None:
+                if taps or folder is not None or controls is not None:
                     cfg_path = self._session_dir / f"session-{sid}.cfg"
                     opt_path = self._session_dir / f"session-{sid}.opt"
                     remap_dir = self._session_dir / f"session-{sid}.remaps"
                     cfg_text, opt_text, remap = session.stream_host_session(ra, core=local["core"], rom=rom,
                                                                             opt_path=opt_path, remap_dir=remap_dir,
                                                                             adapter=adapter, taps=taps,
-                                                                            shaders_off=shaders_off, save_dir=folder,
-                                                                            controls=controls)
+                                                                            save_dir=folder, controls=controls)
                     files = [cfg_path]
                     if opt_text is not None:
                         self._write(opt_path, opt_text)
@@ -7193,10 +7277,14 @@ class MultiplayerService:
                     if taps:
                         decky.logger.info("stream: %s gets its multiplayer adapter for %s seats%s", local["core"],
                                           room["max"], f" ({TAP_NAMES[adapter]})" if adapter else "")
-                    if shaders_off:
-                        decky.logger.info("stream: RetroArch starts with its shaders off for this session")
                     if controls is not None:
                         _log_controls("stream", local["core"], controls)
+            if local["emulator"] == "retroarch":
+                parts.insert(0, "--set-shader=")
+                decky.logger.info("stream: RetroArch starts with its shaders off for this session")
+            elif local["emulator"] == "dolphin" and self._fake_hdr(local["gameId"], self._route_install(route), rom,
+                                                                   "stream", "streamDolphinFakeHdr"):
+                parts.append(f"-C {session.FAKE_HDR_KEY}")
             clock_held = self._check_launch_clock(local["gameId"], route, "together")
             backup = self._backup_target(local, owner if owner != local["core"] else "") \
                 if self._backups is not None else None

@@ -221,8 +221,9 @@ def disc_game_id(path):
                 offset = 1 << head[_WBFS_SHIFT_OFFSET]
             handle.seek(offset)
             found = handle.read(_DISC_ID_LENGTH)
-    except OSError:
+    except (OSError, ValueError, OverflowError):
         return ""
-    if len(found) != _DISC_ID_LENGTH or not all(chr(byte).isupper() or chr(byte).isdigit() for byte in found):
+    if len(found) != _DISC_ID_LENGTH or not found.isascii() \
+            or not all(chr(byte).isupper() or chr(byte).isdigit() for byte in found):
         return ""
     return found.decode("ascii")

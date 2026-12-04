@@ -244,6 +244,10 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.set_controls_option, to_int(game_id, 0), str(key or ""),
                                        str(value or ""))
 
+    async def multiplayer_set_dolphin_option(self, game_id: int = 0, key: str = "", value: str = ""):
+        return await asyncio.to_thread(self.multiplayer_service.set_dolphin_option, to_int(game_id, 0), str(key or ""),
+                                       str(value or ""))
+
     async def multiplayer_play_choices(self, game_id: int = 0):
         return await asyncio.to_thread(self.multiplayer_service.play_choices, to_int(game_id, 0))
 

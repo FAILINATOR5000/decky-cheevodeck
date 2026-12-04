@@ -28,10 +28,12 @@ DEFAULTS = {
     "playAdapter": "auto",
     "watch": False,
     "bitrate": 0,
-    "stickDpad": "on",
+    "stickDpad": "",
     "faceSwap": "",
     "streamStickDpad": "on",
     "streamFaceSwap": "",
+    "dolphinFakeHdr": "",
+    "streamDolphinFakeHdr": "",
 }
 
 
@@ -50,6 +52,8 @@ def clean_option(key: str, value):
         return value if value in STICK_CHOICES else None
     if key in ("faceSwap", "streamFaceSwap"):
         return value if value in SWAP_CHOICES else None
+    if key in ("dolphinFakeHdr", "streamDolphinFakeHdr"):
+        return value if value in ("", "on") else None
     return None
 
 

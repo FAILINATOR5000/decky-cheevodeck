@@ -121,6 +121,11 @@ GC_LAN_GAMES = {
 
 DOLPHIN_BBA_BUILT_IN = 12
 
+FAKE_HDR_SHADER = "CheevoDeck-FakeHDR"
+FAKE_HDR_KEY = f"Graphics.Enhancements.PostProcessingShader={FAKE_HDR_SHADER}"
+
+DOLPHIN_STEREO_OWN_SHADERS = (3, 5)
+
 MELONDS_DS_MIN_VERSION = (1, 2, 0)
 
 MELONDS_DS_WRITES = ("firmware.bin", "dsi_firmware.bin", "wfcsettings.bin")
@@ -922,7 +927,7 @@ def dolphin_add_folder(text: str, folder: str) -> str:
 
 
 def dolphin_netplay_args(*, host_ip: str, nick: str, hardcore: bool, marker: Path,
-                         connect_port: int = DOLPHIN_NETPLAY_PORT) -> str:
+                         connect_port: int = DOLPHIN_NETPLAY_PORT, fake_hdr: bool = False) -> str:
     keys = [
         "Dolphin.NetPlay.TraversalChoice=direct",
         f"Dolphin.NetPlay.Address={host_ip}",
@@ -943,6 +948,8 @@ def dolphin_netplay_args(*, host_ip: str, nick: str, hardcore: bool, marker: Pat
         f"Achievements.Achievements.HardcoreEnabled={'True' if hardcore else 'False'}",
         f"Dolphin.CheevoDeck.Session={marker}",
     ]
+    if fake_hdr:
+        keys.append(FAKE_HDR_KEY)
     return " ".join(f"-C {quote(key)}" for key in keys)
 
 
@@ -981,6 +988,48 @@ def dolphin_sets_adapter(folders, disc_id: str) -> bool:
     return False
 
 
+def dolphin_sets_shader(folders, disc_id: str) -> bool:
+    names = [f"{disc_id[:1]}.ini", f"{disc_id[:3]}.ini", f"{disc_id}.ini"]
+    for folder in folders:
+        try:
+            revisions = [entry.name for entry in folder.iterdir() if entry.name.startswith(f"{disc_id}r")]
+        except OSError:
+            continue
+        for name in names + revisions:
+            for section, key, _value in _ini_section_pairs(folder / name):
+                if section in ("video_enhancements", "graphics.enhancements") and key == "postprocessingshader":
+                    return True
+    return False
+
+
+def dolphin_stereo_mode(home, install: str) -> int:
+    config = dolphin_config(home, install)
+    if config is None:
+        return 0
+    for section, key, value in _ini_section_pairs(config.parent / "GFX.ini"):
+        if section == "stereoscopy" and key == "stereomode":
+            return int(value) if value.isascii() and value.isdigit() else 0
+    return 0
+
+
+def _ini_section_pairs(path) -> list:
+    pairs = []
+    section = ""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                header = re.match(r"^\s*\[(.*)\]\s*$", line)
+                if header:
+                    section = header.group(1).strip().lower()
+                    continue
+                found = _INI_LINE.match(line)
+                if found:
+                    pairs.append((section, found.group(1).lower(), found.group(2)))
+    except OSError:
+        pass
+    return pairs
+
+
 def _ini_pairs(path) -> list:
     pairs = []
     try:
@@ -1004,7 +1053,8 @@ def psp_mac(machine_id: str) -> str:
     return "02:" + ":".join(f"{byte:02x}" for byte in digest[:5])
 
 
-def dolphin_bba_args(*, own_ip: str, mac: str, hardcore: bool, marker: Path, rom=None) -> str:
+def dolphin_bba_args(*, own_ip: str, mac: str, hardcore: bool, marker: Path, rom=None,
+                     fake_hdr: bool = False) -> str:
     parts = [
         "-C", f"Dolphin.Core.SerialPort1={DOLPHIN_BBA_BUILT_IN}",
         "-C", f"Dolphin.Core.BBA_BUILTIN_IP={own_ip}",
@@ -1012,6 +1062,8 @@ def dolphin_bba_args(*, own_ip: str, mac: str, hardcore: bool, marker: Path, rom
         "-C", f"Achievements.Achievements.HardcoreEnabled={'True' if hardcore else 'False'}",
         "-C", quote(f"Dolphin.CheevoDeck.Session={marker}"),
     ]
+    if fake_hdr:
+        parts += ["-C", FAKE_HDR_KEY]
     if rom is not None:
         parts += ["-e", quote(str(rom))]
     return " ".join(parts)
@@ -1267,16 +1319,14 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
 
 
 def stream_host_session(ra, *, core: str, rom: Path, opt_path: Path, remap_dir: Path, adapter: str = "",
-                        taps: bool = True, shaders_off: bool = False, save_dir=None, controls=None):
+                        taps: bool = True, save_dir=None, controls=None):
     taps = multitap(core, adapter) if taps else {}
-    if not taps and not shaders_off and save_dir is None and controls is None:
+    if not taps and save_dir is None and controls is None:
         return None
     cfg = [
         ("config_save_on_exit", "false"),
         ("remap_save_on_exit", "false"),
     ]
-    if shaders_off:
-        cfg.append(("video_shader_enable", "false"))
     cfg += save_folder_lines(save_dir)
     controls = with_tap_binds(ra, core, rom, controls, taps.get("devices", {}))
     cfg += face_bind_lines(controls)

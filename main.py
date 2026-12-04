@@ -866,6 +866,9 @@ class Plugin(
             apply=self._apply_dolphin_mapping_sync,
             user_home=self.user_home,
         )
+        shaders_dir = self.plugin_dir / "shaders"
+        if not shaders_dir.exists():
+            shaders_dir = self.plugin_dir / "defaults" / "shaders"
         self.multiplayer_service = MultiplayerService(
             settings_store=self.settings_store,
             game_mode=self.session_mode_service.is_game_mode,
@@ -885,6 +888,7 @@ class Plugin(
             wifi_events=self.wifi_events,
             round_saves=self.round_saves,
             clock=self.game_clock,
+            shaders_dir=shaders_dir,
         )
         self.stream_setup.set_hosting(self.multiplayer_service.hosting_stream, self.multiplayer_service.stream_round_running)
         self.ez_friends_heal_service = EzFriendsHealService(
