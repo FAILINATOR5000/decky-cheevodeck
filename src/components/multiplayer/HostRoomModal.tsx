@@ -6,7 +6,12 @@ import { overrideRecord, topEntryId } from "../../focusRecords";
 import { t, type LanguageCode } from "../../locales";
 import type { MultiplayerAccess, MultiplayerMode, MultiplayerWhere } from "../../types";
 import { logError } from "../../utils/errors";
-import { multiplayerChoices, rememberMultiplayerHostPicks, rememberMultiplayerVoice } from "../../utils/multiplayerChoices";
+import {
+    multiplayerChoices,
+    rememberMultiplayerHostPicks,
+    rememberMultiplayerSwap,
+    rememberMultiplayerVoice
+} from "../../utils/multiplayerChoices";
 import { changeSteadyWifi, steadyWifiChoice } from "../../utils/multiplayerRoomState";
 import { screenSize } from "../../utils/multiplayerSession";
 import { showManagedModal } from "../../utils/modalRegistry";
@@ -68,6 +73,7 @@ function HostRoomModal(props: HostRoomModalProps) {
     const [password, setPassword] = useState("");
     const [status, setStatus] = useState(picks.status);
     const [voice, setVoice] = useState(picks.voice);
+    const [swap, setSwap] = useState(picks.swap);
     const [steadyWifi, setSteadyWifi] = useState(steadyWifiChoice);
     const [hosting, setHosting] = useState(false);
     const stopReading = useRef<() => void>(() => { });
@@ -94,6 +100,7 @@ function HostRoomModal(props: HostRoomModalProps) {
         setLine({ tone: "busy", text: t(language, "Hosting...") });
         rememberMultiplayerHostPicks(status, place.online && !localOnly ? where : picks.where, access, seats);
         rememberMultiplayerVoice(voice);
+        rememberMultiplayerSwap(swap);
         stopReading.current = request.mode === "couch"
             ? startReadingLine(language, (text) => setLine({ tone: "busy", text }))
             : () => { };
@@ -101,7 +108,8 @@ function HostRoomModal(props: HostRoomModalProps) {
             await multiplayerSetVisible(true, true);
             const hosted = await multiplayerHost(request.mode, request.gameId, request.hardcore, request.core,
                 request.share, name.trim(), seats, access === "private" ? password : "", status, where, request.watch,
-                access === "friends", voice, screenSize(), request.checkFrames, steadyWifi);
+                access === "friends", voice, screenSize(), request.checkFrames, steadyWifi,
+                request.mode === "stream" && swap);
             stopReading.current();
             if (hosted.ok) {
                 overrideRecord(entryId, { focusKey: "multiplayer:host" });
@@ -277,6 +285,18 @@ function HostRoomModal(props: HostRoomModalProps) {
                         help={t(language, "For everyone in the room who's on Wi-Fi: stops scanning for networks and power saving during a round, so the game doesn't stutter. Wired players aren't touched, and everything goes back afterwards.")}
                         focusKey="multiplayer:hostroom:steadywifi"
                     />
+                    {request.mode === "stream" && (
+                        <ToggleRow
+                            label={t(language, "Enable swapping your controls with a guest")}
+                            value={swap}
+                            onChange={setSwap}
+                            disabled={hosting}
+                            bottomSeparator="none"
+                            modalHelp
+                            help={t(language, "Allows you to select a guest from the table and swap your controls mid-game, giving them control of your character in a one player game or swapping characters in multiplayer games.")}
+                            focusKey="multiplayer:hostroom:swap"
+                        />
+                    )}
                 </div>
                 <Focusable
                     style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }}

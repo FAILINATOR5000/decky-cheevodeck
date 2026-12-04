@@ -801,6 +801,17 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
     }
 
+    function giveOption(index: number): "give" | "take" | null {
+        if (hosted === null || !hosted.swapLive || index === 0) {
+            return null;
+        }
+        if (hosted.give === index) {
+            return "take";
+        }
+        const st = hosted.seats[index]?.st;
+        return hosted.mode === "stream" && hosted.state === "playing" && (st === "streaming" || st === "relay") ? "give" : null;
+    }
+
     function openSeat(index: number, name: string, game: string, ulid: string, pic: string, land?: "message") {
         const data = friends.state.data;
         const friend = data?.friends.find((row) => row.ulid === ulid);
@@ -816,6 +827,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                     : data?.requests.some((request) => request.ulid === ulid && request.way === "in") ? "incoming"
                         : data?.requests.some((request) => request.ulid === ulid) ? "outgoing" : "none",
             canDrop: hosted !== null && index > 0,
+            give: giveOption(index),
             friendsOn: Boolean(data?.on),
             voice: voice.on,
             land,
@@ -1339,6 +1351,19 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             focusFallback={["multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:host"]}
             onChange={actions.setSteadyWifi}
             help={t(language, "For everyone in the room who's on Wi-Fi: stops scanning for networks and power saving during a round, so the game doesn't stutter. Wired players aren't touched, and everything goes back afterwards.")}
+        />
+    );
+    const swapRow = hosted && hosted.mode === "stream" && (
+        <ToggleRow
+            bottomSeparator="none"
+            controlled
+            label={t(language, "Enable swapping your controls with a guest")}
+            value={hosted.swap}
+            outerStyle={buttonStyle}
+            focusKey="multiplayer:toggle:swap"
+            focusFallback={["multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:host"]}
+            onChange={actions.setSwap}
+            help={t(language, "Allows you to select a guest from the table and swap your controls mid-game, giving them control of your character in a one player game or swapping characters in multiplayer games.")}
         />
     );
 
@@ -2088,6 +2113,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             {showHardcore && hardcoreRow}
             {voiceRow}
             {steadyWifiRow}
+            {swapRow}
             {chatToastRow}
             {lockRow}
         </>

@@ -40,6 +40,7 @@ import {
     rememberMultiplayerGame,
     rememberMultiplayerHardcore,
     rememberMultiplayerShare,
+    rememberMultiplayerSwap,
     rememberMultiplayerVoice,
     rememberMultiplayerWatch,
     rememberMultiplayerTab
@@ -748,6 +749,13 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         }
     }
 
+    function setSwap(next: boolean) {
+        rememberMultiplayerSwap(next);
+        if (hosted) {
+            void run("Couldn't Change That", () => multiplayerRoomOptions(null, null, null, null, null, null, null, null, null, null, null, next));
+        }
+    }
+
     function setLocked(next: boolean) {
         if (hosted) {
             void run("Couldn't Change That", () => multiplayerRoomOptions(null, null, null, null, null, null, null, null, null, null, next));
@@ -887,6 +895,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             setAdapter,
             setVoice,
             setSteadyWifi,
+            setSwap,
             setLocked,
             closeRoom,
             leave,

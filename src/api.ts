@@ -901,11 +901,11 @@ export const multiplayerPickGameFile = callable<[gameId: number, path: string], 
 export const multiplayerForgetPickedGame = callable<[gameId: number], { ok: boolean }>("multiplayer_forget_picked_game");
 export const multiplayerPickStartFolder = callable<[], { ok: boolean; folder: string }>("multiplayer_pick_start_folder");
 export const multiplayerHost = callable<
-    [MultiplayerMode, number, boolean, string, boolean, string, number, string, string, MultiplayerWhere, boolean, boolean, boolean, string, number, boolean],
+    [MultiplayerMode, number, boolean, string, boolean, string, number, string, string, MultiplayerWhere, boolean, boolean, boolean, string, number, boolean, boolean],
     MultiplayerReply & { room?: MultiplayerHostedRoom }
 >("multiplayer_host");
 export const multiplayerRoomOptions = callable<
-    [boolean | null, string | null, boolean | null, boolean | null, boolean | null, (MultiplayerAdapter | null)?, (number | null)?, (boolean | null)?, (number | null)?, (boolean | null)?, (boolean | null)?],
+    [boolean | null, string | null, boolean | null, boolean | null, boolean | null, (MultiplayerAdapter | null)?, (number | null)?, (boolean | null)?, (number | null)?, (boolean | null)?, (boolean | null)?, (boolean | null)?],
     MultiplayerReply & { room?: MultiplayerHostedRoom }
 >("multiplayer_room_options");
 export const multiplayerSetPads = callable<[number], { ok: boolean }>("multiplayer_set_pads");
@@ -915,6 +915,9 @@ export const multiplayerSetGameOptions = callable<[number, Partial<MultiplayerGa
 );
 export const multiplayerCloseRoom = callable<[], { ok: boolean; error?: string }>("multiplayer_close_room");
 export const multiplayerDropSeat = callable<[number, string], { ok: boolean; error?: string }>("multiplayer_drop_seat");
+export const multiplayerGiveControls = callable<[number], { ok: boolean; landed?: boolean; error?: string }>(
+    "multiplayer_give_controls"
+);
 export const multiplayerJoin = callable<[string, string, boolean], MultiplayerReply>("multiplayer_join");
 export const multiplayerSetReady = callable<[boolean, string], MultiplayerReply>("multiplayer_set_ready");
 export const multiplayerStart = callable<[string], MultiplayerReply & { appid?: number; title?: string; round?: number }>("multiplayer_start");

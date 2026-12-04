@@ -3207,6 +3207,9 @@ export type MultiplayerHostedRoom = {
     voice: boolean;
     steadyWifi: boolean;
     locked: boolean;
+    swap: boolean;
+    swapLive: boolean;
+    give: number | null;
     hostState: MultiplayerSeatState;
     hostGate: string;
     hostDetail: Record<string, string>;

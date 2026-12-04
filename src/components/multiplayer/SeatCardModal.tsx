@@ -1,7 +1,7 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useState } from "react";
 
-import { multiplayerDropSeat, multiplayerFriendAddSeat } from "../../api";
+import { multiplayerDropSeat, multiplayerFriendAddSeat, multiplayerGiveControls } from "../../api";
 import { t, type LanguageCode } from "../../locales";
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
@@ -9,6 +9,8 @@ import { requestRoute } from "../../utils/pendingPanelEntry";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle, warnAmber } from "../../utils/style";
 import { retryPeer, setPeerMuted, useVoiceChat } from "../../utils/voiceChat";
+import { FocusTarget } from "../ui/FocusTarget";
+import { InlineSpinner } from "../ui/InlineSpinner";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { friendError } from "./AddFriendModal";
 import { DialogLine, useDialogLine } from "./DialogLine";
@@ -22,6 +24,7 @@ export type SeatCardOptions = {
     avatar: string | undefined;
     relation: "friend" | "incoming" | "accepted" | "outgoing" | "none";
     canDrop: boolean;
+    give: "give" | "take" | null;
     friendsOn: boolean;
     openMessages: (() => void) | null;
     voice: boolean;
@@ -31,6 +34,7 @@ export type SeatCardOptions = {
 function SeatCardModal(props: SeatCardOptions & { language: LanguageCode; close: () => void }) {
     const { language, close } = props;
     const [busy, setBusy] = useState(false);
+    const [giving, setGiving] = useState(false);
     const { line, setLine, fail } = useDialogLine(language, { tone: "hint", text: "" });
 
     async function addFriend() {
@@ -80,6 +84,32 @@ function SeatCardModal(props: SeatCardOptions & { language: LanguageCode; close:
         close();
     }
 
+    async function giveControls() {
+        setBusy(true);
+        setGiving(true);
+        let given: { ok: boolean; landed?: boolean } = { ok: false };
+        try {
+            given = await multiplayerGiveControls(props.index);
+        }
+        catch (e) {
+            logError("multiplayerGiveControls", e);
+        }
+        if (given.ok && given.landed) {
+            close();
+            return;
+        }
+        setGiving(false);
+        setBusy(false);
+        if (!given.ok) {
+            fail("Couldn't Change That", friendError(language, "unavailable"));
+            return;
+        }
+        setLine({
+            tone: "error",
+            text: t(language, "It's taking longer than usual. Either your connection or the guest's connection might be timing out. Try again later.")
+        });
+    }
+
     const canAsk = props.friendsOn && Boolean(props.ulid) && (props.relation === "none" || props.relation === "incoming");
     const voice = useVoiceChat();
     const heard = props.voice && voice.on ? voice.seats[props.index] : undefined;
@@ -112,7 +142,13 @@ function SeatCardModal(props: SeatCardOptions & { language: LanguageCode; close:
                     )}
                 </div>
             </div>
-            <DialogLine {...line} />
+            {giving
+                ? (
+                    <div style={{ marginTop: "8px", minHeight: `${2 * 1.35 * modalSize(12)}px` }}>
+                        <InlineSpinner label={t(language, "Working...")} />
+                    </div>
+                )
+                : <DialogLine {...line} />}
             {failed && (
                 <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1, marginTop: "8px" }}>
                     {t(language, "Voice couldn't connect to {{name}}.", { name: props.name })}
@@ -147,6 +183,13 @@ function SeatCardModal(props: SeatCardOptions & { language: LanguageCode; close:
                             {t(language, heard?.mutedByMe ? "Unmute" : "Mute")}
                         </DialogButton>
                     </div>
+                )}
+                {props.give && (
+                    <FocusTarget focusKey="multiplayer:seatcard:give">
+                        <DialogButton onClick={() => void giveControls()} disabled={busy}>
+                            {t(language, props.give === "take" ? "Take Back My Controls" : "Give My Controls")}
+                        </DialogButton>
+                    </FocusTarget>
                 )}
                 {props.canDrop && (
                     <div data-focus-key="multiplayer:seatcard:drop">
