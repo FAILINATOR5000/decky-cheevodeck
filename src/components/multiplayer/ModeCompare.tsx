@@ -100,8 +100,8 @@ const COMPARE_ROWS: CompareRow[] = [
         label: "Benefits (Technical)",
         cells: {
             link: "Low bandwidth requirements for the host; feels native when playing.",
-            couch: "Low bandwidth requirements for the host; feels native when playing; guests can join at any time after the host starts.",
-            stream: "Highest compatibility; works with any game for any emulator; guests can join at any time after the host starts."
+            couch: "Low bandwidth requirements for the host; feels native when playing; best graphics with no compression artifacts unlike streaming; guests can join at any time after the host starts.",
+            stream: "Only host needs game; highest compatibility; works with any game for any emulator; guests can join at any time after the host starts."
         }
     },
     {
@@ -109,8 +109,8 @@ const COMPARE_ROWS: CompareRow[] = [
         label: "Costs (Technical)",
         cells: {
             link: "Only a handful of games support link play. All players have to start around the same time.",
-            couch: "Some RetroArch cores can stutter audio whenever RetroArch resyncs everyone's cores for netplay. Mostly resolved by CheevoDeck's recommended cores that reduce or don't have stuttering at all.",
-            stream: "Requires the host to have a good internet connection, often requiring 10 Mbps upload per guest (Default - Online Requirements). Playing locally on a modern Wi-Fi network or Offline Hotspot costs next to nothing."
+            couch: "Some RetroArch cores can stutter audio whenever RetroArch resyncs everyone's cores for netplay. Mostly resolved by CheevoDeck's recommended cores that reduce or don't have stuttering at all. Both players need the same game.",
+            stream: "Requires the host to have a good internet connection, often requiring 10 Mbps upload per guest (Default - Online Requirements). Playing locally on a modern Wi-Fi network or Offline Hotspot costs next to nothing. Compression artifacts on low bitrates; very picky with Wi-Fi too."
         }
     }
 ];
