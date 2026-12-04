@@ -1040,7 +1040,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const showCores = !joined && (mp.mode === "link"
         ? local?.emulator === "retroarch" && local.core === "gpsp"
         : mp.mode === "couch" && ((local?.emulator === "retroarch" && choices.length > 0)
-            || ((local?.emulator === "dolphin" || local?.emulator === "rmg") && (local.vehicles ?? 0) > 1)));
+            || local?.emulator === "dolphin" || local?.emulator === "rmg"));
     const showRunsWith = Boolean(mp.mode === "stream" && !joined && local?.coreName);
     const linkMissing = !joined && mp.mode === "link" && local === null ? LINK_INSTALLS[shownCheck?.gate ?? ""] : undefined;
 

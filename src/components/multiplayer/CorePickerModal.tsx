@@ -1,8 +1,9 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
-import { useEffect, useMemo, useState } from "react";
-import { multiplayerCouchChoices } from "../../api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { multiplayerCouchChoices, type PlayInstallRow } from "../../api";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { CoreInstallLine, useCoreInstalls } from "../emulators/CoreInstall";
+import { InstallRowLine, useInstallRows } from "../emulators/InstallRows";
 import { FocusableItem } from "../ui/FocusableItem";
 import { InlineSpinner } from "../ui/InlineSpinner";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
@@ -28,9 +29,10 @@ type CorePickerModalProps = {
 type Row =
     | { kind: "heading"; key: string; label: string }
     | { kind: "choice"; key: string; label: string; pick: PlayPick | null; marks: string[] }
-    | { kind: "missing"; key: string; label: string; core: string; marks: string[] };
+    | { kind: "missing"; key: string; label: string; core: string; marks: string[] }
+    | { kind: "install"; key: string; label: string; entry: PlayInstallRow; marks: string[] };
 
-function rowsOf(language: LanguageCode, choices: CouchChoices): Row[] {
+function rowsOf(language: LanguageCode, choices: CouchChoices, installs: PlayInstallRow[]): Row[] {
     const rows: Row[] = [];
     const overrides = choices.overrides;
     if (choices.shortcuts.length > 0) {
@@ -53,6 +55,9 @@ function rowsOf(language: LanguageCode, choices: CouchChoices): Row[] {
     for (const row of choices.emulators) {
         rows.push({ kind: "choice", key: `emulator:${row.appid}`, label: row.label, marks: [],
             pick: { appid: row.appid, kind: row.kind, core: "" } });
+    }
+    for (const row of installs) {
+        rows.push({ kind: "install", key: `emulator:install:${row.kind}:${row.via}`, label: row.label, entry: row, marks: [] });
     }
     if (choices.cores.length > 0 || choices.missing.length > 0) {
         const recommended = choices.recommendedCore;
@@ -80,7 +85,14 @@ function rowsOf(language: LanguageCode, choices: CouchChoices): Row[] {
 const NO_ROWS: Row[] = [];
 
 function CorePickerModal(props: CorePickerModalProps) {
-    const { language, gameId, onPick, close } = props;
+    const { language, gameId, onPick } = props;
+    const closed = useRef(false);
+    function close() {
+        if (!closed.current) {
+            closed.current = true;
+            props.close();
+        }
+    }
     const [choices, setChoices] = useState<CouchChoices | null>(null);
     const saved = choices?.saved ?? null;
 
@@ -114,8 +126,10 @@ function CorePickerModal(props: CorePickerModalProps) {
     }, [choices]);
 
     const installs = useCoreInstalls(() => load(false));
+    const emulatorInstalls = useInstallRows({ language, mode: "couch", gameId, ready: choices !== null });
 
-    const rows = useMemo(() => (choices === null ? NO_ROWS : rowsOf(language, choices)), [language, choices]);
+    const rows = useMemo(() => (choices === null ? NO_ROWS : rowsOf(language, choices, emulatorInstalls.rows)),
+        [language, choices, emulatorInstalls.rows]);
     const list = useSlidingWindow({
         items: rows,
         itemKey: (row) => row.key,
@@ -144,6 +158,24 @@ function CorePickerModal(props: CorePickerModalProps) {
             return;
         }
         void onPick(pick).finally(close);
+    }
+
+    function pressRow(row: Row) {
+        if (row.kind === "install") {
+            emulatorInstalls.press(row.entry, async (appid) => {
+                await onPick({ appid, kind: row.entry.kind, core: "" });
+                return close;
+            });
+        }
+        else if (emulatorInstalls.adding) {
+            return;
+        }
+        else if (row.kind === "choice") {
+            press(row.pick);
+        }
+        else if (row.kind === "missing") {
+            void installs.install(row.core);
+        }
     }
 
     return (
@@ -179,7 +211,7 @@ function CorePickerModal(props: CorePickerModalProps) {
                                 key={row.key}
                                 outerStyle={{ width: "100%", minWidth: 0 }}
                                 focusKey={`multiplayer-core-picker:${row.key}`}
-                                onClick={() => (row.kind === "choice" ? press(row.pick) : void installs.install(row.core))}
+                                onClick={() => pressRow(row)}
                                 onGamepadFocus={() => list.onItemFocus(at)}
                                 onGamepadDirection={list.guardTopRow(at)}
                                 autoFocus={active}
@@ -196,6 +228,14 @@ function CorePickerModal(props: CorePickerModalProps) {
                                     </div>
                                     {row.kind === "missing" && (
                                         <CoreInstallLine language={language} state={installs.states[row.core]} fontSize={modalSize(12)} />
+                                    )}
+                                    {row.kind === "install" && (
+                                        <InstallRowLine
+                                            language={language}
+                                            row={row.entry}
+                                            state={emulatorInstalls.stateOf(row.entry)}
+                                            fontSize={modalSize(12)}
+                                        />
                                     )}
                                 </div>
                             </FocusableItem>

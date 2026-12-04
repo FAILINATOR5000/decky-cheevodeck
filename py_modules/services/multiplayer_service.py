@@ -2224,6 +2224,14 @@ class MultiplayerService:
         missing = [row for row in self._missing_cores(system_id, True) if row["core"] not in proto.NETPACKET_CORES] \
             if local is not None and local["emulator"] == "retroarch" else []
         recommended = session.COUCH_RECOMMENDED.get(system_id, "")
+        saved = self._game_options.get(game_id)["pick"]
+        if local is not None and local["emulator"] in ("dolphin", "rmg"):
+            install = local.get("install", "")
+            same = {row["appid"] for row in emulators
+                    if row["kind"] == local["emulator"] and row["install"] == install} if install else {local["appid"]}
+            emulators = [row for row in emulators if row["appid"] not in same]
+            if saved is not None and saved["appid"] == local["appid"]:
+                saved = None
         return {
             "ok": True,
             "shortcuts": shortcuts,
@@ -2233,7 +2241,7 @@ class MultiplayerService:
             "missing": missing,
             "recommendedCore": recommended if any(row["core"] == recommended for row in cores + missing) else "",
             "overrides": local is not None and bool(local.get("recommended")),
-            "saved": self._game_options.get(game_id)["pick"],
+            "saved": saved,
             "clockSwitchSafe": self._clock_switch_safe(game, [row["core"] for row in cores]),
         }
 
