@@ -97,17 +97,17 @@ def graphics_drivers() -> str:
 
 
 class StreamHost:
-    def __init__(self, *, setup, user_home: Path, debug=None, debug_on=None):
+    def __init__(self, *, setup, user_home: Path, debug=None):
         self._setup = setup
         self._user_home = Path(user_home)
         self._debug = debug or (lambda *_args: None)
-        self._debug_on = debug_on or (lambda: False)
         self._foreign_logged = 0.0
         self._started_at = 0.0
         self._context = None
         self._reserved = False
         self._name = ""
         self._sink = ""
+        self._verbose = False
         self._lock = threading.RLock()
 
     def _owner(self):
@@ -169,7 +169,7 @@ class StreamHost:
             decky.logger.warning("stream: something else answers on Sunshine's port %s (%s)", port, _listener(port))
         return True
 
-    def _write_config(self, state: Path, name: str, sink: str) -> Path:
+    def _write_config(self, state: Path, name: str, sink: str, verbose: bool) -> Path:
         lines = [
             f"sunshine_name = {name}",
             "capture = kms",
@@ -187,7 +187,7 @@ class StreamHost:
             f"file_state = {state / STATE_FILE}",
             f"pkey = {state / KEY_FILE}",
             f"cert = {state / CERT_FILE}",
-            f"min_log_level = {'debug' if self._debug_on() else 'info'}",
+            f"min_log_level = {'debug' if verbose else 'info'}",
         ]
         if sink:
             lines.append(f"audio_sink = {sink}")
@@ -203,11 +203,11 @@ class StreamHost:
             self._sink = sink
             return True
 
-    def start(self, name: str, sink: str = "") -> str:
+    def start(self, name: str, sink: str = "", verbose: bool = False) -> str:
         with self._lock:
-            return self._start(name, sink)
+            return self._start(name, sink, verbose)
 
-    def _start(self, name: str, sink: str) -> str:
+    def _start(self, name: str, sink: str, verbose: bool) -> str:
         tree = self._setup.sunshine_dir()
         if tree is None or self._setup.login() is None:
             return ERROR_NOT_SET_UP
@@ -218,11 +218,11 @@ class StreamHost:
         state = self._setup.state_dir()
         try:
             ensure_root_dir(state, 0o700)
-            conf = self._write_config(state, name, sink)
+            conf = self._write_config(state, name, sink, verbose)
         except OSError as e:
             decky.logger.warning("stream: couldn't write Sunshine's config (%s)", type(e).__name__)
             return ERROR_SUNSHINE_FAILED
-        self._name, self._sink = name, sink
+        self._name, self._sink, self._verbose = name, sink, verbose
         self._force_composite(True)
         self._reserve_ports()
         uid = self._uid()
@@ -292,9 +292,12 @@ class StreamHost:
         except OSError as e:
             decky.logger.warning("stream: couldn't release Sunshine's ports (%s)", type(e).__name__)
 
+    def log_path(self) -> Path:
+        return self._setup.state_dir() / LOG_FILE
+
     def _log_tail(self) -> None:
         try:
-            with open(self._setup.state_dir() / LOG_FILE, encoding="utf-8", errors="replace") as handle:
+            with open(self.log_path(), encoding="utf-8", errors="replace") as handle:
                 lines = handle.readlines()[-LOG_TAIL_LINES:]
         except OSError:
             return
@@ -322,12 +325,12 @@ class StreamHost:
         self._release_ports()
         self._started_at = 0.0
 
-    def restart(self, wanted) -> str:
+    def restart(self, wanted, verbose: bool) -> str:
         with self._lock:
             self.stop(unpair=False)
             if not wanted():
                 return ""
-            return self.start(self._name, self._sink)
+            return self.start(self._name, self._sink, verbose)
 
     def end_strays(self) -> list:
         fixed = []
@@ -390,9 +393,10 @@ class StreamHost:
             if isinstance(client, dict) and client.get("name") == name and isinstance(client.get("uuid"), str):
                 self._call("POST", "/api/clients/unpair", {"uuid": client["uuid"]})
 
-    def running_as(self, name: str, sink: str) -> bool:
+    def running_as(self, name: str, sink: str, verbose: bool = False) -> bool:
         with self._lock:
-            return bool(self._started_at) and (self._name, self._sink) == (name, sink) and self.unit_active()
+            return bool(self._started_at) and (self._name, self._sink, self._verbose) == (name, sink, verbose) \
+                and self.unit_active()
 
     def unpair_quietly(self) -> bool:
         with self._lock:

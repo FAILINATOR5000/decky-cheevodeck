@@ -568,7 +568,7 @@ def tagged_ok(key: bytes, message, now: float) -> bool:
 
 def report(*, seq: int, ready: bool, rev: int, round_: int, can: bool, reason: str, game_id: int, title: str,
            launched: bool, hardcore: bool, seat_state: str = "", st: str = "", kb: int = 0, rank=None,
-           uhd: bool = False, pads: int = 0) -> dict:
+           uhd: bool = False, pads: int = 0, rj: bool = False) -> dict:
     body = {"seq": seq, "ready": ready, "rev": rev, "round": round_, "can": can, "reason": reason,
             "gameId": game_id, "title": title[:_TITLE_MAX], "launched": launched, "hardcore": hardcore,
             "seatState": seat_state}
@@ -582,6 +582,8 @@ def report(*, seq: int, ready: bool, rev: int, round_: int, can: bool, reason: s
         body["uhd"] = True
     if pads:
         body["pads"] = pads
+    if rj:
+        body["rj"] = True
     return body
 
 
@@ -635,7 +637,8 @@ def read_report(raw):
     return {**{name: raw[name] for name in (*numbers, *flags, "reason", "seatState")},
             "title": _clean(raw["title"], _TITLE_MAX),
             "st": stream_state(raw.get("st")), "kb": kb if type(kb) is int and 0 <= kb <= 100000 else 0,
-            "rank": clean_rank(raw.get("rank")), "uhd": raw.get("uhd") is True, "pads": clean_pads(raw.get("pads"))}
+            "rank": clean_rank(raw.get("rank")), "uhd": raw.get("uhd") is True, "pads": clean_pads(raw.get("pads")),
+            "rj": raw.get("rj") is True}
 
 
 def status_reply(key: bytes, nonce: str, body: dict) -> dict:
@@ -721,6 +724,7 @@ def read_status_reply(key: bytes, message, nonce: str):
         "vote": vote,
         "lounge": lounge,
         "stream": read_stream(message.get("stream")),
+        "give": read_give(message.get("give")),
         "pipe": read_pipe(message.get("pipe")),
         "rmg": message["rmg"] if type(message.get("rmg")) is int and 0 < message["rmg"] < 2 ** 31 else 0,
         "uhd": message.get("uhd") is True,
@@ -832,6 +836,19 @@ def read_pipe(raw):
             or not isinstance(occupant, str) or _OCCUPANT.fullmatch(occupant) is None):
         return None
     return {"token": raw["token"], "n": nonce, "occ": occupant}
+
+
+GIVE_WHYS = ("give", "back")
+
+
+def read_give(raw):
+    if not isinstance(raw, dict):
+        return None
+    number, seat = raw.get("n"), raw.get("seat")
+    if (type(number) is not int or not 0 < number < 2 ** 31 or type(seat) is not int or not 0 < seat < MAX_SEATS
+            or not isinstance(raw.get("name"), str) or raw.get("why") not in GIVE_WHYS):
+        return None
+    return {"n": number, "seat": seat, "name": _clean(raw["name"], _USER_MAX) or "", "why": raw["why"]}
 
 
 def _seat_ok(seat) -> bool:

@@ -91,6 +91,10 @@ REJOIN_POLL_SECONDS = 1
 REJOIN_EVIDENCE_SECONDS = 30
 REJOIN_FRESH_SECONDS = 120
 REJOIN_LAUNCH_SECONDS = 20
+GIVE_WAIT_SECONDS = 10
+GIVE_POLL_SECONDS = 0.5
+GIVE_HOLD_SECONDS = sum(REJOIN_WAITS) + REJOIN_LAUNCH_SECONDS + 30
+GIVE_LINES = {"give": "{{host}} swapped with {{name}}", "back": "{{host}} took back their controls"}
 LAUNCH_START_SECONDS = 60
 SLEEP_JUMP_SECONDS = 60
 
@@ -288,6 +292,7 @@ SUNSHINE_PAD = ("0x045e", "0x0b13")
 INPUT_DEVICES = Path("/proc/bus/input/devices")
 GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSHINE_PAD[1]}", "handle=0x{}",
               "type=xboxone")
+GUEST_SLOT_HANDLES = frozenset(f"0x{number}" for number in range(1, proto.MAX_SEATS + 1))
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
 CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap")
@@ -521,6 +526,7 @@ class MultiplayerService:
         self._swept = False
         self._model = _device_model()
         self._pads = 0
+        self._pad_handles = {}
 
         self._session = None
         self._stopping = False
@@ -3879,7 +3885,7 @@ class MultiplayerService:
                    name: str = "", size: int = proto.DEFAULT_SEATS, password: str = "", status: str = "",
                    where: str = "local", watch: bool = False, friends: bool = False, voice: bool = False,
                    screen: str = "", check_frames: int = session.DEFAULT_CHECK_FRAMES,
-                   steady_wifi: bool = True) -> dict:
+                   steady_wifi: bool = True, swap: bool = False) -> dict:
         async with self._lock:
             refused = self._refusal()
             if refused is not None:
@@ -3939,6 +3945,8 @@ class MultiplayerService:
                 "uhd": False,
                 "voice": bool(voice),
                 "steadyWifi": bool(steady_wifi),
+                "swap": bool(swap) and mode == "stream",
+                "swapLive": False,
                 "locked": False,
                 "max": seats,
                 "seats": [{"name": user, "host": True, "said": 0.0, "ulid": ulid, "pic": pic, "vc": False,
@@ -3984,6 +3992,11 @@ class MultiplayerService:
                 "switching": False,
                 "lounge": lounge.new_lounge(),
                 "countedRound": 0,
+                "give": None,
+                "giveBack": None,
+                "giveSeq": 0,
+                "giveNote": None,
+                "padLog": None,
             }
             if self._closed_tail is not None:
                 self._shut()
@@ -4101,7 +4114,8 @@ class MultiplayerService:
         return status.get("adapter", "") if status else ""
 
     async def room_options(self, hardcore=None, core=None, share=None, watch=None, voice=None, adapter=None,
-                           check_frames=None, steady_wifi=None, bitrate=None, uhd=None, locked=None) -> dict:
+                           check_frames=None, steady_wifi=None, bitrate=None, uhd=None, locked=None,
+                           swap=None) -> dict:
         room = self._room
         joined = self._joined
         if room is None and joined is not None and uhd is not None:
@@ -4118,6 +4132,8 @@ class MultiplayerService:
             room["steadyWifi"] = bool(steady_wifi)
             decky.logger.info("multiplayer: Steady Wi-Fi turned %s for the room", "on" if steady_wifi else "off")
             self._announce()
+        if swap is not None and room["mode"] == "stream" and bool(swap) != room["swap"]:
+            self._set_room_swap(room, bool(swap))
         if locked is not None and bool(locked) != room["locked"]:
             room["locked"] = bool(locked)
             decky.logger.info("multiplayer: room %s", "locked" if locked else "unlocked")
@@ -4126,7 +4142,7 @@ class MultiplayerService:
             room["uhd"] = bool(uhd)
             decky.logger.info("multiplayer: 4K Support turned %s for the room", "on" if uhd else "off")
             self._check_upload_for_uhd(room)
-        if (voice is not None or steady_wifi is not None or uhd is not None or locked is not None) \
+        if (voice is not None or steady_wifi is not None or uhd is not None or locked is not None or swap is not None) \
                 and hardcore is None and core is None \
                 and share is None and watch is None and adapter is None and check_frames is None and bitrate is None:
             return {"ok": True, "room": self._host_view(room)}
@@ -4371,10 +4387,11 @@ class MultiplayerService:
             return "stream_not_set_up"
         sink = await self._hold_game_sink(room)
         parked = self._unpark()
-        if parked and await asyncio.to_thread(self._stream_host.running_as, room["name"], sink):
+        room["swapLive"] = room["swap"]
+        if parked and await asyncio.to_thread(self._stream_host.running_as, room["name"], sink, room["swap"]):
             decky.logger.info("stream: Sunshine was still up, the room goes back to it")
         else:
-            failed = await asyncio.to_thread(self._stream_host.start, room["name"], sink)
+            failed = await asyncio.to_thread(self._stream_host.start, room["name"], sink, room["swap"])
             if failed:
                 if sink:
                     self._release_game_sink()
@@ -4470,6 +4487,7 @@ class MultiplayerService:
         room["notice"] = None
         self._games_seat_left(room, seat)
         self._roster_left(room, seat)
+        self._give_seat_gone(room, seat)
         self._announce()
         return {"ok": True, "room": self._host_view(room)}
 
@@ -4532,16 +4550,148 @@ class MultiplayerService:
         current = self._session
         if room is None or room["mode"] != "stream" or current is None or current["exited"]:
             return {"ok": True, "swap": None, "done": True}
-        pads = _virtual_pads(self._user_home)
+        written = _slots_written(self._user_home)
+        slots = _pad_slots(self._user_home)
+        self._learn_pads(room, slots, written)
+        pads = [(vid, pid) for vid, pid, _handle in slots]
         guests = [index for index, pad in enumerate(pads) if pad == SUNSHINE_PAD]
         if len(guests) > _sunshine_pads():
             return {"ok": True, "swap": None, "done": False}
-        wanted = [index for index in range(len(pads)) if index not in guests] + guests
+        wanted = self._given_order(room, slots)
+        if wanted is None:
+            wanted = [index for index in range(len(pads)) if index not in guests] + guests
         for position, index in enumerate(wanted):
             if index != position:
                 self._debug("stream: moving controller %s to %s so the host stays first", index, position)
                 return {"ok": True, "swap": [index, position], "done": False}
         return {"ok": True, "swap": None, "done": False}
+
+    def _learn_pads(self, room: dict, slots: list, written: float) -> None:
+        log = room["padLog"]
+        if log is None or self._stream_host is None:
+            return
+        log.follow(self._stream_host.log_path())
+        known = self._pad_handles
+        handles = [handle for vid, pid, handle in slots
+                   if (vid, pid) == SUNSHINE_PAD and handle not in GUEST_SLOT_HANDLES and handle not in known.values()]
+        indexes = [index for index in log.indexes if index not in known]
+        arrived = log.arrived.get(indexes[0]) if len(indexes) == 1 else None
+        if len(handles) == 1 and arrived is not None and arrived < written:
+            known[indexes[0]] = handles[0]
+            self._debug("stream: Sunshine's pad %s is Steam's %s", indexes[0], handles[0])
+
+    def _given_order(self, room: dict, slots: list):
+        give, back = room["give"], room["giveBack"]
+        if give is None and back is None:
+            return None
+        base = give["base"] if give is not None else back
+        if base is None:
+            base = {"hosts": [], "guests": []}
+            give["base"] = base
+        handles = [handle for _vid, _pid, handle in slots]
+        hosts = [handle for vid, pid, handle in slots if (vid, pid) != SUNSHINE_PAD]
+        for handle in handles:
+            if handle not in base["hosts"] and handle not in base["guests"]:
+                base["hosts" if handle in hosts else "guests"].append(handle)
+        order = [handle for handle in base["hosts"] + base["guests"] if handle in handles]
+        if give is not None:
+            holder = self._holder_pad(room, give["seat"])
+            host = next((handle for handle in order if handle in hosts), None)
+            if holder in order and host is not None:
+                mine, theirs = order.index(host), order.index(holder)
+                order[mine], order[theirs] = holder, host
+                if order == handles and not give["landed"] and room["give"] is give:
+                    give["landed"] = True
+        elif order == handles and room["giveBack"] is back:
+            room["giveBack"] = None
+        return [handles.index(handle) for handle in order]
+
+    def _holder_pad(self, room: dict, seat: int):
+        if room["padLog"] is None:
+            return None
+        index = room["padLog"].firsts.get(room["streams"].address(seat))
+        if index is None:
+            return None
+        return self._pad_handles.get(index)
+
+    async def give_controls(self, seat: int) -> dict:
+        room = self._room
+        if room is None:
+            return {"ok": False, "error": ERROR_NO_ROOM}
+        if not self._swap_live(room) or room["state"] == "lobby" or self._public_state(room) != "playing":
+            return {"ok": False, "error": ERROR_NO_GAME}
+        old = room["give"]
+        if seat == 0 or (old is not None and old["seat"] == seat):
+            self._give_back(room, "back")
+            return {"ok": True, "landed": True}
+        taken = room["seats"][seat] if type(seat) is int and 0 < seat < room["max"] else None
+        if taken is None or room["streams"].seat_state(seat) not in ("streaming", "relay"):
+            return {"ok": False, "error": ERROR_DROPPED}
+        give = {"seat": seat, "name": taken["name"], "base": old["base"] if old is not None else room["giveBack"],
+                "landed": False}
+        room["give"] = give
+        room["giveBack"] = None
+        decky.logger.info("stream: the host is giving their controls to seat %s", seat)
+        deadline = time.monotonic() + GIVE_WAIT_SECONDS
+        while not give["landed"] and room["give"] is give and self._room is room and room["state"] != "lobby" \
+                and time.monotonic() < deadline:
+            await asyncio.sleep(GIVE_POLL_SECONDS)
+        if room["give"] is not give:
+            return {"ok": True, "landed": give["landed"]}
+        if give["landed"]:
+            decky.logger.info("stream: seat %s has the host's controls", seat)
+            self._note_give(room, "give", give)
+            self._announce()
+            return {"ok": True, "landed": True}
+        decky.logger.info("stream: giving seat %s the host's controls didn't land in time", seat)
+        room["give"] = None
+        room["giveBack"] = give["base"]
+        if old is not None and old["landed"]:
+            self._note_give(room, "back", old)
+        self._announce()
+        return {"ok": True, "landed": False}
+
+    def _give_back(self, room: dict, why: str) -> None:
+        give = room["give"]
+        if give is None:
+            return
+        room["give"] = None
+        room["giveBack"] = give["base"]
+        decky.logger.info("stream: seat %s's controls go back to the host (%s)", give["seat"], why)
+        if give["landed"] and why == "back":
+            self._note_give(room, why, give)
+        self._announce()
+
+    def _note_give(self, room: dict, why: str, give: dict) -> None:
+        room["giveSeq"] += 1
+        room["giveNote"] = {"n": room["giveSeq"], "seat": give["seat"], "name": give["name"], "why": why}
+        emit_notification(
+            ntype="system",
+            settings_store=self._settings_store,
+            event_loop=self._loop,
+            title_key="Controls Swapped",
+            line_key=GIVE_LINES[why],
+            template_vars={"host": room["seats"][0]["name"], "name": give["name"]},
+            force_toast=True,
+            after_press=True,
+            dnd_exempt=True,
+        )
+
+    def _swap_live(self, room: dict) -> bool:
+        return room["mode"] == "stream" and room["swap"] and room["swapLive"]
+
+    def _set_room_swap(self, room: dict, on: bool) -> None:
+        room["swap"] = on
+        decky.logger.info("stream: swapping controls turned %s for the room", "on" if on else "off")
+        if not on:
+            self._give_back(room, "back")
+        if room["state"] == "lobby" and room.get("streams") is not None and self._stream_host is not None:
+            self._spawn(self._restart_sunshine(room))
+        self._announce()
+
+    def _give_seat_gone(self, room: dict, index: int) -> None:
+        if room["give"] is not None and room["give"]["seat"] == index:
+            self._give_back(room, "left")
 
     def hosting_stream(self) -> bool:
         room = self._room
@@ -4608,7 +4758,8 @@ class MultiplayerService:
 
     async def _sunshine_restart(self, room: dict) -> str:
         try:
-            return await asyncio.to_thread(self._stream_host.restart, lambda: self._room is room)
+            room["swapLive"] = room["swap"]
+            return await asyncio.to_thread(self._stream_host.restart, lambda: self._room is room, room["swap"])
         except Exception as e:
             decky.logger.warning("stream: restarting Sunshine failed (%s)", type(e).__name__)
             return "sunshine_failed"
@@ -4647,6 +4798,9 @@ class MultiplayerService:
             "voice": room["voice"],
             "steadyWifi": room["steadyWifi"],
             "locked": room["locked"],
+            "swap": room["swap"],
+            "swapLive": self._swap_live(room),
+            "give": room["give"]["seat"] if room["give"] is not None and room["give"]["landed"] else None,
             "hostState": room["hostState"],
             "hostGate": room["hostGate"],
             "hostDetail": dict(room["hostDetail"]),
@@ -4720,6 +4874,7 @@ class MultiplayerService:
         self._turn_forget(room, index, seat.get("ulid", ""))
         self._games_seat_left(room, index)
         self._roster_left(room, index)
+        self._give_seat_gone(room, index)
 
     def _tidy(self, room: dict) -> None:
         now = time.monotonic()
@@ -4730,6 +4885,10 @@ class MultiplayerService:
                 decky.logger.info("multiplayer: seat %s went quiet, freed", index)
                 self._free_seat(room, index, seat)
                 self._toast_seat(seat["name"], "Left Room", "{{name}} left.")
+        give = room["give"]
+        if give is not None and _boot_clock() - room["seats"][give["seat"]]["last"] > GIVE_HOLD_SECONDS:
+            decky.logger.info("stream: seat %s went quiet while holding the host's controls", give["seat"])
+            self._give_back(room, "left")
 
         addresses = set()
         if room["where"] == "local":
@@ -4791,6 +4950,8 @@ class MultiplayerService:
         room["rosterAt"] = {}
         room["ports"] = {}
         room["playingSince"] = None
+        room["give"] = None
+        room["giveBack"] = None
         if error:
             room["lastStart"] = {"round": room["round"], "ok": False, "error": error}
         decky.logger.info("multiplayer: the room is back in the lobby%s", f" ({error})" if error else "")
@@ -5028,6 +5189,7 @@ class MultiplayerService:
             "rank": params["rank"],
             "model": params["model"],
             "pads": 0,
+            "rj": False,
             "ip": address,
             "key": proto.seat_key(key, nc, ns, proto.dh_shared(private, opened["ga"])),
             "inbox": [],
@@ -5150,6 +5312,7 @@ class MultiplayerService:
             self._toast_seat(seat["name"], "Left Room", "{{name}} left.")
             self._games_seat_left(room, index)
             self._roster_left(room, index)
+            self._give_seat_gone(room, index)
             self._announce()
             return
         self._take_report(room, index, seat, proto.read_report(message.get("p")))
@@ -5593,9 +5756,12 @@ class MultiplayerService:
         seat.update(seq=report["seq"], ready=report["ready"], rev=report["rev"], round=report["round"],
                     can=report["can"], reason=report["reason"], gameId=report["gameId"],
                     title=report["title"], launched=report["launched"], seatState=report["seatState"],
-                    rank=report["rank"], pads=report["pads"])
+                    rank=report["rank"], pads=report["pads"], rj=report["rj"])
         if room.get("streams") is not None:
             room["streams"].report(index, report["st"], report["kb"], report["uhd"])
+        give = room["give"]
+        if give is not None and give["seat"] == index and not seat["launched"] and not seat["rj"]:
+            self._give_back(room, "left")
         logged = (report["can"], report["reason"], report["seatState"], report["st"])
         if logged != seat.get("logged"):
             seat["logged"] = logged
@@ -5701,6 +5867,8 @@ class MultiplayerService:
         if cred is not None and seat.get("vc"):
             body["turn"] = {"u": cred["u"], "p": proto.wrap_turn(seat["key"], cred["n"], cred["p"]), "ttl": cred["ttl"],
                             "n": cred["n"]}
+        if room["giveNote"] is not None:
+            body["give"] = dict(room["giveNote"])
         body["voice"] = []
         queue = seat.get("vq", [])
         if queue:
@@ -5806,6 +5974,7 @@ class MultiplayerService:
             room["players"] = 1 + len(room["roster"])
         room["round"] += 1
         room["state"] = "launching"
+        room["padLog"] = stream_room.PadLog() if self._swap_live(room) else None
         room["startedAt"] = time.monotonic()
         room["lastStart"] = None
         room["notice"] = None
@@ -6187,6 +6356,7 @@ class MultiplayerService:
                 "bigScreen": big_screen,
                 "seq": 0,
                 "said": None,
+                "giveSeen": None,
                 "ready": False,
                 "readyRev": 0,
                 "readyRound": 0,
@@ -6455,6 +6625,7 @@ class MultiplayerService:
                 force_toast=True,
                 dnd_exempt=True,
             )
+        self._take_give(joined, status)
         for item in status["inbox"]:
             if item["seq"] > joined["fsince"]:
                 joined["fsince"] = item["seq"]
@@ -6509,6 +6680,29 @@ class MultiplayerService:
         for item in heard:
             self._debug("voice: %s from seat %s, gen %s", item["kind"], item["from"], item["gen"])
             self._emit({name: item[name] for name in ("from", "vs", "kind", "sdp", "gen")}, VOICE_EVENT)
+
+    def _take_give(self, joined: dict, status: dict) -> None:
+        give = status["give"]
+        number = give["n"] if give is not None else 0
+        if joined["giveSeen"] is None:
+            joined["giveSeen"] = number
+            return
+        if number <= joined["giveSeen"]:
+            return
+        joined["giveSeen"] = number
+        line = GIVE_LINES[give["why"]]
+        if give["seat"] == joined["seat"]:
+            line = "{{host}} gave you their controls" if give["why"] == "give" else GIVE_LINES["back"]
+        emit_notification(
+            ntype="system",
+            settings_store=self._settings_store,
+            event_loop=self._loop,
+            title_key="Controls Swapped",
+            line_key=line,
+            template_vars={"host": status["members"][0], "name": give["name"]},
+            force_toast=True,
+            dnd_exempt=True,
+        )
 
     def _count_guest_games(self, joined: dict, status: dict) -> None:
         first = joined["games"] is None
@@ -6665,7 +6859,7 @@ class MultiplayerService:
         rank = self._rank()
         said = (joined["ready"], joined["readyRev"], joined["readyRound"], joined["can"], reason,
                 local["gameId"] if local else 0, local["title"] if local else "", joined["launched"], joined["hardcore"],
-                joined["seatState"], rank, joined["uhd"], self._pads)
+                joined["seatState"], rank, joined["uhd"], self._pads, joined["rejoining"])
         if said != joined["said"]:
             joined["said"] = said
             joined["seq"] += 1
@@ -6685,7 +6879,7 @@ class MultiplayerService:
             can=joined["can"], reason=reason, game_id=local["gameId"] if local else 0,
             title=local["title"] if local else "", launched=joined["launched"], hardcore=joined["hardcore"],
             seat_state=joined["seatState"], st=state, kb=kb, rank=rank,
-            uhd=joined["uhd"] and joined["row"]["mode"] == "stream", pads=self._pads,
+            uhd=joined["uhd"] and joined["row"]["mode"] == "stream", pads=self._pads, rj=joined["rejoining"],
         )
 
     @_in_one_pass
@@ -8914,6 +9108,17 @@ def _sunshine_pads() -> int:
 
 
 def _virtual_pads(home: Path) -> list:
+    return [(vid, pid) for vid, pid, _handle in _pad_slots(home)]
+
+
+def _slots_written(home: Path) -> float:
+    try:
+        return (home / VIRTUAL_PADS).stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _pad_slots(home: Path) -> list:
     try:
         text = (home / VIRTUAL_PADS).read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -8926,7 +9131,7 @@ def _virtual_pads(home: Path) -> list:
         elif pads and "=" in line:
             name, _sep, value = line.partition("=")
             pads[-1][name.strip()] = value.strip().lower()
-    return [(pad.get("VID", ""), pad.get("PID", "")) for pad in pads]
+    return [(pad.get("VID", ""), pad.get("PID", ""), pad.get("handle", "")) for pad in pads]
 
 
 def _steam_input(value):

@@ -73,18 +73,18 @@ class MultiplayerMixin(PluginContext):
         self, mode: str = "", game_id: int = 0, hardcore: bool = False, core: str = "", share: bool = False,
         name: str = "", size: int = 4, password: str = "", status: str = "", where: str = "local",
         watch: bool = False, friends: bool = False, voice: bool = False, screen: str = "", check_frames: int = 600,
-        steady_wifi: bool = True,
+        steady_wifi: bool = True, swap: bool = False,
     ):
         return await self.multiplayer_service.host(
             str(mode or ""), to_int(game_id, 0), bool(hardcore), str(core or ""), bool(share), str(name or ""),
             min(max(to_int(size, 4), 2), 10), str(password or ""), str(status or ""),
             "online" if where == "online" else "local", bool(watch), bool(friends), voice is True, str(screen or ""),
-            to_int(check_frames, 600), steady_wifi is not False,
+            to_int(check_frames, 600), steady_wifi is not False, swap is True,
         )
 
     async def multiplayer_room_options(self, hardcore=None, core=None, share=None, watch=None, voice=None,
                                        adapter=None, check_frames=None, steady_wifi=None, bitrate=None, uhd=None,
-                                       locked=None):
+                                       locked=None, swap=None):
         return await self.multiplayer_service.room_options(
             None if hardcore is None else bool(hardcore),
             None if core is None else str(core),
@@ -97,6 +97,7 @@ class MultiplayerMixin(PluginContext):
             None if bitrate is None else to_int(bitrate, 0),
             None if uhd is None else bool(uhd),
             None if locked is None else bool(locked),
+            None if swap is None else bool(swap),
         )
 
     async def multiplayer_set_pads(self, count: int = 0):
@@ -123,6 +124,9 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_drop_seat(self, seat: int = 0, name: str = ""):
         return self.multiplayer_service.drop_seat(to_int(seat, 0), str(name or ""))
+
+    async def multiplayer_give_controls(self, seat: int = 0):
+        return await self.multiplayer_service.give_controls(to_int(seat, 0))
 
     async def multiplayer_join(self, room_id: str = "", password: str = "", hardcore: bool = False):
         return await self.multiplayer_service.join(str(room_id or ""), str(password or ""), bool(hardcore))

@@ -851,7 +851,6 @@ class Plugin(
             setup=self.stream_setup,
             user_home=self.user_home,
             debug=self._stream_debug,
-            debug_on=lambda: self.settings_store.get_debug_logging(self.settings_store.load_config()),
         )
         self.save_backup_settings_store = SaveBackupSettingsStore(base_dir=self.runtime_dir,
                                                                   settings_store=self.settings_store)

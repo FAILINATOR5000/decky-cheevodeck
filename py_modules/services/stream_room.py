@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import shlex
 import socket
@@ -99,6 +100,67 @@ def tier_kbps(height: int, relayed: bool) -> int:
 
 def _bare(address: str) -> str:
     return address[7:] if address.startswith("::ffff:") else address
+
+
+PEER_LINE = re.compile(r"Control peer address \[(.+)\]")
+GAMEPAD_LINE = re.compile(r"Gamepad (\d+) will be ")
+START_LINE = "Info: Sunshine version: "
+LINE_TIME = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(\.\d+)?\]")
+
+
+class PadLog:
+    def __init__(self):
+        self._inode = None
+        self._offset = 0
+        self._waiting = []
+        self.firsts = {}
+        self.indexes = []
+        self.arrived = {}
+
+    def follow(self, path: Path) -> None:
+        try:
+            with open(path, "rb") as handle:
+                info = os.fstat(handle.fileno())
+                if info.st_ino != self._inode or info.st_size < self._offset:
+                    self._inode = info.st_ino
+                    self._offset = 0
+                    self._waiting = []
+                    self.firsts = {}
+                    self.indexes = []
+                    self.arrived = {}
+                handle.seek(self._offset)
+                data = handle.read()
+        except OSError:
+            return
+        end = data.rfind(b"\n") + 1
+        self._offset += end
+        for line in data[:end].decode("utf-8", errors="replace").splitlines():
+            self._take(line)
+
+    def _take(self, line: str) -> None:
+        if START_LINE in line:
+            self._waiting = []
+            self.firsts = {}
+            self.indexes = []
+            self.arrived = {}
+            return
+        peer = PEER_LINE.search(line)
+        if peer is not None:
+            address = _bare(peer.group(1).rpartition(":")[0])
+            if address not in self.firsts and address not in self._waiting:
+                self._waiting.append(address)
+            return
+        pad = GAMEPAD_LINE.search(line)
+        if pad is None or int(pad.group(1)) in self.indexes:
+            return
+        self.indexes.append(int(pad.group(1)))
+        stamp = LINE_TIME.match(line)
+        if stamp is not None:
+            self.arrived[self.indexes[-1]] = time.mktime(time.strptime(stamp.group(1), "%Y-%m-%d %H:%M:%S")) \
+                + float(stamp.group(2) or 0)
+        if len(self._waiting) == 1:
+            self.firsts[self._waiting[0]] = self.indexes[-1]
+        self._waiting = []
 
 
 class HostStreams:
@@ -204,6 +266,12 @@ class HostStreams:
     def streaming(self) -> bool:
         return any(entry["reported"] in ("connecting", "streaming", "relay") or not entry["paired"]
                    for entry in self._seats.values())
+
+    def address(self, index: int) -> str:
+        entry = self._seats.get(index)
+        if entry is None:
+            return ""
+        return entry["source"] if entry["piped"] else entry["ip"]
 
     def seat_state(self, index: int) -> str:
         entry = self._seats.get(index)
