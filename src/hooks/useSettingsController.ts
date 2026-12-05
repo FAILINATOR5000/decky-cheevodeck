@@ -48,6 +48,7 @@ import { logError } from "../utils/errors";
 import { DEFAULT_SHORTCUT_BINDINGS } from "../utils/options";
 import { subscribeMemoriesCaptureOn } from "../utils/memoriesChanged";
 import { subscribeShowOnlineChanged } from "../utils/showOnlineChanged";
+import { subscribeFriendsServiceChanged } from "../utils/friendsServiceChanged";
 import { applyFrontendSettings } from "../utils/frontendSettings";
 import { clampGuideZoom, GUIDE_ZOOM_DEFAULT, GUIDE_MODAL_ZOOM_DEFAULT } from "../utils/scale";
 import {
@@ -1193,6 +1194,7 @@ export function useSettingsController({
 
     useEffect(() => subscribeMemoriesCaptureOn(() => setMemoriesAutoCapture(true)), []);
     useEffect(() => subscribeShowOnlineChanged(setMpShowOnline), []);
+    useEffect(() => subscribeFriendsServiceChanged(setMpFriendsEnabled), []);
 
     return {
         state: controllerState,

@@ -1,7 +1,7 @@
 import { DialogButton, Focusable, PanelSectionRow } from "@decky/ui";
 import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 
-import { multiplayerFriendAdd, multiplayerFriendAnswer, multiplayerFriendDismiss, saveMpShowOnline } from "../../api";
+import { multiplayerFriendAdd, multiplayerFriendAnswer, multiplayerFriendDismiss, saveMpFriendsEnabled, saveMpShowOnline } from "../../api";
 import { overrideRecord, pendingLandingKey, topEntryId, type LandingWindows } from "../../focusRecords";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
@@ -9,6 +9,7 @@ import type { MultiplayerFriend, MultiplayerFriendRequest, MultiplayerSuggestion
 import { logError } from "../../utils/errors";
 import { takeMultiplayerMessage } from "../../utils/multiplayerChoices";
 import { textSize } from "../../utils/scale";
+import { announceFriendsServiceChanged } from "../../utils/friendsServiceChanged";
 import { announceShowOnlineChanged } from "../../utils/showOnlineChanged";
 import { achievementGreen, bodyTextStyle, compactButtonStyle, hiddenOrange, steamPlayGreen, warnAmber } from "../../utils/style";
 import { FocusableItem } from "../ui/FocusableItem";
@@ -68,6 +69,8 @@ export function FriendsTab(props: FriendsTabProps) {
     const [busy, setBusy] = useState(false);
     const [pressedShown, setPressedShown] = useState<boolean | null>(null);
     const shown = pressedShown ?? data?.shown ?? true;
+    const [turningOn, setTurningOn] = useState(false);
+    const serviceOff = data !== null && !data.on;
 
     async function showOnline(next: boolean) {
         setPressedShown(next);
@@ -80,6 +83,19 @@ export function FriendsTab(props: FriendsTabProps) {
         }
         await friends.actions.reload();
         setPressedShown(null);
+    }
+
+    async function turnServiceOn() {
+        setTurningOn(true);
+        try {
+            const saved = await saveMpFriendsEnabled(true);
+            announceFriendsServiceChanged(saved.mpFriendsEnabled);
+        }
+        catch (e) {
+            logError("saveMpFriendsEnabled", e);
+        }
+        await friends.actions.reload();
+        setTurningOn(false);
     }
     const [openFirst] = useState(() => pendingLandingKey("multiplayer") ?? undefined);
     const [messageTap, setMessageTap] = useState(takeMultiplayerMessage);
@@ -99,7 +115,7 @@ export function FriendsTab(props: FriendsTabProps) {
 
     const items = useMemo(() => {
         const out: Item[] = [];
-        if (!data) {
+        if (!data || !data.on) {
             return out;
         }
         if (data.suggestions.length > 0) {
@@ -182,15 +198,41 @@ export function FriendsTab(props: FriendsTabProps) {
 
     const inRoom = mp.hosted !== null || mp.joined !== null;
     const status = !data ? ""
-        : !data.on ? "Friends are off. Turn them on in Options, Social."
-            : data.standby ? "Friends are paused while Standby is on."
-                : !data.server ? "Set a lobby server in Options first"
-                    : data.refused === "update" ? "Update CheevoDeck to use Play Together."
-                        : data.refused ? "The lobby server refused this device"
-                            : !data.up ? "Connecting to the lobby server..." : "";
+        : data.standby ? "Friends are paused while Standby is on."
+            : !data.server ? "Set a lobby server in Options first"
+                : data.refused === "update" ? "Update CheevoDeck to use Play Together."
+                    : data.refused ? "The lobby server refused this device"
+                        : !data.up ? "Connecting to the lobby server..." : "";
 
     const statusLabel = t(language, shown ? "Status: Online" : "Status: Hidden");
     const stateAt = statusLabel.search(/[:：]/) + 1;
+
+    if (serviceOff) {
+        return (
+            <>
+                <PanelSectionRow>
+                    <div style={{ ...bodyTextStyle(), color: warnAmber, opacity: 1 }}>
+                        {t(language, "Friends Service is off. Turn it on to add friends, see who's online and get room invites.")}
+                    </div>
+                </PanelSectionRow>
+                <ToggleRow
+                    controlled
+                    label={t(language, "Friends Service")}
+                    value={turningOn}
+                    disabled={turningOn}
+                    bottomSeparator="none"
+                    focusKey="multiplayer:toggle:mpFriendsEnabled"
+                    focusFallback={["multiplayer:toggle:mpShowOnline", "multiplayer:tab:friends", "multiplayer:back"]}
+                    onChange={(next: boolean) => {
+                        if (next) {
+                            void turnServiceOn();
+                        }
+                    }}
+                    help={t(language, "help_mp_friends_enabled")}
+                />
+            </>
+        );
+    }
 
     return (
         <>
