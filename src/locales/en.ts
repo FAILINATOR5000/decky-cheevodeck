@@ -3945,6 +3945,8 @@ export const EN: LocaleTable = {
     "Everything is up to date.": "Everything is up to date.",
     "Update All ({{count}})": "Update All ({{count}})",
     "Setup is needed for this game first. Select “Needs setup” on the chart to fix it.": "Setup is needed for this game first. Select “Needs setup” on the chart to fix it.",
+    "In Link Play, at least one player needs to ready up before launching.": "In Link Play, at least one player needs to ready up before launching.",
+    "For this emulator in Couch Play, at least one player needs to ready up before launching. Only RetroArch allows people to drop in later for Couch Play.": "For this emulator in Couch Play, at least one player needs to ready up before launching. Only RetroArch allows people to drop in later for Couch Play.",
     "This game won't work on your device. {{reason}} Pick another game with Change Game.": "This game won't work on your device. {{reason}} Pick another game with Change Game.",
     "This game won't work on your device. {{reason}}": "This game won't work on your device. {{reason}}",
     "The host is still setting up this game. You can Ready once they're done.": "The host is still setting up this game. You can Ready once they're done.",

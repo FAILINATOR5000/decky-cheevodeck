@@ -3933,6 +3933,8 @@ const DE: LocaleTable = {
     "Everything is up to date.": "Alles ist auf dem neuesten Stand.",
     "Update All ({{count}})": "Alle aktualisieren ({{count}})",
     "Setup is needed for this game first. Select “Needs setup” on the chart to fix it.": "Für dieses Spiel ist zuerst eine Einrichtung nötig. Wähle in der Übersicht „Einrichtung nötig“, um das zu beheben.",
+    "In Link Play, at least one player needs to ready up before launching.": "Bei Link Play muss mindestens ein Spieler bereit sein, bevor das Spiel startet.",
+    "For this emulator in Couch Play, at least one player needs to ready up before launching. Only RetroArch allows people to drop in later for Couch Play.": "Bei diesem Emulator muss im Couch Play mindestens ein Spieler bereit sein, bevor das Spiel startet. Nur bei RetroArch können im Couch Play später noch Leute dazukommen.",
     "This game won't work on your device. {{reason}} Pick another game with Change Game.": "Dieses Spiel läuft auf deinem Gerät nicht. {{reason}} Wähle mit „Spiel wechseln“ ein anderes Spiel.",
     "This game won't work on your device. {{reason}}": "Dieses Spiel läuft auf deinem Gerät nicht. {{reason}}",
     "The host is still setting up this game. You can Ready once they're done.": "Der Host richtet dieses Spiel noch ein. Sobald er fertig ist, kannst du dich bereit melden.",

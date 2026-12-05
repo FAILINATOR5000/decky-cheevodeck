@@ -705,6 +705,12 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 : t(language, "This game won't work on your device. {{reason}} Pick another game with Change Game.",
                     { reason: asSentence(language, reasonText(mp.mode, gate, detail)) });
         }
+        if (hosted && !hosted.canStart && !hosted.seats.slice(1).some((seat) => seat?.ready)
+            && (hosted.mode === "link" || (hosted.mode === "couch" && hosted.emulator !== "retroarch"))) {
+            return t(language, hosted.mode === "link"
+                ? "In Link Play, at least one player needs to ready up before launching."
+                : "For this emulator in Couch Play, at least one player needs to ready up before launching. Only RetroArch allows people to drop in later for Couch Play.");
+        }
         if (!joined || joined.ready || joined.launched) {
             return null;
         }

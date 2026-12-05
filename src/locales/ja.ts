@@ -3791,6 +3791,8 @@ const JA: LocaleTable = {
     "Everything is up to date.": "すべて最新です。",
     "Update All ({{count}})": "すべて更新（{{count}}）",
     "Setup is needed for this game first. Select “Needs setup” on the chart to fix it.": "このゲームはまず設定が必要です。表の「要設定」を選んで直してください。",
+    "In Link Play, at least one player needs to ready up before launching.": "Link Playでは、起動する前に少なくとも1人のプレイヤーが準備完了にする必要があります。",
+    "For this emulator in Couch Play, at least one player needs to ready up before launching. Only RetroArch allows people to drop in later for Couch Play.": "このエミュレーターのCouch Playでは、起動する前に少なくとも1人のプレイヤーが準備完了にする必要があります。Couch Playで後から途中参加できるのはRetroArchだけです。",
     "This game won't work on your device. {{reason}} Pick another game with Change Game.": "このゲームはこのデバイスでは動きません。{{reason}}「ゲームを変更」で別のゲームを選んでください。",
     "This game won't work on your device. {{reason}}": "このゲームはこのデバイスでは動きません。{{reason}}",
     "The host is still setting up this game. You can Ready once they're done.": "ホストはまだこのゲームを設定中です。終わったら準備完了にできます。",
