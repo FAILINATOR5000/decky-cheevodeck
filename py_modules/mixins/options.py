@@ -663,6 +663,23 @@ class OptionsMixin(PluginContext):
             "mpShowOnline": value,
         }
 
+    async def save_mp_subscribe_rooms(self, mp_subscribe_rooms: str):
+        value = self.settings_store.update_mp_subscribe_rooms(mp_subscribe_rooms)
+        friends = self.multiplayer_friends_service
+        if value == "off" or not friends.turn_on():
+            friends.subscribe_changed()
+
+        return {
+            "ok": True,
+            "mpSubscribeRooms": value,
+            "mpFriendsEnabled": friends.on(),
+        }
+
+    async def save_mp_subscribe_asked(self):
+        self.settings_store.update_mp_subscribe_asked(True)
+
+        return {"ok": True}
+
     async def save_mp_suggest_friends(self, mp_suggest_friends: bool):
         value = self.settings_store.update_mp_suggest_friends(mp_suggest_friends)
         self.multiplayer_friends_service.report_changed()

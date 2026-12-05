@@ -14,6 +14,7 @@ import {
     multiplayerGuestGame,
     multiplayerLeave,
     multiplayerRoomOptions,
+    multiplayerSendSos,
     multiplayerRoomStatus,
     multiplayerSetGameOptions,
     multiplayerSetVisible
@@ -37,6 +38,7 @@ import { ROOM_ENDED, problemText } from "../utils/multiplayerProblems";
 import {
     forgetMultiplayerRoomChoices,
     multiplayerChoices,
+    rememberMultiplayerBroadcast,
     rememberMultiplayerGame,
     rememberMultiplayerHardcore,
     rememberMultiplayerShare,
@@ -756,6 +758,23 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         }
     }
 
+    function setBroadcast(next: boolean) {
+        rememberMultiplayerBroadcast(next);
+        if (hosted) {
+            void run("Couldn't Change That", () => multiplayerRoomOptions(null, null, null, null, null, null, null, null, null, null, null, null, next));
+        }
+    }
+
+    async function sendSos() {
+        try {
+            await multiplayerSendSos();
+        }
+        catch (e) {
+            logError("multiplayerSendSos", e);
+        }
+        await reloadStatus();
+    }
+
     function setLocked(next: boolean) {
         if (hosted) {
             void run("Couldn't Change That", () => multiplayerRoomOptions(null, null, null, null, null, null, null, null, null, null, next));
@@ -896,6 +915,8 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             setVoice,
             setSteadyWifi,
             setSwap,
+            setBroadcast,
+            sendSos,
             setLocked,
             closeRoom,
             leave,

@@ -476,6 +476,8 @@ _KNOBS = (
     Knob("mpFriendsEnabled", default=False, reset=False, normalize=True, read=READ_BOOL),
     Knob("mpShowOnline", default=True, normalize=True, read=READ_BOOL),
     Knob("mpSuggestFriends", default=True, normalize=True, read=READ_BOOL),
+    Knob("mpSubscribeRooms", default="off", normalize=True),
+    Knob("mpSubscribeAsked", default=False, reset=False, normalize=True, read=READ_BOOL),
     Knob("mpShortcutFallback", default=True, normalize=True, read=READ_BOOL),
     Knob("mpInputProfile", default=True, normalize=True, read=READ_BOOL),
     Knob("emulatorKeepBackups", default=True, normalize=True, read=READ_BOOL),
@@ -2399,6 +2401,17 @@ class SettingsStore:
         cfg = self._update_config("mpSuggestFriends", bool(value))
 
         return bool(cfg.get("mpSuggestFriends", True))
+
+    def update_mp_subscribe_rooms(self, value: str) -> str:
+        value = str(value or "off").strip()
+        cfg = self._update_config("mpSubscribeRooms", value)
+
+        return self.get_mp_subscribe_rooms(cfg)
+
+    def update_mp_subscribe_asked(self, value: bool) -> bool:
+        cfg = self._update_config("mpSubscribeAsked", bool(value))
+
+        return bool(cfg.get("mpSubscribeAsked", False))
 
     def update_emulator_keep_backups(self, value: bool) -> bool:
         cfg = self._update_config("emulatorKeepBackups", bool(value))
@@ -4789,6 +4802,10 @@ class SettingsStore:
     def get_dolphin_mapper_mode(self, cfg: dict) -> str:
         value = str(cfg.get("dolphinMapperMode", "map") or "map").strip()
         return value if value in {"map", "edit", "delete", "reorder"} else "map"
+
+    def get_mp_subscribe_rooms(self, cfg: dict) -> str:
+        value = str(cfg.get("mpSubscribeRooms", "off") or "off").strip()
+        return value if value in {"off", "friends", "everyone"} else "off"
 
     def get_lobby_server(self, cfg: dict) -> str:
         value = cfg.get("lobbyServer", DEFAULT_LOBBY_SERVER)

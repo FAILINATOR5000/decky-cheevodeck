@@ -265,6 +265,10 @@ class HostLink:
         if self.up:
             self._spawn(self.send({"op": "update", "room": body}))
 
+    def send_broadcast(self, kind=None) -> None:
+        if self.up:
+            self._spawn(self.send({"op": "broadcast"} if kind is None else {"op": "broadcast", "kind": kind}))
+
     def close(self) -> None:
         if self._closed:
             return

@@ -1,29 +1,33 @@
 import { DialogButton, Focusable, ModalRoot, TextField } from "@decky/ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { multiplayerDiscover, multiplayerJoin, multiplayerLookup, multiplayerRoomsPage, multiplayerSetVisible } from "../../api";
+import { multiplayerDiscover, multiplayerFriends, multiplayerJoin, multiplayerLookup, multiplayerRoomsPage, multiplayerSetVisible, saveMpSubscribeRooms } from "../../api";
 import { overrideRecord, topEntryId } from "../../focusRecords";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
-import type { MultiplayerRoomFilter, MultiplayerRoomRow, MultiplayerRoomsPage, MultiplayerRoomsReply } from "../../types";
+import type { MpSubscribeRooms, MultiplayerRoomFilter, MultiplayerRoomRow, MultiplayerRoomsPage, MultiplayerRoomsReply } from "../../types";
 import { logError } from "../../utils/errors";
 import { recordMilestoneEvent } from "../../utils/milestoneEvents";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { NO_ROOM_FILTER, multiplayerChoices, rememberMultiplayerRoomFilter, rememberMultiplayerTab } from "../../utils/multiplayerChoices";
+import { nextSubscribeRooms, subscribeRoomsLabel } from "../../utils/options";
 import { startReadingLine } from "../../utils/readingLine";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
-import { compactButtonStyle, errorRed, modalBodyStyle, warnAmber } from "../../utils/style";
+import { compactButtonStyle, modalBodyStyle, warnAmber } from "../../utils/style";
 import { FocusableItem } from "../ui/FocusableItem";
+import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
 import { LabeledRow } from "../ui/LabeledRow";
 import { SaveOnStart } from "../ui/SaveOnStart";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { DialogLine, useDialogLine, type DialogLineState } from "./DialogLine";
+import { confirmFriendsService } from "./FriendsServiceConfirm";
+import { openSubscribeIntro } from "./SubscribeIntroModal";
 import { useJoinAttempt } from "./joinAttempt";
 import { ModeStateLabel, type ModeState } from "./ModeChart";
-import { RoomAccessLabel, roomAccess } from "./roomAccess";
+import { RoomStatsLine } from "./RoomStatsLine";
 import { RoomVoiceIcon } from "./VoiceIcons";
 import { RoomsFilterModal, roomFilterLabel, roomPasses } from "./RoomsFilterModal";
 import { ROOM_STATUSES, roomStatusLabelKey } from "./roomStatus";
@@ -125,6 +129,8 @@ function RoomsModal(props: RoomsModalProps) {
     const [visit, setVisit] = useState(0);
     const [settling, setSettling] = useState(true);
     const [backFromIp, setBackFromIp] = useState(false);
+    const [subscribe, setSubscribe] = useState<{ value: MpSubscribeRooms; friendsOn: boolean } | null>(null);
+    const [subscribeLanding, setSubscribeLanding] = useState(0);
     const stopReading = useRef<() => void>(() => { });
     useEffect(() => () => stopReading.current(), []);
     const joinAttempt = useJoinAttempt();
@@ -484,6 +490,58 @@ function RoomsModal(props: RoomsModalProps) {
         resetKey: `multiplayer:roomsmodal|${listSeq}|${cursors[cursors.length - 1] ?? ""}|${query}|${filterLabel}`
     });
 
+    useEffect(() => {
+        multiplayerFriends()
+            .then((state) => {
+                if (!aliveRef.current) {
+                    return;
+                }
+                const value = state.subscribe ?? "off";
+                setSubscribe({ value, friendsOn: state.on !== false });
+                if (!state.subscribeAsked && value === "off") {
+                    openSubscribeIntro(language, state.on !== false, (answer) => {
+                        setSubscribeLanding((landing) => landing + 1);
+                        if (answer !== null) {
+                            void saveSubscribe(answer);
+                        }
+                    });
+                }
+            })
+            .catch((e) => logError("multiplayerFriends", e));
+    }, []);
+
+    async function saveSubscribe(next: MpSubscribeRooms) {
+        let before: typeof subscribe = null;
+        setSubscribe((from) => {
+            before = from;
+            return from && { ...from, value: next };
+        });
+        try {
+            const saved = await saveMpSubscribeRooms(next);
+            if (aliveRef.current) {
+                setSubscribe({ value: saved.mpSubscribeRooms, friendsOn: saved.mpFriendsEnabled });
+            }
+        }
+        catch (e) {
+            logError("saveMpSubscribeRooms", e);
+            if (aliveRef.current) {
+                setSubscribe(before);
+            }
+        }
+    }
+
+    function pressSubscribe() {
+        if (!subscribe) {
+            return;
+        }
+        const next = nextSubscribeRooms(subscribe.value);
+        if (next !== "off" && !subscribe.friendsOn) {
+            confirmFriendsService(language, () => void saveSubscribe(next));
+            return;
+        }
+        void saveSubscribe(next);
+    }
+
     function openFilter() {
         showManagedModal((closeFilter) => (
             <RoomsFilterModal
@@ -758,9 +816,36 @@ function RoomsModal(props: RoomsModalProps) {
                         </DialogButton>
                     </div>
                 </Focusable>
+                <FocusTarget
+                    focusKey="multiplayer:rooms:subscribe"
+                    focusFallback={["multiplayer:rooms:search", "multiplayer:rooms:joinip", "multiplayer:rooms:filter"]}
+                    style={{ minWidth: 0, marginTop: "8px" }}
+                >
+                    <DialogButton
+                        key={subscribeLanding}
+                        autoFocus={subscribeLanding > 0}
+                        onClick={pressSubscribe}
+                        style={{ width: "100%", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", padding: "6px 10px" }}
+                    >
+                        <span style={{ fontSize: `${modalSize(14)}px`, fontWeight: 700, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {t(language, "Subscribe")}
+                        </span>
+                        <span
+                            style={{
+                                fontSize: `${modalSize(12)}px`,
+                                fontWeight: 800,
+                                flexShrink: 0,
+                                color: subscribe && subscribe.value !== "off" ? "#22c55e" : undefined,
+                                opacity: subscribe && subscribe.value !== "off" ? 1 : 0.6
+                            }}
+                        >
+                            {subscribeRoomsLabel(subscribe?.value ?? "off", language)}
+                        </span>
+                    </DialogButton>
+                </FocusTarget>
                 <LabeledRow
                     focusKey="multiplayer:rooms:filter"
-                    focusFallback={["multiplayer:rooms:search", "multiplayer:rooms:joinip"]}
+                    focusFallback={["multiplayer:rooms:subscribe", "multiplayer:rooms:search", "multiplayer:rooms:joinip"]}
                     label={t(language, "Filter")}
                     value={filterLabel}
                     onClick={openFilter}
@@ -809,8 +894,6 @@ function RoomsModal(props: RoomsModalProps) {
                                 const neighbors = [roomOrder.rows[place + 1], roomOrder.rows[place - 1]]
                                     .filter((other): other is MultiplayerRoomRow => other !== undefined)
                                     .map(rowKey);
-                                const taken = row.seats.filter(Boolean).length;
-                                const status = statusLabel(row.status);
                                 const tags = [
                                     row.away ? t(language, "Away") : "",
                                     row.emulator === "retroarch" && row.core && !installedCores.includes(row.core)
@@ -841,18 +924,7 @@ function RoomsModal(props: RoomsModalProps) {
                                                     {t(language, "{{name}} · {{title}}", { name: row.user, title: row.title })}
                                                 </div>
                                                 <div style={{ opacity: 0.8 }}>
-                                                    <RoomAccessLabel access={roomAccess(row)} language={language} />
-                                                    {" · "}
-                                                    {t(language, row.where === "online" ? "Online" : "Local")}
-                                                    {" · "}
-                                                    {t(language, row.mode === "link" ? "Link Play" : row.mode === "stream" ? "Stream Play" : "Couch Play")}
-                                                    {row.coreName ? ` · ${row.coreName}` : ""}
-                                                    {" · "}
-                                                    {t(language, "{{taken}} of {{count}} seats", { taken, count: row.max })}
-                                                    {row.locked && <>{" · "}<span style={{ color: errorRed }}>{t(language, "mp_room_locked")}</span></>}
-                                                    {row.state === "playing" ? ` · ${t(language, "In-Game")}` : ""}
-                                                    {row.watch ? ` · ${t(language, "Watch Only")}` : ""}
-                                                    {status ? ` · ${status}` : ""}
+                                                    <RoomStatsLine row={row} language={language} />
                                                 </div>
                                                 {tags && <div style={{ color: warnAmber }}>{tags}</div>}
                                                 {row.verdict && (

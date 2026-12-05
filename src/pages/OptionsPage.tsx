@@ -23,7 +23,7 @@ import {
     t,
     type LanguageCode
 } from "../locales";
-import type { AchievementStyle, ActivityCardAction, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, MemoriesEncodePriority, MemoriesShareQuality, MemoriesVideoMoveStatus, OptionsTab, Payload, QuickMenuShortcut, SavedUser, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault, TrackedColor, UiSize } from "../types";
+import type { AchievementStyle, ActivityCardAction, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, MemoriesEncodePriority, MemoriesShareQuality, MemoriesVideoMoveStatus, MpSubscribeRooms, OptionsTab, Payload, QuickMenuShortcut, SavedUser, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault, TrackedColor, UiSize } from "../types";
 import {
     achievementStyleLabel,
     headerStyleLabel,
@@ -48,6 +48,7 @@ import {
     avatarCacheCapLabel,
     achievementIconCacheGamesLabel,
     memoriesPerPageLabel,
+    subscribeRoomsLabel,
     memoriesShareQualityLabel,
     memoriesEncodePriorityLabel,
     fisTickFrequencyMinutesLabel,
@@ -267,6 +268,7 @@ type OptionsPageState = {
     mpFriendsEnabled: boolean;
     mpShowOnline: boolean;
     mpSuggestFriends: boolean;
+    mpSubscribeRooms: MpSubscribeRooms;
     mpShortcutFallback: boolean;
     playShortcutFallback: boolean;
     playBackups: boolean;
@@ -538,6 +540,7 @@ type OptionsPageActions = {
     onToggleMpFriendsEnabled: (nextValue: boolean) => void | Promise<void>;
     onToggleMpShowOnline: (nextValue: boolean) => void | Promise<void>;
     onToggleMpSuggestFriends: (nextValue: boolean) => void | Promise<void>;
+    onCycleMpSubscribeRooms: () => void | Promise<void>;
     onToggleMpShortcutFallback: (nextValue: boolean) => void | Promise<void>;
     onTogglePlayShortcutFallback: (nextValue: boolean) => void | Promise<void>;
     onTogglePlayBackups: (nextValue: boolean) => void | Promise<void>;
@@ -2200,6 +2203,15 @@ function SocialTab(props: TabContentProps) {
                 onChange={actions.onToggleMpSuggestFriends}
                 disabled={disabled || !state.mpFriendsEnabled}
                 help={t(state.language, "help_mp_suggest_friends")}
+            />
+            <OptionValueRow
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:mpSubscribeRooms"
+                onClick={actions.onCycleMpSubscribeRooms}
+                disabled={disabled}
+                label={t(state.language, "Subscribe to Rooms")}
+                value={subscribeRoomsLabel(state.mpSubscribeRooms, state.language)}
+                help={t(state.language, "help_mp_subscribe_rooms")}
             />
         </>
     );

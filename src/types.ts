@@ -926,6 +926,7 @@ export type SettingsResponse = {
     mpFriendsEnabled: boolean;
     mpShowOnline: boolean;
     mpSuggestFriends: boolean;
+    mpSubscribeRooms: MpSubscribeRooms;
     mpShortcutFallback: boolean;
     mpInputProfile: boolean;
     mpVoicePushToTalk: boolean;
@@ -3208,6 +3209,9 @@ export type MultiplayerHostedRoom = {
     steadyWifi: boolean;
     locked: boolean;
     swap: boolean;
+    broadcast: boolean;
+    sosPending: boolean;
+    sosUntil: number;
     swapLive: boolean;
     give: number | null;
     hostState: MultiplayerSeatState;
@@ -3309,11 +3313,15 @@ export type MultiplayerFriendRequest = { ulid: string; name: string; pic: string
 
 export type MultiplayerSuggestion = { ulid: string; name: string; pic: string };
 
+export type MpSubscribeRooms = "off" | "friends" | "everyone";
+
 export type MultiplayerFriendsState = {
     ok: boolean;
     on: boolean;
     standby: boolean;
     shown: boolean;
+    subscribe: MpSubscribeRooms;
+    subscribeAsked: boolean;
     me: string;
     selfPic: string;
     server: boolean;

@@ -37,6 +37,7 @@ import { NOTES_DOT_PULSE, smallTextStyle, achievementGreen, warnAmber, skyBlue }
 import { modalSize, getCurrentModalScale, getDeviceIsSteamMachine, getCurrentLargeViewportBonusEnabled, getCurrentLargeViewportBonus } from "../../utils/scale";
 import type { CardChrome } from "../../utils/cardChrome";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
+import { RoomStatsLine } from "../multiplayer/RoomStatsLine";
 import { MilestonesIcon } from "../milestones/MilestonesIcon";
 import { RankEmblem, rankNumeral } from "../milestones/RankEmblem";
 
@@ -122,6 +123,7 @@ export type NotificationCardListProps = {
     onArchiveToggle: (notification: CheevoNotification) => void;
     onArchiveRemove: (id: string) => void;
     onJoinInvite: (notification: CheevoNotification) => void;
+    onJoinBroadcast: (notification: CheevoNotification) => void;
     onRowFocus: (index: number) => void;
     onTabButtons?: (evt: { detail?: { button?: number } }) => void;
     tabLegend?: Record<number, React.ReactNode>;
@@ -189,6 +191,20 @@ function isHotspotRow(notification: CheevoNotification): boolean {
 
 function isMultiplayerRow(notification: CheevoNotification): boolean {
     return notification.type === "system" && notification.target?.view === "multiplayer";
+}
+
+function isRoomBroadcast(notification: CheevoNotification): boolean {
+    return isMultiplayerRow(notification) && metaString(notification, "multiplayer") === "broadcast";
+}
+
+type BroadcastRow = Parameters<typeof RoomStatsLine>[0]["row"] & { title: string };
+
+function broadcastRow(notification: CheevoNotification): BroadcastRow | null {
+    const row = notification.meta?.row;
+    if (!row || typeof row !== "object" || !Array.isArray((row as BroadcastRow).seats) || typeof (row as BroadcastRow).title !== "string") {
+        return null;
+    }
+    return row as BroadcastRow;
 }
 
 function isFriendRow(notification: CheevoNotification): boolean {
@@ -664,8 +680,9 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         };
     }, [isAchievementSource, gameId, badgeName, badgeDataUri]);
 
-    const friendPic = isFriendRow(notification) ? metaString(notification, "pic") : "";
-    const friendPicCachedOnly = friendPic !== "" && friendCardKind(notification) === "request";
+    const isBroadcast = isRoomBroadcast(notification);
+    const friendPic = isFriendRow(notification) || isBroadcast ? metaString(notification, "pic") : "";
+    const friendPicCachedOnly = friendPic !== "" && !isBroadcast && friendCardKind(notification) === "request";
     const [friendPicUri, setFriendPicUri] = useState(() => friendPicMemory.get(friendPic) ?? "");
     const friendPicWasWarm = useRef(friendPicUri !== "");
 
@@ -705,6 +722,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         && !isChangelogRow(notification)
         && !isDeveloperMessage(notification);
     const isRoomInvite = isFriendRow(notification) && friendCardKind(notification) === "invite";
+    const helpWanted = isBroadcast && metaString(notification, "kind") === "sos";
+    const roomRow = isBroadcast ? broadcastRow(notification) : null;
     const templatedBody: ReactNode | null =
         notification.type === "tracked" && achievementTitle
             ? templateParts(language, "Unlocked {{achievement}} in {{game}}", {
@@ -735,6 +754,11 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                 ? memoriesTransferBody(notification, language)
                                 : isDataTransfer(notification)
                                 ? dataTransferBody(notification, language)
+                                : isBroadcast
+                                ? templateParts(language, helpWanted ? "{{name}} needs help in {{game}}" : "{{name}} wants to play {{game}}", {
+                                      name: usernameSpan(metaString(notification, "name") || notification.title),
+                                      game: gameSpan(roomRow?.title ?? "")
+                                  })
                                 : isFriendMessage(notification)
                                 ? notification.body
                                 : isFriendRow(notification)
@@ -817,6 +841,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                         ? t(language, "File Watcher")
                                         : isMemoriesTransfer(notification) || isDataTransfer(notification)
                                         ? localizeRuntimeText(language, notification.title)
+                                        : isBroadcast
+                                        ? t(language, helpWanted ? "Looking for Help" : "Looking for Players")
                                         : isFriendRow(notification)
                                         ? friendCardText(notification, language, 0)
                                         : isMultiplayerRow(notification)
@@ -843,6 +869,10 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
     const iconFontSize = Math.max(16, iconBoxSize * 0.42);
 
     function handleClick() {
+        if (isBroadcast) {
+            list.onJoinBroadcast(notification);
+            return;
+        }
         if (isRoomInvite) {
             list.onJoinInvite(notification);
             return;
@@ -954,6 +984,10 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                     />
                 </>
             );
+        }
+
+        if (isBroadcast) {
+            return renderBoxedIcon(fallbackLetter);
         }
 
         if (notification.type === "system") {
@@ -1172,7 +1206,20 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                             />
                         </div>
                     )}
-                    {isRoomInvite && (
+                    {roomRow && (
+                        <div
+                            style={{
+                                ...smallTextStyle(),
+                                fontSize: `${metrics.bodyFontSize}px`,
+                                lineHeight: metrics.bodyLineHeight,
+                                opacity: 0.7,
+                                minWidth: 0
+                            }}
+                        >
+                            <RoomStatsLine row={roomRow} language={language} />
+                        </div>
+                    )}
+                    {(isRoomInvite || isBroadcast) && (
                         <div
                             style={{
                                 ...smallTextStyle(),

@@ -18,6 +18,7 @@ type Choices = {
     watch: boolean;
     voice: boolean;
     swap: boolean;
+    broadcast: boolean;
     status: string;
     where: MultiplayerWhere;
     access: MultiplayerAccess;
@@ -43,6 +44,7 @@ const choices: Choices = {
     watch: false,
     voice: false,
     swap: false,
+    broadcast: false,
     status: "",
     where: "local",
     access: "public",
@@ -86,6 +88,10 @@ export function rememberMultiplayerVoice(value: boolean) {
 
 export function rememberMultiplayerSwap(value: boolean) {
     choices.swap = value;
+}
+
+export function rememberMultiplayerBroadcast(value: boolean) {
+    choices.broadcast = value;
 }
 
 export function rememberMultiplayerHostPicks(status: string, where: MultiplayerWhere, access: MultiplayerAccess, seats: number) {

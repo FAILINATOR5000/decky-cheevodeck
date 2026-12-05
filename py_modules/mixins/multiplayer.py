@@ -73,18 +73,18 @@ class MultiplayerMixin(PluginContext):
         self, mode: str = "", game_id: int = 0, hardcore: bool = False, core: str = "", share: bool = False,
         name: str = "", size: int = 4, password: str = "", status: str = "", where: str = "local",
         watch: bool = False, friends: bool = False, voice: bool = False, screen: str = "", check_frames: int = 600,
-        steady_wifi: bool = True, swap: bool = False,
+        steady_wifi: bool = True, swap: bool = False, broadcast: bool = False,
     ):
         return await self.multiplayer_service.host(
             str(mode or ""), to_int(game_id, 0), bool(hardcore), str(core or ""), bool(share), str(name or ""),
             min(max(to_int(size, 4), 2), 10), str(password or ""), str(status or ""),
             "online" if where == "online" else "local", bool(watch), bool(friends), voice is True, str(screen or ""),
-            to_int(check_frames, 600), steady_wifi is not False, swap is True,
+            to_int(check_frames, 600), steady_wifi is not False, swap is True, broadcast is True,
         )
 
     async def multiplayer_room_options(self, hardcore=None, core=None, share=None, watch=None, voice=None,
                                        adapter=None, check_frames=None, steady_wifi=None, bitrate=None, uhd=None,
-                                       locked=None, swap=None):
+                                       locked=None, swap=None, broadcast=None):
         return await self.multiplayer_service.room_options(
             None if hardcore is None else bool(hardcore),
             None if core is None else str(core),
@@ -98,6 +98,7 @@ class MultiplayerMixin(PluginContext):
             None if uhd is None else bool(uhd),
             None if locked is None else bool(locked),
             None if swap is None else bool(swap),
+            None if broadcast is None else bool(broadcast),
         )
 
     async def multiplayer_set_pads(self, count: int = 0):
@@ -429,6 +430,12 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_accept_invite(self, invite: str = "", hardcore: bool = False):
         return await self.multiplayer_friends_service.accept_invite(str(invite or ""), bool(hardcore))
+
+    async def multiplayer_join_broadcast(self, room: str = "", hardcore: bool = False):
+        return await self.multiplayer_friends_service.join_broadcast(str(room or ""), bool(hardcore))
+
+    async def multiplayer_send_sos(self):
+        return await self.multiplayer_service.send_sos()
 
     async def multiplayer_friend_avatars(self, pics=None, fetch=True):
         wanted = [str(pic) for pic in pics or [] if isinstance(pic, str)][:100]

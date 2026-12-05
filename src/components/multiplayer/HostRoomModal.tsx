@@ -1,13 +1,14 @@
 import { DialogButton, Field, Focusable, ModalRoot, SliderField, TextField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { multiplayerHost, multiplayerSetVisible } from "../../api";
+import { multiplayerFriends, multiplayerHost, multiplayerSetVisible } from "../../api";
 import { overrideRecord, topEntryId } from "../../focusRecords";
 import { t, type LanguageCode } from "../../locales";
 import type { MultiplayerAccess, MultiplayerMode, MultiplayerWhere } from "../../types";
 import { logError } from "../../utils/errors";
 import {
     multiplayerChoices,
+    rememberMultiplayerBroadcast,
     rememberMultiplayerHostPicks,
     rememberMultiplayerSwap,
     rememberMultiplayerVoice
@@ -23,6 +24,7 @@ import { SaveOnStart } from "../ui/SaveOnStart";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { ToggleRow } from "../ui/ToggleRow";
 import { DialogLine, useDialogLine } from "./DialogLine";
+import { confirmFriendsService } from "./FriendsServiceConfirm";
 import { ROOM_ACCESS, RoomAccessLabel } from "./roomAccess";
 import { ROOM_STATUSES } from "./roomStatus";
 
@@ -74,6 +76,8 @@ function HostRoomModal(props: HostRoomModalProps) {
     const [status, setStatus] = useState(picks.status);
     const [voice, setVoice] = useState(picks.voice);
     const [swap, setSwap] = useState(picks.swap);
+    const [broadcast, setBroadcast] = useState(picks.broadcast);
+    const [friendsOn, setFriendsOn] = useState(true);
     const [steadyWifi, setSteadyWifi] = useState(steadyWifiChoice);
     const [hosting, setHosting] = useState(false);
     const stopReading = useRef<() => void>(() => { });
@@ -88,6 +92,25 @@ function HostRoomModal(props: HostRoomModalProps) {
         input?.select();
     }, []);
 
+    useEffect(() => {
+        multiplayerFriends()
+            .then((state) => setFriendsOn(state.on !== false))
+            .catch((e) => logError("multiplayerFriends", e));
+    }, []);
+
+    const broadcastShown = place.online && where === "online" && access !== "private";
+
+    function changeBroadcast(next: boolean) {
+        if (next && !friendsOn) {
+            confirmFriendsService(language, () => {
+                setFriendsOn(true);
+                setBroadcast(true);
+            });
+            return;
+        }
+        setBroadcast(next);
+    }
+
     async function host() {
         if (hosting) {
             return;
@@ -101,6 +124,7 @@ function HostRoomModal(props: HostRoomModalProps) {
         rememberMultiplayerHostPicks(status, place.online && !localOnly ? where : picks.where, access, seats);
         rememberMultiplayerVoice(voice);
         rememberMultiplayerSwap(swap);
+        rememberMultiplayerBroadcast(broadcast);
         stopReading.current = request.mode === "couch"
             ? startReadingLine(language, (text) => setLine({ tone: "busy", text }))
             : () => { };
@@ -109,7 +133,7 @@ function HostRoomModal(props: HostRoomModalProps) {
             const hosted = await multiplayerHost(request.mode, request.gameId, request.hardcore, request.core,
                 request.share, name.trim(), seats, access === "private" ? password : "", status, where, request.watch,
                 access === "friends", voice, screenSize(), request.checkFrames, steadyWifi,
-                request.mode === "stream" && swap);
+                request.mode === "stream" && swap, broadcastShown && broadcast);
             stopReading.current();
             if (hosted.ok) {
                 overrideRecord(entryId, { focusKey: "multiplayer:host" });
@@ -295,6 +319,19 @@ function HostRoomModal(props: HostRoomModalProps) {
                             modalHelp
                             help={t(language, "Allows you to select a guest from the table and swap your controls mid-game, giving them control of your character in a one player game or swapping characters in multiplayer games.")}
                             focusKey="multiplayer:hostroom:swap"
+                        />
+                    )}
+                    {broadcastShown && (
+                        <ToggleRow
+                            label={t(language, "Activity Broadcast")}
+                            value={broadcast}
+                            onChange={changeBroadcast}
+                            controlled
+                            disabled={hosting}
+                            bottomSeparator="none"
+                            modalHelp
+                            help={t(language, "Notifies subscribers when the room opens and each time you switch games.")}
+                            focusKey="multiplayer:hostroom:broadcast"
                         />
                     )}
                 </div>

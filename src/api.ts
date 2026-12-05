@@ -58,6 +58,7 @@ import type {
     DolphinGameMappings,
     DolphinGameMappingSlot,
     MultiplayerFriendsState,
+    MpSubscribeRooms,
     MultiplayerGame,
     MultiplayerGuestGame,
     MultiplayerLoungeGame,
@@ -299,6 +300,10 @@ export const saveMpFriendsEnabled = callable<[boolean], { ok: boolean; mpFriends
 export const saveMpShowOnline = callable<[boolean], { ok: boolean; mpShowOnline: boolean }>(
     "save_mp_show_online"
 );
+export const saveMpSubscribeRooms = callable<[MpSubscribeRooms], { ok: boolean; mpSubscribeRooms: MpSubscribeRooms; mpFriendsEnabled: boolean }>(
+    "save_mp_subscribe_rooms"
+);
+export const saveMpSubscribeAsked = callable<[], { ok: boolean }>("save_mp_subscribe_asked");
 export const saveMpSuggestFriends = callable<[boolean], { ok: boolean; mpSuggestFriends: boolean }>(
     "save_mp_suggest_friends"
 );
@@ -901,11 +906,11 @@ export const multiplayerPickGameFile = callable<[gameId: number, path: string], 
 export const multiplayerForgetPickedGame = callable<[gameId: number], { ok: boolean }>("multiplayer_forget_picked_game");
 export const multiplayerPickStartFolder = callable<[], { ok: boolean; folder: string }>("multiplayer_pick_start_folder");
 export const multiplayerHost = callable<
-    [MultiplayerMode, number, boolean, string, boolean, string, number, string, string, MultiplayerWhere, boolean, boolean, boolean, string, number, boolean, boolean],
+    [MultiplayerMode, number, boolean, string, boolean, string, number, string, string, MultiplayerWhere, boolean, boolean, boolean, string, number, boolean, boolean, boolean],
     MultiplayerReply & { room?: MultiplayerHostedRoom }
 >("multiplayer_host");
 export const multiplayerRoomOptions = callable<
-    [boolean | null, string | null, boolean | null, boolean | null, boolean | null, (MultiplayerAdapter | null)?, (number | null)?, (boolean | null)?, (number | null)?, (boolean | null)?, (boolean | null)?, (boolean | null)?],
+    [boolean | null, string | null, boolean | null, boolean | null, boolean | null, (MultiplayerAdapter | null)?, (number | null)?, (boolean | null)?, (number | null)?, (boolean | null)?, (boolean | null)?, (boolean | null)?, (boolean | null)?],
     MultiplayerReply & { room?: MultiplayerHostedRoom }
 >("multiplayer_room_options");
 export const multiplayerSetPads = callable<[number], { ok: boolean }>("multiplayer_set_pads");
@@ -939,6 +944,8 @@ export const multiplayerFriendSend = callable<[string, string], MultiplayerReply
 export const multiplayerFriendInvite = callable<[string], MultiplayerReply & { name?: string }>("multiplayer_friend_invite");
 export const multiplayerFriendJoin = callable<[string, string, boolean], MultiplayerReply & { room?: MultiplayerRoomRow }>("multiplayer_friend_join");
 export const multiplayerAcceptInvite = callable<[string, boolean], MultiplayerReply>("multiplayer_accept_invite");
+export const multiplayerJoinBroadcast = callable<[string, boolean], MultiplayerReply>("multiplayer_join_broadcast");
+export const multiplayerSendSos = callable<[], MultiplayerReply & { room?: MultiplayerHostedRoom }>("multiplayer_send_sos");
 export const multiplayerFriendAvatars = callable<[pics: string[], fetch?: boolean], { avatars: Record<string, string> }>(
     "multiplayer_friend_avatars"
 );

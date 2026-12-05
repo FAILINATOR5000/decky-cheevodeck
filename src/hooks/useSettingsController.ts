@@ -41,7 +41,8 @@ import type {
     ScaleStep,
     UiSize,
     SocialView,
-    BadgesSortOrder
+    BadgesSortOrder,
+    MpSubscribeRooms
 } from "../types";
 import { logError } from "../utils/errors";
 import { DEFAULT_SHORTCUT_BINDINGS } from "../utils/options";
@@ -78,6 +79,7 @@ export function useSettingsController({
     const [mpFriendsEnabled, setMpFriendsEnabled] = useState(false);
     const [mpShowOnline, setMpShowOnline] = useState(true);
     const [mpSuggestFriends, setMpSuggestFriends] = useState(true);
+    const [mpSubscribeRooms, setMpSubscribeRooms] = useState<MpSubscribeRooms>("off");
     const [mpShortcutFallback, setMpShortcutFallback] = useState(true);
     const [playShortcutFallback, setPlayShortcutFallback] = useState(true);
     const [playBackups, setPlayBackups] = useState(true);
@@ -382,6 +384,7 @@ export function useSettingsController({
         setMpFriendsEnabled(source.mpFriendsEnabled);
         setMpShowOnline(source.mpShowOnline);
         setMpSuggestFriends(source.mpSuggestFriends);
+        setMpSubscribeRooms(source.mpSubscribeRooms);
         setMpShortcutFallback(source.mpShortcutFallback);
         setPlayShortcutFallback(source.playShortcutFallback);
         setPlayBackups(source.playBackups);
@@ -678,6 +681,7 @@ export function useSettingsController({
         mpFriendsEnabled,
         mpShowOnline,
         mpSuggestFriends,
+        mpSubscribeRooms,
         mpShortcutFallback,
         playShortcutFallback,
         playBackups,
@@ -941,6 +945,7 @@ export function useSettingsController({
         setMpFriendsEnabled,
         setMpShowOnline,
         setMpSuggestFriends,
+        setMpSubscribeRooms,
         setMpShortcutFallback,
         setPlayShortcutFallback,
         setPlayBackups,

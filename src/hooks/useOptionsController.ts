@@ -151,6 +151,7 @@ import {
     saveMpFriendsEnabled,
     saveMpShowOnline,
     saveMpSuggestFriends,
+    saveMpSubscribeRooms,
     saveMpShortcutFallback,
     savePlayShortcutFallback,
     savePlayBackups,
@@ -242,7 +243,8 @@ import type {
     TrackedSetAButtonMode,
     TrackedColor,
     ScaleStep,
-    UiSize
+    UiSize,
+    MpSubscribeRooms
 } from "../types";
 
 import { logError } from "../utils/errors";
@@ -293,6 +295,7 @@ import {
     nextAvatarCacheCap,
     nextAchievementIconCacheGames,
     nextMemoriesPerPage,
+    nextSubscribeRooms,
     nextMemoriesShareQuality,
     nextMemoriesEncodePriority,
     nextFisTickFrequencyMinutes,
@@ -518,6 +521,7 @@ type UseOptionsControllerArgs = {
     mpFriendsEnabled: boolean;
     mpShowOnline: boolean;
     mpSuggestFriends: boolean;
+    mpSubscribeRooms: MpSubscribeRooms;
     mpShortcutFallback: boolean;
     playShortcutFallback: boolean;
     playBackups: boolean;
@@ -598,6 +602,7 @@ type UseOptionsControllerArgs = {
     setMpFriendsEnabled: Dispatch<SetStateAction<boolean>>;
     setMpShowOnline: Dispatch<SetStateAction<boolean>>;
     setMpSuggestFriends: Dispatch<SetStateAction<boolean>>;
+    setMpSubscribeRooms: Dispatch<SetStateAction<MpSubscribeRooms>>;
     setMpShortcutFallback: Dispatch<SetStateAction<boolean>>;
     setPlayShortcutFallback: Dispatch<SetStateAction<boolean>>;
     setPlayBackups: Dispatch<SetStateAction<boolean>>;
@@ -1020,6 +1025,7 @@ export function buildOptionsController({
     mpFriendsEnabled,
     mpShowOnline,
     mpSuggestFriends,
+    mpSubscribeRooms,
     mpShortcutFallback,
     playShortcutFallback,
     playBackups,
@@ -1100,6 +1106,7 @@ export function buildOptionsController({
     setMpFriendsEnabled,
     setMpShowOnline,
     setMpSuggestFriends,
+    setMpSubscribeRooms,
     setMpShortcutFallback,
     setPlayShortcutFallback,
     setPlayBackups,
@@ -1374,6 +1381,7 @@ export function buildOptionsController({
         setMpFriendsEnabled(Boolean(result.mpFriendsEnabled ?? false));
         setMpShowOnline(Boolean(result.mpShowOnline ?? true));
         setMpSuggestFriends(Boolean(result.mpSuggestFriends ?? true));
+        setMpSubscribeRooms(result.mpSubscribeRooms ?? "off");
         setMpShortcutFallback(Boolean(result.mpShortcutFallback ?? true));
         setPlayShortcutFallback(Boolean(result.playShortcutFallback ?? true));
         setPlayBackups(Boolean(result.playBackups ?? true));
@@ -3655,6 +3663,16 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.mpSuggestFriends ?? fallbackValue),
         });
 
+    const onCycleMpSubscribeRooms = () =>
+        saveSettingWithRollback<MpSubscribeRooms>({
+            nextValue: nextSubscribeRooms(mpSubscribeRooms),
+            previousValue: mpSubscribeRooms,
+            applyValue: setMpSubscribeRooms,
+            saveCall: saveMpSubscribeRooms,
+            getSavedValue: (result, fallbackValue) => result.mpSubscribeRooms ?? fallbackValue,
+            onSaved: (result) => setMpFriendsEnabled(Boolean(result.mpFriendsEnabled)),
+        });
+
     const onToggleMpShortcutFallback = (nextValue: boolean) =>
         saveSettingWithRollback<boolean>({
             nextValue,
@@ -4127,6 +4145,7 @@ export function buildOptionsController({
         mpFriendsEnabled,
         mpShowOnline,
         mpSuggestFriends,
+        mpSubscribeRooms,
         mpShortcutFallback,
         playShortcutFallback,
         playBackups,
@@ -4409,6 +4428,7 @@ export function buildOptionsController({
         onToggleMpFriendsEnabled,
         onToggleMpShowOnline,
         onToggleMpSuggestFriends,
+        onCycleMpSubscribeRooms,
         onToggleMpShortcutFallback,
         onTogglePlayShortcutFallback,
         onTogglePlayBackups,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { getCachedGameImageDataUri, getGameImageCached } from "../../api";
 import { AwardStatusBadge } from "../achievements/AwardStatusBadge";
@@ -82,6 +82,7 @@ export function useGameHeaderArt(
 
 type GameHeaderCardProps = GameHeaderArt & {
     title: string | null;
+    aside?: ReactNode;
     consoleName: string | null;
     completion: string | null;
     highestAwardKind: string | null | undefined;
@@ -89,7 +90,7 @@ type GameHeaderCardProps = GameHeaderArt & {
 };
 
 export function GameHeaderCard(props: GameHeaderCardProps) {
-    const { language, iconUri, ingameUri } = props;
+    const { language, iconUri, ingameUri, aside } = props;
     const artHeight = bannerSize(64);
     const gap = textSize(8);
     const imageStyle = {
@@ -100,8 +101,17 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
     };
     return (
         <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: `${textSize(6)}px`, alignItems: "flex-start" }}>
-            {(iconUri || ingameUri) && (
-                <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: `${gap}px`, minWidth: 0 }}>
+            {(iconUri || ingameUri || aside) && (
+                <div
+                    style={{
+                        display: "flex",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: `${gap}px`,
+                        minWidth: 0,
+                        ...(aside ? { alignSelf: "stretch" } : null)
+                    }}
+                >
                     {iconUri && (
                         <FadeImage
                             src={iconUri}
@@ -119,6 +129,7 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
                             style={{ ...imageStyle, width: "auto", objectFit: "contain" }}
                         />
                     )}
+                    {aside}
                 </div>
             )}
             <div

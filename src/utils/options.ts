@@ -1,7 +1,7 @@
 import { DEFAULT_LANGUAGE, type LanguageCode, t } from "../locales";
 import type { GlyphButton } from "./controllerGlyphs";
 import { getDeviceIsSteamMachine } from "./scale";
-import type { AchievementStyle, ActivityCardAction, BrowserHistoryRetention, BrowserNewTabPage, BrowserSearchEngine, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, MemoriesEncodePriority, MemoriesShareQuality, PlayersNearYouMode, PlayersNearYouTapMode, QuickMenuShortcut, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault } from "../types";
+import type { AchievementStyle, ActivityCardAction, BrowserHistoryRetention, BrowserNewTabPage, BrowserSearchEngine, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, MemoriesEncodePriority, MemoriesShareQuality, MpSubscribeRooms, PlayersNearYouMode, PlayersNearYouTapMode, QuickMenuShortcut, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault } from "../types";
 
 
 const UNLOCK_LOOKBACK_OPTIONS = [60, 120, 360, 720, 1440];
@@ -935,6 +935,14 @@ export function nextMemoriesEncodePriority(current: MemoriesEncodePriority): Mem
 
 export function memoriesEncodePriorityLabel(value: MemoriesEncodePriority, language: LanguageCode = DEFAULT_LANGUAGE) {
     return t(language, value === "normal" ? "encode_priority_normal" : "encode_priority_low");
+}
+
+export function nextSubscribeRooms(current: MpSubscribeRooms): MpSubscribeRooms {
+    return current === "off" ? "everyone" : current === "everyone" ? "friends" : "off";
+}
+
+export function subscribeRoomsLabel(value: MpSubscribeRooms, language: LanguageCode = DEFAULT_LANGUAGE) {
+    return t(language, value === "everyone" ? "Anyone" : value === "friends" ? "Friends Only" : "Off");
 }
 
 export function nextMemoriesPerPage(current: number) {

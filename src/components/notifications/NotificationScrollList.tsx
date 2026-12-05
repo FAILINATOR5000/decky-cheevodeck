@@ -47,6 +47,7 @@ export type NotificationScrollListProps = {
     onArchiveRemove: (id: string) => void;
     joiningId: string | null;
     onJoinInvite: (notification: CheevoNotification) => void;
+    onJoinBroadcast: (notification: CheevoNotification) => void;
     onTabButtons?: (evt: { detail?: { button?: number } }) => void;
     tabLegend?: Record<number, React.ReactNode>;
     close: () => void;
@@ -56,7 +57,7 @@ export function NotificationScrollList(props: NotificationScrollListProps) {
     const {
         items, seenAt, showIcons, language, nav, emptyMessage, keyPrefix,
         archiveMode, archivedIds, archiveErrorId, archiveErrorMessage,
-        onArchiveToggle, onArchiveRemove, joiningId, onJoinInvite, close, onMenuButton, onTabButtons, tabLegend
+        onArchiveToggle, onArchiveRemove, joiningId, onJoinInvite, onJoinBroadcast, close, onMenuButton, onTabButtons, tabLegend
     } = props;
 
     const rowKeys = useMemo(() => {
@@ -237,6 +238,8 @@ export function NotificationScrollList(props: NotificationScrollListProps) {
     closeRef.current = close;
     const joinRef = useRef(onJoinInvite);
     joinRef.current = onJoinInvite;
+    const joinBroadcastRef = useRef(onJoinBroadcast);
+    joinBroadcastRef.current = onJoinBroadcast;
     const tabButtonsRef = useRef(onTabButtons);
     tabButtonsRef.current = onTabButtons;
 
@@ -258,6 +261,9 @@ export function NotificationScrollList(props: NotificationScrollListProps) {
         },
         onJoinInvite: (notification: CheevoNotification) => {
             joinRef.current(notification);
+        },
+        onJoinBroadcast: (notification: CheevoNotification) => {
+            joinBroadcastRef.current(notification);
         },
         onRowFocus: (index: number) => {
             focusRef.current(index);

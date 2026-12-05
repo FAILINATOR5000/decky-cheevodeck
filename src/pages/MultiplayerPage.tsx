@@ -1,5 +1,5 @@
 import { DialogButton, Focusable, PanelSectionRow, SliderField } from "@decky/ui";
-import { FaGamepad } from "react-icons/fa";
+import { FaGamepad, FaLifeRing } from "react-icons/fa";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { PanelSection } from "../components/ui/PanelSection";
@@ -38,6 +38,7 @@ import { openInviteFriends } from "../components/multiplayer/InviteFriendsModal"
 import { openChatSay } from "../components/multiplayer/ChatSayModal";
 import { openMessageCenter } from "../components/multiplayer/MessageCenterModal";
 import { openHostRoom } from "../components/multiplayer/HostRoomModal";
+import { confirmFriendsService, friendsServiceOn } from "../components/multiplayer/FriendsServiceConfirm";
 import { openStreamScreenWarning } from "../components/multiplayer/StreamScreenWarningModal";
 import { openUnreadyStart } from "../components/multiplayer/UnreadyStartModal";
 import { openImportantNotice } from "../components/multiplayer/ImportantNoticeModal";
@@ -66,7 +67,7 @@ import type {
 } from "../types";
 import { showManagedModal } from "../utils/modalRegistry";
 import { logError } from "../utils/errors";
-import { multiplayerGuestGames, multiplayerTakeRefreshNote } from "../api";
+import { multiplayerGuestGames, multiplayerSendSos, multiplayerTakeRefreshNote, saveMpFriendsEnabled } from "../api";
 import { anyGameRunning, otherGameRunning } from "../utils/multiplayerSession";
 import { anotherGameRunning, stopRunningGame } from "../utils/playLaunch";
 import {
@@ -99,7 +100,7 @@ import { changeChatToastsInGame, logMultiplayer, unreadyStartWarningShown, useCh
 import { mainRunningApp, runningAppId } from "../utils/steam/runningApp";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { CoreInstallLine, useCoreInstalls } from "../components/emulators/CoreInstall";
-import { modalSize, textSize } from "../utils/scale";
+import { bannerSize, modalSize, textSize } from "../utils/scale";
 import { hotspotWithoutInternet, useHotspot } from "../utils/hotspotState";
 import { getCurrentControllerGlyphStyle } from "../utils/controllerGlyphs";
 import { ButtonHints, type ButtonHint } from "../components/ui/ButtonHints";
@@ -334,6 +335,12 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const [mapperFocused, setMapperFocused] = useState(false);
     const [hostFocused, setHostFocused] = useState(false);
     const [pickFocused, setPickFocused] = useState(false);
+    const [sosFocused, setSosFocused] = useState(false);
+    const [sosBox, setSosBox] = useState<HTMLDivElement | null>(null);
+    const [sosRoom, setSosRoom] = useState<number | null>(null);
+    const [sosWord, setSosWord] = useState(0);
+    const sosMeasureRef = useRef<HTMLDivElement>(null);
+    const [, setSosTick] = useState(0);
     const [screenHz, setScreenHz] = useState<number | null>(null);
     const voice = useVoiceChat(visible);
     const [seatAction, setSeatAction] = useState<{ label: string | null; own: boolean }>({ label: null, own: false });
@@ -464,6 +471,34 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const shown = mp.gameId !== null && mp.gameId === currentGameId ? state.payload : mp.headerPayload;
     const art = useGameHeaderArt(mp.gameId, shown, state.showIcons && visible);
     const linkInstalls = useCoreInstalls(() => undefined);
+    const sosUntilMs = (mp.hosted?.sosUntil ?? 0) * 1000;
+    useEffect(() => {
+        const wait = sosUntilMs - Date.now();
+        if (wait <= 0) {
+            return;
+        }
+        const timer = window.setTimeout(() => setSosTick((tick) => tick + 1), wait + 100);
+        return () => window.clearTimeout(timer);
+    }, [sosUntilMs]);
+    useEffect(() => {
+        const view = sosBox?.ownerDocument.defaultView;
+        if (!sosBox || !view) {
+            return;
+        }
+        const measure = () => {
+            setSosRoom(sosBox.clientWidth);
+            setSosWord(sosMeasureRef.current?.offsetWidth ?? 0);
+        };
+        measure();
+        const observer = new view.ResizeObserver(measure);
+        observer.observe(sosBox);
+        if (sosMeasureRef.current) {
+            observer.observe(sosMeasureRef.current);
+        }
+        return () => {
+            observer.disconnect();
+        };
+    }, [sosBox]);
 
     if (!visible) {
         return null;
@@ -1367,6 +1402,118 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         />
     );
 
+    async function changeBroadcast(next: boolean) {
+        if (next && !await friendsServiceOn()) {
+            confirmFriendsService(language, () => actions.setBroadcast(true));
+            return;
+        }
+        actions.setBroadcast(next);
+    }
+    const broadcastRow = hosted && hosted.where === "online" && !hosted.private && (
+        <ToggleRow
+            bottomSeparator="none"
+            controlled
+            label={t(language, "Activity Broadcast")}
+            value={hosted.broadcast}
+            outerStyle={buttonStyle}
+            focusKey="multiplayer:toggle:broadcast"
+            focusFallback={["multiplayer:toggle:swap", "multiplayer:toggle:steadywifi", "multiplayer:toggle:chattoasts", "multiplayer:lockroom", "multiplayer:host"]}
+            onChange={(next: boolean) => void changeBroadcast(next)}
+            help={t(language, "Notifies subscribers when the room opens and each time you switch games.")}
+        />
+    );
+
+    const sosShown = Boolean(hosted && hosted.state === "playing" && hosted.where === "online" && !hosted.private
+        && (hosted.mode === "stream" || (hosted.mode === "couch" && hosted.emulator === "retroarch")));
+    const sosAsked = Boolean(hosted && (hosted.sosPending || sosUntilMs > Date.now()));
+    const sosBlocked = Boolean(hosted && (hosted.locked || !hosted.seats.some((seat) => seat === null)));
+    if (!sosShown && sosFocused) {
+        setSosFocused(false);
+    }
+    async function requestHelp() {
+        if (sosAsked || sosBlocked) {
+            return;
+        }
+        if (!await friendsServiceOn()) {
+            confirmFriendsService(language, () => {
+                saveMpFriendsEnabled(true)
+                    .then(() => multiplayerSendSos())
+                    .catch((e) => logError("multiplayerSendSos", e));
+            });
+            return;
+        }
+        void actions.sendSos();
+    }
+    const sosCaptionSize = textSize(11);
+    const sosSide = bannerSize(40);
+    const sosFits = sosRoom !== null && sosRoom >= sosSide + 8 && sosWord <= sosRoom + 2 * textSize(8);
+    const sosColumn = Math.min(sosCaptionSize * 5.5, sosRoom ?? 0);
+    const sosLabel = t(language, sosAsked ? "Help Requested" : "Request Help");
+    const sosSquare = sosShown && (
+        <div ref={setSosBox} style={{ flex: 1, minWidth: 0, alignSelf: "stretch", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div
+                ref={sosMeasureRef}
+                lang={language}
+                aria-hidden
+                style={{ position: "absolute", top: 0, left: 0, width: "min-content", visibility: "hidden", pointerEvents: "none", wordBreak: "auto-phrase", fontSize: `${sosCaptionSize}px`, lineHeight: 1.2 } as CSSProperties}
+            >
+                <div>{t(language, "Request Help")}</div>
+                <div>{t(language, "Help Requested")}</div>
+            </div>
+            {sosFits && (
+                <>
+                    <FocusTarget
+                        focusKey="multiplayer:sos"
+                        focusFallback={["multiplayer:play", "multiplayer:back"]}
+                        style={{ display: "flex", width: `${sosSide}px`, height: `${sosSide}px`, flexShrink: 0 }}
+                    >
+                        <DialogButton
+                            onClick={() => void requestHelp()}
+                            onGamepadFocus={() => setSosFocused(true)}
+                            onGamepadBlur={() => setSosFocused(false)}
+                            style={{ width: "100%", minWidth: 0, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: sosAsked || sosBlocked ? 0.45 : 1 }}
+                        >
+                            <FaLifeRing size={bannerSize(16)} />
+                        </DialogButton>
+                    </FocusTarget>
+                    <div
+                        lang={language}
+                        style={{
+                            position: "absolute",
+                            top: `calc(50% + ${sosSide / 2 + 2}px)`,
+                            left: "50%",
+                            transform: "translateX(-50%)",
+                            width: "max-content",
+                            maxWidth: `${sosColumn}px`,
+                            textAlign: "center",
+                            textWrap: "balance",
+                            wordBreak: "auto-phrase",
+                            fontSize: `${sosCaptionSize}px`,
+                            lineHeight: 1.2,
+                            opacity: 0.85,
+                            visibility: sosFocused ? "visible" : "hidden"
+                        } as CSSProperties}
+                    >
+                        {sosLabel}
+                    </div>
+                </>
+            )}
+        </div>
+    );
+    const sosButton = sosShown && sosRoom !== null && !sosFits && (
+        <PanelSectionRow>
+            <FocusableItem
+                bottomSeparator="none"
+                outerStyle={buttonStyle}
+                focusKey="multiplayer:sos"
+                focusFallback={["multiplayer:play", "multiplayer:back"]}
+                onClick={() => void requestHelp()}
+            >
+                <span style={{ opacity: sosAsked || sosBlocked ? 0.45 : 1 }}>{sosLabel}</span>
+            </FocusableItem>
+        </PanelSectionRow>
+    );
+
     const roomButton = joined ? (
         <PanelSectionRow>
             <FocusableItem
@@ -2114,6 +2261,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             {voiceRow}
             {steadyWifiRow}
             {swapRow}
+            {broadcastRow}
             {chatToastRow}
             {lockRow}
         </>
@@ -2198,9 +2346,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                     consoleName={shown?.consoleName ?? null}
                                     completion={shown?.userCompletion ?? null}
                                     highestAwardKind={shown?.highestAwardKind}
+                                    aside={sosSquare || undefined}
                                 />
                             </div>
                         </PanelSectionRow>
+                        {sosButton}
                         {playRows}
                         {drawLower && (
                             <>

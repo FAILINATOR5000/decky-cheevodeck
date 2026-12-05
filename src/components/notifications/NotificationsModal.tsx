@@ -12,6 +12,7 @@ import {
     getNotifications,
     logNotificationsDebug,
     multiplayerAcceptInvite,
+    multiplayerJoinBroadcast,
     multiplayerSetVisible,
     unarchiveNotification
 } from "../../api";
@@ -97,6 +98,36 @@ export function NotificationsModal(props: NotificationsModalProps) {
         }
         catch (e) {
             logError("multiplayerAcceptInvite", e);
+            joined = { ok: false, error: "unavailable" };
+        }
+        if (joinAttempt.settle(attempt, joined)) {
+            return;
+        }
+        setJoiningId(null);
+        if (!joined.ok) {
+            const name = typeof notification.meta?.name === "string" && notification.meta.name ? notification.meta.name : notification.title;
+            showMultiplayerProblem(language, "Couldn't Join the Room", joinError(language, joined.error, name));
+            return;
+        }
+        rememberMultiplayerPage("play");
+        nav.openMultiplayer?.("multiplayer:play");
+        close();
+    }
+
+    async function joinBroadcast(notification: CheevoNotification) {
+        const room = typeof notification.meta?.room === "string" ? notification.meta.room : "";
+        const attempt = room ? joinAttempt.start() : null;
+        if (!attempt) {
+            return;
+        }
+        setJoiningId(notification.id);
+        let joined: { ok: boolean; error?: string };
+        try {
+            await multiplayerSetVisible(true, true);
+            joined = await multiplayerJoinBroadcast(room, multiplayerChoices().hardcore);
+        }
+        catch (e) {
+            logError("multiplayerJoinBroadcast", e);
             joined = { ok: false, error: "unavailable" };
         }
         if (joinAttempt.settle(attempt, joined)) {
@@ -346,6 +377,7 @@ export function NotificationsModal(props: NotificationsModalProps) {
                     onArchiveRemove={handleArchiveRemove}
                     joiningId={joiningId}
                     onJoinInvite={(notification) => void joinInvite(notification)}
+                    onJoinBroadcast={(notification) => void joinBroadcast(notification)}
                     close={close}
                 />
             ) : (
@@ -368,6 +400,7 @@ export function NotificationsModal(props: NotificationsModalProps) {
                     onArchiveRemove={handleArchiveRemove}
                     joiningId={joiningId}
                     onJoinInvite={(notification) => void joinInvite(notification)}
+                    onJoinBroadcast={(notification) => void joinBroadcast(notification)}
                     close={close}
                 />
             )}

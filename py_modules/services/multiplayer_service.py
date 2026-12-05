@@ -95,6 +95,9 @@ GIVE_WAIT_SECONDS = 10
 GIVE_POLL_SECONDS = 0.5
 GIVE_HOLD_SECONDS = sum(REJOIN_WAITS) + REJOIN_LAUNCH_SECONDS + 30
 GIVE_LINES = {"give": "{{host}} swapped with {{name}}", "back": "{{host}} took back their controls"}
+ANNOUNCE_SECONDS = 61
+SOS_SECONDS = 300
+SOS_PENDING_SECONDS = 60
 LAUNCH_START_SECONDS = 60
 SLEEP_JUMP_SECONDS = 60
 
@@ -250,6 +253,7 @@ ERROR_TUNNEL = "tunnel_failed"
 ERROR_INVITE_EXPIRED = "invite_expired"
 ERROR_FRIENDS_ONLY = "friends_only"
 ERROR_FRIENDS_OFF = "friends_off"
+ERROR_SOS_REFUSED = "sos_refused"
 ERROR_HOST_SETUP = "host_setup"
 ERROR_HOST_NEVER = "host_never"
 ERROR_VOTE_OPEN = "vote_open"
@@ -873,6 +877,8 @@ class MultiplayerService:
         return True
 
     def _shut(self) -> None:
+        if self._room is not None:
+            self._stop_announce_timer(self._room)
         self._closed_tail = None
         if self._link is not None:
             self._link.close()
@@ -1064,6 +1070,7 @@ class MultiplayerService:
         room = self._room
         if room is not None and self._link is not None:
             self._link.update(proto.room_body(room))
+            self._announce_check(room)
         view = self._room_view()
         if view == self._announced:
             return
@@ -3885,7 +3892,7 @@ class MultiplayerService:
                    name: str = "", size: int = proto.DEFAULT_SEATS, password: str = "", status: str = "",
                    where: str = "local", watch: bool = False, friends: bool = False, voice: bool = False,
                    screen: str = "", check_frames: int = session.DEFAULT_CHECK_FRAMES,
-                   steady_wifi: bool = True, swap: bool = False) -> dict:
+                   steady_wifi: bool = True, swap: bool = False, broadcast: bool = False) -> dict:
         async with self._lock:
             refused = self._refusal()
             if refused is not None:
@@ -3911,6 +3918,9 @@ class MultiplayerService:
             saved = await asyncio.to_thread(self._game_options.get, local["gameId"])
 
             seats = min(max(size, 2), proto.MAX_SEATS)
+            broadcast = bool(broadcast) and online and not (proto.is_password(password) and not friends)
+            if broadcast and self._friends is not None:
+                self._friends.turn_on()
             ulid, pic = self._identity()
             if friends and not ulid:
                 return {"ok": False, "error": ERROR_FRIENDS_OFF}
@@ -3997,6 +4007,17 @@ class MultiplayerService:
                 "giveSeq": 0,
                 "giveNote": None,
                 "padLog": None,
+                "broadcast": broadcast,
+                "announceKey": None,
+                "announceSentKey": None,
+                "announceAt": None,
+                "announcePending": False,
+                "announceTimer": None,
+                "lobbyUp": False,
+                "lobbyGen": 0,
+                "claim": "",
+                "sosPending": None,
+                "sosUntil": 0.0,
             }
             if self._closed_tail is not None:
                 self._shut()
@@ -4115,7 +4136,7 @@ class MultiplayerService:
 
     async def room_options(self, hardcore=None, core=None, share=None, watch=None, voice=None, adapter=None,
                            check_frames=None, steady_wifi=None, bitrate=None, uhd=None, locked=None,
-                           swap=None) -> dict:
+                           swap=None, broadcast=None) -> dict:
         room = self._room
         joined = self._joined
         if room is None and joined is not None and uhd is not None:
@@ -4138,11 +4159,14 @@ class MultiplayerService:
             room["locked"] = bool(locked)
             decky.logger.info("multiplayer: room %s", "locked" if locked else "unlocked")
             self._announce()
+        if broadcast is not None:
+            self._set_room_broadcast(room, bool(broadcast))
         if uhd is not None and room["mode"] == "stream" and bool(uhd) != room["uhd"]:
             room["uhd"] = bool(uhd)
             decky.logger.info("multiplayer: 4K Support turned %s for the room", "on" if uhd else "off")
             self._check_upload_for_uhd(room)
-        if (voice is not None or steady_wifi is not None or uhd is not None or locked is not None or swap is not None) \
+        if (voice is not None or steady_wifi is not None or uhd is not None or locked is not None or swap is not None
+                or broadcast is not None) \
                 and hardcore is None and core is None \
                 and share is None and watch is None and adapter is None and check_frames is None and bitrate is None:
             return {"ok": True, "room": self._host_view(room)}
@@ -4496,6 +4520,7 @@ class MultiplayerService:
         if room is None:
             return
         self._room = None
+        self._stop_announce_timer(room)
         self._tell_voice_room()
         self._closed_reason = reason
         self._host_tunnels.close()
@@ -4680,6 +4705,121 @@ class MultiplayerService:
     def _swap_live(self, room: dict) -> bool:
         return room["mode"] == "stream" and room["swap"] and room["swapLive"]
 
+    def _announce_check(self, room: dict) -> None:
+        up = self._link.up
+        if up != room["lobbyUp"]:
+            room["lobbyUp"] = up
+            room["lobbyGen"] += 1
+            room["claim"] = ""
+        key = room["gameId"]
+        if room["broadcast"] and key != room["announceKey"]:
+            room["announceKey"] = key
+            room["announcePending"] = room["state"] == "lobby" and _broadcastable(room)
+        self._announce_flush(room)
+
+    def _set_room_broadcast(self, room: dict, on: bool) -> None:
+        on = on and room["where"] == "online" and not room["private"]
+        if on == room["broadcast"]:
+            return
+        if on and self._friends is not None:
+            self._friends.turn_on()
+        room["broadcast"] = on
+        decky.logger.info("multiplayer: Activity Broadcast turned %s for the room", "on" if on else "off")
+        if on and room["gameId"] != room["announceSentKey"]:
+            room["announceKey"] = room["gameId"]
+            room["announcePending"] = room["state"] == "lobby" and _broadcastable(room)
+        self._announce_flush(room)
+
+    def _sos_waiting(self, room: dict) -> bool:
+        return room["sosPending"] is not None and time.time() - room["sosPending"] <= SOS_PENDING_SECONDS
+
+    def _announce_flush(self, room: dict) -> None:
+        if self._room is not room:
+            return
+        if room["sosPending"] is not None and not self._sos_waiting(room):
+            decky.logger.info("multiplayer: the help request couldn't go out, gave up")
+            room["sosPending"] = None
+        if not room["announcePending"] and room["sosPending"] is None:
+            return
+        link = self._link
+        if link is None or not link.up:
+            return
+        if room["claim"] != "ok":
+            self._claim(room)
+            return
+        if room["sosPending"] is not None:
+            room["sosPending"] = None
+            if _broadcastable(room) and _drop_in(room) and self._public_state(room) == "playing":
+                room["sosUntil"] = time.time() + SOS_SECONDS
+                decky.logger.info("multiplayer: help requested")
+                link.send_broadcast("sos")
+        if not room["announcePending"]:
+            return
+        if not room["broadcast"] or room["state"] != "lobby" or not _broadcastable(room):
+            room["announcePending"] = False
+            return
+        now = time.monotonic()
+        wait = 0 if room["announceAt"] is None else room["announceAt"] + ANNOUNCE_SECONDS - now
+        if wait > 0:
+            if room["announceTimer"] is None:
+                room["announceTimer"] = self._loop.call_later(wait, self._announce_due, room)
+            return
+        room["announcePending"] = False
+        room["announceAt"] = now
+        room["announceSentKey"] = room["gameId"]
+        decky.logger.info("multiplayer: room announced to subscribers (%s)", room["gameId"])
+        link.send_broadcast()
+
+    def _announce_due(self, room: dict) -> None:
+        room["announceTimer"] = None
+        self._announce_flush(room)
+
+    def _stop_announce_timer(self, room: dict) -> None:
+        timer = room.get("announceTimer")
+        if timer is not None:
+            timer.cancel()
+            room["announceTimer"] = None
+
+    def _claim(self, room: dict) -> None:
+        friends = self._friends
+        if room["claim"] != "" or friends is None or not friends.up:
+            return
+        room["claim"] = "asking"
+        self._spawn(self._claim_room(room, self._link, room["lobbyGen"]))
+
+    async def _claim_room(self, room: dict, link, gen: int) -> None:
+        try:
+            claimed = await self._friends.claim_room(room["id"], link.secret)
+        except Exception as e:
+            decky.logger.warning("multiplayer: the room claim failed (%s)", type(e).__name__)
+            claimed = False
+        if self._room is not room or room["lobbyGen"] != gen:
+            return
+        room["claim"] = "ok" if claimed else "no"
+        if claimed:
+            self._announce_flush(room)
+
+    def friends_link_up(self) -> None:
+        room = self._room
+        if room is None:
+            return
+        if room["claim"] == "no":
+            room["claim"] = ""
+        self._announce_flush(room)
+
+    async def send_sos(self) -> dict:
+        room = self._room
+        if room is None:
+            return {"ok": False, "error": ERROR_NO_ROOM}
+        if self._friends is None or not self._friends.on():
+            return {"ok": False, "error": ERROR_FRIENDS_OFF}
+        if not (_broadcastable(room) and _drop_in(room) and self._public_state(room) == "playing") \
+                or time.time() < room["sosUntil"] or self._sos_waiting(room):
+            return {"ok": False, "error": ERROR_SOS_REFUSED}
+        room["sosPending"] = time.time()
+        self._announce_flush(room)
+        return {"ok": True, "room": self._host_view(room)}
+
     def _set_room_swap(self, room: dict, on: bool) -> None:
         room["swap"] = on
         decky.logger.info("stream: swapping controls turned %s for the room", "on" if on else "off")
@@ -4799,6 +4939,9 @@ class MultiplayerService:
             "steadyWifi": room["steadyWifi"],
             "locked": room["locked"],
             "swap": room["swap"],
+            "broadcast": room["broadcast"],
+            "sosPending": self._sos_waiting(room),
+            "sosUntil": room["sosUntil"],
             "swapLive": self._swap_live(room),
             "give": room["give"]["seat"] if room["give"] is not None and room["give"]["landed"] else None,
             "hostState": room["hostState"],
@@ -9342,6 +9485,11 @@ def _moonlight_ending(home, since: float) -> str:
 
 def _drop_in(room: dict) -> bool:
     return room.get("mode") == "stream" or (room.get("mode") == "couch" and room.get("emulator") == "retroarch")
+
+
+def _broadcastable(room: dict) -> bool:
+    return room["where"] == "online" and not room["private"] and not room["locked"] \
+        and any(seat is None for seat in room["seats"])
 
 
 def _steps(row: dict) -> str:

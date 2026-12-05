@@ -36,6 +36,9 @@ REPORT_REFRESH_SECONDS = 300
 RANK_SECONDS = 60
 SILENT_SECONDS = 75
 REPLY_SECONDS = 5
+CLAIM_SECONDS = 10
+SUBSCRIBE_GATHER_SECONDS = 1.0
+SUBSCRIBE_LEVELS = {"off": 0, "friends": 1, "everyone": 2}
 RETRY_SECONDS = (2, 5, 10, 15, 30)
 INVITE_SECONDS = 600
 INVITE_WAIT_SECONDS = 2
@@ -219,6 +222,7 @@ class MultiplayerFriendsService:
         self._history_lock = None
         self._history_got = {"conversations": set(), "messages": 0}
         self._sent_at = []
+        self._subscribe_timer = None
 
     def set_event_loop(self, loop) -> None:
         self._loop = loop
@@ -245,6 +249,33 @@ class MultiplayerFriendsService:
 
     def settings_changed(self) -> None:
         self._soon(self._restart)
+
+    def subscribe_changed(self) -> None:
+        self._soon(self._gather_subscribe)
+
+    def _gather_subscribe(self) -> None:
+        if self._subscribe_timer is not None:
+            self._subscribe_timer.cancel()
+        self._subscribe_timer = self._loop.call_later(SUBSCRIBE_GATHER_SECONDS, self._send_subscribe)
+
+    def _send_subscribe(self) -> None:
+        self._subscribe_timer = None
+        self.report_changed()
+
+    @property
+    def up(self) -> bool:
+        return self._up
+
+    def on(self) -> bool:
+        return self._on()
+
+    def turn_on(self) -> bool:
+        if self._on():
+            return False
+        self._settings_store.update_mp_friends_enabled(True)
+        decky.logger.info("friends: turned on by Subscribe, Activity Broadcast or Request Help")
+        self.settings_changed()
+        return True
 
     def account_changed(self) -> None:
         self._soon(self._restart)
@@ -290,6 +321,10 @@ class MultiplayerFriendsService:
     def _on(self, cfg=None) -> bool:
         cfg = cfg if cfg is not None else self._cfg()
         return bool(cfg.get("mpFriendsEnabled", False))
+
+    def _subscribe(self, cfg) -> str:
+        value = cfg.get("mpSubscribeRooms")
+        return value if value in SUBSCRIBE_LEVELS else "off"
 
     def _standby(self, cfg=None) -> bool:
         cfg = cfg if cfg is not None else self._cfg()
@@ -452,6 +487,8 @@ class MultiplayerFriendsService:
         if up != self._up:
             self._up = up
             self._changed()
+            if up:
+                self._mp.friends_link_up()
 
     def _report(self, data) -> dict:
         cfg = self._cfg()
@@ -468,6 +505,7 @@ class MultiplayerFriendsService:
             "ra": self._mutual_follows()[:max(0, REPORT_ULIDS_MAX - len(friends))] if suggest else [],
             "presence": presence,
             "rank": self.rank(),
+            "sub": SUBSCRIBE_LEVELS[self._subscribe(cfg)],
         }
 
     def _mutual_follows(self) -> list:
@@ -722,13 +760,13 @@ class MultiplayerFriendsService:
         if self._up:
             self._spawn(self._update())
 
-    async def _ask(self, message: dict, key: str):
+    async def _ask(self, message: dict, key: str, seconds: float = REPLY_SECONDS):
         future = asyncio.get_running_loop().create_future()
         self._waiting[key] = future
         try:
             if not await self._send(message):
                 return None
-            return await asyncio.wait_for(future, REPLY_SECONDS)
+            return await asyncio.wait_for(future, seconds)
         except asyncio.TimeoutError:
             return None
         finally:
@@ -779,7 +817,8 @@ class MultiplayerFriendsService:
                 if target <= self._pongs and not future.done():
                     future.set_result(True)
             return
-        if op in ("request_ok", "request_no", "answer_ok", "answer_no", "msg_ok", "msg_no", "invite_ok", "invite_no"):
+        if op in ("request_ok", "request_no", "answer_ok", "answer_no", "msg_ok", "msg_no", "invite_ok", "invite_no",
+                  "claim_ok", "claim_no"):
             key = message.get("rid") or message.get("mid") or message.get("iid")
             future = self._waiting.get(f"{op.split('_')[0]}:{key}") if isinstance(key, str) else None
             if future is not None and not future.done():
@@ -814,9 +853,67 @@ class MultiplayerFriendsService:
             self._take_invite(message.get("from"), message.get("body"), message.get("t"))
         elif op == "notice":
             self._take_notice(message)
+        elif op == "broadcast":
+            self._take_broadcast(message)
         elif op == "history_old":
             if self._me() == self._session_account:
                 self._mutate(self._history_settled, ulid=self._session_account)
+
+    async def claim_room(self, room_id: str, secret: str) -> bool:
+        if not self._up:
+            return False
+        rid = secrets.token_hex(8)
+        reply = await self._ask({"op": "claim", "rid": rid, "room": room_id, "secret": secret}, f"claim:{rid}",
+                                CLAIM_SECONDS)
+        if reply is None:
+            self._debug("no answer to the claim for room %s", room_id[:6])
+            return False
+        if reply.get("op") != "claim_ok":
+            decky.logger.info("friends: the lobby server refused the room claim (%s)", reply.get("error"))
+            return False
+        return True
+
+    def _take_broadcast(self, message: dict) -> None:
+        sender, pic, at, kind = message.get("from"), message.get("pic"), message.get("at"), message.get("kind")
+        row = proto.read_room(message.get("room"))
+        if (
+            not is_ulid(sender)
+            or not isinstance(pic, str)
+            or clean_pic(pic) != pic
+            or type(at) is not int
+            or abs(at - time.time()) > CLOCK_SKEW_SECONDS
+            or kind not in (None, "sos")
+            or row is None
+            or row["where"] != "online"
+        ):
+            return
+        cfg = self._cfg()
+        if sender == self._me() or self._subscribe(cfg) == "off" \
+                or self._mp.current_room() is not None:
+            return
+        meta = {"multiplayer": "broadcast", "room": row["room"], "from": sender, "name": row["user"], "pic": pic,
+                "row": row}
+        if kind == "sos":
+            meta["kind"] = "sos"
+        if self._notifications is not None:
+            try:
+                self._notifications.append(
+                    {"type": "system", "kind": "actionable", "iconSource": "none", "title": row["user"], "body": "",
+                     "source": "notifications", "target": {"view": "multiplayer", "tab": "play", "land": "multiplayer:play"},
+                     "meta": meta})
+            except Exception as e:
+                decky.logger.warning("friends: the broadcast card could not be filed (%s)", type(e).__name__)
+        dnd = bool(cfg.get("doNotDisturb", False)) and bool(cfg.get("doNotDisturbDisablesToast", True))
+        emit_notification(
+            ntype="system",
+            settings_store=self._settings_store,
+            event_loop=self._loop,
+            title_key="{{name}} needs help:" if kind == "sos" else "{{name}} wants to play:",
+            template_vars={"name": row["user"]},
+            toast_line=row["title"],
+            force_toast=not dnd,
+        )
+        self._debug("%s from %s for room %s", kind or "broadcast", sender[:6], row["room"][:6])
 
     def hold_notices(self) -> None:
         self._holding_notices = True
@@ -1316,6 +1413,8 @@ class MultiplayerFriendsService:
             "on": self._on(cfg),
             "standby": self._standby(cfg),
             "shown": bool(cfg.get("mpShowOnline", True)),
+            "subscribe": self._subscribe(cfg),
+            "subscribeAsked": bool(cfg.get("mpSubscribeAsked", False)),
             "me": self._me(),
             "selfPic": data["selfPic"] if data is not None else "",
             "server": self._mp.lobby_server() is not None,
@@ -2498,6 +2597,11 @@ class MultiplayerFriendsService:
     def _room_is_theirs(self, room_id: str, address: str) -> bool:
         row = self._mp.room_row(room_id)
         return row is not None and (not address or row["door"] == "server" or row["address"] == address)
+
+    async def join_broadcast(self, room_id: str, hardcore: bool) -> dict:
+        if not proto.is_room_id(room_id) or not await self._find_room(room_id, ""):
+            return {"ok": False, "error": "room_gone"}
+        return await self._mp.join(room_id, "", hardcore)
 
     async def join_friend(self, ulid: str, password: str, hardcore: bool) -> dict:
         room = self._seen(ulid).get("room")
