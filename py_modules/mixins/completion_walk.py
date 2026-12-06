@@ -86,11 +86,11 @@ class CompletionWalkMixin(PluginContext):
 
         async with self._ra_slot():
             if ulid:
-                cached = await asyncio.to_thread(self.games_list_cache_store.load, ulid, window)
+                cached = await self.run_ra(self.games_list_cache_store.load, ulid, window)
                 if cached.get("hit") and self._usable_games_payload(cached["payload"]):
                     payload = cached["payload"]
                     return self._results_from_payload(payload), to_int(payload.get("refreshedAt"), 0), True
-            return await asyncio.to_thread(
+            return await self.run_ra(
                 self._completion_results,
                 self._active_ra_user(cfg),
                 web_api_key,

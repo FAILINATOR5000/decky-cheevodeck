@@ -133,7 +133,7 @@ class TrackedSetsMixin(PluginContext):
 
         try:
             async with self._ra_slot():
-                raw = await asyncio.to_thread(self.ra.get_console_ids, web_api_key)
+                raw = await self.run_ra(self.ra.get_console_ids, web_api_key)
         except Exception as e:
             if cached is None:
                 raise
@@ -172,7 +172,7 @@ class TrackedSetsMixin(PluginContext):
 
         try:
             async with self._ra_slot():
-                raw = await asyncio.to_thread(self.ra.get_game_list, normalized, web_api_key)
+                raw = await self.run_ra(self.ra.get_game_list, normalized, web_api_key)
         except Exception as e:
             if cached is None:
                 raise
@@ -203,7 +203,7 @@ class TrackedSetsMixin(PluginContext):
         fresh = bool(fresh)
         if fresh:
             async with self._ra_slot():
-                fetched = await asyncio.to_thread(
+                fetched = await self.run_ra(
                     self._completion_results,
                     self._active_ra_user(cfg),
                     web_api_key,

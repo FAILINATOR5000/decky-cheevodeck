@@ -460,11 +460,13 @@ def clean_model(value) -> str:
 
 
 def join_params(user: str, hash_: str, crc: str, core: str, emu_version: str, device: str, ulid: str,
-                pic: str, model: str, rank=None) -> dict:
+                pic: str, model: str, rank=None, psp_local: bool = False) -> dict:
     params = {"user": user, "hash": hash_, "crc": crc, "core": core, "emuVersion": emu_version, "device": device,
               "ulid": ulid, "pic": pic, "model": model}
     if rank is not None:
         params["rank"] = rank
+    if psp_local:
+        params["pspLocal"] = True
     return params
 
 
@@ -494,6 +496,7 @@ def read_join_params(raw):
         "emuVersion": _clean(raw.get("emuVersion"), _VERSION_MAX) or "",
         "rank": clean_rank(raw.get("rank")),
         "model": clean_model(raw.get("model")),
+        "pspLocal": raw.get("pspLocal") is True,
     }
 
 
@@ -727,6 +730,7 @@ def read_status_reply(key: bytes, message, nonce: str):
         "give": read_give(message.get("give")),
         "pipe": read_pipe(message.get("pipe")),
         "rmg": message["rmg"] if type(message.get("rmg")) is int and 0 < message["rmg"] < 2 ** 31 else 0,
+        "psp": message["psp"] if type(message.get("psp")) is int and 0 < message["psp"] < 2 ** 31 else 0,
         "uhd": message.get("uhd") is True,
         "chatTop": message["chatTop"],
     }

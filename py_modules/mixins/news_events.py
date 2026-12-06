@@ -20,7 +20,7 @@ class NewsEventsMixin(PluginContext):
             if debug_on:
                 wait_ms = (time.monotonic() - wait_start) * 1000.0
                 decky.logger.info("aotw ipc: semaphore wait %.0fms", wait_ms)
-            return await asyncio.to_thread(self._get_achievement_of_the_week_sync)
+            return await self.run_ra(self._get_achievement_of_the_week_sync)
 
     def _get_achievement_of_the_week_sync(self):
         cfg = self.settings_store.load_config()
@@ -42,7 +42,7 @@ class NewsEventsMixin(PluginContext):
 
     async def get_new_sets_and_revisions(self, filter: str = "new"):
         async with self._ra_slot():
-            return await asyncio.to_thread(self._get_new_sets_and_revisions_sync, filter)
+            return await self.run_ra(self._get_new_sets_and_revisions_sync, filter)
 
     def _get_new_sets_and_revisions_sync(self, filter_key):
         cfg = self.settings_store.load_config()

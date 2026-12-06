@@ -11,7 +11,7 @@ class LeaderboardsMixin(PluginContext):
             if cached is not None:
                 return cached
         async with self._ra_slot():
-            return await asyncio.to_thread(self._get_game_leaderboards_sync, game_id, bool(force))
+            return await self.run_ra(self._get_game_leaderboards_sync, game_id, bool(force))
 
     def _cached_game_leaderboards_sync(self, game_id):
         cfg = self.settings_store.ensure_display_settings(self.settings_store.load_config())
@@ -38,11 +38,11 @@ class LeaderboardsMixin(PluginContext):
         user = self._active_ra_user(cfg)
         async with self._ra_slot():
             entries, user_entry = await asyncio.gather(
-                asyncio.to_thread(self.leaderboards_service.get_leaderboard_entries, web_api_key, leaderboard_id, count, 0),
-                asyncio.to_thread(self.leaderboards_service.get_leaderboard_user_entry, user, web_api_key, leaderboard_id, game_id),
+                self.run_ra(self.leaderboards_service.get_leaderboard_entries, web_api_key, leaderboard_id, count, 0),
+                self.run_ra(self.leaderboards_service.get_leaderboard_user_entry, user, web_api_key, leaderboard_id, game_id),
             )
         return {"entries": entries, "userEntry": user_entry}
 
     async def get_leaderboard_icons(self, game_id, leaderboard_rows):
         async with self._image_slot():
-            return await asyncio.to_thread(self.icon_service.get_leaderboard_icons, game_id, leaderboard_rows)
+            return await self.run_cdn(self.icon_service.get_leaderboard_icons, game_id, leaderboard_rows)

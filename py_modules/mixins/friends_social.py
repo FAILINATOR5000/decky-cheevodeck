@@ -293,12 +293,12 @@ class FriendsSocialMixin(PluginContext):
 
     async def get_cached_friends(self):
         async with self._ra_slot():
-            return await asyncio.to_thread(self.friends_service.get_cached_friends)
+            return await self.run_ra(self.friends_service.get_cached_friends)
 
     async def refresh_friends(self, force: bool = False):
         async with self._friend_fetch_lock:
             async with self._ra_slot():
-                return await asyncio.to_thread(self._refresh_friends_sync, bool(force))
+                return await self.run_ra(self._refresh_friends_sync, bool(force))
 
     def _refresh_friends_sync(self, force):
         cfg = self.settings_store.load_config()
@@ -317,7 +317,7 @@ class FriendsSocialMixin(PluginContext):
     async def manual_refresh_friends(self):
         async with self._friend_fetch_lock:
             async with self._ra_slot():
-                result = await asyncio.to_thread(self._manual_refresh_friends_sync)
+                result = await self.run_ra(self._manual_refresh_friends_sync)
         try:
             self.friends_roster_service.wake_now()
         except Exception:
@@ -345,7 +345,7 @@ class FriendsSocialMixin(PluginContext):
         )
         async with self._friend_fetch_lock:
             async with self._ra_slot():
-                result = await asyncio.to_thread(self._manual_refresh_friends_sync)
+                result = await self.run_ra(self._manual_refresh_friends_sync)
         try:
             self.friends_roster_service.wake_now()
         except Exception:
@@ -378,7 +378,7 @@ class FriendsSocialMixin(PluginContext):
     async def refresh_friend_row(self, friend_username: str):
         async with self._friend_fetch_lock:
             async with self._ra_slot():
-                return await asyncio.to_thread(self._refresh_friend_row_sync, friend_username)
+                return await self.run_ra(self._refresh_friend_row_sync, friend_username)
 
     def _refresh_friend_row_sync(self, friend_username):
         cfg = self.settings_store.load_config()
@@ -396,7 +396,7 @@ class FriendsSocialMixin(PluginContext):
     async def get_friend_game_progress(self, user: str, game_id=None, force: bool = False):
         async with self._friend_fetch_lock:
             async with self._ra_slot():
-                return await asyncio.to_thread(self._get_friend_game_progress_sync, user, game_id, bool(force))
+                return await self.run_ra(self._get_friend_game_progress_sync, user, game_id, bool(force))
 
     def _get_friend_game_progress_sync(self, user, game_id, force):
         cfg = self.settings_store.load_config()
@@ -413,7 +413,7 @@ class FriendsSocialMixin(PluginContext):
 
     async def get_user_game_payload(self, user: str, game_id=None, force: bool = False):
         async with self._ra_slot():
-            return await asyncio.to_thread(self._get_user_game_payload_sync, user, game_id, bool(force))
+            return await self.run_ra(self._get_user_game_payload_sync, user, game_id, bool(force))
 
     def _get_user_game_payload_sync(self, user, game_id, force):
         cfg = self.settings_store.load_config()
@@ -484,7 +484,7 @@ class FriendsSocialMixin(PluginContext):
             }
         gen0 = self.games_list_cache_store.current_generation()
         async with self._ra_slot():
-            result = await asyncio.to_thread(
+            result = await self.run_ra(
                 self.friends_service.get_friend_all_games_full, web_api_key, user, ulid
             )
         if ulid and not result.get("error") and self._usable_games_payload(result.get("payload")):
@@ -503,7 +503,7 @@ class FriendsSocialMixin(PluginContext):
         ulid = str(ulid or "").strip()
         gen0 = self.want_to_play_cache_store.current_generation()
         async with self._ra_slot():
-            result = await asyncio.to_thread(
+            result = await self.run_ra(
                 self._get_user_want_to_play_sync,
                 user,
                 to_int(offset, 0),
@@ -538,7 +538,7 @@ class FriendsSocialMixin(PluginContext):
         ulid = str(ulid or "").strip()
         gen0 = self.awards_list_cache_store.current_generation()
         async with self._ra_slot():
-            result = await asyncio.to_thread(self._get_user_awards_sync, user, ulid)
+            result = await self.run_ra(self._get_user_awards_sync, user, ulid)
         if ulid and result.get("payload") and not result.get("error"):
             try:
                 await asyncio.to_thread(

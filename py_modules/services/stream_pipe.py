@@ -7,6 +7,8 @@ import socket
 import struct
 import time
 
+from services import lobby_client
+
 UDP_PORTS = (47998, 47999, 48000)
 TCP_PORTS = (47984, 47989, 48010)
 
@@ -454,11 +456,8 @@ class StreamPipe:
 
     async def start(self) -> bool:
         self._started_at = time.monotonic()
-        loop = asyncio.get_running_loop()
         try:
-            found = await loop.getaddrinfo(self._meet[0], self._meet[1], family=socket.AF_INET,
-                                           type=socket.SOCK_DGRAM)
-            self._meet = found[0][4][:2]
+            self._meet = await lobby_client.resolve(self._meet[0], self._meet[1])
             link = self._socket(socket.AF_INET)
             link.bind(("0.0.0.0", 0))
             self._port = link.getsockname()[1]

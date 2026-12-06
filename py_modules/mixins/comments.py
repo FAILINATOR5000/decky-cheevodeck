@@ -1,4 +1,3 @@
-import asyncio
 import time
 from utils import norm_game_id
 
@@ -113,7 +112,7 @@ class CommentsMixin(PluginContext):
 
     async def get_game_comments(self, game_id, sort: str = "newest", offset: int = 0, count: int = 10):
         async with self._ra_slot():
-            return await asyncio.to_thread(
+            return await self.run_ra(
                 self._get_game_comments_sync, game_id, sort, offset, count
             )
 
@@ -145,7 +144,7 @@ class CommentsMixin(PluginContext):
 
     async def get_achievement_comments(self, achievement_id, sort: str = "newest", offset: int = 0, count: int = 10):
         async with self._ra_slot():
-            return await asyncio.to_thread(
+            return await self.run_ra(
                 self._get_achievement_comments_sync, achievement_id, sort, offset, count
             )
 
@@ -177,7 +176,7 @@ class CommentsMixin(PluginContext):
 
     async def get_user_comments(self, target_username, sort: str = "newest", offset: int = 0, count: int = 10):
         async with self._ra_slot():
-            return await asyncio.to_thread(
+            return await self.run_ra(
                 self._get_user_comments_sync, target_username, sort, offset, count
             )
 

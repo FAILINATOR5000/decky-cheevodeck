@@ -47,7 +47,7 @@ class ActivityMixin(PluginContext):
             finished = month < this_month()
             try:
                 async with self._ra_slot():
-                    rows = await asyncio.to_thread(self.activity_service.fetch_month, subject, web_api_key, month)
+                    rows = await self.run_ra(self.activity_service.fetch_month, subject, web_api_key, month)
             except Exception as e:
                 return {"ok": False, "error": frontend_error("Couldn't load this month's activity.", e)}
             if own and finished:

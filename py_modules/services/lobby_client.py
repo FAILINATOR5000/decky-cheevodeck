@@ -14,6 +14,7 @@ from utils import ssl_context
 
 DEFAULT_PORT = 49733
 CONNECT_SECONDS = 5
+LOOKUP_SECONDS = 5
 LEG_SECONDS = 5
 PING_SECONDS = 10
 SILENT_SECONDS = 30
@@ -79,14 +80,59 @@ def _tls_context() -> ssl.SSLContext:
     return context
 
 
+_lookup_pool = [None]
+_lookups = {}
+_last_good = {}
+
+
+def set_lookup_pool(pool) -> None:
+    _lookup_pool[0] = pool
+
+
+def _forget(key, future) -> None:
+    if _lookups.get(key) is future:
+        del _lookups[key]
+    if not future.cancelled():
+        future.exception()
+
+
+async def resolve(host: str, port: int) -> tuple:
+    try:
+        ipaddress.IPv4Address(host)
+        return host, port
+    except ValueError:
+        pass
+    loop = asyncio.get_running_loop()
+    key = (loop, host, port)
+    pending = _lookups.get(key)
+    if pending is None:
+        pending = loop.run_in_executor(
+            _lookup_pool[0], functools.partial(socket.getaddrinfo, host, port, socket.AF_INET, socket.SOCK_STREAM))
+        _lookups[key] = pending
+        pending.add_done_callback(functools.partial(_forget, key))
+    done, _waiting = await asyncio.wait({pending}, timeout=LOOKUP_SECONDS)
+    if not done or pending.cancelled() or pending.exception() is not None:
+        if (host, port) in _last_good:
+            return _last_good[(host, port)]
+        if done and not pending.cancelled():
+            raise pending.exception()
+        raise asyncio.TimeoutError()
+    found = pending.result()[0][4][:2]
+    _last_good[(host, port)] = found
+    return found
+
+
+async def _open_connection(host: str, port: int, tls):
+    address, _port = await resolve(host, port)
+    return await asyncio.open_connection(address, port, family=socket.AF_INET, ssl=tls,
+                                         server_hostname=host if tls else None)
+
+
 async def connect(server):
     host, port = server
     tls = None if plain_allowed(host) else _tls_context()
     try:
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port, family=socket.AF_INET, ssl=tls, server_hostname=host if tls else None),
-            CONNECT_SECONDS
-        )
+        reader, writer = await asyncio.wait_for(_open_connection(host, port, tls), CONNECT_SECONDS)
     except ssl.SSLCertVerificationError as e:
         decky.logger.warning("multiplayer: the lobby server at %s failed the certificate check (%s)",
                              host, e.verify_message)

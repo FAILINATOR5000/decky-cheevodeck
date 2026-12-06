@@ -8,7 +8,7 @@ class GameHashesMixin(PluginContext):
 
     async def get_game_hashes(self, game_id=None):
         async with self._ra_slot():
-            return await asyncio.to_thread(self._get_game_hashes_sync, game_id)
+            return await self.run_ra(self._get_game_hashes_sync, game_id)
 
     async def download_game_patch(self, url, dest_dir):
         """Save one compatibility patch where the user pointed.

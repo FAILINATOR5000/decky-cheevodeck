@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import functools
+from concurrent.futures import ThreadPoolExecutor
 import shutil
 import threading
 import time
@@ -11,6 +12,7 @@ import snapshot
 
 from cache_store import CacheStore
 from ra_client import RetroAchievementsClient
+from services import lobby_client
 from services.back_button_service import BACK_BUTTON_EVENT, BackButtonService
 from services.freeze_watchdog_service import FreezeWatchdogService
 from services.session_mode_service import SessionModeService
@@ -145,6 +147,11 @@ from mixins.emulators import EmulatorsMixin
 
 
 DEFAULT_IPC_SLOW_THRESHOLD_MS = 250
+DEFAULT_POOL_WORKERS = 32
+NET_LOOKUP_WORKERS = 4
+LOOP_LAG_TICK_SECONDS = 0.25
+LOOP_LAG_REPORT_MS = 50
+LOOP_LAG_GAP_SECONDS = 10
 
 GUEST_USER_DIR = "GUEST"
 
@@ -818,6 +825,11 @@ class Plugin(
 
         self._image_semaphore = asyncio.Semaphore(parallel_cdn_fetches)
 
+        self._ra_pool = ThreadPoolExecutor(max_workers=parallel_ra_calls + 2, thread_name_prefix="cheevodeck-ra")
+        self._cdn_pool = ThreadPoolExecutor(max_workers=parallel_cdn_fetches + 2, thread_name_prefix="cheevodeck-cdn")
+        self._net_pool = ThreadPoolExecutor(max_workers=NET_LOOKUP_WORKERS, thread_name_prefix="cheevodeck-net")
+        lobby_client.set_lookup_pool(self._net_pool)
+
         self._bg_ra_pace_lock = asyncio.Lock()
         self._bg_ra_next_allowed = 0.0
 
@@ -1015,10 +1027,35 @@ class Plugin(
             waited += 5.0
         return False
 
+    async def run_ra(self, fn, *args, **kwargs):
+        return await asyncio.get_running_loop().run_in_executor(self._ra_pool, functools.partial(fn, *args, **kwargs))
+
+    async def run_cdn(self, fn, *args, **kwargs):
+        return await asyncio.get_running_loop().run_in_executor(self._cdn_pool, functools.partial(fn, *args, **kwargs))
+
+    async def _watch_loop_lag(self):
+        loop = asyncio.get_running_loop()
+        last = 0.0
+        while True:
+            if not self._debug_logging:
+                await asyncio.sleep(5)
+                continue
+            started = loop.time()
+            await asyncio.sleep(LOOP_LAG_TICK_SECONDS)
+            late = (loop.time() - started - LOOP_LAG_TICK_SECONDS) * 1000
+            if late < LOOP_LAG_REPORT_MS or loop.time() - last < LOOP_LAG_GAP_SECONDS:
+                continue
+            last = loop.time()
+            pools = {"default": getattr(loop, "_default_executor", None), "ra": self._ra_pool, "cdn": self._cdn_pool,
+                     "net": self._net_pool}
+            depth = ", ".join(f"{name} {pool._work_queue.qsize()} queued/{len(pool._threads)} threads"
+                              for name, pool in pools.items() if pool is not None)
+            decky.logger.info("loop: woke %.0f ms late (%s)", late, depth)
+
     async def run_ra_call_for_trickle(self, fn, *args, **kwargs):
         await self._await_background_ra_pacing()
         async with self._ra_slot():
-            return await asyncio.to_thread(fn, *args, **kwargs)
+            return await self.run_ra(fn, *args, **kwargs)
 
     async def _await_background_ra_pacing(self):
         async with self._bg_ra_pace_lock:
@@ -1081,9 +1118,11 @@ class Plugin(
         )
 
     async def _main(self):
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=DEFAULT_POOL_WORKERS))
         self._asyncio_loop = asyncio.get_running_loop()
 
         self.session_mode_service.start()
+        self._loop_lag_task = asyncio.create_task(self._watch_loop_lag())
 
         try:
             await asyncio.to_thread(self.repair_service.run_startup_repairs)
@@ -1237,14 +1276,14 @@ class Plugin(
             if not username or not web_api_key:
                 return
             async with self._ra_slot():
-                await asyncio.to_thread(self._heal_active_username_from_ra, cfg)
+                await self.run_ra(self._heal_active_username_from_ra, cfg)
                 cfg = self.settings_store.load_config()
                 username = str(cfg.get("username", "")).strip()
 
                 if self.settings_store.get_battery_saver(cfg):
                     return
 
-                await asyncio.to_thread(
+                await self.run_ra(
                     self.friends_service.refresh_friends,
                     username,
                     web_api_key,
@@ -1284,6 +1323,9 @@ class Plugin(
         self.data_transfer_service.stop()
         self._restore_deck_controller_safe()
         await asyncio.to_thread(self.offline_hotspot_service.stop)
+        self._loop_lag_task.cancel()
+        for pool in (self._ra_pool, self._cdn_pool, self._net_pool):
+            pool.shutdown(wait=False, cancel_futures=True)
 
     def _validate_credentials_or_raise(self, username: str, web_api_key: str, *, expected_ulid: str = "", skip_name_match: bool = False):
         username = str(username or "").strip()
@@ -1433,11 +1475,13 @@ class Plugin(
         key_to_validate = next_key or current_key
         active_ulid = str(cfg.get("activeUlid") or "").strip()
 
-        canonical, validated_ulid = self._validate_credentials_or_raise(
-            next_username,
-            key_to_validate,
-            skip_name_match=bool(active_ulid),
-        )
+        async with self._ra_slot():
+            canonical, validated_ulid = await self.run_ra(
+                self._validate_credentials_or_raise,
+                next_username,
+                key_to_validate,
+                skip_name_match=bool(active_ulid),
+            )
 
         is_first_time_setup = (not current_username) and (not current_key)
 
@@ -1490,7 +1534,7 @@ class Plugin(
         try:
             await asyncio.sleep(3)
             async with self._ra_slot():
-                await asyncio.to_thread(
+                await self.run_ra(
                     self.friends_service.refresh_friends,
                     username,
                     web_api_key,
@@ -1509,7 +1553,7 @@ class Plugin(
 
     async def add_user(self, username: str, webApiKey: str):
         async with self._ra_slot():
-            _canonical, validated_ulid = await asyncio.to_thread(
+            _canonical, validated_ulid = await self.run_ra(
                 self._validate_credentials_or_raise, username, webApiKey
             )
         users = await asyncio.to_thread(self.settings_store.add_user, username, webApiKey, validated_ulid)
@@ -1533,7 +1577,7 @@ class Plugin(
 
         try:
             async with self._ra_slot():
-                canonical, validated_ulid = await asyncio.to_thread(
+                canonical, validated_ulid = await self.run_ra(
                     self._validate_credentials_or_raise,
                     target,
                     stored_key,
@@ -1628,7 +1672,7 @@ class Plugin(
 
         try:
             async with self._ra_slot():
-                token = await asyncio.to_thread(self.ra.fetch_connect_token, target, password)
+                token = await self.run_ra(self.ra.fetch_connect_token, target, password)
         except RuntimeError as e:
             return {"ok": False, "error": "invalid_credentials", "message": str(e)}
         except Exception as e:

@@ -5,7 +5,6 @@ import os
 import re
 import secrets
 import shlex
-import socket
 import subprocess
 import tempfile
 import time
@@ -58,14 +57,13 @@ def stream_token(digest: bytes, label: str) -> str:
     return hmac.new(digest, ("stream|" + label).encode("ascii"), hashlib.sha256).hexdigest()
 
 
-def resolve_meet(server):
+async def resolve_meet(server):
     if server is None:
         return None
     try:
-        infos = socket.getaddrinfo(server[0], server[1], socket.AF_INET, socket.SOCK_DGRAM)
-    except OSError:
+        return await lobby_client.resolve(server[0], server[1])
+    except (OSError, asyncio.TimeoutError):
         return None
-    return infos[0][4][:2] if infos else None
 
 
 def parse_screen(text: str):

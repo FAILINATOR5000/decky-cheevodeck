@@ -103,10 +103,10 @@ class EventsMixin(PluginContext):
             if web_api_key and (list_stale or awards_stale):
                 async with self._ra_slot():
                     if list_stale:
-                        list_error = await asyncio.to_thread(self._refresh_event_list, web_api_key)
+                        list_error = await self.run_ra(self._refresh_event_list, web_api_key)
                         error = error or list_error
                     if awards_stale:
-                        awards_error = await asyncio.to_thread(self._refresh_self_awards, username, ulid, web_api_key)
+                        awards_error = await self.run_ra(self._refresh_self_awards, username, ulid, web_api_key)
                         error = error or awards_error
 
         response = await asyncio.to_thread(self._build_events_tab, ulid)
@@ -290,10 +290,10 @@ class EventsMixin(PluginContext):
             try:
                 async with self._ra_slot():
                     if not force:
-                        cached = await asyncio.to_thread(self.games_list_cache_store.load, ulid, minutes * 60)
+                        cached = await self.run_ra(self.games_list_cache_store.load, ulid, minutes * 60)
                         payload = cached.get("payload") if cached.get("hit") else None
                     if payload is None:
-                        payload = await asyncio.to_thread(
+                        payload = await self.run_ra(
                             self._walk_completion, self._active_ra_user(cfg), web_api_key,
                             None, True, requested_at,
                         )

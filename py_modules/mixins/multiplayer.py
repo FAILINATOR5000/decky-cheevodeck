@@ -50,7 +50,7 @@ class MultiplayerMixin(PluginContext):
             return {"ok": False, "error": "no_account"}
         try:
             async with self._ra_slot():
-                game, hashes = await asyncio.to_thread(self._picked_game_ra_data, game_id, web_api_key)
+                game, hashes = await self.run_ra(self._picked_game_ra_data, game_id, web_api_key)
         except Exception as e:
             decky.logger.info("multiplayer: couldn't read RA's data for a picked file (%s)", type(e).__name__)
             return {"ok": False, "error": "no_network"}
@@ -387,7 +387,7 @@ class MultiplayerMixin(PluginContext):
         web_api_key = str(cfg.get("webApiKey", "")).strip()
         try:
             async with self._ra_slot():
-                profile = await asyncio.to_thread(self.ra.get_user_profile, name, web_api_key)
+                profile = await self.run_ra(self.ra.get_user_profile, name, web_api_key)
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return {"ok": False, "error": "no_user"}
@@ -440,7 +440,7 @@ class MultiplayerMixin(PluginContext):
     async def multiplayer_friend_avatars(self, pics=None, fetch=True):
         wanted = [str(pic) for pic in pics or [] if isinstance(pic, str)][:100]
         async with self._image_slot():
-            return await asyncio.to_thread(self.icon_service.get_pic_avatars, wanted, fetch is not False)
+            return await self.run_cdn(self.icon_service.get_pic_avatars, wanted, fetch is not False)
 
     async def multiplayer_load_collage(self):
         collage = await asyncio.to_thread(self.cache_store.load_card_collage)

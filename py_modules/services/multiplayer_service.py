@@ -57,6 +57,7 @@ ROOMS_FOUND_MAX = 64
 ROOMS_KEPT_MAX = 128
 
 HANDSHAKE_SECONDS = 5
+ONLINE_HOST_SECONDS = 10
 FIRST_FRAME_SECONDS = 2
 MAX_HANDSHAKES = 24
 HANDSHAKES_PER_ADDRESS = 2
@@ -4022,16 +4023,22 @@ class MultiplayerService:
                 self._shut()
             if not await self._open():
                 return {"ok": False, "error": ERROR_UNAVAILABLE}
+            meet = None
             if online:
                 link = lobby_client.HostLink(
                     server=server, body=proto.room_body(room), on_request=self._converse,
                     on_tunnel=self._tunnel_ask, on_change=self._announce, debug=self._debug,
                 )
-                if not await link.open():
+                try:
+                    opened, meet = await asyncio.wait_for(self._attach_online(link, server), ONLINE_HOST_SECONDS)
+                except asyncio.TimeoutError:
+                    link.close()
+                    self._shut()
+                    return {"ok": False, "error": ERROR_LOBBY_UNREACHABLE}
+                if not opened:
                     self._shut()
                     return {"ok": False, "error": ERROR_UPDATE_REQUIRED if link.outdated else ERROR_LOBBY_UNREACHABLE}
                 self._link = link
-            meet = await asyncio.to_thread(stream_room.resolve_meet, server) if online else None
             digest = hashlib.sha256(self._link.secret.encode("ascii")).digest() if online else b""
             room.update(meet=meet, digest=digest)
             self._room = room
@@ -4064,6 +4071,11 @@ class MultiplayerService:
             self._count("pt_host")
             self._steady_engage()
             return {"ok": True, "room": self._host_view(room)}
+
+    async def _attach_online(self, link, server):
+        if not await link.open():
+            return False, None
+        return True, await stream_room.resolve_meet(server)
 
     def _hosted_options(self, room: dict) -> dict:
         options = {}
@@ -4993,7 +5005,7 @@ class MultiplayerService:
             return "playing"
         if room["emulator"] == "rmg":
             return "playing"
-        if room["where"] == "online" and room["emulator"] == "ppsspp":
+        if room["where"] == "online" and room["emulator"] == "ppsspp" and room.get("pspRound") != room["round"]:
             return "playing"
         if room["emulator"] == "dolphin":
             return "playing" if _listening(session.DOLPHIN_NETPLAY_PORT, udp=True) else "starting"
@@ -5335,6 +5347,7 @@ class MultiplayerService:
             "pic": params["pic"],
             "rank": params["rank"],
             "model": params["model"],
+            "pspLocal": params["pspLocal"],
             "pads": 0,
             "rj": False,
             "ip": address,
@@ -6008,6 +6021,8 @@ class MultiplayerService:
                 body["pipe"] = pipes.body(index, seat["key"])
         if room.get("rmgRound"):
             body["rmg"] = room["rmgRound"]
+        if room.get("pspRound"):
+            body["psp"] = room["pspRound"]
         if room["uhd"] and room["mode"] == "stream":
             body["uhd"] = True
         cred = room.get("turn", {}).get(index)
@@ -6456,6 +6471,7 @@ class MultiplayerService:
                 *self._identity(),
                 self._model,
                 rank=self._rank(),
+                psp_local=True,
             )
             friend = ""
             if invite is not None:
@@ -6473,7 +6489,7 @@ class MultiplayerService:
             if not answer["ok"]:
                 return answer
             online = row["door"] == "server"
-            meet = await asyncio.to_thread(stream_room.resolve_meet, self._lobby_server()) if online else None
+            meet = await stream_room.resolve_meet(self._lobby_server()) if online else None
             output = await asyncio.to_thread(self._output_size)
             big_screen = output is not None and output[1] > stream_room.STREAM_HEIGHT_MAX
             self._joined = {
@@ -7273,6 +7289,9 @@ class MultiplayerService:
             tap_players = self._tap_players(room, players)
             peer = None
             relay = self._relay_host() if room["where"] == "online" else ""
+            room["pspRound"] = room["round"] if relay and self._psp_round_here(room) else 0
+            if room["pspRound"]:
+                relay = ""
         elif joined is not None:
             status = joined["status"]
             if (
@@ -7295,6 +7314,8 @@ class MultiplayerService:
             tap_players = players
             peer = joined["row"]
             relay = self._relay_host() if joined["row"]["where"] == "online" else ""
+            if relay and status["psp"] == status["round"]:
+                relay = ""
         else:
             return {"ok": False, "error": ERROR_NO_ROOM}
 
@@ -7690,19 +7711,33 @@ class MultiplayerService:
             **(hidden or {}),
         }
 
-    def _rmg_round_here(self, room: dict) -> bool:
-        pipes = room.get("pipes")
+    def _psp_round_here(self, room: dict) -> bool:
+        if room["emulator"] != "ppsspp":
+            return False
         seats = [room["seats"][index] for index in room["roster"]]
-        if pipes is None or not seats or any(seat is None or seat["door"] != "server" for seat in seats):
-            self._debug("game pipe: N64 round on the lobby's server, not every guest is relayed")
+        here = bool(seats) and all(seat is not None and seat["door"] == "lan" and seat.get("pspLocal") for seat in seats)
+        self._debug("PSP round on %s ad hoc server", "this device's" if here else "the lobby's")
+        return here
+
+    def _rmg_round_here(self, room: dict) -> bool:
+        seats = [room["seats"][index] for index in room["roster"]]
+        if not seats or any(seat is None for seat in seats):
+            self._debug("game pipe: N64 round on the lobby's server, a seat is empty")
             return False
-        paths = pipes.confirmed_paths(room["roster"])
-        if any(path not in game_pipes.USABLE for path in paths.values()):
-            self._debug("game pipe: N64 round on the lobby's server, guest paths %s", paths)
-            return False
+        piped = [index for index in room["roster"] if room["seats"][index]["door"] == "server"]
+        paths = {}
+        if piped:
+            pipes = room.get("pipes")
+            if pipes is None:
+                self._debug("game pipe: N64 round on the lobby's server, no game pipes")
+                return False
+            paths = pipes.confirmed_paths(piped)
+            if any(path not in game_pipes.USABLE for path in paths.values()):
+                self._debug("game pipe: N64 round on the lobby's server, guest paths %s", paths)
+                return False
         if not self._start_rmg_server(room):
             return False
-        self._debug("game pipe: N64 round on this device's server, guest paths %s", paths)
+        self._debug("game pipe: N64 round on this device's server, guest paths %s", paths or "all on this network")
         return True
 
     def _start_rmg_server(self, room: dict) -> bool:
