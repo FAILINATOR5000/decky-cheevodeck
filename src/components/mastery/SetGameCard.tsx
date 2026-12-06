@@ -153,6 +153,7 @@ export const SetGameCard = React.memo(function SetGameCard(props: SetGameCardPro
     const card = (
         <Focusable
             flow-children="row"
+            scrollIntoViewWhenChildFocused={true}
             style={{ position: "relative", display: "flex", alignItems: "stretch", width: "100%" }}
         >
             <FocusableItem

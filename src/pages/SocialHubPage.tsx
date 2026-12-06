@@ -1884,6 +1884,7 @@ const SavedCommentCard = React.memo(function SavedCommentCard(props: {
                 />
                 <Focusable
                     flow-children="row"
+                    scrollIntoViewWhenChildFocused={true}
                     style={{ position: "relative", display: "flex", alignItems: "stretch", width: "100%" }}
                 >
                     <CommentCard
@@ -2002,6 +2003,7 @@ function SubscriptionCard(props: SubscriptionCardProps) {
         <PanelSectionRow>
             <Focusable
                 flow-children="row"
+                scrollIntoViewWhenChildFocused={true}
                 style={{ position: "relative", display: "flex", alignItems: "stretch", width: "100%" }}
             >
                 <FocusableItem

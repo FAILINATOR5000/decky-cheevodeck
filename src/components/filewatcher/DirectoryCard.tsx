@@ -80,6 +80,7 @@ export const DirectoryCard = React.memo(function DirectoryCard(props: DirectoryC
     return (
         <Focusable
             flow-children="row"
+            scrollIntoViewWhenChildFocused={true}
             style={{ position: "relative", display: "flex", alignItems: "stretch", width: "100%" }}
         >
             <FocusableItem

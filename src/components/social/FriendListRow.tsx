@@ -90,6 +90,7 @@ export const FriendListRow = React.memo(function FriendListRow(props: FriendList
     return (
         <Focusable
             flow-children="row"
+            scrollIntoViewWhenChildFocused={true}
             style={{
                 position: "relative",
                 display: "flex",
