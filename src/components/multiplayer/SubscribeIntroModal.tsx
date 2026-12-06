@@ -8,7 +8,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
 
-const INTRO = "Get a notification when someone opens a room, switches to a new game or asks for help. To join, open your Notifications and press {{button}} on the Looking for Players or Looking for Help notification. You can turn this on or off anytime with the Subscribe button here in Find a Room. You'll only hear about rooms whose host has Activity Broadcast turned on, or who asks for help.";
+const INTRO = "Get a notification when someone opens a room, switches to a new game or asks for help. To join, open your Notifications and press {{button}} on the Looking For Players or Looking For Help notification. You can turn this on or off anytime with the Subscribe button here in Find a Room. You'll only hear about rooms whose host has Activity Broadcast turned on, or who asks for help.";
 
 type SubscribeIntroProps = {
     language: LanguageCode;

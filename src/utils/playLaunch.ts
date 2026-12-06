@@ -20,7 +20,7 @@ const EXIT_WAIT_MS = 10000;
 const REOPEN_STEP_MS = 100;
 
 export function anotherGameRunning(language: LanguageCode) {
-    showMultiplayerProblem(language, "Another Game Is Running", t(language, "Close the running game first"));
+    showMultiplayerProblem(language, "Another Game Is Running", t(language, "Another game is running. Please close it first."));
 }
 
 let closing = false;

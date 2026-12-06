@@ -18,7 +18,7 @@ const TOOL_LABELS: Record<DesktopTool, string> = {
 
 function openInDesktop(language: LanguageCode, tool: DesktopTool) {
     if (anyGameRunning()) {
-        showMultiplayerProblem(language, "Another Game Is Running", t(language, "Close the running game first"));
+        showMultiplayerProblem(language, "Another Game Is Running", t(language, "Another game is running. Please close it first."));
         return;
     }
     multiplayerOpenInDesktop(tool)

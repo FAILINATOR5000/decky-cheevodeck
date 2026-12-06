@@ -842,7 +842,7 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                         : isMemoriesTransfer(notification) || isDataTransfer(notification)
                                         ? localizeRuntimeText(language, notification.title)
                                         : isBroadcast
-                                        ? t(language, helpWanted ? "Looking for Help" : "Looking for Players")
+                                        ? t(language, helpWanted ? "Looking For Help" : "Looking For Players")
                                         : isFriendRow(notification)
                                         ? friendCardText(notification, language, 0)
                                         : isMultiplayerRow(notification)
