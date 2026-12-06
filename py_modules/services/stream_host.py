@@ -308,8 +308,10 @@ class StreamHost:
         for line in lines:
             decky.logger.warning("stream: sunshine: %s", line.rstrip()[:300])
 
-    def stop(self, unpair: bool = True) -> None:
+    def stop(self, unpair: bool = True, unless=None) -> None:
         with self._lock:
+            if unless is not None and unless():
+                return
             self._stop(unpair)
 
     def _stop(self, unpair: bool) -> None:
@@ -402,17 +404,17 @@ class StreamHost:
             return bool(self._started_at) and (self._name, self._sink, self._verbose, self._timeout) == \
                 (name, sink, verbose, timeout) and self.unit_active()
 
-    def unpair_quietly(self) -> bool:
+    def unpair_quietly(self, timeout: float = API_SECONDS) -> bool:
         with self._lock:
             if not self.unit_active():
                 return False
             try:
-                self.unpair_all()
+                self.unpair_all(timeout)
             except Exception as e:
                 decky.logger.warning("stream: couldn't unpair Sunshine's clients (%s)", type(e).__name__)
                 return False
             return True
 
-    def unpair_all(self) -> None:
-        self._call("POST", "/api/clients/unpair-all", {})
+    def unpair_all(self, timeout: float = API_SECONDS) -> None:
+        self._call("POST", "/api/clients/unpair-all", {}, timeout=timeout)
 

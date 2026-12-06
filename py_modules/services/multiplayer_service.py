@@ -120,6 +120,7 @@ STATUS_CODES_MAX = 8
 GAMES_BYTES_MAX = 15000
 VERDICTS_HELD = 512
 LABELS_RETRY_SECONDS = 600
+SWITCH_UNPAIR_SECONDS = 1.5
 PAGE_CHOICES = {
     "mode": ("link", "couch", "stream"),
     "kind": ("play", "watch"),
@@ -482,6 +483,7 @@ class MultiplayerService:
         self._labels_failed = {}
         self._sunshine_parked = False
         self._park_task = None
+        self._sunshine_wanted = 0
         self._volume_lock = threading.Lock()
         self._cheevo_check = cheevo_check_service
         self._cheevo_check_store = cheevo_check_store
@@ -4495,11 +4497,13 @@ class MultiplayerService:
                 room["streams"] = None
                 self._release_game_sink()
                 if self._stream_host is not None:
-                    unpaired = await asyncio.to_thread(self._stream_host.unpair_quietly)
+                    unpaired = await asyncio.to_thread(self._stream_host.unpair_quietly, SWITCH_UNPAIR_SECONDS)
                     if unpaired and self._room is room:
                         self._park_sunshine()
                     else:
-                        await asyncio.to_thread(self._stream_host.stop)
+                        wanted = self._sunshine_wanted
+                        self._spawn(asyncio.to_thread(
+                            self._stream_host.stop, True, lambda: self._sunshine_wanted != wanted))
             if game_id != room["gameId"]:
                 saved = await asyncio.to_thread(self._game_options.get, game_id)
                 if self._room is not room or room["state"] != "lobby":
@@ -4630,6 +4634,7 @@ class MultiplayerService:
     async def _open_streams(self, room: dict, server) -> str:
         if self._stream_host is None:
             return "stream_not_set_up"
+        self._sunshine_wanted += 1
         sink = await self._hold_game_sink(room)
         parked = self._unpark()
         room["swapLive"] = room["swap"]
@@ -5130,6 +5135,7 @@ class MultiplayerService:
         return status["state"] == "off" or status["role"] not in ("host", "guest")
 
     async def _sunshine_restart(self, room: dict) -> str:
+        self._sunshine_wanted += 1
         try:
             room["swapLive"] = room["swap"]
             return await asyncio.to_thread(self._stream_host.restart, lambda: self._room is room, room["swap"],
