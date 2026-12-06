@@ -7834,13 +7834,23 @@ class MultiplayerService:
                     continue
                 with atomic_file(folder / entry.name) as out:
                     out.write(entry.read_bytes())
+        roms = home / "roms"
+        ensure_dir(roms)
+        chown_to_data_owner(roms)
+        game = (self._library() or {}).get(local.get("gameId"))
+        files = [Path(entry["path"]) for entry in game["paths"] if os.path.isfile(entry["path"])] if game else []
+        for path in [rom, *files]:
+            link = roms / path.name
+            if link.is_symlink() or link.exists():
+                continue
+            link.symlink_to(path)
         servers = home / "servers.json"
         self._write(servers, session.rmg_servers(server))
         self._write(folder / "mupen64plus.cfg", session.rmg_config(text, {
             (session.RMG_NETPLAY_SECTION, "Nickname"): session.rmg_nickname(nick),
             (session.RMG_NETPLAY_SECTION, "ServerJsonUrl"): str(servers),
             (session.RMG_NETPLAY_SECTION, "SelectedServer"): session.RMG_SERVER,
-            (session.RMG_ROM_BROWSER_SECTION, "Directory"): str(rom.parent),
+            (session.RMG_ROM_BROWSER_SECTION, "Directory"): str(roms),
             (session.RMG_GUI_SECTION, "AutomaticFullscreen"): True,
             (session.RMG_CONTROLLER_1_SECTION, "PluggedIn"): True,
             (session.RMG_CONTROLLER_1_SECTION, "DeviceType"): session.RMG_DEVICE_AUTOMATIC,
