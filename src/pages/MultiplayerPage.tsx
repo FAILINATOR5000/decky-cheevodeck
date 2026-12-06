@@ -751,6 +751,10 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             return;
         }
         const gate = shownCheck?.gate;
+        if (gate && mp.modes?.modes[mp.mode]?.state === "never") {
+            openModeReason(mp.mode);
+            return;
+        }
         if (gate) {
             showMultiplayerProblem(language, "Ready", whyNot ?? asSentence(language, reasonText(mp.mode, gate, shownCheck?.detail ?? {})),
                 false, [{ label: t(language, "Fix It"), onPress: () => void openReadyFix() }, checkAgain]);
