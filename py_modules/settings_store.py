@@ -490,6 +490,16 @@ _KNOBS = (
     Knob("mpStreamOverlay", default=False, normalize=True, read=READ_BOOL),
     Knob("mpChatToastsInGame", default=True, normalize=True, read=READ_BOOL),
     Knob("mpSteadyWifi", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiScans", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiPower", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiPcie", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiDriver", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiBuffers", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiLock", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiBand", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiWatchdog", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiWake", default=True, normalize=True, read=READ_BOOL),
+    Knob("steadyWifiStreamTimeout", default=True, normalize=True, read=READ_BOOL),
     Knob("mpStreamScreenWarningOff", default=False, normalize=True, read=READ_BOOL),
     Knob("mpUnreadyStartWarningOff", default=False, normalize=True, read=READ_BOOL),
     Knob("hotspotIntroOff", default=False, normalize=True, read=READ_BOOL),
@@ -2456,6 +2466,46 @@ class SettingsStore:
     def update_mp_steady_wifi(self, value: bool) -> bool:
         cfg = self._update_config("mpSteadyWifi", bool(value))
         return bool(cfg.get("mpSteadyWifi", True))
+
+    def update_steady_wifi_scans(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiScans", bool(value))
+        return bool(cfg.get("steadyWifiScans", True))
+
+    def update_steady_wifi_power(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiPower", bool(value))
+        return bool(cfg.get("steadyWifiPower", True))
+
+    def update_steady_wifi_pcie(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiPcie", bool(value))
+        return bool(cfg.get("steadyWifiPcie", True))
+
+    def update_steady_wifi_driver(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiDriver", bool(value))
+        return bool(cfg.get("steadyWifiDriver", True))
+
+    def update_steady_wifi_buffers(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiBuffers", bool(value))
+        return bool(cfg.get("steadyWifiBuffers", True))
+
+    def update_steady_wifi_lock(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiLock", bool(value))
+        return bool(cfg.get("steadyWifiLock", True))
+
+    def update_steady_wifi_band(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiBand", bool(value))
+        return bool(cfg.get("steadyWifiBand", True))
+
+    def update_steady_wifi_watchdog(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiWatchdog", bool(value))
+        return bool(cfg.get("steadyWifiWatchdog", True))
+
+    def update_steady_wifi_wake(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiWake", bool(value))
+        return bool(cfg.get("steadyWifiWake", True))
+
+    def update_steady_wifi_stream_timeout(self, value: bool) -> bool:
+        cfg = self._update_config("steadyWifiStreamTimeout", bool(value))
+        return bool(cfg.get("steadyWifiStreamTimeout", True))
 
     def update_mp_stream_screen_warning_off(self, value: bool) -> bool:
         cfg = self._update_config("mpStreamScreenWarningOff", bool(value))

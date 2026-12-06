@@ -36,7 +36,8 @@ import { setStormbreakerEnabled, setStormbreakerGameMode } from "./stormbreaker"
 import { setPhantomMouseGuardGameMode } from "./phantomMouseGuard";
 import { setVoiceSettings } from "./voiceChat";
 import { setStreamSettings } from "./streamPlay";
-import { setChatToastSettings, setSteadyWifiSettings } from "./multiplayerRoomState";
+import { setChatToastSettings, setUnreadyStartSettings } from "./multiplayerRoomState";
+import { setSteadyWifiOptions } from "./steadyWifiOptions";
 import { setHotspotSettings } from "./hotspotState";
 import { setCardCollageAccount } from "./playTogetherCollage";
 import { setInputProfileSettings } from "./steamInputProfile";
@@ -84,7 +85,8 @@ export function applyFrontendSettings(settings: SettingsResponse): void {
     setVoiceSettings(settings);
     setStreamSettings(settings);
     setChatToastSettings(settings);
-    setSteadyWifiSettings(settings);
+    setUnreadyStartSettings(settings);
+    setSteadyWifiOptions(settings);
     setInputProfileSettings(settings);
     setHotspotSettings(settings);
     setCardCollageAccount(settings.activeUlid);

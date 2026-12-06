@@ -1021,7 +1021,6 @@ class MultiplayerService:
                     "chat": dict(joined["chat"][-1]) if joined["chat"] else None, "chatBacklog": joined["chatBacklog"],
                     "autostart": self._pending_start(joined), "voice": self._voice_view(),
                     "roomVoice": bool(joined["row"].get("voice")), "locked": joined["row"]["locked"],
-                    "steadyWifi": bool(joined["row"].get("steadyWifi")),
                     "gameId": joined["row"]["gameId"], "size": len(members),
                     "taken": sum(1 for name in members if name), **self._guest_game(joined),
                     "vote": _vote_marker(status.get("vote")), "lounge": _lounge_marker(status.get("lounge")),
@@ -3892,7 +3891,7 @@ class MultiplayerService:
                    name: str = "", size: int = proto.DEFAULT_SEATS, password: str = "", status: str = "",
                    where: str = "local", watch: bool = False, friends: bool = False, voice: bool = False,
                    screen: str = "", check_frames: int = session.DEFAULT_CHECK_FRAMES,
-                   steady_wifi: bool = True, swap: bool = False, broadcast: bool = False) -> dict:
+                   swap: bool = False, broadcast: bool = False) -> dict:
         async with self._lock:
             refused = self._refusal()
             if refused is not None:
@@ -3954,7 +3953,7 @@ class MultiplayerService:
                 "bitrate": saved["bitrate"] if mode == "stream" else 0,
                 "uhd": False,
                 "voice": bool(voice),
-                "steadyWifi": bool(steady_wifi),
+                "steadyWifi": True,
                 "swap": bool(swap) and mode == "stream",
                 "swapLive": False,
                 "locked": False,
@@ -4063,6 +4062,7 @@ class MultiplayerService:
                 ", online" if online else "",
             )
             self._count("pt_host")
+            self._steady_engage()
             return {"ok": True, "room": self._host_view(room)}
 
     def _hosted_options(self, room: dict) -> dict:
@@ -4149,10 +4149,6 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_NO_ROOM}
         if voice is not None and bool(voice) != room["voice"]:
             self._set_room_voice(room, bool(voice))
-        if steady_wifi is not None and bool(steady_wifi) != room["steadyWifi"]:
-            room["steadyWifi"] = bool(steady_wifi)
-            decky.logger.info("multiplayer: Steady Wi-Fi turned %s for the room", "on" if steady_wifi else "off")
-            self._announce()
         if swap is not None and room["mode"] == "stream" and bool(swap) != room["swap"]:
             self._set_room_swap(room, bool(swap))
         if locked is not None and bool(locked) != room["locked"]:
@@ -4412,10 +4408,12 @@ class MultiplayerService:
         sink = await self._hold_game_sink(room)
         parked = self._unpark()
         room["swapLive"] = room["swap"]
-        if parked and await asyncio.to_thread(self._stream_host.running_as, room["name"], sink, room["swap"]):
+        timeout = self._long_stream_timeout()
+        if parked and await asyncio.to_thread(self._stream_host.running_as, room["name"], sink, room["swap"],
+                                              timeout):
             decky.logger.info("stream: Sunshine was still up, the room goes back to it")
         else:
-            failed = await asyncio.to_thread(self._stream_host.start, room["name"], sink, room["swap"])
+            failed = await asyncio.to_thread(self._stream_host.start, room["name"], sink, room["swap"], timeout)
             if failed:
                 if sink:
                     self._release_game_sink()
@@ -4544,6 +4542,7 @@ class MultiplayerService:
             loop.call_later(CLOSED_TAIL_SECONDS, self._end_tail, tail)
         decky.logger.info("multiplayer: room closed%s", f" ({reason})" if reason else "")
         self._announce()
+        self._steady_release_if_idle()
 
     def _end_moonlight(self, stream) -> None:
         loop = self._loop
@@ -4896,10 +4895,20 @@ class MultiplayerService:
             if failed != "stream_not_set_up":
                 self._emit({"state": "sunshine_down"})
 
+    def _long_stream_timeout(self) -> bool:
+        cfg = self._settings_store.load_config()
+        if not cfg.get("mpSteadyWifi", True) or not cfg.get("steadyWifiStreamTimeout", True):
+            return False
+        if self._hotspot is None:
+            return True
+        status = self._hotspot.status()
+        return status["state"] == "off" or status["role"] not in ("host", "guest")
+
     async def _sunshine_restart(self, room: dict) -> str:
         try:
             room["swapLive"] = room["swap"]
-            return await asyncio.to_thread(self._stream_host.restart, lambda: self._room is room, room["swap"])
+            return await asyncio.to_thread(self._stream_host.restart, lambda: self._room is room, room["swap"],
+                                           self._long_stream_timeout())
         except Exception as e:
             decky.logger.warning("stream: restarting Sunshine failed (%s)", type(e).__name__)
             return "sunshine_failed"
@@ -4936,7 +4945,6 @@ class MultiplayerService:
             "adapterShown": room["mode"] in ("couch", "stream") and room["max"] > 2 and not room["watch"]
                 and _tap_capable(room["emulator"], room["core"]),
             "voice": room["voice"],
-            "steadyWifi": room["steadyWifi"],
             "locked": room["locked"],
             "swap": room["swap"],
             "broadcast": room["broadcast"],
@@ -5143,17 +5151,13 @@ class MultiplayerService:
         current["started"] = time.monotonic()
         current["startedAt"] = time.time()
         joined = self._joined
-        if room is not None:
-            current["steadyWifi"] = room["steadyWifi"]
-        elif joined is not None and not joined["launched"]:
-            status = joined["status"]
-            current["steadyWifi"] = (status["room"] if status is not None else joined["row"])["steadyWifi"]
+        current["steadyWifi"] = bool(self._settings_store.load_config().get("mpSteadyWifi", True))
         self._write_round_state(current)
         current["watch"] = self._spawn(self._watch(current))
         game_id = current.get("gameId", 0)
         if room is not None:
             decky.logger.info("multiplayer: host launched with %s guests", len(room["roster"]))
-            self._steady_start(current["steadyWifi"])
+            self._steady_round(current)
             pads = _virtual_pads(self._user_home) if room["emulator"] != "dolphin" else []
             if pads and pads[0] == SUNSHINE_PAD and not _sunshine_pads():
                 decky.logger.warning("multiplayer: Steam's controller list starts with a Stream Play guest who "
@@ -5163,7 +5167,7 @@ class MultiplayerService:
         if joined is not None and not joined["launched"]:
             joined["launched"] = True
             status = joined["status"]
-            self._steady_start(current["steadyWifi"])
+            self._steady_round(current)
             if status is not None:
                 joined["launchedRound"] = status["round"]
             if status is not None and joined["countedRound"] != status["round"]:
@@ -6546,6 +6550,7 @@ class MultiplayerService:
             self._tell_voice_room()
             self._closed_reason = ""
             self._poller = self._spawn(self._poll(self._joined))
+            self._steady_engage()
             decky.logger.info("multiplayer: joined a room, seat %s%s", answer["seat"],
                               " through the online lobby" if row["door"] == "server" else "")
             if local is None:
@@ -7133,8 +7138,7 @@ class MultiplayerService:
             return
         self._joined = None
         self._tell_voice_room()
-        if self._session is None:
-            self._steady_end()
+        self._steady_release_if_idle()
         self._closed_reason = reason
         self._close_guest_tunnels()
         if joined.get("gpipe") is not None:
@@ -8520,24 +8524,34 @@ class MultiplayerService:
             return
         decky.logger.info("dolphin pads: put back %s of %s controller lines in %s", done, len(changes), path.name)
 
-    def _steady_start(self, on: bool) -> None:
-        if self._steady is not None:
-            self._steady.start_round(on)
-        if self._wifi_events is not None:
+    def _steady_engage(self) -> None:
+        if self._wifi_events is not None and not self._wifi_events.active:
             self._wifi_events.start_round()
-
-    def _steady_end(self) -> None:
         if self._steady is not None:
-            self._steady.end_round()
+            self._steady.engage()
+
+    def _steady_round(self, current: dict) -> None:
+        if self._wifi_events is not None:
+            if self._wifi_events.active:
+                self._wifi_events.new_round()
+            else:
+                self._wifi_events.start_round()
+        if self._steady is not None and current.get("steadyWifi"):
+            self._steady.engage(round_only=True)
+            if current.get("mode") == "stream":
+                self._steady.stream_started(guest=current.get("role") == "guest")
+
+    def _steady_release_if_idle(self) -> None:
+        if self._room is not None or self._joined is not None or self._session is not None:
+            return
+        if self._steady is not None:
+            self._steady.release()
         if self._wifi_events is not None:
             self._wifi_events.end_round()
 
     def _steady_sweep(self) -> None:
-        if self._steady is not None and self._steady.active and self._session is None:
-            self._debug("no round is running, putting Wi-Fi back")
-            self._steady.end_round()
-        if self._wifi_events is not None and self._wifi_events.active and self._session is None:
-            self._wifi_events.end_round()
+        if self._steady is not None and (self._room is not None or self._joined is not None):
+            self._steady.retry()
 
     def _round_saves_sweep(self) -> None:
         if self._round_saves is not None and self._round_saves.pending:
@@ -8554,9 +8568,11 @@ class MultiplayerService:
         self._abandon_round_saves(current["id"])
         if current.pop("clockHeld", False):
             self._clock.put_back()
+        self._steady_release_if_idle()
 
     def _session_over(self, current: dict) -> None:
-        self._steady_end()
+        if self._steady is not None:
+            self._steady.round_ended()
         if not current["seen"] and current.pop("clockHeld", False):
             threading.Thread(target=self._clock.put_back, name="clock-put-back", daemon=True).start()
         if current.get("roundSaves"):
@@ -8582,6 +8598,7 @@ class MultiplayerService:
         room = self._room
         if room is not None and room["state"] != "lobby":
             self._back_to_lobby(room, failed)
+        self._steady_release_if_idle()
 
     def _remove_files(self, current: dict) -> None:
         if current["id"] in self._restore_sessions():
@@ -8983,7 +9000,7 @@ class MultiplayerService:
         self._session = current
         current["watch"] = self._spawn(self._watch(current))
         decky.logger.info("multiplayer: re-adopted session %s after a restart", sid)
-        self._steady_start(bool(current.get("steadyWifi")))
+        self._steady_round(current)
 
     def _write_round_state(self, current: dict) -> None:
         nand = current.get("wiiNand")

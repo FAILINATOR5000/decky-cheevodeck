@@ -42,7 +42,7 @@ from services.save_backups import SaveBackups
 from services.dolphin_game_mappings import DolphinGameMappings
 from dolphin_game_mappings_store import DolphinGameMappingsStore
 from save_backup_settings_store import SaveBackupSettingsStore
-from services.offline_hotspot_service import OfflineHotspotService
+from services.offline_hotspot_service import AP_INTERFACE, OfflineHotspotService, wifi_driver
 from services.stream_setup import StreamSetup
 from services.emulator_service import EmulatorService
 from services.stream_host import StreamHost
@@ -609,6 +609,7 @@ class Plugin(
             runtime_dir=self.runtime_dir,
             user_home=self.user_home,
             debug_on=lambda: getattr(self, "_debug_logging", False),
+            settings_store=self.settings_store,
         )
         self.wifi_events = WifiEvents(debug_on=lambda: getattr(self, "_debug_logging", False))
         self.round_saves = RoundSaves(
@@ -926,6 +927,8 @@ class Plugin(
         )
         self.multiplayer_service.set_hotspot(self.offline_hotspot_service)
         self.wifi_events.set_hotspot(self.offline_hotspot_service)
+        self.wifi_events.set_steady(self.steady_wifi)
+        self.steady_wifi.set_hotspot(self.offline_hotspot_service)
         self.multiplayer_friends_service.set_hotspot(self.offline_hotspot_service)
 
         self._memory_share_lock = threading.Lock()
@@ -1270,7 +1273,7 @@ class Plugin(
         self.back_button_service.shutdown()
         self.freeze_watchdog_service.stop()
         self.nearby_transfer_service.stop()
-        self.steady_wifi.end()
+        self.steady_wifi.end(closing=True)
         self.wifi_events.end_round()
         self.multiplayer_service.stop()
         self.multiplayer_service.settle(1.0)
@@ -1391,8 +1394,21 @@ class Plugin(
 
         response = self.settings_store.settings_response(cfg)
         response["isSteamMachine"] = self._is_steam_machine()
+        response["wifiDriver"] = self._wifi_driver()
         response["gameMode"] = self.session_mode_service.refresh(from_frontend=True)
         return response
+
+    def _wifi_driver(self) -> str:
+        cached = getattr(self, "_wifi_driver_cached", "")
+        if cached:
+            return cached
+        for wireless in sorted(Path("/sys/class/net").glob("*/wireless")):
+            if wireless.parent.name != AP_INTERFACE:
+                driver = wifi_driver(wireless.parent.name)
+                if driver:
+                    self._wifi_driver_cached = driver
+                    return driver
+        return ""
 
     def _is_steam_machine(self) -> bool:
         cached = getattr(self, "_is_steam_machine_cached", None)
@@ -2128,11 +2144,13 @@ class Plugin(
         await self.multiplayer_friends_service.retire()
         left = await asyncio.to_thread(self.multiplayer_service.put_back_game_volumes)
         self.multiplayer_service.close()
+        wifi_left = await asyncio.to_thread(self.steady_wifi.end)
         removed = await asyncio.to_thread(self.stream_setup.remove)
         if not removed.get("ok"):
             decky.logger.warning("factory reset: streaming not removed (%s)", removed.get("error", ""))
         await asyncio.to_thread(self.round_saves.flush, True)
         await asyncio.to_thread(self._run_factory_reset_locked)
+        self.steady_wifi.keep(wifi_left)
         await asyncio.to_thread(self.multiplayer_service.keep_game_volume_records, left)
         return {"ok": True, "streamShortcut": removed.get("appid", 0) if removed.get("ok") else 0}
 

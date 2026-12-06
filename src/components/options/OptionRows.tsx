@@ -62,16 +62,18 @@ export type OptionToggleProps = {
     disabled?: boolean;
     outerStyle?: React.CSSProperties;
     controlled?: boolean;
+    focusFallback?: string[];
 };
 
 export function OptionToggle(props: OptionToggleProps) {
-    const { focusKey, label, help, separator, value, onChange, disabled, outerStyle, controlled } = props;
+    const { focusKey, label, help, separator, value, onChange, disabled, outerStyle, controlled, focusFallback } = props;
 
     return (
         <PanelSectionRow>
             <ToggleRow
                 outerStyle={outerStyle}
                 focusKey={focusKey}
+                focusFallback={focusFallback}
                 bottomSeparator={separatorFor(separator)}
                 label={label}
                 help={help}

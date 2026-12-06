@@ -1060,6 +1060,7 @@ export const saveMpChatToastsInGame = callable<[boolean], { ok: boolean; mpChatT
     "save_mp_chat_toasts_in_game"
 );
 export const saveMpSteadyWifi = callable<[boolean], { ok: boolean; mpSteadyWifi: boolean }>("save_mp_steady_wifi");
+export const saveSteadyWifiOption = callable<[string, boolean], { ok: boolean } & Partial<Record<string, boolean>>>("save_steady_wifi_option");
 export const saveMpStreamSlowConnection = callable<[boolean], { ok: boolean; mpStreamSlowConnection: boolean }>(
     "save_mp_stream_slow_connection"
 );

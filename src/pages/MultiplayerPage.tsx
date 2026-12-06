@@ -1381,19 +1381,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             onChange={actions.setVoice}
         />
     );
-    const steadyWifiRow = hosted && (
-        <ToggleRow
-            bottomSeparator="none"
-            controlled
-            label={t(language, "Steady Wi-Fi")}
-            value={hosted.steadyWifi}
-            outerStyle={buttonStyle}
-            focusKey="multiplayer:toggle:steadywifi"
-            focusFallback={["multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:host"]}
-            onChange={actions.setSteadyWifi}
-            help={t(language, "For everyone in the room who's on Wi-Fi: stops scanning for networks and power saving during a round, so the game doesn't stutter. Wired players aren't touched, and everything goes back afterwards.")}
-        />
-    );
     const swapRow = hosted && hosted.mode === "stream" && (
         <ToggleRow
             bottomSeparator="none"
@@ -1402,7 +1389,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             value={hosted.swap}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:swap"
-            focusFallback={["multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:host"]}
+            focusFallback={["multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", "multiplayer:host"]}
             onChange={actions.setSwap}
             help={t(language, "Allows you to select a guest from the table and swap your controls mid-game, giving them control of your character in a one player game or swapping characters in multiplayer games.")}
         />
@@ -1423,7 +1410,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             value={hosted.broadcast}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:broadcast"
-            focusFallback={["multiplayer:toggle:swap", "multiplayer:toggle:steadywifi", "multiplayer:toggle:chattoasts", "multiplayer:lockroom", "multiplayer:host"]}
+            focusFallback={["multiplayer:toggle:swap", "multiplayer:toggle:voice", "multiplayer:toggle:chattoasts", "multiplayer:lockroom", "multiplayer:host"]}
             onChange={(next: boolean) => void changeBroadcast(next)}
             help={t(language, "Notifies subscribers when the room opens and each time you switch games.")}
         />
@@ -2215,7 +2202,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             value={chatToastsInGame}
             outerStyle={buttonStyle}
             focusKey="multiplayer:toggle:chattoasts"
-            focusFallback={["multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", exitKey]}
+            focusFallback={["multiplayer:toggle:voice", "multiplayer:toggle:hardcore", "multiplayer:adapter", "multiplayer:synccheck", "multiplayer:toggle:synccheck", "multiplayer:toggle:watch", "multiplayer:toggle:share", exitKey]}
             onChange={(next) => void changeChatToastsInGame(next)}
             help={t(language, "If enabled, whenever someone sends a chat message in the room, it will be pushed as a toast while you are playing your game.")}
         />
@@ -2226,7 +2213,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 bottomSeparator="none"
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:lockroom"
-                focusFallback={["multiplayer:toggle:chattoasts", "multiplayer:toggle:steadywifi", "multiplayer:toggle:voice", exitKey]}
+                focusFallback={["multiplayer:toggle:chattoasts", "multiplayer:toggle:voice", exitKey]}
                 onClick={() => {
                     if (!mp.busy) {
                         actions.setLocked(!hosted.locked);
@@ -2265,7 +2252,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             {!joined && (showHardcore || voiceRow || chatToastRow || lockRow) && <SectionTitle label={t(language, "Options")} />}
             {showHardcore && hardcoreRow}
             {voiceRow}
-            {steadyWifiRow}
             {swapRow}
             {broadcastRow}
             {chatToastRow}

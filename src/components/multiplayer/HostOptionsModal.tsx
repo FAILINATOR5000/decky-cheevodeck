@@ -52,7 +52,6 @@ function hostOptionRows(language: LanguageCode, room: MultiplayerRoomRow, status
         rows.push({ id: "core", label: t(language, "Runs with: {{core}}", { core: room.coreName }) });
     }
     rows.push({ id: "voice", label: t(language, "Voice Chat"), value: onOff(room.voice) });
-    rows.push({ id: "steadywifi", label: t(language, "Steady Wi-Fi"), value: onOff(Boolean(room.steadyWifi)) });
     rows.push({
         id: "access",
         label: t(language, "Who Can Join"),

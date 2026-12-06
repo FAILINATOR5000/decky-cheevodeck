@@ -86,6 +86,7 @@ import { videoMoveErrorKey } from "../utils/memoriesTransferErrors";
 import { armMainListOpenAt, type MainListOpenTarget } from "../utils/mainListOpenAt";
 import { changeUnreadyStartWarning, useUnreadyStartWarning } from "../utils/multiplayerRoomState";
 import { changeInputProfile, useInputProfile } from "../utils/steamInputProfile";
+import { SteadyWifiOptions } from "../components/options/SteadyWifiOptions";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_SECONDARY } from "../utils/gamepadButtons";
 import { playOkSound } from "../utils/navSound";
 import { bodyTextStyle, regularButtonSpacingStyle, smallTextStyle } from "../utils/style";
@@ -2871,7 +2872,13 @@ function AdvancedTab(props: TabContentProps) {
                 label={t(state.language, "Want to Play Cache Time")}
                 value={wantToPlayCacheMinutesLabel(state.wantToPlayCacheMinutes, state.language)}
                 help={t(state.language, "help_want_to_play_cache_minutes")}
-                separator={state.showDeveloperOptions}
+                separator
+            />
+            <SteadyWifiOptions
+                language={state.language}
+                disabled={disabled}
+                outerStyle={buttonOuterStyle}
+                lastSeparator={state.showDeveloperOptions}
             />
             {state.showDeveloperOptions && (
                 <>

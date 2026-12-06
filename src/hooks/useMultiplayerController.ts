@@ -53,7 +53,7 @@ import {
     startMultiplayerRound,
     subscribeMultiplayerSession
 } from "../utils/multiplayerSession";
-import { changeSteadyWifi, logMultiplayer, pressMultiplayerReady, subscribeMultiplayerRoom } from "../utils/multiplayerRoomState";
+import { logMultiplayer, pressMultiplayerReady, subscribeMultiplayerRoom } from "../utils/multiplayerRoomState";
 import { refreshStreamStatus, useStreamSetup } from "../utils/streamPlay";
 import { useEmulatorJobsFinished } from "../utils/emulatorJobs";
 import { useFixPlan, type FixAnswer } from "../utils/fixPlan";
@@ -744,13 +744,6 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         }
     }
 
-    function setSteadyWifi(next: boolean) {
-        void changeSteadyWifi(next);
-        if (hosted) {
-            void run("Couldn't Change That", () => multiplayerRoomOptions(null, null, null, null, null, null, null, next));
-        }
-    }
-
     function setSwap(next: boolean) {
         rememberMultiplayerSwap(next);
         if (hosted) {
@@ -913,7 +906,6 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             setStreamUhd,
             setAdapter,
             setVoice,
-            setSteadyWifi,
             setSwap,
             setBroadcast,
             sendSos,

@@ -29,6 +29,7 @@ RESERVED_PORTS_FILE = Path("/proc/sys/net/ipv4/ip_local_reserved_ports")
 SUNSHINE_PORT_BLOCK = "47984-48010"
 FOREIGN_LOG_SECONDS = 60
 CONF_FILE = "sunshine.conf"
+LONG_PING_TIMEOUT_MS = 30000
 APPS_FILE = "apps.json"
 LOG_FILE = "sunshine.log"
 KEY_FILE = "cakey.pem"
@@ -108,6 +109,7 @@ class StreamHost:
         self._name = ""
         self._sink = ""
         self._verbose = False
+        self._timeout = False
         self._lock = threading.RLock()
 
     def _owner(self):
@@ -169,7 +171,7 @@ class StreamHost:
             decky.logger.warning("stream: something else answers on Sunshine's port %s (%s)", port, _listener(port))
         return True
 
-    def _write_config(self, state: Path, name: str, sink: str, verbose: bool) -> Path:
+    def _write_config(self, state: Path, name: str, sink: str, verbose: bool, timeout: bool) -> Path:
         lines = [
             f"sunshine_name = {name}",
             "capture = kms",
@@ -191,6 +193,8 @@ class StreamHost:
         ]
         if sink:
             lines.append(f"audio_sink = {sink}")
+        if timeout:
+            lines.append(f"ping_timeout = {LONG_PING_TIMEOUT_MS}")
         conf = state / CONF_FILE
         _write_root(conf, "\n".join(lines) + "\n", 0o600)
         _write_root(state / APPS_FILE, json.dumps({"env": {}, "apps": [{"name": "Game", "image-path": ""}]}), 0o600)
@@ -203,11 +207,11 @@ class StreamHost:
             self._sink = sink
             return True
 
-    def start(self, name: str, sink: str = "", verbose: bool = False) -> str:
+    def start(self, name: str, sink: str = "", verbose: bool = False, timeout: bool = False) -> str:
         with self._lock:
-            return self._start(name, sink, verbose)
+            return self._start(name, sink, verbose, timeout)
 
-    def _start(self, name: str, sink: str, verbose: bool) -> str:
+    def _start(self, name: str, sink: str, verbose: bool, timeout: bool) -> str:
         tree = self._setup.sunshine_dir()
         if tree is None or self._setup.login() is None:
             return ERROR_NOT_SET_UP
@@ -218,11 +222,11 @@ class StreamHost:
         state = self._setup.state_dir()
         try:
             ensure_root_dir(state, 0o700)
-            conf = self._write_config(state, name, sink, verbose)
+            conf = self._write_config(state, name, sink, verbose, timeout)
         except OSError as e:
             decky.logger.warning("stream: couldn't write Sunshine's config (%s)", type(e).__name__)
             return ERROR_SUNSHINE_FAILED
-        self._name, self._sink, self._verbose = name, sink, verbose
+        self._name, self._sink, self._verbose, self._timeout = name, sink, verbose, timeout
         self._force_composite(True)
         self._reserve_ports()
         uid = self._uid()
@@ -325,12 +329,12 @@ class StreamHost:
         self._release_ports()
         self._started_at = 0.0
 
-    def restart(self, wanted, verbose: bool) -> str:
+    def restart(self, wanted, verbose: bool, timeout: bool = False) -> str:
         with self._lock:
             self.stop(unpair=False)
             if not wanted():
                 return ""
-            return self.start(self._name, self._sink, verbose)
+            return self.start(self._name, self._sink, verbose, timeout)
 
     def end_strays(self) -> list:
         fixed = []
@@ -393,10 +397,10 @@ class StreamHost:
             if isinstance(client, dict) and client.get("name") == name and isinstance(client.get("uuid"), str):
                 self._call("POST", "/api/clients/unpair", {"uuid": client["uuid"]})
 
-    def running_as(self, name: str, sink: str, verbose: bool = False) -> bool:
+    def running_as(self, name: str, sink: str, verbose: bool = False, timeout: bool = False) -> bool:
         with self._lock:
-            return bool(self._started_at) and (self._name, self._sink, self._verbose) == (name, sink, verbose) \
-                and self.unit_active()
+            return bool(self._started_at) and (self._name, self._sink, self._verbose, self._timeout) == \
+                (name, sink, verbose, timeout) and self.unit_active()
 
     def unpair_quietly(self) -> bool:
         with self._lock:

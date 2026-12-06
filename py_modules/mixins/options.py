@@ -748,11 +748,32 @@ class OptionsMixin(PluginContext):
 
     async def save_mp_steady_wifi(self, mp_steady_wifi: bool):
         value = self.settings_store.update_mp_steady_wifi(mp_steady_wifi)
+        self.steady_wifi.refresh()
 
         return {
             "ok": True,
             "mpSteadyWifi": value,
         }
+
+    async def save_steady_wifi_option(self, key: str, value: bool):
+        setters = {
+            "steadyWifiScans": self.settings_store.update_steady_wifi_scans,
+            "steadyWifiPower": self.settings_store.update_steady_wifi_power,
+            "steadyWifiPcie": self.settings_store.update_steady_wifi_pcie,
+            "steadyWifiDriver": self.settings_store.update_steady_wifi_driver,
+            "steadyWifiBuffers": self.settings_store.update_steady_wifi_buffers,
+            "steadyWifiLock": self.settings_store.update_steady_wifi_lock,
+            "steadyWifiBand": self.settings_store.update_steady_wifi_band,
+            "steadyWifiWatchdog": self.settings_store.update_steady_wifi_watchdog,
+            "steadyWifiWake": self.settings_store.update_steady_wifi_wake,
+            "steadyWifiStreamTimeout": self.settings_store.update_steady_wifi_stream_timeout,
+        }
+        setter = setters.get(key)
+        if setter is None:
+            return {"ok": False}
+        saved = setter(bool(value))
+        self.steady_wifi.refresh()
+        return {"ok": True, key: saved}
 
     async def save_mp_stream_slow_connection(self, mp_stream_slow_connection: bool):
         value = self.settings_store.update_mp_stream_slow_connection(mp_stream_slow_connection)

@@ -13,7 +13,6 @@ import {
     rememberMultiplayerSwap,
     rememberMultiplayerVoice
 } from "../../utils/multiplayerChoices";
-import { changeSteadyWifi, steadyWifiChoice } from "../../utils/multiplayerRoomState";
 import { screenSize } from "../../utils/multiplayerSession";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { startReadingLine } from "../../utils/readingLine";
@@ -78,7 +77,6 @@ function HostRoomModal(props: HostRoomModalProps) {
     const [swap, setSwap] = useState(picks.swap);
     const [broadcast, setBroadcast] = useState(picks.broadcast);
     const [friendsOn, setFriendsOn] = useState(true);
-    const [steadyWifi, setSteadyWifi] = useState(steadyWifiChoice);
     const [hosting, setHosting] = useState(false);
     const stopReading = useRef<() => void>(() => { });
     useEffect(() => () => stopReading.current(), []);
@@ -132,7 +130,7 @@ function HostRoomModal(props: HostRoomModalProps) {
             await multiplayerSetVisible(true, true);
             const hosted = await multiplayerHost(request.mode, request.gameId, request.hardcore, request.core,
                 request.share, name.trim(), seats, access === "private" ? password : "", status, where, request.watch,
-                access === "friends", voice, screenSize(), request.checkFrames, steadyWifi,
+                access === "friends", voice, screenSize(), request.checkFrames, true,
                 request.mode === "stream" && swap, broadcastShown && broadcast);
             stopReading.current();
             if (hosted.ok) {
@@ -295,19 +293,6 @@ function HostRoomModal(props: HostRoomModalProps) {
                         modalHelp
                         help={t(language, "Everyone starts with their mic muted.")}
                         focusKey="multiplayer:hostroom:voice"
-                    />
-                    <ToggleRow
-                        label={t(language, "Steady Wi-Fi")}
-                        value={steadyWifi}
-                        onChange={(next) => {
-                            setSteadyWifi(next);
-                            void changeSteadyWifi(next);
-                        }}
-                        disabled={hosting}
-                        bottomSeparator="none"
-                        modalHelp
-                        help={t(language, "For everyone in the room who's on Wi-Fi: stops scanning for networks and power saving during a round, so the game doesn't stutter. Wired players aren't touched, and everything goes back afterwards.")}
-                        focusKey="multiplayer:hostroom:steadywifi"
                     />
                     {request.mode === "stream" && (
                         <ToggleRow

@@ -2,7 +2,7 @@ import { addEventListener, removeEventListener, toaster } from "@decky/api";
 import { runningAppId } from "./steam/runningApp";
 import { useSyncExternalStore } from "react";
 
-import { multiplayerCloseRoom, multiplayerLeave, multiplayerLog, multiplayerRoomStatus, multiplayerSetReady, saveMpChatToastsInGame, saveMpSteadyWifi, saveMpUnreadyStartWarningOff } from "../api";
+import { multiplayerCloseRoom, multiplayerLeave, multiplayerLog, multiplayerRoomStatus, multiplayerSetReady, saveMpChatToastsInGame, saveMpUnreadyStartWarningOff } from "../api";
 import { getCurrentLanguage, t } from "../locales";
 import type { MultiplayerLounge, MultiplayerLoungeBoard, MultiplayerRoomStatus, MultiplayerVote } from "../types";
 import { logError } from "./errors";
@@ -68,7 +68,6 @@ const CHAT_TOAST_MS = 6000;
 const listeners = new Set<() => void>();
 let chatToastsInGame = true;
 const chatToastListeners = new Set<() => void>();
-let steadyWifi = true;
 let unreadyStartWarningOff = false;
 const unreadyStartListeners = new Set<() => void>();
 
@@ -108,8 +107,7 @@ export async function changeChatToastsInGame(next: boolean) {
     }
 }
 
-export function setSteadyWifiSettings(next: { mpSteadyWifi?: boolean; mpUnreadyStartWarningOff?: boolean }) {
-    steadyWifi = next.mpSteadyWifi ?? steadyWifi;
+export function setUnreadyStartSettings(next: { mpUnreadyStartWarningOff?: boolean }) {
     publishUnreadyStart(next.mpUnreadyStartWarningOff ?? unreadyStartWarningOff);
 }
 
@@ -148,21 +146,6 @@ export async function changeUnreadyStartWarning(shown: boolean) {
     }
 }
 
-export function steadyWifiChoice(): boolean {
-    return steadyWifi;
-}
-
-export async function changeSteadyWifi(next: boolean) {
-    const was = steadyWifi;
-    steadyWifi = next;
-    try {
-        steadyWifi = (await saveMpSteadyWifi(next)).mpSteadyWifi;
-    }
-    catch (e) {
-        logError("room: saving Steady Wi-Fi", e);
-        steadyWifi = was;
-    }
-}
 
 function publish(next: MultiplayerRoomMarker, at: number, heard: boolean) {
     if (at < seq) {

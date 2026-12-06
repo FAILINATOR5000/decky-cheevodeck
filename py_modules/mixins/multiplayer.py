@@ -73,13 +73,13 @@ class MultiplayerMixin(PluginContext):
         self, mode: str = "", game_id: int = 0, hardcore: bool = False, core: str = "", share: bool = False,
         name: str = "", size: int = 4, password: str = "", status: str = "", where: str = "local",
         watch: bool = False, friends: bool = False, voice: bool = False, screen: str = "", check_frames: int = 600,
-        steady_wifi: bool = True, swap: bool = False, broadcast: bool = False,
+        _steady_wifi: bool = True, swap: bool = False, broadcast: bool = False,
     ):
         return await self.multiplayer_service.host(
             str(mode or ""), to_int(game_id, 0), bool(hardcore), str(core or ""), bool(share), str(name or ""),
             min(max(to_int(size, 4), 2), 10), str(password or ""), str(status or ""),
             "online" if where == "online" else "local", bool(watch), bool(friends), voice is True, str(screen or ""),
-            to_int(check_frames, 600), steady_wifi is not False, swap is True, broadcast is True,
+            to_int(check_frames, 600), swap is True, broadcast is True,
         )
 
     async def multiplayer_room_options(self, hardcore=None, core=None, share=None, watch=None, voice=None,

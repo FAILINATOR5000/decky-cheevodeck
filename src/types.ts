@@ -935,6 +935,16 @@ export type SettingsResponse = {
     mpStreamOverlay: boolean;
     mpChatToastsInGame: boolean;
     mpSteadyWifi: boolean;
+    steadyWifiScans: boolean;
+    steadyWifiPower: boolean;
+    steadyWifiPcie: boolean;
+    steadyWifiDriver: boolean;
+    steadyWifiBuffers: boolean;
+    steadyWifiLock: boolean;
+    steadyWifiBand: boolean;
+    steadyWifiWatchdog: boolean;
+    steadyWifiWake: boolean;
+    steadyWifiStreamTimeout: boolean;
     mpStreamScreenWarningOff: boolean;
     mpUnreadyStartWarningOff: boolean;
     hotspotIntroOff: boolean;
@@ -1095,6 +1105,7 @@ export type SettingsResponse = {
     bannerScale: ScaleStep;
     modalScale: ScaleStep;
     isSteamMachine?: boolean;
+    wifiDriver?: string;
     gameMode?: boolean;
     largeViewportBonusEnabled: boolean;
     largeViewportBonus: number;
@@ -3206,7 +3217,6 @@ export type MultiplayerHostedRoom = {
     share: boolean;
     watch: boolean;
     voice: boolean;
-    steadyWifi: boolean;
     locked: boolean;
     swap: boolean;
     broadcast: boolean;
