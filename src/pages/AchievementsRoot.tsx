@@ -5424,7 +5424,8 @@ function AchievementsRoot() {
                                         dynamicInitialRows,
                                         dynamicRowStep,
                                         dynamicPrefetchDistance,
-                                        dynamicSentinelRootMargin
+                                        dynamicSentinelRootMargin,
+                                        showDeveloperOptions: settingsState.showDeveloperOptions
                                     }}
                                     actions={{
                                         onBack: backToMultiplayerSource,

@@ -91,7 +91,15 @@ import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_SECONDARY } from "../ut
 import { playOkSound } from "../utils/navSound";
 import { bodyTextStyle, regularButtonSpacingStyle, smallTextStyle } from "../utils/style";
 import { usePageLanding } from "../focusRecords";
-import { changeFramePacing, changeVsync, pressRemoveStreaming, useFramePacing, useVsync } from "../utils/streamPlay";
+import {
+    changeFramePacing,
+    changeStreamOverlay,
+    changeVsync,
+    pressRemoveStreaming,
+    useFramePacing,
+    useStreamOverlay,
+    useVsync
+} from "../utils/streamPlay";
 
 type TabIconProps = { size?: number };
 
@@ -257,7 +265,6 @@ type OptionsPageState = {
     trackedSetsServiceEnabled: boolean;
     trackedSetsKeepGamesFresh: boolean;
     mpStreamFull4k: boolean;
-    mpStreamOverlay: boolean;
     trackedSetsRefreshMinutes: number;
     milestonesServiceEnabled: boolean;
     milestonesTickMinutes: number;
@@ -529,7 +536,6 @@ type OptionsPageActions = {
     onToggleTrackedSetsServiceEnabled: (nextValue: boolean) => void | Promise<void>;
     onToggleTrackedSetsKeepGamesFresh: (nextValue: boolean) => void | Promise<void>;
     onToggleMpStreamFull4k: (nextValue: boolean) => void | Promise<void>;
-    onToggleMpStreamOverlay: (nextValue: boolean) => void | Promise<void>;
     onCycleTrackedSetsRefreshMinutes: () => void | Promise<void>;
     onToggleMilestonesServiceEnabled: (nextValue: boolean) => void | Promise<void>;
     onCycleMilestonesTickMinutes: () => void | Promise<void>;
@@ -2730,6 +2736,7 @@ function CacheTab(props: CacheTabProps) {
 function AdvancedTab(props: TabContentProps) {
     const { state, actions, buttonOuterStyle, disabled } = props;
     const inputProfile = useInputProfile();
+    const streamOverlay = useStreamOverlay();
 
     return (
         <>
@@ -3366,8 +3373,8 @@ function AdvancedTab(props: TabContentProps) {
                 outerStyle={buttonOuterStyle}
                 focusKey="options:toggle:mpStreamOverlay"
                 label={t(state.language, "Performance Overlay")}
-                value={state.mpStreamOverlay}
-                onChange={actions.onToggleMpStreamOverlay}
+                value={streamOverlay}
+                onChange={(next: boolean) => void changeStreamOverlay(next)}
                 disabled={disabled}
                 help={t(state.language, "help_mp_stream_overlay")}
                 separator

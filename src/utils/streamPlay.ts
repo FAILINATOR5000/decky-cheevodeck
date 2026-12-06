@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import {
     saveMpStreamFramePacing,
+    saveMpStreamOverlay,
     saveMpStreamScreenWarningOff,
     saveMpStreamSlowConnection,
     saveMpStreamVsync,
@@ -52,6 +53,8 @@ let vsync = true;
 const vsyncListeners = new Set<() => void>();
 let framePacing = false;
 const framePacingListeners = new Set<() => void>();
+let streamOverlay = false;
+const overlayListeners = new Set<() => void>();
 
 function publishSlow(next: boolean) {
     if (next === slowConnection) {
@@ -73,6 +76,16 @@ function publishVsync(next: boolean) {
     }
 }
 
+function publishOverlay(next: boolean) {
+    if (next === streamOverlay) {
+        return;
+    }
+    streamOverlay = next;
+    for (const listener of overlayListeners) {
+        listener();
+    }
+}
+
 function publishFramePacing(next: boolean) {
     if (next === framePacing) {
         return;
@@ -87,11 +100,13 @@ export function setStreamSettings(next: {
     mpStreamSlowConnection?: boolean;
     mpStreamVsync?: boolean;
     mpStreamFramePacing?: boolean;
+    mpStreamOverlay?: boolean;
     mpStreamScreenWarningOff?: boolean;
 }) {
     publishSlow(next.mpStreamSlowConnection ?? slowConnection);
     publishVsync(next.mpStreamVsync ?? vsync);
     publishFramePacing(next.mpStreamFramePacing ?? framePacing);
+    publishOverlay(next.mpStreamOverlay ?? streamOverlay);
     screenWarningOff = next.mpStreamScreenWarningOff ?? screenWarningOff;
 }
 
@@ -151,6 +166,28 @@ export async function changeVsync(next: boolean) {
     catch (e) {
         logError("stream play: saving V-Sync", e);
         publishVsync(was);
+    }
+}
+
+export function useStreamOverlay(): boolean {
+    return useSyncExternalStore((listener) => {
+        overlayListeners.add(listener);
+        return () => {
+            overlayListeners.delete(listener);
+        };
+    }, () => streamOverlay);
+}
+
+export async function changeStreamOverlay(next: boolean) {
+    const was = streamOverlay;
+    publishOverlay(next);
+    try {
+        const saved = await saveMpStreamOverlay(next);
+        publishOverlay(saved.mpStreamOverlay);
+    }
+    catch (e) {
+        logError("stream play: saving Performance Overlay", e);
+        publishOverlay(was);
     }
 }
 

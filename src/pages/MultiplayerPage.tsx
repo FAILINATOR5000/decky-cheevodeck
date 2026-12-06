@@ -91,6 +91,7 @@ import { screenMaxRefresh } from "../utils/screenRefresh";
 import {
     changeFramePacing,
     changeSlowConnection,
+    changeStreamOverlay,
     changeVsync,
     pressRemoveStreaming,
     setupRunning,
@@ -98,6 +99,7 @@ import {
     updateStreaming,
     useFramePacing,
     useSlowConnection,
+    useStreamOverlay,
     useStreamSetup,
     useVsync
 } from "../utils/streamPlay";
@@ -245,6 +247,7 @@ type MultiplayerPageState = {
     dynamicRowStep: number;
     dynamicPrefetchDistance: number;
     dynamicSentinelRootMargin: number;
+    showDeveloperOptions: boolean;
 };
 
 type MultiplayerPageActions = {
@@ -355,6 +358,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const slowConnection = useSlowConnection();
     const vsync = useVsync();
     const framePacing = useFramePacing();
+    const streamOverlay = useStreamOverlay();
     const chatToastsInGame = useChatToastsInGame();
     const hotspot = useHotspot();
 
@@ -2256,6 +2260,17 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                     help={t(language, "Removes the streaming tools needed for Stream Play. If you host or join a Stream Play room again, CheevoDeck will offer to download them again.")}
                 />
             </PanelSectionRow>
+            {joined && state.showDeveloperOptions && <ToggleRow
+                bottomSeparator="none"
+                controlled
+                label={t(language, "Performance Overlay")}
+                value={streamOverlay}
+                outerStyle={buttonStyle}
+                focusKey="multiplayer:toggle:overlay"
+                focusFallback={["multiplayer:removestreaming", "multiplayer:updatestreaming", "multiplayer:roomtab:stream", ...roomKeys]}
+                onChange={(next) => void changeStreamOverlay(next)}
+                help={t(language, "help_mp_stream_overlay")}
+            />}
         </>
     );
     const changeGameRow = showChangeGame && (
