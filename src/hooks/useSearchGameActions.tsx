@@ -18,7 +18,7 @@ import { useMyGames } from "../utils/myGames";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
 import { requestPanelEntry } from "../utils/pendingPanelEntry";
 import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
-import { launchGame } from "../utils/playLaunch";
+import { playChosen } from "../utils/playLaunch";
 import { errorRed } from "../utils/style";
 
 export type SearchGameActions = {
@@ -224,7 +224,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         return shown;
     }
 
-    async function whenPlayable(game: TrackedSetPickerGame, go: (info: PlayInfo) => void) {
+    async function whenPlayable(game: TrackedSetPickerGame, go: (info: PlayInfo) => void, settings = false) {
         busy = true;
         const gameId = game.gameId;
         const asked = generation;
@@ -235,7 +235,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             if (!alive) {
                 return;
             }
-            if (info.launchable) {
+            if (info.launchable || (settings && info.versions?.anyLaunchable)) {
                 go(info);
                 return;
             }
@@ -252,9 +252,10 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     function play(game: TrackedSetPickerGame) {
         void whenPlayable(game, (info) => {
             const { language, close, markLaunching } = live.current.props;
-            markLaunching?.();
-            close();
-            launchGame(language, game.gameId, info.appid, info.fallback, null, info.kind ?? "");
+            void playChosen(language, game.gameId, info, () => {
+                markLaunching?.();
+                close();
+            });
         });
     }
 
@@ -271,7 +272,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
                     close();
                 }
             });
-        });
+        }, true);
     }
 
     function openHost(gameId: number) {

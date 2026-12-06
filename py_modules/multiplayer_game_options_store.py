@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import threading
 from pathlib import Path
@@ -20,6 +21,7 @@ from utils import (
 CURRENT_SCHEMA_VERSION = 1
 FOLDER = "multiplayer_game_options"
 ADAPTERS = ("auto", "team", "4way", "port1", "port2", "off")
+VERSION_HASH = re.compile(r"[0-9a-f]{32}")
 DEFAULTS = {
     "pick": None,
     "checkFrames": DEFAULT_CHECK_FRAMES,
@@ -34,6 +36,7 @@ DEFAULTS = {
     "streamFaceSwap": "",
     "dolphinFakeHdr": "",
     "streamDolphinFakeHdr": "",
+    "version": "",
 }
 
 
@@ -54,6 +57,8 @@ def clean_option(key: str, value):
         return value if value in SWAP_CHOICES else None
     if key in ("dolphinFakeHdr", "streamDolphinFakeHdr"):
         return value if value in ("", "on") else None
+    if key == "version":
+        return value if isinstance(value, str) and (value == "" or VERSION_HASH.fullmatch(value)) else None
     return None
 
 

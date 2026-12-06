@@ -46,7 +46,16 @@ type MyGamesIndex = {
     titleKeys: Map<number, string>;
     progress: Map<number, NonNullable<MyGame["progress"]>>;
     elsewhere: Set<number>;
+    versions: Map<number, number>;
 };
+
+export function systemLine(language: LanguageCode, system: string, versions: number | undefined): string {
+    if (!versions || versions < 2) {
+        return system;
+    }
+    const count = t(language, "{{count}} versions", { count: versions });
+    return system ? `${system} • ${count}` : count;
+}
 
 function systemKeyOf(game: MyGame): string {
     return game.systemId > 0 ? String(game.systemId) : `name:${game.system}`;
@@ -59,6 +68,7 @@ function indexMyGames(games: MyGame[]): MyGamesIndex {
     const titleKeys = new Map<number, string>();
     const progress = new Map<number, NonNullable<MyGame["progress"]>>();
     const elsewhere = new Set<number>();
+    const versions = new Map<number, number>();
     for (const game of games) {
         const row = {
             gameId: game.gameId,
@@ -84,13 +94,17 @@ function indexMyGames(games: MyGame[]): MyGamesIndex {
         if (!game.onDevice) {
             elsewhere.add(game.gameId);
         }
+        if (game.versions && game.versions >= 2) {
+            versions.set(game.gameId, game.versions);
+        }
     }
     const systems: SystemEntry[] = [];
     for (const [key, system] of names) {
         systems.push({ key, id: system.id, name: system.name, count: rowsBySystem.get(key)?.length ?? 0 });
     }
     rowsBySystem.set(ALL, all);
-    return { systems: [{ key: ALL, id: ALL_ID, name: "", count: all.length }, ...systems], rowsBySystem, titleKeys, progress, elsewhere };
+    return { systems: [{ key: ALL, id: ALL_ID, name: "", count: all.length }, ...systems], rowsBySystem, titleKeys, progress, elsewhere,
+        versions };
 }
 
 type MyGamesSearchProps = {
@@ -275,6 +289,7 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
                         titleKeys={index.titleKeys}
                         progress={index.progress}
                         elsewhere={index.elsewhere}
+                        versions={index.versions}
                         query={query}
                         onQueryChange={setQuery}
                         language={language}
@@ -422,6 +437,7 @@ type MyGamesGameListProps = {
     titleKeys: Map<number, string>;
     progress: MyGamesIndex["progress"];
     elsewhere: Set<number>;
+    versions: Map<number, number>;
     query: string;
     onQueryChange: (next: string) => void;
     language: LanguageCode;
@@ -434,7 +450,8 @@ type MyGamesGameListProps = {
 };
 
 function MyGamesGameList(props: MyGamesGameListProps) {
-    const { systemKey, systemName, rows, titleKeys, progress, elsewhere, query, onQueryChange, language, showIcons, onPick, actions, onBack } = props;
+    const { systemKey, systemName, rows, titleKeys, progress, elsewhere, versions, query, onQueryChange, language, showIcons, onPick, actions,
+        onBack } = props;
     const filtered = useMemo(() => {
         const wanted = searchKey(query.trim());
         if (!wanted) {
@@ -482,7 +499,9 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 const counts = progress.get(game.gameId);
                 return (
                     <>
-                        <div style={pickerDetailStyle(metrics)}>{game.consoleName || t(language, "Unknown console")}</div>
+                        <div style={pickerDetailStyle(metrics)}>
+                            {systemLine(language, game.consoleName || t(language, "Unknown console"), versions.get(game.gameId))}
+                        </div>
                         {counts && (
                             <div style={pickerDetailStyle(metrics)}>
                                 {counts.maxPossible > 0
@@ -513,7 +532,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
             },
             actions
         };
-    }, [language, showIcons, progress, elsewhere, actions?.version]);
+    }, [language, showIcons, progress, elsewhere, versions, actions?.version]);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "10px" }}>

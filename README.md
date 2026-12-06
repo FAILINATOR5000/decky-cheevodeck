@@ -275,7 +275,7 @@ An example of Steam library badges in action.
 
     <a href="docs/images/play-together-welcome.webp"><img src="docs/images/play-together-welcome.webp" width="560"></a>
 
-9. The final step is setting up a **Cheevo Check** scan, which is a scan of your entire game library, which allows CheevoDeck to know what games are in your library and how they can be launched. Many features like Play Together, Steam Library Badges, Game Save Backups, and launching games from within CheevoDeck rely on this, but it's not required.
+9. The final step is setting up a **Cheevo Check** scan, which is a scan of your entire game library, which allows CheevoDeck to know what games are in your library and how they can be launched. Many features like Play Together, Steam Library Badges, Save Backups, and launching games from within CheevoDeck rely on this, but it's not required.
 
     <a href="docs/images/cheevo-check-welcome.webp"><img src="docs/images/cheevo-check-welcome.webp" width="560"></a>
 

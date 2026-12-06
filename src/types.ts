@@ -1999,6 +1999,7 @@ export type MyGame = {
     imageIcon: string;
     onDevice: boolean;
     achievements?: number;
+    versions?: number;
     progress: {
         numAwarded: number;
         maxPossible: number;
@@ -3521,7 +3522,20 @@ export type PlayInfo = {
     streamStickDpad?: StickDpad;
     streamFaceSwap?: FaceSwap;
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
+    labelsNeeded?: boolean;
+    versions?: GameVersions;
 };
+
+export type GameVersions = {
+    count: number;
+    active: string;
+    how: "only" | "chosen" | "ask";
+    labelsKnown: boolean;
+    anyLaunchable: boolean;
+    rows: { hash: string; name: string; file: string; patched: boolean; appids: number[]; launchable: boolean }[];
+};
+
+export type PlayChoice = (PlayPick & { version?: string }) | { version: string } | Record<string, never> | null;
 
 export type StickDpad = "" | "on" | "off";
 export type FakeHdr = "" | "on";

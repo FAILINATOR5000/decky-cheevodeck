@@ -138,6 +138,10 @@ export function problemText(language: LanguageCode, code: string, detail?: Recor
         const size = detail?.size && detail.size !== "?" ? detail.size : knownStreamSize();
         return size ? t(language, PROBLEM_TEXT.stream_not_set_up, { size }) : t(language, UNSIZED_SETUP);
     }
+    if (code === "rom_mismatch" && detail?.versionName) {
+        return t(language, "Your copy is a different version of the game from the host's. Couch Play needs the same version: {{version}}",
+            { version: detail.versionName });
+    }
     const text = t(language, PROBLEM_TEXT[code] ?? PROBLEM_TEXT.failed, detail);
     if (text.includes("{{")) {
         logError(`multiplayer: ${code} left a placeholder unfilled`, new Error(text));

@@ -2193,6 +2193,7 @@ class CheevoCheckService:
         failed = []
         supported = {}
         contributors = {}
+        no_achievement_files = {}
         skipped_dolphin = 0
         seen = set()
 
@@ -2252,19 +2253,27 @@ class CheevoCheckService:
                 contributors.setdefault((system.console_id, game_id), []).append(row)
                 continue
             if (system.console_id, game_id) in seen:
+                if (system.console_id, game_id) in no_achievement_files:
+                    no_achievement_files[(system.console_id, game_id)][1].append(row)
                 continue
             seen.add((system.console_id, game_id))
-            no_achievements.append({
+            entry = {
                 **row,
                 "gameId": game_id,
                 "title": str(game.get("title") or ""),
                 "imageIcon": str(game.get("imageIcon") or ""),
-            })
+            }
+            no_achievements.append(entry)
+            no_achievement_files[(system.console_id, game_id)] = (entry, [row])
 
         for key, rows in contributors.items():
             supported[key]["paths"] = [r["path"] for r in rows]
             if len(rows) > 1 or any(r.get("innerName") for r in rows):
                 supported[key]["files"] = rows
+        for entry, rows in no_achievement_files.values():
+            if len(rows) > 1:
+                entry["paths"] = [r["path"] for r in rows]
+                entry["files"] = rows
 
         return {
             "scanned": len(scanned),

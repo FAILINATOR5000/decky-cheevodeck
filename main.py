@@ -1977,6 +1977,7 @@ class Plugin(
             cleared += self.guides_store.clear_cache().get("removed", [])
             cleared += self.cheevo_check_store.clear_hash_cache()
             cleared += self.cheevo_check_store.clear_ra_data()
+            cleared += self.multiplayer_service.clear_version_labels()
             return cleared
 
         self.players_near_you_service.note_cache_cleared()

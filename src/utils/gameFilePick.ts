@@ -38,6 +38,10 @@ export function useGameFilePick(): GameFilePickStore {
     return useSyncExternalStore(subscribe, () => store);
 }
 
+export function noteGameFilesChanged() {
+    publish({ changed: store.changed + 1 });
+}
+
 export function gameFilePickFailure(language: LanguageCode, pick: GameFilePick): string {
     if (pick.error === "not_this_game") {
         return t(language, "That file isn't {{game}}, or it's a version RetroAchievements doesn't recognize.", { game: pick.title });

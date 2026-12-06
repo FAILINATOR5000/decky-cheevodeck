@@ -33,7 +33,7 @@ import rtc_formats
 import steam_shortcuts
 import subprocess_util
 from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id
-from multiplayer_game_options_store import MultiplayerGameOptionsStore
+from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore
 from multitap_games import FOUR_WAY_GAMES, MULTITAP_GAMES, SINGLE_TAP_GAMES
 from play_picks_store import PlayPicksStore, clean_pick
 from multiplayer_protocol import decode, frame, read_frame
@@ -45,6 +45,7 @@ from services.round_saves import _write_real
 from services.stream_host import graphics_drivers, has_amd_graphics
 from services.update_checker_service import parse_version
 from utils import atomic_file, child_owner, chown_to_data_owner, ensure_dir, load_json_file, to_int, user_file_target
+from version_labels_store import VersionLabelsStore
 
 LEASE_SECONDS = 30
 CRC_MAX_BYTES = 64 << 20
@@ -118,6 +119,7 @@ QUERY_CHARS = 64
 STATUS_CODES_MAX = 8
 GAMES_BYTES_MAX = 15000
 VERDICTS_HELD = 512
+LABELS_RETRY_SECONDS = 600
 PAGE_CHOICES = {
     "mode": ("link", "couch", "stream"),
     "kind": ("play", "watch"),
@@ -475,6 +477,9 @@ class MultiplayerService:
             round_saves.set_running(lambda: _running_sessions(str(self._session_dir)))
         self._picks = PlayPicksStore(base_dir=Path(runtime_dir))
         self._game_options = MultiplayerGameOptionsStore(base_dir=Path(runtime_dir), settings_store=settings_store)
+        self._labels = VersionLabelsStore(base_dir=Path(runtime_dir))
+        self._version_gen = 0
+        self._labels_failed = {}
         self._sunshine_parked = False
         self._park_task = None
         self._volume_lock = threading.Lock()
@@ -825,6 +830,7 @@ class MultiplayerService:
             self.close()
 
     def account_changed(self) -> None:
+        self._version_gen += 1
         loop = self._loop
         if loop is None or loop.is_closed():
             return
@@ -1186,8 +1192,12 @@ class MultiplayerService:
         games = list(results.get("supportedGames") or [])
         for row in results.get("noAchievements") or []:
             if isinstance(row, dict) and isinstance(row.get("path"), str):
-                games.append({**row, "paths": [row["path"]],
-                              "files": [{"path": row["path"], "raHash": row.get("raHash")}]})
+                files = row.get("files")
+                if isinstance(files, list) and isinstance(row.get("paths"), list):
+                    games.append(row)
+                else:
+                    games.append({**row, "paths": [row["path"]],
+                                  "files": [{"path": row["path"], "raHash": row.get("raHash")}]})
         for game in games:
             if not isinstance(game, dict):
                 continue
@@ -1577,8 +1587,9 @@ class MultiplayerService:
         library = self._library()
         if library is None:
             return None
-        return [
-            {
+        rows = []
+        for entry in library.values():
+            row = {
                 "gameId": entry["gameId"],
                 "title": entry["title"],
                 "systemId": entry["systemId"],
@@ -1586,8 +1597,11 @@ class MultiplayerService:
                 "imageIcon": entry["imageIcon"],
                 "achievements": entry["achievements"],
             }
-            for entry in library.values()
-        ]
+            versions = len(self._game_versions(entry))
+            if versions >= 2:
+                row["versions"] = versions
+            rows.append(row)
+        return rows
 
     def installed_cores(self) -> list:
         ra = self._retroarch()
@@ -1606,6 +1620,7 @@ class MultiplayerService:
         fallback_on = self._fallback_on()
         for entry in library.values():
             system_id = entry["systemId"]
+            entry = self._version_game(entry["gameId"], entry)
             linked = next((p for p in entry["paths"] if p["shortcut"]), None)
             shortcut = self._pick_shortcut(linked["shortcuts"], "couch", system_id) if linked else None
             if shortcut is not None:
@@ -1740,7 +1755,7 @@ class MultiplayerService:
             return detail
         return None
 
-    def _route(self, mode: str, game_id: int, core: str, room, use_saved: bool = True):
+    def _route(self, mode: str, game_id: int, core: str, room, use_saved: bool = True, version=None):
         if mode not in proto.MODES:
             return None, "unsupported_emulator", {}
         if mode == "stream":
@@ -1769,6 +1784,31 @@ class MultiplayerService:
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
+        guest = room is not None and mode == "couch"
+        if not guest and version is None:
+            key, how, versions = self._active_version(game_id, game)
+            if how == "ask":
+                found = None
+                for each in [key] + [other for other, _entries in versions if other != key]:
+                    answer = self._route(mode, game_id, core, room, use_saved, each)
+                    if answer[0] is not None:
+                        return answer
+                    found = found or answer
+                return found
+        if guest:
+            if not any(entry["shortcut"] for entry in on_disk) and not self._fallback_on():
+                return None, "no_shortcut", {}
+            if not room["hash"]:
+                return None, "host_unchecked", {}
+            matching = [entry for entry in on_disk if self._hash_of(entry, system_id) == room["hash"]]
+            if not matching:
+                if any(self._hash_needs_dolphin(entry, system_id) for entry in on_disk):
+                    return None, "needs_dolphin", {}
+                name = self.version_name(game_id, room["hash"])
+                return None, "rom_mismatch", {"version": room["hash"], **({"versionName": name} if name else {})}
+            on_disk = matching
+        else:
+            on_disk = self._version_game(game_id, {**game, "paths": on_disk}, version)["paths"]
         saved = self._game_options.get(game_id)["pick"] if use_saved and room is None and mode == "couch" else None
         own_pick, vehicle, saved_core = None, None, ""
         if saved is not None:
@@ -1777,6 +1817,14 @@ class MultiplayerService:
                 own_pick = own_pick or next((row for row in entry["shortcuts"] if row["appid"] == saved["appid"]), None)
             if own_pick is None and saved["appid"]:
                 vehicle = self._emulator_by_appid(saved["appid"])
+            elif own_pick is not None and not any(own_pick in entry["shortcuts"] for entry in on_disk):
+                foreign = own_pick
+                own_pick = self._same_emulator(next((entry for entry in on_disk if entry["shortcuts"]), None),
+                                               foreign, system_id, mode, exact=True)
+                if own_pick is None:
+                    detected = session.detect(foreign["exe"], foreign["launchOptions"])
+                    kind = detected["emulator"] if detected else ""
+                    vehicle = self._emulator_shortcut(kind, None) if kind in ("dolphin", "rmg") else None
         candidates = [{**entry, "shortcut": own_pick if own_pick in entry["shortcuts"]
                        else self._pick_shortcut(entry["shortcuts"], mode, system_id)}
                       for entry in on_disk if entry["shortcut"]]
@@ -1788,14 +1836,6 @@ class MultiplayerService:
             candidates = [{**entry, "shortcut": fallback} for entry in on_disk]
 
         pick = candidates[0]
-        if room is not None and mode == "couch":
-            if not room["hash"]:
-                return None, "host_unchecked", {}
-            pick = next((entry for entry in candidates if self._hash_of(entry, system_id) == room["hash"]), None)
-            if pick is None:
-                if any(self._hash_needs_dolphin(entry, system_id) for entry in candidates):
-                    return None, "needs_dolphin", {}
-                return None, "rom_mismatch", {}
         if fallback is not None:
             detected = {"emulator": fallback["kind"], "core": ""}
         else:
@@ -2046,6 +2086,109 @@ class MultiplayerService:
             return overlay.play_fallback
         return bool(self._pass_config().get("playShortcutFallback", True))
 
+    def _game_versions(self, game: dict) -> list:
+        if len(game["paths"]) < 2:
+            return []
+        groups = {}
+        for entry in game["paths"]:
+            if os.path.isfile(entry["path"]):
+                key = entry["hash"] or hashlib.md5(entry["path"].encode("utf-8", "surrogateescape")).hexdigest()
+                groups.setdefault(key, []).append(entry)
+        return list(groups.items())
+
+    def _active_version(self, game_id: int, game: dict):
+        versions = self._game_versions(game)
+        if len(versions) < 2:
+            return (versions[0][0] if versions else ""), "only", versions
+        saved = self._game_options.get(game_id)["version"]
+        if saved and any(key == saved for key, _entries in versions):
+            return saved, "chosen", versions
+        first = next((key for key, entries in versions if any(entry["shortcut"] for entry in entries)),
+                     versions[0][0])
+        return first, "ask", versions
+
+    def _version_game(self, game_id: int, game: dict, version=None) -> dict:
+        key, _how, versions = self._active_version(game_id, game)
+        if len(versions) < 2:
+            return game
+        if version is not None and any(each == version for each, _entries in versions):
+            key = version
+        return {**game, "paths": next(entries for each, entries in versions if each == key)}
+
+    def _same_emulator(self, linked, foreign: dict, system_id: int, mode: str = "play", exact: bool = False):
+        if linked is None:
+            return None
+        wanted = session.detect(foreign["exe"], foreign["launchOptions"])
+        for row in linked["shortcuts"]:
+            found = session.detect(row["exe"], row["launchOptions"])
+            if wanted and found and found["emulator"] == wanted["emulator"]:
+                return row
+        return None if exact else self._pick_shortcut(linked["shortcuts"], mode, system_id)
+
+    def set_game_version(self, game_id: int, version: str) -> dict:
+        game = (self._library() or {}).get(game_id)
+        if game is None or not any(key == version for key, _entries in self._game_versions(game)):
+            return {"ok": False}
+        if not self._game_options.set(game_id, {"version": version}):
+            return {"ok": False}
+        self._version_gen += 1
+        return {"ok": True}
+
+    def version_labels_needed(self, game_id: int) -> bool:
+        failed = self._labels_failed.get(game_id)
+        if failed is not None and time.monotonic() - failed < LABELS_RETRY_SECONDS:
+            return False
+        game = (self._library() or {}).get(game_id)
+        return game is not None and len(self._game_versions(game)) >= 2 and self._labels.rows(game_id) is None
+
+    def save_version_labels(self, game_id: int, rows: list) -> None:
+        self._labels_failed.pop(game_id, None)
+        self._labels.save(game_id, rows)
+
+    def version_labels_failed(self, game_id: int) -> None:
+        self._labels_failed[game_id] = time.monotonic()
+
+    def version_labels_due(self, game_id: int) -> bool:
+        failed = self._labels_failed.get(game_id)
+        return failed is None or time.monotonic() - failed >= LABELS_RETRY_SECONDS
+
+    def version_name(self, game_id: int, version: str):
+        labels = self._labels.rows(game_id)
+        if labels is None:
+            return None
+        row = labels.get(version)
+        return row["name"] if row else ""
+
+    def clear_version_labels(self) -> list:
+        return self._labels.clear()
+
+    def _versions_info(self, game_id: int, route) -> dict:
+        game = (self._library() or {}).get(game_id)
+        if game is None or game.get("changed"):
+            return {}
+        key, how, versions = self._active_version(game_id, game)
+        if len(versions) < 2:
+            return {}
+        labels = self._labels.rows(game_id)
+        rows = []
+        for each, entries in versions:
+            label = labels.get(each) if labels else None
+            name = Path(entries[0]["path"]).name
+            rows.append({
+                "hash": each,
+                "name": label["name"] if label and label["name"] else name,
+                "file": name,
+                "patched": bool(label and "rapatches" in label["labels"]),
+                "appids": sorted({row["appid"] for entry in entries for row in entry["shortcuts"]}),
+                "launchable": (route is not None and route.get("version") == each)
+                or self._play_route(game_id, choice={"version": each})[0] is not None,
+            })
+        active = route.get("version", key) if route is not None else key
+        launchable = any(row["launchable"] for row in rows)
+        return {"labelsNeeded": self.version_labels_needed(game_id), "versions": {
+            "count": len(rows), "active": active, "how": how, "labelsKnown": labels is not None,
+            "rows": rows, "anyLaunchable": launchable}}
+
     def _play_route(self, game_id: int, fallback_on=None, choice=None):
         library = self._library()
         if library is None:
@@ -2055,6 +2198,24 @@ class MultiplayerService:
             return None, "not_in_results", {}
         if game.get("changed"):
             return None, "rom_missing", {"picked": "1"}
+        version, choice = _split_choice(choice)
+        key, how, versions = self._active_version(game_id, game)
+        if len(versions) < 2:
+            return self._play_route_in(game_id, game, fallback_on, choice, game)
+        if version is not None and any(each == version for each, _entries in versions):
+            key, how = version, "chosen"
+        order = [key] + ([each for each, _entries in versions if each != key] if how == "ask" else [])
+        found = None
+        for each in order:
+            narrowed = {**game, "paths": next(entries for other, entries in versions if other == each)}
+            route, gate, detail = self._play_route_in(game_id, narrowed, fallback_on, choice, game)
+            if route is not None:
+                route["version"] = each
+                return route, gate, detail
+            found = found or (route, gate, detail)
+        return found
+
+    def _play_route_in(self, game_id: int, game: dict, fallback_on, choice, full: dict):
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
@@ -2063,7 +2224,7 @@ class MultiplayerService:
             choice, picked = self._picks.get(game_id, "play"), "saved"
         pick = clean_pick(choice) if choice else None
         if pick is not None:
-            route = self._choice_route(game, pick)
+            route = self._choice_route(game, pick, full)
             if route is not None:
                 shortcut = self._route_shortcut(route) if route["fallback"] else None
                 gone = self._gone(shortcut) if shortcut is not None else None
@@ -2112,12 +2273,23 @@ class MultiplayerService:
             return None, "no_play_core", {}
         return None, "no_emulator_shortcut", {"emulator": FALLBACK_NAMES[kinds[0]]}
 
-    def _choice_route(self, game: dict, pick: dict):
+    def _choice_route(self, game: dict, pick: dict, full=None):
         system_id = game["systemId"]
         linked = next((entry for entry in game["paths"] if entry["shortcuts"]), None)
         own = next((row for row in linked["shortcuts"] if row["appid"] == pick["appid"]), None) \
             if linked is not None and pick["appid"] else None
         core = pick["core"]
+        foreign = None
+        if own is None and pick["appid"] and full is not None and full is not game:
+            foreign = next((row for entry in full["paths"] for row in entry["shortcuts"]
+                            if row["appid"] == pick["appid"]), None)
+            if foreign is not None:
+                own = self._same_emulator(linked, foreign, system_id)
+                detected = session.detect(foreign["exe"], foreign["launchOptions"])
+                if own is None and not self._play_fallback_on():
+                    return None
+                if not core and detected and detected["emulator"] == "retroarch":
+                    core = detected["core"]
         ra = self._retroarch() if core else None
         if core and (not ra.found or not ra.installed(core) or not ra.runs_system(core, system_id)):
             return None
@@ -2127,7 +2299,11 @@ class MultiplayerService:
             if core and detected and detected["emulator"] == "retroarch" and core != detected["core"]:
                 route.update(kind="retroarch", core=core, corePath=str(ra.core_path(core)))
             return route
-        if pick["appid"]:
+        if foreign is not None:
+            detected = session.detect(foreign["exe"], foreign["launchOptions"])
+            kind = detected["emulator"] if detected else session.emulator_kind(foreign["exe"], foreign["launchOptions"])
+            shortcut = self._emulator_shortcut(kind, None) if kind else None
+        elif pick["appid"]:
             shortcut = self._emulator_by_appid(pick["appid"])
             kind = session.emulator_kind(shortcut["exe"], shortcut["launchOptions"]) if shortcut else ""
         else:
@@ -2179,16 +2355,17 @@ class MultiplayerService:
         return entries
 
     def play_choices(self, game_id: int) -> dict:
-        game = (self._library() or {}).get(game_id)
-        if game is None:
+        full = (self._library() or {}).get(game_id)
+        if full is None:
             return {"ok": False, "error": ERROR_NO_GAME}
+        route, _gate, _detail = self._play_route(game_id, choice={})
+        game = self._version_game(game_id, full, route.get("version") if route is not None else None)
         system_id = game["systemId"]
         ra = self._retroarch()
         linked = next((entry for entry in game["paths"] if entry["shortcuts"]), None)
         own = linked["shortcuts"] if linked is not None else []
         default = self._pick_shortcut(own, "play", system_id) if own else None
         shortcuts = [{**self._shortcut_entry(row, ra), "default": row is default} for row in own]
-        route, _gate, _detail = self._play_route(game_id, choice={})
         recommended = self._route_name(route, ra) if route is not None and not own else ""
         vehicle = next((row for row in own if self._shortcut_entry(row, ra)["kind"] == "retroarch"), None) \
             or self._emulator_shortcut("retroarch", None)
@@ -2198,7 +2375,22 @@ class MultiplayerService:
                      for core in self._compatible(ra, "", system_id)]
             missing = self._missing_cores(system_id, False)
         saved = self._picks.get(game_id, "play")
-        saved_missing = saved is not None and self._choice_route(game, saved) is None
+        foreign = game is not full and saved is not None and saved["appid"] \
+            and not any(row["appid"] == saved["appid"] for row in own) \
+            and any(row["appid"] == saved["appid"] for entry in full["paths"] for row in entry["shortcuts"])
+        saved_missing = saved is not None and not foreign and self._choice_route(game, saved, full) is None
+        if foreign:
+            translated = self._choice_route(game, saved, full)
+            if translated is None:
+                saved = None
+            elif translated["fallback"]:
+                saved = {"appid": translated["appid"], "kind": translated["kind"], "core": translated.get("core", "")}
+            elif translated.get("core") and vehicle is not None:
+                saved = {"appid": vehicle["appid"], "kind": "retroarch", "core": translated["core"]}
+            else:
+                mapped = translated["shortcut"]
+                saved = None if mapped is default else {"appid": mapped["appid"],
+                                                        "kind": self._shortcut_entry(mapped, ra)["kind"], "core": ""}
         table = catalog.RECOMMENDED_CORES.get(system_id, "")
         standalones = self._standalone_entries(self._play_kinds(system_id))
         if route is not None:
@@ -2232,9 +2424,10 @@ class MultiplayerService:
         }
 
     def couch_choices(self, game_id: int) -> dict:
-        game = (self._library() or {}).get(game_id)
-        if game is None:
+        full = (self._library() or {}).get(game_id)
+        if full is None:
             return {"ok": False, "error": ERROR_NO_GAME}
+        game = self._version_game(game_id, full)
         system_id = game["systemId"]
         ra = self._retroarch()
         linked = next((entry for entry in game["paths"] if entry["shortcuts"]), None)
@@ -2251,6 +2444,14 @@ class MultiplayerService:
             if local is not None and local["emulator"] == "retroarch" else []
         recommended = session.COUCH_RECOMMENDED.get(system_id, "")
         saved = self._game_options.get(game_id)["pick"]
+        if saved is not None and saved["appid"] and linked is not None \
+                and not any(row["appid"] == saved["appid"] for row in linked["shortcuts"]):
+            foreign = next((row for entry in full["paths"] for row in entry["shortcuts"]
+                            if row["appid"] == saved["appid"]), None)
+            mapped = self._same_emulator(linked, foreign, system_id, "couch", exact=True) if foreign else None
+            if foreign is not None:
+                saved = None if mapped is None or mapped is default else \
+                    {"appid": mapped["appid"], "kind": self._shortcut_entry(mapped, ra)["kind"], "core": ""}
         if local is not None and local["emulator"] in ("dolphin", "rmg"):
             install = local.get("install", "")
             same = {local["appid"]}
@@ -2335,6 +2536,7 @@ class MultiplayerService:
 
     def forget_game_options(self, ulid) -> None:
         self._game_options.remove_account(ulid)
+        self._version_gen += 1
 
     def _stream_local(self, game_id: int, room):
         if room is not None:
@@ -2496,6 +2698,7 @@ class MultiplayerService:
             marks.append({"gameId": game_id, "launchable": route is not None, "host": gate if local is None else None})
         return {"ok": True, "marks": marks, "tools": self.desktop_tools()}
 
+    @_in_one_pass
     def play_info(self, game_id: int, choice=None, mode: str = "") -> dict:
         route, gate, detail = self._play_route(game_id, choice=choice)
         backups = self._backups is not None and (
@@ -2516,6 +2719,8 @@ class MultiplayerService:
                     **self._play_fake_hdr(game_id, route)}
         if mode in proto.MODES:
             info.update(self._room_controls(game_id, mode))
+        else:
+            info.update(self._versions_info(game_id, route))
         return info
 
     def _room_controls(self, game_id: int, mode: str) -> dict:
@@ -3061,6 +3266,10 @@ class MultiplayerService:
             route, gate, detail = self._play_route(game_id, choice=choice)
         if route is None:
             return {"ok": False, "error": ERROR_GATE, "gate": gate, "detail": detail}
+        if _split_choice(choice)[0] is None and route.get("version"):
+            _key, how, _versions = self._active_version(game_id, (self._library() or {}).get(game_id) or {"paths": []})
+            if how == "ask":
+                decky.logger.info("versions: %s launched without a choice, running %s", game_id, route["version"])
         args = _route_args(route)
         target = self._mapping_target(game_id, route)
         tap = self._play_tap(game_id, route, pads)
@@ -4314,6 +4523,8 @@ class MultiplayerService:
     async def refresh_room_pick(self, game_id: int) -> None:
         async with self._lock:
             room = self._room
+            if room is not None and room["state"] != "lobby" and room["gameId"] == game_id and room["mode"] != "link":
+                room["pickPending"] = True
             if room is None or room["state"] != "lobby" or room["gameId"] != game_id or room["mode"] == "link" \
                     or room["hostState"]:
                 return
@@ -5120,10 +5331,23 @@ class MultiplayerService:
         if error:
             room["lastStart"] = {"round": room["round"], "ok": False, "error": error}
         decky.logger.info("multiplayer: the room is back in the lobby%s", f" ({error})" if error else "")
+        if room.pop("pickPending", False):
+            self._refresh_pick_soon(room["gameId"])
         self._check_upload_for_uhd(room)
         self._cut_streams(room)
         self._close_host_tunnels()
         self._announce()
+
+    def _refresh_pick_soon(self, game_id: int) -> None:
+        loop = self._loop
+        try:
+            on_loop = asyncio.get_running_loop() is loop
+        except RuntimeError:
+            on_loop = False
+        if on_loop:
+            self._spawn(self.refresh_room_pick(game_id))
+        elif loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(lambda: self._spawn(self.refresh_room_pick(game_id)))
 
     def _check_upload_for_uhd(self, room: dict) -> None:
         streams = room.get("streams")
@@ -6385,7 +6609,8 @@ class MultiplayerService:
     def _verdicts_held(self, rows: list) -> dict:
         self._library()
         stamp = (self._cheevo_check_store.results_fingerprint(), self._cheevo_check_store.picked_fingerprint(),
-                 self._library_cache[0], self._emulators.changed if self._emulators is not None else 0)
+                 self._library_cache[0], self._emulators.changed if self._emulators is not None else 0,
+                 self._version_gen, self._settings_store.load_config().get("activeUlid"))
         if len(self._verdict_memo) > VERDICTS_HELD:
             self._verdict_memo.clear()
         found = {}
@@ -7839,13 +8064,9 @@ class MultiplayerService:
         roms = home / "roms"
         ensure_dir(roms)
         chown_to_data_owner(roms)
-        game = (self._library() or {}).get(local.get("gameId"))
-        files = [Path(entry["path"]) for entry in game["paths"] if os.path.isfile(entry["path"])] if game else []
-        for path in [rom, *files]:
-            link = roms / path.name
-            if link.is_symlink() or link.exists():
-                continue
-            link.symlink_to(path)
+        link = roms / rom.name
+        if not (link.is_symlink() or link.exists()):
+            link.symlink_to(rom)
         servers = home / "servers.json"
         self._write(servers, session.rmg_servers(server))
         self._write(folder / "mupen64plus.cfg", session.rmg_config(text, {
@@ -9386,10 +9607,19 @@ def _fallback_args(route: dict) -> str:
 
 
 def _runs_same(old: dict, new: dict) -> bool:
-    fields = ("appid", "emulator", "core", "gameAppid", "install")
+    fields = ("appid", "emulator", "core", "gameAppid", "install", "path")
     if any(old.get(field) != new.get(field) for field in fields):
         return False
     return _route_args(old["route"]) == _route_args(new["route"]) if "route" in old and "route" in new else True
+
+
+def _split_choice(choice):
+    if not isinstance(choice, dict) or "version" not in choice:
+        return None, choice
+    raw = choice["version"]
+    version = raw if isinstance(raw, str) and VERSION_HASH.fullmatch(raw) else None
+    rest = {key: value for key, value in choice.items() if key != "version"}
+    return version, rest or None
 
 
 def _route_args(route: dict) -> str:

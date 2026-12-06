@@ -1,7 +1,7 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { multiplayerPlayChoices, multiplayerPlayInfo, saveBackupsInfo, type PlayInstallRow } from "../../api";
+import { multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow } from "../../api";
 import { t, type LanguageCode } from "../../locales";
 import type {
     ControlsOption,
@@ -18,14 +18,14 @@ import type {
 } from "../../types";
 import { logError } from "../../utils/errors";
 import { useFixPlan } from "../../utils/fixPlan";
-import { useGameFilePick } from "../../utils/gameFilePick";
+import { noteGameFilesChanged, useGameFilePick } from "../../utils/gameFilePick";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
 import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
-import { launchPick } from "../../utils/playLaunch";
+import { chooseVersion, launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
 import { RetroArchMenuHotkey } from "../multiplayer/RetroArchMenuHotkey";
@@ -40,16 +40,18 @@ import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
+import { VersionsBody } from "./VersionsBody";
 
-type SettingsTab = "controls" | "backups" | "emulator" | "effects";
+type SettingsTab = "controls" | "backups" | "emulator" | "effects" | "versions";
 
 const TABS: SettingsTab[] = ["controls", "backups", "emulator", "effects"];
 
 const TAB_LABELS: Record<SettingsTab, string> = {
     controls: "Controls",
-    backups: "Game Save Backups",
-    emulator: "Emulator/Core Config",
-    effects: "Effects"
+    backups: "pgs_tab_backups",
+    emulator: "pgs_tab_emulator",
+    effects: "Effects",
+    versions: "Versions"
 };
 
 type PerGameRoomContext = {
@@ -68,9 +70,11 @@ type PerGameSettingsProps = {
 
 function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => void; close: () => void }) {
     const { language, gameId, title, close, context } = props;
-    const tabs: SettingsTab[] = context ? ["controls"] : TABS;
     const [info, setInfo] = useState(props.info);
-    const [tab, setTab] = useState<SettingsTab>("controls");
+    const versions = info.versions && info.versions.count >= 2 ? info.versions : null;
+    const tabs: SettingsTab[] = context ? ["controls"] : versions ? [...TABS, "versions"] : TABS;
+    const [openTab, setTab] = useState<SettingsTab>("controls");
+    const tab: SettingsTab = tabs.includes(openTab) ? openTab : "controls";
     const [asked, setAsked] = useState(0);
     const fixPlan = useFixPlan();
     const gameFilesChanged = useGameFilePick().changed;
@@ -165,15 +169,54 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         target?.focus();
     }, [tab]);
 
-    function launchTemporarily(pick: PlayPick | null) {
-        if (anyGameRunning() || launchInFlight()) {
+    const asking = useRef(false);
+    async function launchTemporarily(pick: PlayPick | null | "saved", version = "") {
+        if (anyGameRunning() || launchInFlight() || asking.current) {
             return;
+        }
+        let run = version;
+        if (!run) {
+            asking.current = true;
+            const chosen = await chooseVersion(language, gameId, info);
+            asking.current = false;
+            if (chosen === null) {
+                return;
+            }
+            run = chosen ?? "";
         }
         props.launching();
         close();
         props.onLaunching?.();
-        void launchPick(language, gameId, pick, false);
+        void launchPick(language, gameId, pick, false, run);
     }
+
+    function makeVersionDefault(hash: string) {
+        setInfo((was) => (was.versions ? { ...was, versions: { ...was.versions, how: "chosen", active: hash } } : was));
+        loaded.current.choices = undefined;
+        loaded.current.installs = undefined;
+        multiplayerSetVersion(gameId, hash)
+            .then((saved) => {
+                if (!saved.ok) {
+                    logError("versions: the version wasn't saved as the default", new Error(hash));
+                }
+                noteGameFilesChanged();
+            })
+            .catch((e) => logError("versions: couldn't make the version the default", e));
+    }
+
+    function namedVersions(found: PlayInfo) {
+        rememberPlayInfo(gameId, found);
+        setInfo((was) => (was.versions && found.versions
+            ? { ...was, labelsNeeded: false, versions: { ...found.versions, how: was.versions.how, active: was.versions.active } }
+            : was));
+    }
+
+    const chosenVersion = versions?.how === "chosen" ? versions.rows.find((row) => row.hash === versions.active) : undefined;
+    const versionLine = chosenVersion && (
+        <div style={{ ...modalBodyStyle(), marginBottom: "6px", overflowWrap: "anywhere" }}>
+            {t(language, "Version: {{name}}", { name: chosenVersion.name })}
+        </div>
+    );
 
     function savedAdapter(chosen: MultiplayerAdapter) {
         rememberPlayAdapter(gameId, chosen);
@@ -298,27 +341,50 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     else if (tab === "effects") {
         body = <EffectsBody language={language} gameId={gameId} fakeHdr={info.fakeHdr} onSaved={savedFakeHdr} />;
     }
+    else if (tab === "versions" && versions) {
+        body = (
+            <VersionsBody
+                language={language}
+                gameId={gameId}
+                versions={versions}
+                onNamed={namedVersions}
+                allowTemporary={allowTemporary}
+                onTabButtons={handleTabButtons}
+                onChosen={makeVersionDefault}
+                onLaunchNow={(hash) => void launchTemporarily("saved", hash)}
+            />
+        );
+    }
     else if (!info.launchable) {
-        body = <div style={modalBodyStyle()}>{problemText(language, info.gate ?? "launch_failed", info.detail)}</div>;
+        body = (
+            <>
+                {versionLine}
+                <div style={modalBodyStyle()}>{problemText(language, info.gate ?? "launch_failed", info.detail)}</div>
+            </>
+        );
     }
     else {
         body = (
-            <PlayWithBody
-                language={language}
-                gameId={gameId}
-                purpose="launch"
-                onUnavailable={() => setAsked((was) => was + 1)}
-                allowTemporary={allowTemporary}
-                onTabButtons={handleTabButtons}
-                autoFocusChosen={false}
-                onLaunchTemporarily={launchTemporarily}
-                initial={loaded.current.choices}
-                onLoaded={(found) => { loaded.current.choices = found; }}
-                initialInstalls={loaded.current.installs}
-                onInstallsLoaded={(found) => { loaded.current.installs = found; }}
-                onBusyChange={setPlayWithBusy}
-                onPicked={() => setAsked((was) => was + 1)}
-            />
+            <>
+                {versionLine}
+                <PlayWithBody
+                    key={versions?.active ?? ""}
+                    language={language}
+                    gameId={gameId}
+                    purpose="launch"
+                    onUnavailable={() => setAsked((was) => was + 1)}
+                    allowTemporary={allowTemporary}
+                    onTabButtons={handleTabButtons}
+                    autoFocusChosen={false}
+                    onLaunchTemporarily={launchTemporarily}
+                    initial={loaded.current.choices}
+                    onLoaded={(found) => { loaded.current.choices = found; }}
+                    initialInstalls={loaded.current.installs}
+                    onInstallsLoaded={(found) => { loaded.current.installs = found; }}
+                    onBusyChange={setPlayWithBusy}
+                    onPicked={() => setAsked((was) => was + 1)}
+                />
+            </>
         );
     }
 
@@ -338,12 +404,13 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                 <div ref={titleRef} style={{ ...modalBodyStyle(), overflowWrap: "anywhere" }}>{title}</div>
                 {!context && (
                     <Focusable flow-children="row" style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
-                        {TABS.map((each) => (
+                        {tabs.map((each) => (
                             <SubTabButton
                                 key={each}
                                 focusKey={`pgs:tab:${each}`}
                                 label={t(language, TAB_LABELS[each])}
                                 active={tab === each}
+                                compact={tabs.length > TABS.length}
                                 onClick={() => goToTab(each)}
                                 autoFocus={each === "controls"}
                             />

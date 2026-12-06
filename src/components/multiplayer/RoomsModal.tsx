@@ -14,7 +14,7 @@ import { nextSubscribeRooms, subscribeRoomsLabel } from "../../utils/options";
 import { startReadingLine } from "../../utils/readingLine";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
-import { compactButtonStyle, modalBodyStyle, warnAmber } from "../../utils/style";
+import { compactButtonStyle, errorRed, modalBodyStyle, warnAmber } from "../../utils/style";
 import { FocusableItem } from "../ui/FocusableItem";
 import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
@@ -928,8 +928,16 @@ function RoomsModal(props: RoomsModalProps) {
                                                 </div>
                                                 {tags && <div style={{ color: warnAmber }}>{tags}</div>}
                                                 {row.verdict && (
-                                                    <div>
+                                                    <div style={{ overflowWrap: "anywhere" }}>
                                                         <ModeStateLabel language={language} state={verdictState(row.verdict)} />
+                                                        {row.verdict.reason === "rom_mismatch" && (
+                                                            <span style={{ color: errorRed, fontWeight: 700 }}>
+                                                                {" • "}
+                                                                {row.verdict.detail?.versionName
+                                                                    ? t(language, "Different Version: {{version}}", { version: row.verdict.detail.versionName })
+                                                                    : t(language, "Different Version")}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 )}
                                             </div>

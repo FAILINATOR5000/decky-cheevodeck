@@ -13,7 +13,7 @@ import { useModalBack } from "../../hooks/useModalBack";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { ErrorText } from "../ui/ErrorText";
 import { SubTabButton } from "../ui/SubTabButton";
-import { MyGamesSearch } from "./MyGamesSearch";
+import { MyGamesSearch, systemLine } from "./MyGamesSearch";
 import {
     PickerGameRow,
     pickerDetailStyle,
@@ -64,6 +64,9 @@ export function GameSearchModal(props: GameSearchModalProps) {
     const actions = useSearchGameActions({ language, close, markLaunching: props.markLaunching });
 
     const myGames = useMyGames();
+    const versionsById = useMemo(() => new Map((myGames.listing?.games ?? [])
+        .filter((game) => game.versions && game.versions >= 2)
+        .map((game) => [game.gameId, game.versions ?? 0])), [myGames.listing]);
     const [tab, setTab] = useState<SearchTab | null>(() => openingTab(myGames.listing));
     const [tabFromOpen, setTabFromOpen] = useState(true);
     const myGamesStepBackRef = useRef<() => boolean>(() => false);
@@ -406,6 +409,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                                 showIcons={showIcons}
                                 onPickGame={handlePickGame}
                                 actions={actions}
+                                versions={versionsById}
                                 onBack={handleBackToConsoles}
                             />
                         )}
@@ -555,6 +559,7 @@ type GameStepProps = {
     showIcons: boolean;
     onPickGame: (game: TrackedSetPickerGame) => void;
     actions?: SearchGameActions;
+    versions: Map<number, number>;
     onBack: () => void;
 };
 
@@ -578,6 +583,7 @@ function GameStep(props: GameStepProps) {
         showIcons,
         onPickGame,
         actions,
+        versions,
         onBack
     } = props;
 
@@ -619,7 +625,7 @@ function GameStep(props: GameStepProps) {
             },
             detail: (game) => (
                 <>
-                    <div style={pickerDetailStyle(metrics)}>{game.consoleName || ""}</div>
+                    <div style={pickerDetailStyle(metrics)}>{systemLine(language, game.consoleName || "", versions.get(game.gameId))}</div>
                     <div style={pickerStrongStyle(metrics)}>
                         {t(language, "{{count}} achievements", { count: game.maxPossible })}
                     </div>
@@ -627,7 +633,7 @@ function GameStep(props: GameStepProps) {
             ),
             actions
         };
-    }, [language, showIcons, actions?.version]);
+    }, [language, showIcons, versions, actions?.version]);
 
     const refreshButton = (
         <div data-focus-key="searchgame:refresh">

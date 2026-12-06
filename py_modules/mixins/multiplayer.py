@@ -272,6 +272,51 @@ class MultiplayerMixin(PluginContext):
         await self.multiplayer_service.refresh_room_pick(game_id)
         return saved
 
+    async def multiplayer_set_version(self, game_id: int = 0, version: str = ""):
+        game_id = to_int(game_id, 0)
+        saved = await asyncio.to_thread(self.multiplayer_service.set_game_version, game_id, str(version or ""))
+        if saved.get("ok"):
+            await self.multiplayer_service.refresh_room_pick(game_id)
+        return saved
+
+    async def multiplayer_version_labels(self, game_id: int = 0):
+        game_id = to_int(game_id, 0)
+        if game_id <= 0 or not await asyncio.to_thread(self.multiplayer_service.version_labels_needed, game_id):
+            return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None)
+        fetched = await self._fetch_version_labels(game_id)
+        if fetched is not True:
+            return fetched
+        return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None)
+
+    async def multiplayer_version_name(self, game_id: int = 0, version: str = ""):
+        game_id, version = to_int(game_id, 0), str(version or "").lower()
+        if game_id <= 0:
+            return {"ok": False, "name": ""}
+        name = await asyncio.to_thread(self.multiplayer_service.version_name, game_id, version)
+        if name is None and await asyncio.to_thread(self.multiplayer_service.version_labels_due, game_id):
+            await self._fetch_version_labels(game_id)
+            name = await asyncio.to_thread(self.multiplayer_service.version_name, game_id, version)
+        return {"ok": True, "name": name or ""}
+
+    async def _fetch_version_labels(self, game_id: int):
+        web_api_key = str(self.settings_store.load_config().get("webApiKey", "")).strip()
+        if not web_api_key:
+            self.multiplayer_service.version_labels_failed(game_id)
+            return {"ok": False, "needsSettings": True}
+        try:
+            async with self._ra_slot():
+                found = await self.run_ra(self.game_hashes_service.get_game_hashes, web_api_key, game_id)
+        except Exception as e:
+            decky.logger.info("versions: couldn't read RA's names for %s (%s)", game_id, type(e).__name__)
+            self.multiplayer_service.version_labels_failed(game_id)
+            return {"ok": False}
+        if not isinstance(found, dict) or found.get("error") or not isinstance(found.get("results"), list) \
+                or not found["results"]:
+            self.multiplayer_service.version_labels_failed(game_id)
+            return {"ok": False}
+        await asyncio.to_thread(self.multiplayer_service.save_version_labels, game_id, found["results"])
+        return True
+
     async def multiplayer_open_in_desktop(self, tool: str = ""):
         return await asyncio.to_thread(self.multiplayer_service.open_in_desktop, str(tool or ""))
 

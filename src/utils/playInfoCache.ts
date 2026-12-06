@@ -1,3 +1,4 @@
+import { multiplayerVersionLabels, multiplayerVersionName } from "../api";
 import type { ControlsOption, DolphinOption, FaceSwap, FakeHdr, MultiplayerAdapter, PlayInfo, StickDpad } from "../types";
 
 const playInfos = new Map<number, PlayInfo>();
@@ -8,6 +9,34 @@ export function cachedPlayInfo(gameId: number): PlayInfo | null {
 
 export function rememberPlayInfo(gameId: number, info: PlayInfo) {
     playInfos.set(gameId, info);
+}
+
+const naming = new Map<number, Promise<PlayInfo | null>>();
+
+const versionNames = new Map<string, string>();
+
+export async function nameVersion(gameId: number, version: string): Promise<string> {
+    const known = versionNames.get(version);
+    if (known !== undefined) {
+        return known;
+    }
+    const found = await multiplayerVersionName(gameId, version);
+    if (found.name) {
+        versionNames.set(version, found.name);
+    }
+    return found.name;
+}
+
+export function fetchVersionNames(gameId: number): Promise<PlayInfo | null> {
+    const held = naming.get(gameId);
+    if (held) {
+        return held;
+    }
+    const asked = multiplayerVersionLabels(gameId)
+        .then((found) => ("versions" in found && found.versions ? found as PlayInfo : null))
+        .finally(() => naming.delete(gameId));
+    naming.set(gameId, asked);
+    return asked;
 }
 
 export function rememberPlayAdapter(gameId: number, chosen: MultiplayerAdapter) {

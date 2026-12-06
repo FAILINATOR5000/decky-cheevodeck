@@ -53,6 +53,7 @@ import type {
     MultiplayerCheck,
     MultiplayerModes,
     CouchChoices,
+    PlayChoice,
     PlayChoices,
     PlayPick,
     DolphinGameMappings,
@@ -1274,7 +1275,7 @@ export const multiplayerPrepareLaunch = callable<
 >("multiplayer_prepare_launch");
 export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number }>("multiplayer_launch_started");
 export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer_launch_ended");
-export const multiplayerPlayInfo = callable<[number, PlayPick | Record<string, never> | null, (MultiplayerMode | "")?], PlayInfo>(
+export const multiplayerPlayInfo = callable<[number, PlayChoice, (MultiplayerMode | "")?], PlayInfo>(
     "multiplayer_play_info"
 );
 export const multiplayerSearchMarks = callable<[number[]], {
@@ -1283,12 +1284,12 @@ export const multiplayerSearchMarks = callable<[number[]], {
     tools: { emudeck?: boolean; srm?: boolean };
 }>("multiplayer_search_marks");
 export const multiplayerPlayChoices = callable<[number], PlayChoices>("multiplayer_play_choices");
-export const saveBackupsPlayStarted = callable<[number, PlayPick | Record<string, never> | null], { ok: boolean }>(
+export const saveBackupsPlayStarted = callable<[number, PlayChoice], { ok: boolean }>(
     "save_backups_play_started"
 );
 export const saveBackupsPlayEnded = callable<[], { ok: boolean }>("save_backups_play_ended");
 export const dolphinMappingPlayStarted = callable<
-    [number, PlayPick | Record<string, never> | null, number],
+    [number, PlayChoice, number],
     { ok: boolean; applied?: boolean; prepare?: boolean }
 >(
     "dolphin_mapping_play_started"
@@ -1306,10 +1307,15 @@ export type PlayInstallRow = { kind: EmulatorKind; via: "flatpak" | "appimage"; 
 export const multiplayerInstallRows = callable<["play" | "couch", number], { ok: boolean; installs: PlayInstallRow[] }>(
     "multiplayer_install_rows"
 );
+export const multiplayerSetVersion = callable<[number, string], { ok: boolean }>("multiplayer_set_version");
+export const multiplayerVersionName = callable<[number, string], { ok: boolean; name: string }>("multiplayer_version_name");
+export const multiplayerVersionLabels = callable<[number], PlayInfo | { ok: false; needsSettings?: boolean }>(
+    "multiplayer_version_labels"
+);
 export const multiplayerSavePlayPick = callable<[number, "play" | "couch", PlayPick | null], { ok: boolean }>("multiplayer_save_play_pick");
 export const multiplayerOpenInDesktop = callable<[string], { ok: boolean; error?: string }>("multiplayer_open_in_desktop");
 export const multiplayerPreparePlay = callable<
-    [number, string, string, PlayPick | Record<string, never> | null, number | null, number],
+    [number, string, string, PlayChoice, number | null, number],
     MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number; inputProfile?: boolean }
 >("multiplayer_prepare_play");
 export const multiplayerSetPlayAdapter = callable<[number, MultiplayerAdapter], { ok: boolean }>("multiplayer_set_play_adapter");

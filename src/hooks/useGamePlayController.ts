@@ -12,8 +12,8 @@ import { useGameFilePick } from "../utils/gameFilePick";
 import { rememberMultiplayerGame, rememberMultiplayerPage } from "../utils/multiplayerChoices";
 import { logMultiplayer, useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
 import { anyGameRunning, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
-import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
-import { anotherGameRunning, launchGame, stopRunningGame } from "../utils/playLaunch";
+import { cachedPlayInfo, fetchVersionNames, rememberPlayInfo } from "../utils/playInfoCache";
+import { anotherGameRunning, playChosen, stopRunningGame } from "../utils/playLaunch";
 
 export type PlayMode = "play" | "host" | "settings";
 
@@ -55,6 +55,13 @@ export function useGamePlayController(props: {
                 rememberPlayInfo(gameId, next);
                 if (alive) {
                     setLoaded({ gameId, info: next });
+                }
+                return alive && next.labelsNeeded ? fetchVersionNames(gameId) : null;
+            })
+            .then((named) => {
+                if (named && alive) {
+                    rememberPlayInfo(gameId, named);
+                    setLoaded({ gameId, info: named });
                 }
             })
             .catch((e) => logError("play: couldn't ask whether this game can launch", e));
@@ -107,7 +114,8 @@ export function useGamePlayController(props: {
 
     const ownAppid = info?.launchable && !info.fallback ? info.appid : 0;
     const playing = (ownAppid !== 0 && running.appid === ownAppid)
-        || (gameId != null && running.playedGameId === gameId);
+        || (gameId != null && running.playedGameId === gameId)
+        || (running.appid !== 0 && Boolean(info?.versions?.rows.some((row) => row.appids.includes(running.appid))));
     const gameRunning = anyGameRunning();
 
     let label: string;
@@ -121,7 +129,7 @@ export function useGamePlayController(props: {
     }
     else if (mode === "settings") {
         label = t(language, "Per-Game Settings");
-        if (info?.launchable && gameId != null) {
+        if ((info?.launchable || info?.versions?.anyLaunchable) && gameId != null) {
             const about = { language, gameId, title: props.title, info };
             press = () => showPerGameSettings(about);
         }
@@ -150,8 +158,8 @@ export function useGamePlayController(props: {
     else {
         label = t(language, "play_game");
         if (info?.launchable && gameId != null) {
-            const ready = { gameId, appid: info.appid, fallback: info.fallback, kind: info.kind ?? "" };
-            press = () => launchGame(language, ready.gameId, ready.appid, ready.fallback, null, ready.kind);
+            const ready = { gameId, info };
+            press = () => void playChosen(language, ready.gameId, ready.info);
         }
         else if (info && gameId != null) {
             const about = { target: "play" as const, gameId, title: props.title };

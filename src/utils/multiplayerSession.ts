@@ -35,9 +35,8 @@ import {
     streamPadSwap
 } from "../api";
 import { getCurrentLanguage, t } from "../locales";
-import type { InputProfileNote, MultiplayerRestoreRecord, PlayPick } from "../types";
+import type { InputProfileNote, MultiplayerRestoreRecord, PlayChoice } from "../types";
 
-export type PlayChoice = PlayPick | Record<string, never> | null;
 import { showNetplaySteps, type NetplaySteps } from "../components/multiplayer/NetplayStepsModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { currentGameMovedSince } from "./currentGameCheck";

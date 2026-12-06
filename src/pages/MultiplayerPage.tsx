@@ -67,9 +67,10 @@ import type {
 } from "../types";
 import { showManagedModal } from "../utils/modalRegistry";
 import { logError } from "../utils/errors";
-import { multiplayerGuestGames, multiplayerSendSos, multiplayerTakeRefreshNote, saveMpFriendsEnabled } from "../api";
+import { multiplayerGuestGames, multiplayerPlayInfo, multiplayerSendSos, multiplayerTakeRefreshNote, saveMpFriendsEnabled } from "../api";
 import { anyGameRunning, otherGameRunning } from "../utils/multiplayerSession";
-import { anotherGameRunning, stopRunningGame } from "../utils/playLaunch";
+import { cachedPlayInfo, nameVersion } from "../utils/playInfoCache";
+import { anotherGameRunning, chooseVersion, stopRunningGame } from "../utils/playLaunch";
 import {
     forgetMultiplayerRoomTab,
     multiplayerChoices,
@@ -946,9 +947,13 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         return gateText(language, forMode, gate, { size: stream.size || "?", ...detail }, Boolean(joined));
     }
 
-    function fixRequest(forMode: MultiplayerMode): FixItRequest {
+    function fixRequest(forMode: MultiplayerMode, more: Record<string, string> = {}): FixItRequest {
         const entry = mp.modes?.modes[forMode];
         const forGame = fixRun?.running ? fixRun.gameId : mp.gameId ?? 0;
+        const plan = entry?.plan ?? { outcome: "blocked", stages: [], steps: [], blocker: null };
+        const blocker = plan.blocker && plan.blocker.gate === entry?.gate
+            ? { ...plan.blocker, detail: { ...plan.blocker.detail, ...more } }
+            : plan.blocker;
         return {
             target: forMode,
             gameId: forGame,
@@ -956,8 +961,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             answer: {
                 state: entry?.state ?? "setup",
                 gate: entry?.gate ?? null,
-                detail: entry?.detail ?? {},
-                plan: entry?.plan ?? { outcome: "blocked", stages: [], steps: [], blocker: null }
+                detail: { ...entry?.detail ?? {}, ...more },
+                plan: { ...plan, blocker }
             },
             tools: mp.modes?.tools ?? null,
             explain: (gate, detail) => reasonText(forMode, gate, detail),
@@ -973,6 +978,17 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
         const entry = mp.modes?.modes[forMode];
         if (!mp.modes || !entry?.gate || entry.state === "ready") {
+            return;
+        }
+        const version = entry.gate === "rom_mismatch" && !entry.detail?.versionName ? entry.detail?.version : "";
+        const roomGame = joined?.room.gameId ?? mp.gameId;
+        if (version && roomGame !== null) {
+            nameVersion(roomGame, version)
+                .catch((e) => {
+                    logError("versions: couldn't name the host's version", e);
+                    return "";
+                })
+                .then((name) => showFixIt(language, fixRequest(forMode, name ? { versionName: name } : {})));
             return;
         }
         showFixIt(language, fixRequest(forMode));
@@ -1052,7 +1068,40 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         return problemText(language, code, detail);
     }
 
+    const askingVersion = useRef(false);
+    async function withChosenVersion(gameId: number, go: () => void, windowFollows = false) {
+        const known = cachedPlayInfo(gameId);
+        if (known && !known.versions) {
+            go();
+            return;
+        }
+        if (askingVersion.current) {
+            return;
+        }
+        askingVersion.current = true;
+        try {
+            const info = await multiplayerPlayInfo(gameId, null);
+            if (await chooseVersion(language, gameId, info, !windowFollows) === null) {
+                return;
+            }
+        }
+        catch (e) {
+            logError("versions: couldn't ask about the game's versions", e);
+        }
+        finally {
+            askingVersion.current = false;
+        }
+        go();
+    }
+
     function openHost() {
+        if (mp.gameId === null) {
+            return;
+        }
+        void withChosenVersion(mp.gameId, hostRoom, true);
+    }
+
+    function hostRoom() {
         if (mp.gameId === null) {
             return;
         }
@@ -2186,7 +2235,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 disabled={!inLobby || Boolean(joined?.ready)}
                 onClick={() => {
                     if (!mp.busy) {
-                        void (hosted ? openGamePicker(actions.changeGame) : openGuestGames());
+                        void (hosted
+                            ? openGamePicker((gameId) => void withChosenVersion(gameId, () => actions.changeGame(gameId)))
+                            : openGuestGames());
                     }
                 }}
             >

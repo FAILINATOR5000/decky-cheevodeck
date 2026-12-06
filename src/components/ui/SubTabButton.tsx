@@ -9,6 +9,7 @@ export type SubTabButtonProps = {
     focusFallback?: string[];
     disabled?: boolean;
     autoFocus?: boolean;
+    compact?: boolean;
 };
 
 export function SubTabButton(props: SubTabButtonProps) {
@@ -21,7 +22,7 @@ export function SubTabButton(props: SubTabButtonProps) {
                 style={{
                     minWidth: 0,
                     width: "100%",
-                    padding: "4px 10px",
+                    padding: props.compact ? "4px 4px" : "4px 10px",
                     fontSize: "13px",
                     fontWeight: props.active ? 800 : 600,
                     opacity: props.disabled ? 0.35 : props.active ? 1 : 0.72,

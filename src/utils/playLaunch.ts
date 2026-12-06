@@ -1,16 +1,18 @@
 import { toaster } from "@decky/api";
 import { Navigation, QuickAccessTab } from "@decky/ui";
 
-import { closeRunningGame, multiplayerPlayInfo, multiplayerSavePlayPick, runningGameClosable } from "../api";
+import { closeRunningGame, multiplayerPlayInfo, multiplayerSavePlayPick, multiplayerSetVersion, runningGameClosable } from "../api";
 import { askEmulatorQuestion } from "../components/emulators/EmulatorQuestionModal";
 import { showCantClose } from "../components/game/CantCloseModal";
+import { askVersion } from "../components/game/VersionChooserModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { t, type LanguageCode } from "../locales";
-import type { PlayPick } from "../types";
+import type { PlayChoice, PlayInfo, PlayPick } from "../types";
 import { logError } from "./errors";
+import { noteGameFilesChanged } from "./gameFilePick";
 import { problemText } from "./multiplayerProblems";
 import { logMultiplayer } from "./multiplayerRoomState";
-import { anyGameRunning, launchInFlight, playGame, type PlayChoice } from "./multiplayerSession";
+import { anyGameRunning, launchInFlight, playGame } from "./multiplayerSession";
 import { focusOurPlugin, quickAccessIsHidden } from "./quickAccess";
 import { runningAppId } from "./steam/runningApp";
 
@@ -96,7 +98,7 @@ function reopenAfterExit(appid: number) {
     }, REOPEN_STEP_MS);
 }
 
-export function launchGame(language: LanguageCode, gameId: number, appid: number, fallback: boolean, choice: PlayChoice = null, kind = "") {
+function launchGame(language: LanguageCode, gameId: number, appid: number, fallback: boolean, choice: PlayChoice = null, kind = "") {
     if (anyGameRunning() || launchInFlight()) {
         anotherGameRunning(language);
         return;
@@ -114,12 +116,75 @@ export function launchGame(language: LanguageCode, gameId: number, appid: number
         .catch((e) => logError("play: the launch threw", e));
 }
 
-export async function launchPick(language: LanguageCode, gameId: number, pick: PlayPick | null, remember: boolean) {
+export async function chooseVersion(language: LanguageCode, gameId: number, info: PlayInfo | null,
+    returnAfterPick = false): Promise<string | null | undefined> {
+    const versions = info?.versions;
+    if (!versions || versions.count < 2) {
+        return undefined;
+    }
+    if (versions.how === "chosen") {
+        return versions.active;
+    }
+    const hash = await askVersion(language, gameId, versions, returnAfterPick);
+    if (hash === null) {
+        return null;
+    }
     try {
-        if (remember) {
+        const saved = await multiplayerSetVersion(gameId, hash);
+        if (!saved.ok) {
+            logError("versions: the chosen version wasn't saved", new Error(hash));
+        }
+    }
+    catch (e) {
+        logError("versions: couldn't save the chosen version", e);
+    }
+    noteGameFilesChanged();
+    return hash;
+}
+
+export async function playChosen(language: LanguageCode, gameId: number, info: PlayInfo, before?: () => void) {
+    const version = await chooseVersion(language, gameId, info);
+    if (version === null) {
+        return;
+    }
+    if (version === undefined) {
+        before?.();
+        launchGame(language, gameId, info.appid, info.fallback, null, info.kind ?? "");
+        return;
+    }
+    const choice = { version };
+    try {
+        const picked = info.versions?.how === "chosen" && info.versions.active === version
+            ? info
+            : await multiplayerPlayInfo(gameId, choice);
+        if (!picked.launchable) {
+            showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
+            return;
+        }
+        before?.();
+        launchGame(language, gameId, picked.appid, picked.fallback, choice, picked.kind ?? "");
+    }
+    catch (e) {
+        logError("play: couldn't start the chosen version", e);
+    }
+}
+
+export async function launchPick(language: LanguageCode, gameId: number, pick: PlayPick | null | "saved", remember: boolean,
+    version = "") {
+    try {
+        if (remember && pick !== "saved") {
             await multiplayerSavePlayPick(gameId, "play", pick);
         }
-        const choice = pick ?? {};
+        let choice: PlayChoice;
+        if (!version) {
+            choice = pick === "saved" ? null : pick ?? {};
+        }
+        else if (pick === "saved") {
+            choice = { version };
+        }
+        else {
+            choice = { ...(pick ?? { appid: 0, kind: "", core: "" }), version };
+        }
         const picked = await multiplayerPlayInfo(gameId, choice);
         if (!picked.launchable) {
             showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
