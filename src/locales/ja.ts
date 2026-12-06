@@ -3017,6 +3017,7 @@ const JA: LocaleTable = {
     "Link Play needs PPSSPP": "リンクプレイにはPPSSPPが必要です",
     "Link Play works with Game Boy, Game Boy Color, Game Boy Advance, DS, PSP and GameCube games": "リンクプレイはゲームボーイ、ゲームボーイカラー、ゲームボーイアドバンス、DS、PSP、ゲームキューブのゲームで使えます",
     "DS games can't do Couch Play. Use Link Play.": "DSのゲームはカウチプレイに対応していません。リンクプレイを使ってください。",
+    "PSP games can't do Couch Play. Use Link Play.": "PSPのゲームはカウチプレイに対応していません。リンクプレイを使ってください。",
     "Link Play needs Dolphin": "リンクプレイにはDolphinが必要です",
     "Link Play works with Mario Kart: Double Dash!!, Kirby Air Ride and 1080° Avalanche": "リンクプレイはMario Kart: Double Dash!!、Kirby Air Ride、1080° Avalancheで使えます",
     "A Dolphin game setting for this game sets the network adapter": "このゲームのDolphinゲーム設定がネットワークアダプターを指定しています",

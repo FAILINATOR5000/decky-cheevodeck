@@ -1764,6 +1764,8 @@ class MultiplayerService:
             return None, "link_gc_no_lan", {}
         if mode == "couch" and system_id == session.DS_SYSTEM:
             return None, "ds_no_couch", {}
+        if mode == "couch" and system_id == PSP_SYSTEM:
+            return None, "psp_no_couch", {}
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}

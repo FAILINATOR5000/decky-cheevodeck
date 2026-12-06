@@ -177,7 +177,7 @@ const UPDATE_LINES: Record<string, { key: string; color?: string }> = {
     failed: { key: "Couldn't update streaming. Check your internet connection and try again.", color: errorRed }
 };
 
-const MODE_FACTS = ["link_system", "link_gc_no_lan", "ds_no_couch", "pcsx2_no_multiplayer", "link_gba_cant_link"];
+const MODE_FACTS = ["link_system", "link_gc_no_lan", "ds_no_couch", "psp_no_couch", "pcsx2_no_multiplayer", "link_gba_cant_link"];
 
 const SYNC_FREQUENCIES = [600, 1800, 3600, 7200, 10800, 14400, 18000, 36000, 54000];
 

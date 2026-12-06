@@ -3231,6 +3231,7 @@ const RU: LocaleTable = {
     "Link Play needs PPSSPP": "Для связанной игры нужен PPSSPP",
     "Link Play works with Game Boy, Game Boy Color, Game Boy Advance, DS, PSP and GameCube games": "Связанная игра работает с играми Game Boy, Game Boy Color, Game Boy Advance, DS, PSP и GameCube",
     "DS games can't do Couch Play. Use Link Play.": "Игры для DS не поддерживают игру на диване. Используйте связанную игру.",
+    "PSP games can't do Couch Play. Use Link Play.": "Игры для PSP не поддерживают игру на диване. Используйте связанную игру.",
     "Link Play needs Dolphin": "Для связанной игры нужен Dolphin",
     "Link Play works with Mario Kart: Double Dash!!, Kirby Air Ride and 1080° Avalanche": "Связанная игра работает с Mario Kart: Double Dash!!, Kirby Air Ride и 1080° Avalanche",
     "A Dolphin game setting for this game sets the network adapter": "Настройка Dolphin для этой игры задаёт сетевой адаптер",

@@ -3159,6 +3159,7 @@ export const EN: LocaleTable = {
     "Link Play needs PPSSPP": "Link Play needs PPSSPP",
     "Link Play works with Game Boy, Game Boy Color, Game Boy Advance, DS, PSP and GameCube games": "Link Play works with Game Boy, Game Boy Color, Game Boy Advance, DS, PSP and GameCube games",
     "DS games can't do Couch Play. Use Link Play.": "DS games can't do Couch Play. Use Link Play.",
+    "PSP games can't do Couch Play. Use Link Play.": "PSP games can't do Couch Play. Use Link Play.",
     "Link Play needs Dolphin": "Link Play needs Dolphin",
     "Link Play works with Mario Kart: Double Dash!!, Kirby Air Ride and 1080° Avalanche": "Link Play works with Mario Kart: Double Dash!!, Kirby Air Ride and 1080° Avalanche",
     "A Dolphin game setting for this game sets the network adapter": "A Dolphin game setting for this game sets the network adapter",
