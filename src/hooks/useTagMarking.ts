@@ -8,6 +8,7 @@ import {
 } from "../api";
 import { logFocusDebug } from "../api";
 import { logError } from "../utils/errors";
+import { parseNoteTag } from "../utils/achievements";
 import { t, type LanguageCode } from "../locales";
 import type { AchievementRow, TrackedNotes, TrackedNotesColor } from "../types";
 
@@ -169,16 +170,22 @@ export function useTagMarking({
         setCollapsedTags
     ]);
 
+    const hasTaggedNote = useMemo(
+        () => Object.values(notesByAchievementId).some((note) => parseNoteTag(note).tag !== null),
+        [notesByAchievementId]
+    );
+    const offeredTag = hasTaggedNote ? lastTag : null;
+
     const tagMarkCount = tagMarkedIds.size;
     const canApplyTag = useMemo(
-        () => tagMarkCount > 0 && Boolean((lastTag ?? "").trim()) && !applyingTag,
-        [tagMarkCount, lastTag, applyingTag]
+        () => tagMarkCount > 0 && Boolean((offeredTag ?? "").trim()) && !applyingTag,
+        [tagMarkCount, offeredTag, applyingTag]
     );
 
     return {
         tagMarkedIds,
         tagMarkCount,
-        lastTag,
+        lastTag: offeredTag,
         applyingTag,
         canApplyTag,
         onToggleTagMark,
