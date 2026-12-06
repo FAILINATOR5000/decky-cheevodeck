@@ -3717,6 +3717,8 @@ const PL: LocaleTable = {
     "Stream Play needs Sunshine and Moonlight. Press Set Up Streaming below to install them.": "Stream Play potrzebuje Sunshine i Moonlight. Naciśnij poniżej Skonfiguruj streaming, aby je zainstalować.",
     "Slow Connection": "Wolne połączenie",
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Obniża o połowę jakość twojego streamu, na wolne połączenie internetowe. Dotyczy tylko pokojów, do których dołączasz.",
+    "Frame Pacing": "Synchronizacja klatek",
+    "help_mp_stream_frame_pacing": "Wygładza przycięcia streamu, wyświetlając każdą klatkę w rytmie ekranu, kosztem nieco większego opóźnienia. Dotyczy tylko pokojów, do których dołączasz. Działa od następnego uruchomienia streamu.",
     "Stream Bitrate: {{rate}}": "Bitrate streamu: {{rate}}",
     "Stream Bitrate": "Bitrate streamu",
     "{{count}} Mbit/s": "{{count}} Mbit/s",

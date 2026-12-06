@@ -933,6 +933,7 @@ export type SettingsResponse = {
     mpStreamSlowConnection: boolean;
     mpStreamFull4k: boolean;
     mpStreamOverlay: boolean;
+    mpStreamFramePacing: boolean;
     mpChatToastsInGame: boolean;
     mpSteadyWifi: boolean;
     steadyWifiScans: boolean;

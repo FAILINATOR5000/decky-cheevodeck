@@ -3609,6 +3609,8 @@ export const EN: LocaleTable = {
     "Stream Play needs Sunshine and Moonlight. Press Set Up Streaming below to install them.": "Stream Play needs Sunshine and Moonlight. Press Set Up Streaming below to install them.",
     "Slow Connection": "Slow Connection",
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.",
+    "Frame Pacing": "Frame Pacing",
+    "help_mp_stream_frame_pacing": "Smooths out stutter in your stream by showing each frame in step with your screen, at the cost of a little extra delay. Only affects rooms you join. Takes effect at your next stream launch.",
     "Stream Bitrate: {{rate}}": "Stream Bitrate: {{rate}}",
     "Stream Bitrate": "Stream Bitrate",
     "{{count}} Mbit/s": "{{count}} Mbit/s",

@@ -2,6 +2,7 @@ import { addEventListener, removeEventListener } from "@decky/api";
 import { useEffect, useSyncExternalStore } from "react";
 
 import {
+    saveMpStreamFramePacing,
     saveMpStreamScreenWarningOff,
     saveMpStreamSlowConnection,
     streamFinishSetup,
@@ -46,6 +47,8 @@ const listeners = new Set<() => void>();
 let slowConnection = false;
 let screenWarningOff = false;
 const slowListeners = new Set<() => void>();
+let framePacing = false;
+const framePacingListeners = new Set<() => void>();
 
 function publishSlow(next: boolean) {
     if (next === slowConnection) {
@@ -57,8 +60,23 @@ function publishSlow(next: boolean) {
     }
 }
 
-export function setStreamSettings(next: { mpStreamSlowConnection?: boolean; mpStreamScreenWarningOff?: boolean }) {
+function publishFramePacing(next: boolean) {
+    if (next === framePacing) {
+        return;
+    }
+    framePacing = next;
+    for (const listener of framePacingListeners) {
+        listener();
+    }
+}
+
+export function setStreamSettings(next: {
+    mpStreamSlowConnection?: boolean;
+    mpStreamFramePacing?: boolean;
+    mpStreamScreenWarningOff?: boolean;
+}) {
     publishSlow(next.mpStreamSlowConnection ?? slowConnection);
+    publishFramePacing(next.mpStreamFramePacing ?? framePacing);
     screenWarningOff = next.mpStreamScreenWarningOff ?? screenWarningOff;
 }
 
@@ -96,6 +114,28 @@ export async function changeSlowConnection(next: boolean) {
     catch (e) {
         logError("stream play: saving Slow Connection", e);
         publishSlow(was);
+    }
+}
+
+export function useFramePacing(): boolean {
+    return useSyncExternalStore((listener) => {
+        framePacingListeners.add(listener);
+        return () => {
+            framePacingListeners.delete(listener);
+        };
+    }, () => framePacing);
+}
+
+export async function changeFramePacing(next: boolean) {
+    const was = framePacing;
+    publishFramePacing(next);
+    try {
+        const saved = await saveMpStreamFramePacing(next);
+        publishFramePacing(saved.mpStreamFramePacing);
+    }
+    catch (e) {
+        logError("stream play: saving Frame Pacing", e);
+        publishFramePacing(was);
     }
 }
 

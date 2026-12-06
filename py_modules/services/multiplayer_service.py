@@ -4799,6 +4799,9 @@ class MultiplayerService:
     def _stream_overlay(self) -> bool:
         return bool(self._settings_store.load_config().get("mpStreamOverlay", False))
 
+    def _frame_pacing(self) -> bool:
+        return bool(self._settings_store.load_config().get("mpStreamFramePacing", False))
+
     def stream_pad_swap(self) -> dict:
         room = self._room
         current = self._session
@@ -7794,6 +7797,7 @@ class MultiplayerService:
             size = (3840, 2160)
         options = stream.launch_options(
             *size, self._slow_connection(), joined["row"]["watch"], overlay=self._stream_overlay(),
+            frame_pacing=self._frame_pacing(),
         )
         sid = secrets.token_hex(8)
         rename = _status_title(local["title"], name)

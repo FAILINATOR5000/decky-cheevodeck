@@ -799,6 +799,14 @@ class OptionsMixin(PluginContext):
             "mpStreamOverlay": value,
         }
 
+    async def save_mp_stream_frame_pacing(self, mp_stream_frame_pacing: bool):
+        value = self.settings_store.update_mp_stream_frame_pacing(mp_stream_frame_pacing)
+
+        return {
+            "ok": True,
+            "mpStreamFramePacing": value,
+        }
+
     async def save_mp_voice_ptt_toggle(self, mp_voice_ptt_toggle: bool):
         value = self.settings_store.update_mp_voice_ptt_toggle(mp_voice_ptt_toggle)
 

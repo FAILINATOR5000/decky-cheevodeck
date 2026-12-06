@@ -89,11 +89,13 @@ import {
 import { changeOutputVolume, useOutputVolume } from "../utils/outputVolume";
 import { screenMaxRefresh } from "../utils/screenRefresh";
 import {
+    changeFramePacing,
     changeSlowConnection,
     pressRemoveStreaming,
     setupRunning,
     streamScreenWarningOff,
     updateStreaming,
+    useFramePacing,
     useSlowConnection,
     useStreamSetup
 } from "../utils/streamPlay";
@@ -349,6 +351,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const gameVolume = useGameVolume(visible);
     const stream = useStreamSetup(visible && mp.mode === "stream");
     const slowConnection = useSlowConnection();
+    const framePacing = useFramePacing();
     const chatToastsInGame = useChatToastsInGame();
     const hotspot = useHotspot();
 
@@ -2169,6 +2172,17 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 onChange={(next) => void changeSlowConnection(next)}
                 help={t(language, "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.")}
             />}
+            {joined && <ToggleRow
+                bottomSeparator="none"
+                controlled
+                label={t(language, "Frame Pacing")}
+                value={framePacing}
+                outerStyle={buttonStyle}
+                focusKey="multiplayer:toggle:framepacing"
+                focusFallback={["multiplayer:toggle:slowconnection", "multiplayer:roomtab:stream", ...roomKeys]}
+                onChange={(next) => void changeFramePacing(next)}
+                help={t(language, "help_mp_stream_frame_pacing")}
+            />}
             {(joined?.status?.uhd || joined?.bigScreen) && <ToggleRow
                 bottomSeparator="none"
                 controlled
@@ -2176,7 +2190,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 value={Boolean(joined.acceptUhd)}
                 outerStyle={buttonStyle}
                 focusKey="multiplayer:toggle:acceptuhd"
-                focusFallback={["multiplayer:toggle:slowconnection", "multiplayer:roomtab:stream", ...roomKeys]}
+                focusFallback={["multiplayer:toggle:framepacing", "multiplayer:toggle:slowconnection", "multiplayer:roomtab:stream", ...roomKeys]}
                 onChange={actions.setStreamUhd}
                 help={t(language, "Lets a host that offers 4K stream to you above 1080p, up to your screen's size. Turn this on if your device can play high-quality 4K video smoothly. It's remembered for the rooms you join. Recommended to keep off if your screen is less than 4K.")}
             />}
@@ -2196,7 +2210,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                     bottomSeparator="none"
                     outerStyle={buttonStyle}
                     focusKey="multiplayer:updatestreaming"
-                    focusFallback={["multiplayer:toggle:acceptuhd", "multiplayer:toggle:slowconnection", "multiplayer:toggle:uhd", "multiplayer:roomtab:stream", ...roomKeys]}
+                    focusFallback={["multiplayer:toggle:acceptuhd", "multiplayer:toggle:framepacing", "multiplayer:toggle:slowconnection", "multiplayer:toggle:uhd", "multiplayer:roomtab:stream", ...roomKeys]}
                     onClick={pressUpdateStreaming}
                     help={t(language, "Updates Sunshine and Moonlight to their latest versions.")}
                 >

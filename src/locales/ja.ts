@@ -3467,6 +3467,8 @@ const JA: LocaleTable = {
     "Stream Play needs Sunshine and Moonlight. Press Set Up Streaming below to install them.": "Stream Play には Sunshine と Moonlight が必要です。下の「ストリーミングを設定」を押してインストールしてください。",
     "Slow Connection": "低速回線",
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "低速なインターネット回線向けに、あなたのストリームの画質を半分にします。参加するルームにのみ適用されます。",
+    "Frame Pacing": "フレームペーシング",
+    "help_mp_stream_frame_pacing": "各フレームを画面の表示タイミングに合わせて出し、ストリームのカクつきを抑えます。そのぶん遅延がわずかに増えます。参加するルームにのみ適用され、次回のストリーム起動から反映されます。",
     "Stream Bitrate: {{rate}}": "ストリームのビットレート: {{rate}}",
     "Stream Bitrate": "ストリームのビットレート",
     "{{count}} Mbit/s": "{{count}} Mbps",

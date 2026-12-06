@@ -488,6 +488,7 @@ _KNOBS = (
     Knob("mpStreamAcceptUhd", default=False, normalize=True, read=READ_BOOL, ship=False),
     Knob("mpStreamFull4k", default=False, normalize=True, read=READ_BOOL),
     Knob("mpStreamOverlay", default=False, normalize=True, read=READ_BOOL),
+    Knob("mpStreamFramePacing", default=False, normalize=True, read=READ_BOOL),
     Knob("mpChatToastsInGame", default=True, normalize=True, read=READ_BOOL),
     Knob("mpSteadyWifi", default=True, normalize=True, read=READ_BOOL),
     Knob("steadyWifiScans", default=True, normalize=True, read=READ_BOOL),
@@ -2458,6 +2459,10 @@ class SettingsStore:
     def update_mp_stream_overlay(self, value: bool) -> bool:
         cfg = self._update_config("mpStreamOverlay", bool(value))
         return bool(cfg.get("mpStreamOverlay", False))
+
+    def update_mp_stream_frame_pacing(self, value: bool) -> bool:
+        cfg = self._update_config("mpStreamFramePacing", bool(value))
+        return bool(cfg.get("mpStreamFramePacing", False))
 
     def update_mp_chat_toasts_in_game(self, value: bool) -> bool:
         cfg = self._update_config("mpChatToastsInGame", bool(value))

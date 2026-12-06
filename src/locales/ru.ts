@@ -3686,6 +3686,8 @@ const RU: LocaleTable = {
     "Stream Play needs Sunshine and Moonlight. Press Set Up Streaming below to install them.": "Для Stream Play нужны Sunshine и Moonlight. Нажмите «Настроить стриминг» ниже, чтобы установить их.",
     "Slow Connection": "Медленное соединение",
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Вдвое снижает качество вашей трансляции для медленного интернет-соединения. Действует только на комнаты, к которым вы присоединяетесь.",
+    "Frame Pacing": "Синхронизация кадров",
+    "help_mp_stream_frame_pacing": "Сглаживает рывки в трансляции: каждый кадр показывается в такт с экраном, ценой небольшой дополнительной задержки. Действует только на комнаты, к которым вы присоединяетесь, со следующего запуска трансляции.",
     "Stream Bitrate: {{rate}}": "Битрейт трансляции: {{rate}}",
     "Stream Bitrate": "Битрейт трансляции",
     "{{count}} Mbit/s": "{{count}} Мбит/с",
