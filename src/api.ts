@@ -1071,6 +1071,9 @@ export const saveMpStreamFull4k = callable<[boolean], { ok: boolean; mpStreamFul
 export const saveMpStreamOverlay = callable<[boolean], { ok: boolean; mpStreamOverlay: boolean }>(
     "save_mp_stream_overlay"
 );
+export const saveMpStreamVsync = callable<[boolean], { ok: boolean; mpStreamVsync: boolean }>(
+    "save_mp_stream_vsync"
+);
 export const saveMpStreamFramePacing = callable<[boolean], { ok: boolean; mpStreamFramePacing: boolean }>(
     "save_mp_stream_frame_pacing"
 );

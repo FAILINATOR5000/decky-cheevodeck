@@ -799,6 +799,14 @@ class OptionsMixin(PluginContext):
             "mpStreamOverlay": value,
         }
 
+    async def save_mp_stream_vsync(self, mp_stream_vsync: bool):
+        value = self.settings_store.update_mp_stream_vsync(mp_stream_vsync)
+
+        return {
+            "ok": True,
+            "mpStreamVsync": value,
+        }
+
     async def save_mp_stream_frame_pacing(self, mp_stream_frame_pacing: bool):
         value = self.settings_store.update_mp_stream_frame_pacing(mp_stream_frame_pacing)
 

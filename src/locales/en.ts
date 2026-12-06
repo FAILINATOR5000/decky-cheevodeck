@@ -3611,6 +3611,8 @@ export const EN: LocaleTable = {
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.",
     "Frame Pacing": "Frame Pacing",
     "help_mp_stream_frame_pacing": "Smooths out stutter in your stream by showing each frame in step with your screen, at the cost of a little extra delay. Only affects rooms you join. Takes effect at your next stream launch.",
+    "V-Sync": "V-Sync",
+    "help_mp_stream_vsync": "Moonlight's V-Sync. On (default): each frame waits for your screen's next refresh. Off: frames are shown as soon as they're decoded, which can shave off a little delay. Frame Pacing only works with it on. Only affects rooms you join. Takes effect at your next stream launch.",
     "Stream Bitrate: {{rate}}": "Stream Bitrate: {{rate}}",
     "Stream Bitrate": "Stream Bitrate",
     "{{count}} Mbit/s": "{{count}} Mbit/s",

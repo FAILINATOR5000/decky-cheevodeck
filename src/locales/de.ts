@@ -3602,6 +3602,8 @@ const DE: LocaleTable = {
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Halbiert die Qualität deines Streams, für eine langsame Internetverbindung. Gilt nur für Räume, denen du beitrittst.",
     "Frame Pacing": "Bildtaktung",
     "help_mp_stream_frame_pacing": "Glättet Ruckler in deinem Stream, indem jedes Bild im Takt deines Bildschirms angezeigt wird, auf Kosten etwas höherer Verzögerung. Gilt nur für Räume, denen du beitrittst. Wirkt ab dem nächsten Start des Streams.",
+    "V-Sync": "V-Sync",
+    "help_mp_stream_vsync": "Moonlights V-Sync. An (Standard): Jedes Bild wartet auf die nächste Aktualisierung deines Bildschirms. Aus: Bilder erscheinen, sobald sie dekodiert sind, was etwas Verzögerung sparen kann. Bildtaktung funktioniert nur, wenn es an ist. Gilt nur für Räume, denen du beitrittst. Wirkt ab dem nächsten Start des Streams.",
     "Stream Bitrate: {{rate}}": "Stream-Bitrate: {{rate}}",
     "Stream Bitrate": "Stream-Bitrate",
     "{{count}} Mbit/s": "{{count}} Mbit/s",

@@ -3635,6 +3635,8 @@ const FR: LocaleTable = {
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Réduit de moitié la qualité de ton stream, pour une connexion lente. S'applique uniquement aux salons que tu rejoins.",
     "Frame Pacing": "Régulation des images",
     "help_mp_stream_frame_pacing": "Atténue les saccades de ton stream en affichant chaque image au rythme de ton écran, au prix d'un léger délai en plus. S'applique uniquement aux salons que tu rejoins, à partir du prochain lancement du stream.",
+    "V-Sync": "V-Sync",
+    "help_mp_stream_vsync": "Le V-Sync de Moonlight. Activé (par défaut) : chaque image attend le prochain rafraîchissement de ton écran. Désactivé : les images s'affichent dès qu'elles sont décodées, ce qui peut gagner un peu de délai. La régulation des images ne fonctionne que s'il est activé. S'applique uniquement aux salons que tu rejoins, à partir du prochain lancement du stream.",
     "Stream Bitrate: {{rate}}": "Débit du stream : {{rate}}",
     "Stream Bitrate": "Débit du stream",
     "{{count}} Mbit/s": "{{count}} Mbit/s",

@@ -5,6 +5,7 @@ import {
     saveMpStreamFramePacing,
     saveMpStreamScreenWarningOff,
     saveMpStreamSlowConnection,
+    saveMpStreamVsync,
     streamFinishSetup,
     streamRemove,
     streamSetUp,
@@ -47,6 +48,8 @@ const listeners = new Set<() => void>();
 let slowConnection = false;
 let screenWarningOff = false;
 const slowListeners = new Set<() => void>();
+let vsync = true;
+const vsyncListeners = new Set<() => void>();
 let framePacing = false;
 const framePacingListeners = new Set<() => void>();
 
@@ -56,6 +59,16 @@ function publishSlow(next: boolean) {
     }
     slowConnection = next;
     for (const listener of slowListeners) {
+        listener();
+    }
+}
+
+function publishVsync(next: boolean) {
+    if (next === vsync) {
+        return;
+    }
+    vsync = next;
+    for (const listener of vsyncListeners) {
         listener();
     }
 }
@@ -72,10 +85,12 @@ function publishFramePacing(next: boolean) {
 
 export function setStreamSettings(next: {
     mpStreamSlowConnection?: boolean;
+    mpStreamVsync?: boolean;
     mpStreamFramePacing?: boolean;
     mpStreamScreenWarningOff?: boolean;
 }) {
     publishSlow(next.mpStreamSlowConnection ?? slowConnection);
+    publishVsync(next.mpStreamVsync ?? vsync);
     publishFramePacing(next.mpStreamFramePacing ?? framePacing);
     screenWarningOff = next.mpStreamScreenWarningOff ?? screenWarningOff;
 }
@@ -114,6 +129,28 @@ export async function changeSlowConnection(next: boolean) {
     catch (e) {
         logError("stream play: saving Slow Connection", e);
         publishSlow(was);
+    }
+}
+
+export function useVsync(): boolean {
+    return useSyncExternalStore((listener) => {
+        vsyncListeners.add(listener);
+        return () => {
+            vsyncListeners.delete(listener);
+        };
+    }, () => vsync);
+}
+
+export async function changeVsync(next: boolean) {
+    const was = vsync;
+    publishVsync(next);
+    try {
+        const saved = await saveMpStreamVsync(next);
+        publishVsync(saved.mpStreamVsync);
+    }
+    catch (e) {
+        logError("stream play: saving V-Sync", e);
+        publishVsync(was);
     }
 }
 

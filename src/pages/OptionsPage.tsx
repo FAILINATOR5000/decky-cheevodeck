@@ -91,7 +91,7 @@ import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_SECONDARY } from "../ut
 import { playOkSound } from "../utils/navSound";
 import { bodyTextStyle, regularButtonSpacingStyle, smallTextStyle } from "../utils/style";
 import { usePageLanding } from "../focusRecords";
-import { changeFramePacing, pressRemoveStreaming, useFramePacing } from "../utils/streamPlay";
+import { changeFramePacing, changeVsync, pressRemoveStreaming, useFramePacing, useVsync } from "../utils/streamPlay";
 
 type TabIconProps = { size?: number };
 
@@ -1931,6 +1931,7 @@ function GuiTab(props: TabContentProps) {
 function SocialTab(props: TabContentProps) {
     const { state, actions, buttonOuterStyle, disabled } = props;
     const unreadyStartWarning = useUnreadyStartWarning();
+    const vsync = useVsync();
     const framePacing = useFramePacing();
 
     return (
@@ -2181,11 +2182,20 @@ function SocialTab(props: TabContentProps) {
             />
             <OptionToggle
                 outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:mpStreamVsync"
+                label={t(state.language, "V-Sync")}
+                value={vsync}
+                onChange={(next: boolean) => void changeVsync(next)}
+                disabled={disabled}
+                help={t(state.language, "help_mp_stream_vsync")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
                 focusKey="options:toggle:mpStreamFramePacing"
                 label={t(state.language, "Frame Pacing")}
                 value={framePacing}
                 onChange={(next: boolean) => void changeFramePacing(next)}
-                disabled={disabled}
+                disabled={disabled || !vsync}
                 help={t(state.language, "help_mp_stream_frame_pacing")}
             />
             <OptionToggle

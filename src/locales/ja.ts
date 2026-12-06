@@ -3469,6 +3469,8 @@ const JA: LocaleTable = {
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "低速なインターネット回線向けに、あなたのストリームの画質を半分にします。参加するルームにのみ適用されます。",
     "Frame Pacing": "フレームペーシング",
     "help_mp_stream_frame_pacing": "各フレームを画面の表示タイミングに合わせて出し、ストリームのカクつきを抑えます。そのぶん遅延がわずかに増えます。参加するルームにのみ適用され、次回のストリーム起動から反映されます。",
+    "V-Sync": "V-Sync",
+    "help_mp_stream_vsync": "Moonlight の V-Sync です。オン(既定): 各フレームは画面の次のリフレッシュを待って表示されます。オフ: デコードされたフレームをすぐに表示し、遅延をわずかに減らせます。フレームペーシングはオンのときだけ働きます。参加するルームにのみ適用され、次回のストリーム起動から反映されます。",
     "Stream Bitrate: {{rate}}": "ストリームのビットレート: {{rate}}",
     "Stream Bitrate": "ストリームのビットレート",
     "{{count}} Mbit/s": "{{count}} Mbps",

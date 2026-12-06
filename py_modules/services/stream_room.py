@@ -725,7 +725,7 @@ class GuestStream:
         return width, height
 
     def launch_options(self, width: int, height: int, slow: bool, watch: bool, overlay: bool = False,
-                       frame_pacing: bool = False) -> str:
+                       vsync: bool = True, frame_pacing: bool = False) -> str:
         screen = (width, height)
         top = uhd_top(height, self.host_size) if self.uhd else STREAM_HEIGHT_MAX
         width, height = self._picture(*screen, top)
@@ -753,6 +753,8 @@ class GuestStream:
             parts += ["--packet-size", str(ONLINE_PACKET_SIZE)]
         if overlay:
             parts.append("--performance-overlay")
+        if not vsync:
+            parts.append("--no-vsync")
         if frame_pacing:
             parts.append("--frame-pacing")
         inner = f"export XDG_CONFIG_HOME={shlex.quote(str(self._config))}; "
@@ -760,8 +762,9 @@ class GuestStream:
             inner += ("export SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD=0 "
                       "SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0000; ")
         inner += "exec moonlight " + " ".join(shlex.quote(part) for part in parts)
-        decky.logger.info("stream: launching Moonlight at %sx%s, %s kbps%s%s", width, height, kbps,
-                          ", relayed" if self.path == "relay" else "", ", frame pacing" if frame_pacing else "")
+        decky.logger.info("stream: launching Moonlight at %sx%s, %s kbps%s%s%s", width, height, kbps,
+                          ", relayed" if self.path == "relay" else "", "" if vsync else ", V-Sync off",
+                          ", frame pacing" if frame_pacing else "")
         return f"run --user --command=sh {MOONLIGHT_APP} -c {shlex.quote(inner)}"
 
     def close(self) -> None:

@@ -3646,6 +3646,8 @@ const ES: LocaleTable = {
     "Halves your stream's quality, for a slow internet connection. Only affects rooms you join.": "Reduce a la mitad la calidad de tu streaming, para una conexión lenta. Solo afecta a las salas a las que te unes.",
     "Frame Pacing": "Ritmo de fotogramas",
     "help_mp_stream_frame_pacing": "Suaviza los tirones de tu streaming mostrando cada fotograma al ritmo de tu pantalla, a cambio de un poco más de retraso. Solo afecta a las salas a las que te unes. Se aplica la próxima vez que inicies el streaming.",
+    "V-Sync": "V-Sync",
+    "help_mp_stream_vsync": "El V-Sync de Moonlight. Activado (predeterminado): cada fotograma espera al siguiente refresco de tu pantalla. Desactivado: los fotogramas se muestran en cuanto se decodifican, lo que puede recortar un poco de retraso. El ritmo de fotogramas solo funciona con él activado. Solo afecta a las salas a las que te unes. Se aplica la próxima vez que inicies el streaming.",
     "Stream Bitrate: {{rate}}": "Tasa de bits del streaming: {{rate}}",
     "Stream Bitrate": "Tasa de bits del streaming",
     "{{count}} Mbit/s": "{{count}} Mbit/s",
