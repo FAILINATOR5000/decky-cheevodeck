@@ -107,7 +107,7 @@ export function DolphinMappingsBody(props: { language: LanguageCode; gameId: num
                             bottomSeparator="none"
                         >
                             {chosen
-                                ? <MappingCardBody mapping={chosen} language={language} modal />
+                                ? <MappingCardBody mapping={chosen} language={language} modal showTag />
                                 : <span style={{ width: "100%", textAlign: "left", fontWeight: 700 }}>{t(language, "None")}</span>}
                         </FocusableItem>
                         {realRemotes && (

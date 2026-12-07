@@ -27,10 +27,17 @@ function GamepadIcon() {
     );
 }
 
-export function MappingCardBody(props: { mapping: DolphinMapping; language: LanguageCode; modal?: boolean; children?: ReactNode }) {
+export function MappingCardBody(props: {
+    mapping: DolphinMapping;
+    language: LanguageCode;
+    modal?: boolean;
+    showTag?: boolean;
+    children?: ReactNode;
+}) {
     const { mapping, language, modal } = props;
     const parsed = parseNoteTag(mapping.name);
-    const title = parsed.body.trim() || t(language, "Untitled mapping");
+    const name = parsed.body.trim() || t(language, "Untitled mapping");
+    const title = props.showTag && parsed.tag ? `${parsed.tag}: ${name}` : name;
     const text = modal ? modalBodyStyle() : bodyTextStyle();
 
     return (
