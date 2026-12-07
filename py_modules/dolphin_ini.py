@@ -362,17 +362,16 @@ def _unused_section(system, port):
     return "[GCPad{}]\nDevice = {}".format(port, POINTER_DEVICE)
 
 
-def generate_ini(defaults_dir, mapping, *, balance_board=False):
+def generate_ini(defaults_dir, mapping):
     """Assemble a full GCPadNew.ini / WiimoteNew.ini body for a mapping.
 
     Ports are assigned in player-list order. Duplicate controller names get
     incrementing SDL indices (SDL/0, SDL/1, ...) exactly as Dolphin expects;
     which physical pad lands on which port is power-on order, by design.
 
-    balance_board is the page-level toggle rather than anything the mapping
-    carries: the board isn't a player slot, it's a fifth section this file owns,
-    and re-emitting it here is what stops an apply from wiping a board the user
-    switched on.
+    A Wii mapping's balanceBoard arms a real Balance Board. The board isn't a
+    player slot, it's a fifth section this file owns, so every Wii apply writes
+    it on or off.
     """
     system = mapping.get("system")
     wii_style = mapping.get("wiiStyle")
@@ -398,9 +397,16 @@ def generate_ini(defaults_dir, mapping, *, balance_board=False):
         sections.append(_unused_section(system, port))
 
     if is_wii:
-        sections.append(_balance_board_section(balance_board))
+        sections.append(_balance_board_section(mapping.get("balanceBoard") is True))
 
     return "\n".join(sections) + "\n"
+
+
+def needs_scanning(mapping):
+    if mapping.get("system") != "wii":
+        return False
+    players = mapping.get("players") or []
+    return mapping.get("balanceBoard") is True or any(is_real_wiimote("wii", player) for player in players)
 
 
 def generate_empty_ini(system):
@@ -414,10 +420,8 @@ def generate_empty_ini(system):
     only half of it for GameCube, where the port itself is switched in
     Dolphin.ini. gc_si_devices() carries the other half.
 
-    The Balance Board goes off with the ports whatever the toggle says: this
-    runs when a GameCube mapping is applied, and a board can't do anything for
-    a GameCube game. The toggle keeps its value and the next Wii apply arms it
-    again, the same way the mapping's own players come back.
+    The Balance Board goes off with the ports: this runs when a GameCube
+    mapping is applied, and a board can't do anything for a GameCube game.
     """
     sections = [_unused_section(system, port) for port in range(1, 5)]
     if system == "wii":

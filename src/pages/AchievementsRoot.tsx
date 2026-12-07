@@ -39,9 +39,6 @@ import {
     saveTrackedAchievementAction,
     saveTrackedSetAButtonMode,
     saveDolphinMapperMode,
-    saveDolphinBluetoothPassthrough,
-    saveDolphinContinuousScanning,
-    saveDolphinBalanceBoard,
     updateCheevoCheckReferenceData,
     saveFriendAchievementFilter,
     saveGameOverviewAchievementFilter,
@@ -647,9 +644,6 @@ function AchievementsRoot() {
         trackedAchievementAction,
         dolphinMapperMode,
         dolphinSystemFilter,
-        dolphinBluetoothPassthrough,
-        dolphinContinuousScanning,
-        dolphinBalanceBoard,
         trackedSetAButtonMode,
         trackedAchievementSort,
         friendAchievementFilter,
@@ -745,9 +739,6 @@ function AchievementsRoot() {
         setMainAchievementAction,
         setTrackedAchievementAction,
         setDolphinMapperMode,
-        setDolphinBluetoothPassthrough,
-        setDolphinContinuousScanning,
-        setDolphinBalanceBoard,
         setTrackedSetAButtonMode,
         setFriendAchievementFilter,
         setFriendAchievementSort,
@@ -1475,33 +1466,6 @@ function AchievementsRoot() {
             applyValue: setDolphinMapperMode,
             saveCall: saveDolphinMapperMode,
             getSavedValue: (result, fallbackValue) => result.dolphinMapperMode ?? fallbackValue,
-        });
-
-    const saveDolphinBluetoothPassthroughWithRollback = (nextValue: boolean) =>
-        saveSettingWithRollback<boolean>({
-            nextValue,
-            previousValue: dolphinBluetoothPassthrough,
-            applyValue: setDolphinBluetoothPassthrough,
-            saveCall: saveDolphinBluetoothPassthrough,
-            getSavedValue: (result, fallbackValue) => result.dolphinBluetoothPassthrough ?? fallbackValue,
-        });
-
-    const saveDolphinContinuousScanningWithRollback = (nextValue: boolean) =>
-        saveSettingWithRollback<boolean>({
-            nextValue,
-            previousValue: dolphinContinuousScanning,
-            applyValue: setDolphinContinuousScanning,
-            saveCall: saveDolphinContinuousScanning,
-            getSavedValue: (result, fallbackValue) => result.dolphinContinuousScanning ?? fallbackValue,
-        });
-
-    const saveDolphinBalanceBoardWithRollback = (nextValue: boolean) =>
-        saveSettingWithRollback<boolean>({
-            nextValue,
-            previousValue: dolphinBalanceBoard,
-            applyValue: setDolphinBalanceBoard,
-            saveCall: saveDolphinBalanceBoard,
-            getSavedValue: (result, fallbackValue) => result.dolphinBalanceBoard ?? fallbackValue,
         });
 
     const saveTrackedSetAButtonModeWithRollback = (nextValue: TrackedSetAButtonMode) =>
@@ -5277,12 +5241,6 @@ function AchievementsRoot() {
                                     controllerGlyphStyle={controllerGlyphStyle}
                                     dolphinMapperMode={dolphinMapperMode}
                                     onModeChange={saveDolphinMapperModeWithRollback}
-                                    dolphinBluetoothPassthrough={dolphinBluetoothPassthrough}
-                                    onBluetoothPassthroughChange={saveDolphinBluetoothPassthroughWithRollback}
-                                    dolphinContinuousScanning={dolphinContinuousScanning}
-                                    onContinuousScanningChange={saveDolphinContinuousScanningWithRollback}
-                                    dolphinBalanceBoard={dolphinBalanceBoard}
-                                    onBalanceBoardChange={saveDolphinBalanceBoardWithRollback}
                                     advancedCollapsed={dolphinAdvancedCollapsed}
                                     onAdvancedCollapsedChange={handleDolphinAdvancedCollapsedChange}
                                     dolphinSystemFilter={dolphinSystemFilter}

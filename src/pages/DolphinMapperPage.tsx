@@ -60,6 +60,7 @@ import { overrideRecord, pendingLandingKey, topEntryId, usePageLanding } from ".
 import { skipWhileHidden } from "../components/panel/skipWhileHidden";
 import { ControllerOrderSection, PAD_ORDER_FOCUS_KEY } from "../components/mapping/ControllerOrderSection";
 import { useControllerOrder } from "../hooks/useControllerOrder";
+import { changeDolphinPassthrough, useDolphinPassthrough } from "../utils/dolphinPassthrough";
 
 const BACK_BUTTON_SCROLL_MARGIN_PX = 24;
 
@@ -92,13 +93,6 @@ type DolphinMapperPageProps = {
     dolphinSystemFilter: DolphinSystemFilter;
     onSystemFilterChange: (next: DolphinSystemFilter) => void;
 
-    dolphinBluetoothPassthrough: boolean;
-    dolphinContinuousScanning: boolean;
-    dolphinBalanceBoard: boolean;
-    onBluetoothPassthroughChange: (value: boolean) => void | Promise<OkResult | void>;
-    onContinuousScanningChange: (value: boolean) => void | Promise<OkResult | void>;
-    onBalanceBoardChange: (value: boolean) => void | Promise<OkResult | void>;
-
     advancedCollapsed: boolean;
     onAdvancedCollapsedChange: (collapsed: boolean) => void;
 
@@ -129,12 +123,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
         onModeChange,
         dolphinSystemFilter,
         onSystemFilterChange,
-        dolphinBluetoothPassthrough,
-        onBluetoothPassthroughChange,
-        dolphinContinuousScanning,
-        onContinuousScanningChange,
-        dolphinBalanceBoard,
-        onBalanceBoardChange,
         advancedCollapsed,
         onAdvancedCollapsedChange,
         onBack,
@@ -148,6 +136,7 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
         collapsedTags,
         toggleCollapsedTag,
         deckControllerStatus,
+        passthroughSupported,
         setDeckDisabled,
         reorderTargetId,
         onReorderSwap,
@@ -194,7 +183,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
     const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
     const [applyBlockedId, setApplyBlockedId] = useState<string | null>(null);
     const [passthroughBlocked, setPassthroughBlocked] = useState(false);
-    const [realHardwareBlocked, setRealHardwareBlocked] = useState<"scanning" | "board" | null>(null);
     const rowClaim = useFocusClaim();
     const [backClaimToken, setBackClaimToken] = useState(0);
     const backClaimed = backClaimToken > 0;
@@ -302,9 +290,9 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
         }
     });
 
-    const belowDisabled = dolphinBluetoothPassthrough;
+    const dolphinBluetoothPassthrough = useDolphinPassthrough();
 
-    const gamepadCardActions = !mouseKeyboardMode && !belowDisabled;
+    const gamepadCardActions = !mouseKeyboardMode;
 
     let largestTagGroup = 0;
     for (const group of groups) {
@@ -326,9 +314,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
 
     async function handleCardClick(mapping: DolphinMapping) {
         clearApplyBlocked();
-        if (belowDisabled) {
-            return;
-        }
         if (mode === "reorder") {
             onReorderSwap(mapping.id);
             return;
@@ -429,21 +414,9 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
     }
 
     async function handlePassthroughChange(next: boolean) {
-        const result = await onBluetoothPassthroughChange(next);
+        const result = await changeDolphinPassthrough(next);
         setPassthroughBlocked(Boolean(result && result.error === "dolphin_running"));
-        toastIfNotWritten(result);
-    }
-
-    async function handleContinuousScanningChange(next: boolean) {
-        const result = await onContinuousScanningChange(next);
-        setRealHardwareBlocked(result && result.error === "dolphin_running" ? "scanning" : null);
-        toastIfNotWritten(result);
-    }
-
-    async function handleBalanceBoardChange(next: boolean) {
-        const result = await onBalanceBoardChange(next);
-        setRealHardwareBlocked(result && result.error === "dolphin_running" ? "board" : null);
-        toastIfNotWritten(result);
+        toastIfNotWritten(result ?? undefined);
     }
 
     const cardClickRef = useRef(handleCardClick);
@@ -463,7 +436,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
 
     const cardList = useMemo<MappingCardListProps>(() => ({
         language,
-        belowDisabled,
         buttonOuterStyle: regularButtonSpacingStyle(buttonSpacing),
         onCardClick: (mapping) => {
             void cardClickRef.current(mapping);
@@ -494,7 +466,7 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                 cardReorderFollowRef.current(landedId);
             }
             : undefined
-    }), [language, belowDisabled, buttonSpacing, gamepadCardActions, gamepadReorderAvailable]);
+    }), [language, buttonSpacing, gamepadCardActions, gamepadReorderAvailable]);
 
     const claim = rowClaim.claim;
     const claimOvertaken = claim !== null && claim.armed
@@ -541,7 +513,7 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
         );
     }
 
-    const headersDead = belowDisabled || reorderTargetId !== null;
+    const headersDead = reorderTargetId !== null;
     let guardAt = list.start;
     if (headersDead && list.mountedItems.length > 0 && list.mountedItems[0].kind === "group") {
         guardAt += 1;
@@ -626,58 +598,31 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                         </>
                     )}
 
-                    <PanelSectionRow>
-                        <ToggleRow
-                            label={t(language, "Bluetooth Passthrough")}
-                            value={dolphinBluetoothPassthrough}
-                            onChange={handlePassthroughChange}
-                            outerStyle={regularButtonSpacingStyle(buttonSpacing)}
-                            focusKey="dolphinMapper:toggle:dolphinBluetoothPassthrough"
-                            help={t(language, "help_dolphin_passthrough")}
-                        />
-                    </PanelSectionRow>
-                    {passthroughBlocked && (
+                    {passthroughSupported && (
+                        <>
                         <PanelSectionRow>
-                            <ErrorText>{t(language, "Close Dolphin to change Bluetooth passthrough.")}</ErrorText>
+                            <ToggleRow
+                                label={t(language, "Bluetooth Passthrough")}
+                                value={dolphinBluetoothPassthrough}
+                                onChange={handlePassthroughChange}
+                                outerStyle={regularButtonSpacingStyle(buttonSpacing)}
+                                focusKey="dolphinMapper:toggle:dolphinBluetoothPassthrough"
+                                help={t(language, "help_dolphin_passthrough")}
+                            />
                         </PanelSectionRow>
-                    )}
-                    <PanelSectionRow>
-                        <FocusTarget focusKey="dolphinMapper:passthrough-guide">
-                            <ExternalLink block url={BT_PASSTHROUGH_GUIDE_URL}>
-                                {t(language, "Bluetooth passthrough setup guide")}
-                            </ExternalLink>
-                        </FocusTarget>
-                    </PanelSectionRow>
-
-                    <PanelSectionRow>
-                        <ToggleRow
-                            label={t(language, "Continuous Scanning")}
-                            value={dolphinContinuousScanning}
-                            onChange={handleContinuousScanningChange}
-                            outerStyle={regularButtonSpacingStyle(buttonSpacing)}
-                            focusKey="dolphinMapper:toggle:dolphinContinuousScanning"
-                            help={t(language, "help_dolphin_continuous_scanning")}
-                        />
-                    </PanelSectionRow>
-                    {realHardwareBlocked === "scanning" && (
+                        {passthroughBlocked && (
+                            <PanelSectionRow>
+                                <ErrorText>{t(language, "Close Dolphin to change Bluetooth passthrough.")}</ErrorText>
+                            </PanelSectionRow>
+                        )}
                         <PanelSectionRow>
-                            <ErrorText>{t(language, "Close Dolphin to change this setting.")}</ErrorText>
+                            <FocusTarget focusKey="dolphinMapper:passthrough-guide">
+                                <ExternalLink block url={BT_PASSTHROUGH_GUIDE_URL}>
+                                    {t(language, "Bluetooth passthrough setup guide")}
+                                </ExternalLink>
+                            </FocusTarget>
                         </PanelSectionRow>
-                    )}
-                    <PanelSectionRow>
-                        <ToggleRow
-                            label={t(language, "Balance Board")}
-                            value={dolphinBalanceBoard}
-                            onChange={handleBalanceBoardChange}
-                            outerStyle={regularButtonSpacingStyle(buttonSpacing)}
-                            focusKey="dolphinMapper:toggle:dolphinBalanceBoard"
-                            help={t(language, "help_dolphin_balance_board")}
-                        />
-                    </PanelSectionRow>
-                    {realHardwareBlocked === "board" && (
-                        <PanelSectionRow>
-                            <ErrorText>{t(language, "Close Dolphin to change this setting.")}</ErrorText>
-                        </PanelSectionRow>
+                        </>
                     )}
                 </>
             )}
@@ -686,7 +631,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                 <FocusableItem
                     focusKey="dolphinMapper:add"
                     outerStyle={regularButtonSpacingStyle(buttonSpacing)}
-                    disabled={belowDisabled}
                     onClick={() => openMappingModal(null)}
                 >
                     {t(language, "Add Mapping")}
@@ -700,7 +644,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                     focusKey="dolphinMapper:mode"
                     label={t(language, "Click")}
                     value={dolphinMapperModeLabel(mode, language)}
-                    disabled={belowDisabled}
                     onClick={handleModeClick}
                     outerStyle={regularButtonSpacingStyle(buttonSpacing)}
                 />
@@ -711,7 +654,7 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                     focusKey="dolphinMapper:filter"
                     label={t(language, "Filter")}
                     value={dolphinSystemFilterLabel(dolphinSystemFilter, language)}
-                    disabled={belowDisabled || reordering}
+                    disabled={reordering}
                     onClick={handleFilterClick}
                     outerStyle={regularButtonSpacingStyle(buttonSpacing)}
                 />
@@ -733,7 +676,7 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                 </PanelSectionRow>
             )}
 
-            {reordering && !belowDisabled && (
+            {reordering && (
                 <div style={{ marginTop: "8px", marginBottom: "8px" }}>
                     <ReorderStrip
                         targetId={reorderTargetId}
@@ -776,7 +719,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
                                     label={group.header}
                                     align="start"
                                     scaled={false}
-                                    dimmed={belowDisabled}
                                     action={
                                         <CollapseToggleButton
                                             collapsed={collapsedSet.has(group.key)}
@@ -802,7 +744,6 @@ function DolphinMapperPage(props: DolphinMapperPageProps) {
 
 type MappingCardListProps = {
     language: LanguageCode;
-    belowDisabled: boolean;
     buttonOuterStyle: CSSProperties;
     onCardClick: (mapping: DolphinMapping) => void;
     onCardBlur: (mappingId: string) => void;
@@ -826,7 +767,7 @@ type MappingCardProps = {
 
 const MappingCard = React.memo(function MappingCard(props: MappingCardProps) {
     const { mapping, groupKey, windowIndex, onGamepadDirection, isReorderTarget, isPendingDelete, applyBlocked, list } = props;
-    const { language, belowDisabled } = list;
+    const { language } = list;
 
     const outerStyle: CSSProperties = {
         ...list.buttonOuterStyle,
@@ -873,7 +814,6 @@ const MappingCard = React.memo(function MappingCard(props: MappingCardProps) {
             focusKey={`${CARD_FOCUS_PREFIX}${mapping.id}`}
             focusFallback={groupKey ? [`dolphinMapper:group:${groupKey}`, "dolphinMapper:filter"] : undefined}
             outerStyle={outerStyle}
-            disabled={belowDisabled}
             onClick={handleClick}
             onBlur={handleBlur}
             onGamepadFocus={handleGamepadFocus}

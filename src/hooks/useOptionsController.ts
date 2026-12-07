@@ -684,9 +684,6 @@ type UseOptionsControllerArgs = {
     setMainAchievementAction: Dispatch<SetStateAction<MainAchievementAction>>;
     setTrackedAchievementAction: Dispatch<SetStateAction<TrackedAchievementAction>>;
     setDolphinMapperMode: Dispatch<SetStateAction<DolphinMapperMode>>;
-    setDolphinBluetoothPassthrough: Dispatch<SetStateAction<boolean>>;
-    setDolphinContinuousScanning: Dispatch<SetStateAction<boolean>>;
-    setDolphinBalanceBoard: Dispatch<SetStateAction<boolean>>;
     setTrackedSetAButtonMode: Dispatch<SetStateAction<TrackedSetAButtonMode>>;
     setFriendRefreshDelayMs: Dispatch<SetStateAction<number>>;
     setActivityCacheMinutes: Dispatch<SetStateAction<number>>;
@@ -1186,9 +1183,6 @@ export function buildOptionsController({
     setMainAchievementAction,
     setTrackedAchievementAction,
     setDolphinMapperMode,
-    setDolphinBluetoothPassthrough,
-    setDolphinContinuousScanning,
-    setDolphinBalanceBoard,
     setTrackedSetAButtonMode,
     setFriendRefreshDelayMs,
     setActivityCacheMinutes,
@@ -1457,9 +1451,6 @@ export function buildOptionsController({
         setMainAchievementAction(result.mainAchievementAction ?? "track");
         setTrackedAchievementAction(result.trackedAchievementAction ?? "editNote");
         setDolphinMapperMode(result.dolphinMapperMode ?? "map");
-        setDolphinBluetoothPassthrough(result.dolphinBluetoothPassthrough ?? false);
-        setDolphinContinuousScanning(result.dolphinContinuousScanning ?? false);
-        setDolphinBalanceBoard(result.dolphinBalanceBoard ?? false);
         setTrackedSetAButtonMode(result.trackedSetAButtonMode ?? "editNote");
         setLanguage(result.language ?? DEFAULT_LANGUAGE);
         setFriendRefreshDelayMs(result.friendRefreshDelayMs ?? 1000);

@@ -301,6 +301,8 @@ class DolphinMappingsStore:
         }
         if wii_style is not None:
             cleaned["wiiStyle"] = wii_style
+        if system == "wii" and raw.get("balanceBoard") is True:
+            cleaned["balanceBoard"] = True
         return cleaned
 
     def _find(self, data: dict, mapping_id: str):

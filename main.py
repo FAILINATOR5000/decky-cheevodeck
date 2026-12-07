@@ -876,6 +876,7 @@ class Plugin(
             mappings_store=self.dolphin_mappings_store,
             settings_store=self.settings_store,
             apply=self._apply_dolphin_mapping_sync,
+            bluetooth=self._set_launch_bluetooth_sync,
             user_home=self.user_home,
         )
         shaders_dir = self.plugin_dir / "shaders"

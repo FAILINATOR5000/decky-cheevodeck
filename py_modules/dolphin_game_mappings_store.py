@@ -18,6 +18,7 @@ from utils import (
 CURRENT_SCHEMA_VERSION = 1
 FOLDER = "dolphin_game_mappings"
 SLOTS = ("play", "stream")
+PASSTHROUGH = "passthrough"
 MAPPING_ID_MAX_LEN = 64
 
 
@@ -46,7 +47,16 @@ class DolphinGameMappingsStore:
             return None
         if not isinstance(raw, dict):
             return {}
-        return {slot: clean_mapping_id(raw.get(slot)) for slot in SLOTS if clean_mapping_id(raw.get(slot))}
+        row = {slot: clean_mapping_id(raw.get(slot)) for slot in SLOTS if clean_mapping_id(raw.get(slot))}
+        if raw.get(PASSTHROUGH) is True:
+            row[PASSTHROUGH] = True
+        return row
+
+    def _live(self, row: dict, live_ids) -> dict:
+        return {key: value for key, value in row.items() if key == PASSTHROUGH or value in live_ids}
+
+    def _shown(self, row: dict) -> dict:
+        return {**{slot: "" for slot in SLOTS}, PASSTHROUGH: False, **row}
 
     def _write(self, path: Path, row: dict) -> bool:
         try:
@@ -67,18 +77,17 @@ class DolphinGameMappingsStore:
         return True
 
     def get(self, game_id: int, live_ids) -> dict:
-        empty = {slot: "" for slot in SLOTS}
         path = self._path(game_id)
         if path is None:
-            return empty
+            return self._shown({})
         with self._lock:
             row = self._read(path)
             if row is None:
-                return empty
-            kept = {slot: mapping_id for slot, mapping_id in row.items() if mapping_id in live_ids}
+                return self._shown({})
+            kept = self._live(row, live_ids)
             if kept != row:
                 self._write(path, kept)
-            return {**empty, **kept}
+            return self._shown(kept)
 
     def set(self, game_id: int, slot: str, mapping_id: str, live_ids):
         path = self._path(game_id)
@@ -91,14 +100,31 @@ class DolphinGameMappingsStore:
             row = self._read(path)
             if row is None:
                 return None
-            row = {key: value for key, value in row.items() if value in live_ids}
+            row = self._live(row, live_ids)
             if mapping_id:
                 row[slot] = mapping_id
             else:
                 row.pop(slot, None)
             if not self._write(path, row):
                 return None
-            return {**{key: "" for key in SLOTS}, **row}
+            return self._shown(row)
+
+    def set_passthrough(self, game_id: int, enabled: bool, live_ids):
+        path = self._path(game_id)
+        if path is None:
+            return None
+        with self._lock:
+            row = self._read(path)
+            if row is None:
+                return None
+            row = self._live(row, live_ids)
+            if enabled:
+                row[PASSTHROUGH] = True
+            else:
+                row.pop(PASSTHROUGH, None)
+            if not self._write(path, row):
+                return None
+            return self._shown(row)
 
     def remove_account(self, ulid) -> None:
         if not is_ulid(ulid):

@@ -179,6 +179,9 @@ export function mappingSummary(mapping: DolphinMapping, language: LanguageCode):
     }
     const count = mapping.players.length;
     parts.push(t(language, "{{count}} player(s)", { count }));
+    if (mapping.system === "wii" && mapping.balanceBoard) {
+        parts.push(t(language, "Balance Board"));
+    }
     return parts.join(" · ");
 }
 

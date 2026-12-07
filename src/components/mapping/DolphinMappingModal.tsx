@@ -122,6 +122,7 @@ export function DolphinMappingModal(props: DolphinMappingModalProps) {
     const [bodyText, setBodyText] = useState(existing?.body ?? "");
     const [system, setSystem] = useState<DolphinSystem>(existing?.system ?? "gamecube");
     const [wiiStyle, setWiiStyle] = useState<WiiStyle>(existing?.wiiStyle ?? "wiimote_sideways");
+    const [balanceBoard, setBalanceBoard] = useState(existing?.balanceBoard === true);
     const [players, setPlayers] = useState<MappingPlayer[]>(
         existing?.players?.length ? existing.players.map((p) => ({ ...p })) : []
     );
@@ -332,6 +333,7 @@ export function DolphinMappingModal(props: DolphinMappingModalProps) {
         };
         if (system === "wii") {
             input.wiiStyle = wiiStyle;
+            input.balanceBoard = balanceBoard;
         }
 
         const result = await saveMapping(input);
@@ -469,6 +471,19 @@ export function DolphinMappingModal(props: DolphinMappingModalProps) {
                                     onClick={() => {
                                         setWiiStyle((prev) => WII_STYLE_OPTIONS[(WII_STYLE_OPTIONS.indexOf(prev) + 1) % WII_STYLE_OPTIONS.length]);
                                     }}
+                                />
+                            )}
+
+                            {system === "wii" && (
+                                <ToggleRow
+                                    label={t(language, "Balance Board")}
+                                    value={balanceBoard}
+                                    disabled={saving}
+                                    bottomSeparator="none"
+                                    focusKey="dmapform:balanceboard"
+                                    onChange={setBalanceBoard}
+                                    help={t(language, "help_dolphin_balance_board")}
+                                    modalHelp
                                 />
                             )}
 

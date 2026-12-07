@@ -61,6 +61,7 @@ export type DolphinMapping = {
     body: string;
     system: DolphinSystem;
     wiiStyle?: WiiStyle;
+    balanceBoard?: boolean;
     players: MappingPlayer[];
     createdAt: number;
     updatedAt: number;
@@ -406,6 +407,7 @@ export type DolphinMappingInput = {
     body: string;
     system: DolphinSystem;
     wiiStyle?: WiiStyle;
+    balanceBoard?: boolean;
     players: MappingPlayer[];
 };
 
@@ -413,6 +415,8 @@ export type LoadDolphinMappingsResponse = {
     schemaVersion: number;
     mappings: DolphinMapping[];
     collapsedTags: string[];
+    dolphinBluetoothPassthrough: boolean;
+    passthroughSupported: boolean;
 };
 export type DolphinMappingResponse = {
     ok: boolean;
@@ -427,6 +431,7 @@ export type ReorderDolphinMappingsResponse = {
 export type ApplyDolphinMappingResponse = {
     ok: boolean;
     error?: string;
+    dolphinBluetoothPassthrough?: boolean;
     file?: string;
     targets?: { name: string; dir: string; file: string }[];
 };
@@ -3552,6 +3557,8 @@ export type DolphinGameMappings = {
     system?: DolphinSystem | "";
     play?: string;
     stream?: string;
+    passthrough?: boolean;
+    passthroughSupported?: boolean;
     automap?: boolean;
     mappings?: DolphinMapping[];
 };

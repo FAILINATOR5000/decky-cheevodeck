@@ -45,6 +45,7 @@ const PROBLEM_TEXT: Record<string, string> = {
     flatpak_permission: "The emulator can't read CheevoDeck's session files",
     saves_by_core: "Your RetroArch saves are sorted by core, so {{core}} can't see your save. Use {{shortcutCore}}.",
     other_game: "Close the running game first",
+    couch_real_wiimote: "Couch Play can't use real Wii Remotes. Choose a Play Mapping with emulated controllers for this game.",
     rom_mismatch: "Your copy is a different version of the game from the host's. Couch Play needs the same version.",
     host_unchecked: "The host couldn't check its game file",
     host_setup: "The host is still setting up this game. You can Ready once they're done.",

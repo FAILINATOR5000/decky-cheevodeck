@@ -3588,6 +3588,11 @@ class MultiplayerService:
             elif versions_differ:
                 warnings.append({"code": "version_mismatch", "detail": {}})
 
+        if mode == "couch" and not local.get("automap") and self._mappings is not None \
+                and dolphin_game_mappings.takes_mappings(system_id, local["emulator"], local.get("install", "")) \
+                and self._mappings.play_uses_real_wiimotes(local["gameId"], system_id):
+            return ("couch_real_wiimote", {}), warnings
+
         if ra is not None:
             key = ra.overriding_key(local["core"], rom)
             if key:
@@ -8619,11 +8624,14 @@ class MultiplayerService:
         if self._mappings is None or not dolphin_game_mappings.takes_mappings(
                 local["systemId"], local["emulator"], local.get("install", "")):
             return False
+        applied = False
         if local.get("automap"):
             decky.logger.info("dolphin mappings: EmuDeck's AutoMap sets the controls for this launch, game %s's "
                               "%s mapping is not applied", local["gameId"], slot)
-            return False
-        return self._mappings.apply(local["gameId"], local["systemId"], local["install"], slot)
+        else:
+            applied = self._mappings.apply(local["gameId"], local["systemId"], local["install"], slot)
+        self._mappings.room_launch(local["install"], slot == "play")
+        return applied
 
     def _slot_pads(self, system_id: int, emulator: str, install: str) -> bool:
         return self._mappings is not None and dolphin_game_mappings.takes_mappings(system_id, emulator, install)

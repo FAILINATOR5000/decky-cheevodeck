@@ -146,9 +146,6 @@ export function useSettingsController({
     const [trackedEventsClickAction, setTrackedEventsClickAction] = useState<TrackedEventsClickAction>("open");
     const [dolphinMapperMode, setDolphinMapperMode] = useState<DolphinMapperMode>("map");
     const [dolphinSystemFilter, setDolphinSystemFilter] = useState<DolphinSystemFilter>("all");
-    const [dolphinBluetoothPassthrough, setDolphinBluetoothPassthrough] = useState<boolean>(false);
-    const [dolphinContinuousScanning, setDolphinContinuousScanning] = useState<boolean>(false);
-    const [dolphinBalanceBoard, setDolphinBalanceBoard] = useState<boolean>(false);
     const [cheevoCheckCacheHashes, setCheevoCheckCacheHashes] = useState(true);
     const [cheevoCheckExtractToRam, setCheevoCheckExtractToRam] = useState(false);
     const [cheevoCheckVerifyHashes, setCheevoCheckVerifyHashes] = useState(false);
@@ -452,9 +449,6 @@ export function useSettingsController({
         setTrackedEventsClickAction(source.trackedEventsClickAction);
         setDolphinMapperMode(source.dolphinMapperMode);
         setDolphinSystemFilter(source.dolphinSystemFilter);
-        setDolphinBluetoothPassthrough(source.dolphinBluetoothPassthrough);
-        setDolphinContinuousScanning(source.dolphinContinuousScanning);
-        setDolphinBalanceBoard(source.dolphinBalanceBoard);
         setCheevoCheckCacheHashes(source.cheevoCheckCacheHashes);
         setCheevoCheckExtractToRam(source.cheevoCheckExtractToRam);
         setCheevoCheckVerifyHashes(source.cheevoCheckVerifyHashes);
@@ -746,9 +740,6 @@ export function useSettingsController({
         trackedEventsClickAction,
         dolphinMapperMode,
         dolphinSystemFilter,
-        dolphinBluetoothPassthrough,
-        dolphinContinuousScanning,
-        dolphinBalanceBoard,
         cheevoCheckCacheHashes,
         cheevoCheckExtractToRam,
         cheevoCheckVerifyHashes,
@@ -1018,9 +1009,6 @@ export function useSettingsController({
         setTrackedEventsClickAction,
         setDolphinMapperMode,
         setDolphinSystemFilter,
-        setDolphinBluetoothPassthrough,
-        setDolphinContinuousScanning,
-        setDolphinBalanceBoard,
         setCheevoCheckCacheHashes,
         setCheevoCheckExtractToRam,
         setCheevoCheckVerifyHashes,

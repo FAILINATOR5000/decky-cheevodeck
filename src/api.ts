@@ -563,14 +563,6 @@ export const saveDolphinBluetoothPassthrough = callable<
     [boolean],
     { ok: boolean; dolphinBluetoothPassthrough: boolean; error?: string }
 >("set_dolphin_bluetooth_passthrough");
-export const saveDolphinContinuousScanning = callable<
-    [boolean],
-    { ok: boolean; dolphinContinuousScanning: boolean; error?: string }
->("set_dolphin_continuous_scanning");
-export const saveDolphinBalanceBoard = callable<
-    [boolean],
-    { ok: boolean; dolphinBalanceBoard: boolean; error?: string }
->("set_dolphin_balance_board");
 
 export const loadDolphinMappings = callable<[], LoadDolphinMappingsResponse>("list_dolphin_mappings");
 export const saveDolphinMapping = callable<[DolphinMappingInput], DolphinMappingResponse>("save_dolphin_mapping");
@@ -580,6 +572,9 @@ export const clearDolphinMappings = callable<[], OkResult>("clear_dolphin_mappin
 export const reorderDolphinMappings = callable<[string[]], ReorderDolphinMappingsResponse>("reorder_dolphin_mappings");
 export const applyDolphinMapping = callable<[string], ApplyDolphinMappingResponse>("apply_dolphin_mapping");
 export const dolphinGameMappings = callable<[number], DolphinGameMappings>("dolphin_game_mappings");
+export const setDolphinGamePassthrough = callable<[number, boolean], { ok: boolean; passthrough?: boolean }>(
+    "set_dolphin_game_passthrough"
+);
 export const setDolphinGameMapping = callable<[number, DolphinGameMappingSlot, string], { ok: boolean; play?: string; stream?: string }>(
     "set_dolphin_game_mapping"
 );

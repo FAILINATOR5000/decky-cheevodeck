@@ -20,6 +20,7 @@ import type {
     DolphinMappingResponse,
     ReorderDirection
 } from "../types";
+import { publishDolphinPassthrough } from "../utils/dolphinPassthrough";
 import { logError } from "../utils/errors";
 import { toastAfterPress } from "../utils/navSound";
 import { landOn, liveOrder, orderAfterGroupMove, stepTo } from "../utils/reorderOrder";
@@ -42,6 +43,7 @@ export function useDolphinMapperController({ isActive, language }: UseDolphinMap
     const [reorderTargetId, setReorderTargetId] = useState<string | null>(null);
     const [reorderViaSwap, setReorderViaSwap] = useState(false);
     const [deckControllerStatus, setDeckControllerStatus] = useState<DeckControllerStatus | null>(null);
+    const [passthroughSupported, setPassthroughSupported] = useState(false);
 
     const pendingOrderRef = useRef<string[] | null>(null);
     const orderWriteTimerRef = useRef(0);
@@ -72,6 +74,8 @@ export function useDolphinMapperController({ isActive, language }: UseDolphinMap
             const result = await loadDolphinMappings();
             setMappings(result?.mappings ?? []);
             setCollapsedTags(result?.collapsedTags ?? []);
+            publishDolphinPassthrough(result?.dolphinBluetoothPassthrough ?? false);
+            setPassthroughSupported(result?.passthroughSupported ?? false);
             setLoaded(true);
         }
         catch (e) {
@@ -181,6 +185,7 @@ export function useDolphinMapperController({ isActive, language }: UseDolphinMap
             try {
                 const result = await applyDolphinMapping(mappingId);
                 if (result?.ok) {
+                    publishDolphinPassthrough(result.dolphinBluetoothPassthrough ?? false);
                     toastAfterPress({
                         title: t(language, "Dolphin Mapper"),
                         body: t(language, "Mapping applied to Dolphin")
@@ -348,6 +353,7 @@ export function useDolphinMapperController({ isActive, language }: UseDolphinMap
         setReorderTargetId,
         resetReorder,
         deckControllerStatus,
-        setDeckDisabled
+        setDeckDisabled,
+        passthroughSupported
     };
 }

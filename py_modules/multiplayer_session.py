@@ -1218,11 +1218,15 @@ def emudeck_automap(exe, launch_options, home) -> bool:
         return False
     if value:
         return True
+    return not is_steam_deck()
+
+
+def is_steam_deck() -> bool:
     try:
         product = Path(PRODUCT_NAME).read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         product = ""
-    return product not in STEAM_DECK_PRODUCTS
+    return product in STEAM_DECK_PRODUCTS
 
 
 def ppsspp_cpu_flag(home) -> str:

@@ -69,7 +69,9 @@ class DolphinMapperMixin(PluginContext):
 
     async def list_dolphin_mappings(self):
         self._seed_dolphin_mappings_if_needed()
-        return self.dolphin_mappings_store.load_all()
+        passthrough = self.settings_store.get_dolphin_bluetooth_passthrough(self.settings_store.load_config())
+        return {**self.dolphin_mappings_store.load_all(), "dolphinBluetoothPassthrough": passthrough,
+                "passthroughSupported": not session.is_steam_deck()}
 
     def _seed_dolphin_mappings_if_needed(self) -> None:
         cfg = self.settings_store.load_config()
@@ -114,14 +116,8 @@ class DolphinMapperMixin(PluginContext):
                 return {"ok": False, "error": "dolphin_running"}
 
             system = mapping["system"]
-            balance_board = self.settings_store.get_dolphin_balance_board(
-                self.settings_store.load_config()
-            )
-            content = dolphin_ini.generate_ini(
-                str(self.dolphin_defaults_dir),
-                mapping,
-                balance_board=balance_board,
-            )
+            content = dolphin_ini.generate_ini(str(self.dolphin_defaults_dir), mapping)
+            scanning = dolphin_ini.needs_scanning(mapping)
             filename = dolphin_ini.output_filename(system)
 
             other = dolphin_ini.other_system(system)
@@ -143,6 +139,9 @@ class DolphinMapperMixin(PluginContext):
                 writes.append((config_dir / "Dolphin.ini", [
                     ("Core", "SIDevice{}".format(port), value)
                     for port, value in enumerate(si_devices)
+                ] + [
+                    ("BluetoothPassthrough", "Enabled", "False"),
+                    ("Core", "WiimoteContinuousScanning", "True" if scanning else "False"),
                 ]))
 
                 written.append({
@@ -155,7 +154,10 @@ class DolphinMapperMixin(PluginContext):
 
             if not self._write_ini_files(writes):
                 return {"ok": False, "error": "write_failed"}
-            return {"ok": True, "file": filename, "cleared": other_filename, "targets": written}
+            passthrough = self.settings_store.update_dolphin_bluetooth_passthrough(False)
+            self.settings_store.update_dolphin_continuous_scanning(scanning)
+            return {"ok": True, "file": filename, "cleared": other_filename, "targets": written,
+                    "dolphinBluetoothPassthrough": passthrough}
 
     def _dolphin_game_mappings_sync(self, game_id):
         self._seed_dolphin_mappings_if_needed()
@@ -164,6 +166,7 @@ class DolphinMapperMixin(PluginContext):
         slots = self.dolphin_launch_mappings.slots(game_id)
         target = self.multiplayer_service.play_mapping_target(game_id) if system else None
         return {"ok": True, "system": system, **slots, "automap": bool(target and target["automap"]),
+                "passthroughSupported": not session.is_steam_deck(),
                 "mappings": self.dolphin_launch_mappings.mappings_for(system) if system else []}
 
     async def dolphin_game_mappings(self, game_id: int = 0):
@@ -171,6 +174,15 @@ class DolphinMapperMixin(PluginContext):
         if game_id <= 0:
             return {"ok": False}
         return await asyncio.to_thread(self._dolphin_game_mappings_sync, game_id)
+
+    async def set_dolphin_game_passthrough(self, game_id: int = 0, enabled: bool = False):
+        game_id = to_int(game_id, 0)
+        if game_id <= 0:
+            return {"ok": False}
+        saved = await asyncio.to_thread(self.dolphin_launch_mappings.set_passthrough, game_id, enabled is True)
+        if saved is None:
+            return {"ok": False}
+        return {"ok": True, **saved}
 
     async def set_dolphin_game_mapping(self, game_id: int = 0, slot: str = "", mapping_id: str = ""):
         game_id = to_int(game_id, 0)
@@ -190,6 +202,9 @@ class DolphinMapperMixin(PluginContext):
         target = needs["target"]
         if target is None:
             return {"ok": True, "applied": False, "prepare": bool(needs["tap"] or needs["controls"])}
+        if await asyncio.to_thread(self.dolphin_launch_mappings.play_passthrough, game_id, target["systemId"],
+                                   target["install"]):
+            return {"ok": True, "applied": False, "prepare": True}
         if target["automap"]:
             decky.logger.info("dolphin mappings: EmuDeck's AutoMap sets the controls for this launch, game %s's "
                               "play mapping is not applied", game_id)
@@ -282,66 +297,64 @@ class DolphinMapperMixin(PluginContext):
                 )
                 return {"ok": False, "error": "dolphin_running", "dolphinBluetoothPassthrough": current}
 
-            flag = "True" if enabled else "False"
-            writes = [
-                (target["config_dir"] / "Dolphin.ini", [("BluetoothPassthrough", "Enabled", flag)])
-                for target in self._detected_dolphin_targets()
-            ]
+            writes = []
+            for target in self._detected_dolphin_targets():
+                writes += self._passthrough_writes(target["config_dir"], enabled)
             if not self._write_ini_files(writes):
                 current = self.settings_store.get_dolphin_bluetooth_passthrough(
                     self.settings_store.load_config()
                 )
                 return {"ok": False, "error": "write_failed", "dolphinBluetoothPassthrough": current}
             value = self.settings_store.update_dolphin_bluetooth_passthrough(enabled)
+            if enabled:
+                self.settings_store.update_dolphin_continuous_scanning(False)
             return {"ok": True, "dolphinBluetoothPassthrough": value}
 
-    async def set_dolphin_continuous_scanning(self, enabled):
-        return await asyncio.to_thread(self._set_dolphin_continuous_scanning_sync, bool(enabled))
+    def _passthrough_writes(self, config_dir, enabled):
+        edits = [("BluetoothPassthrough", "Enabled", "True" if enabled else "False")]
+        if not enabled:
+            return [(config_dir / "Dolphin.ini", edits)]
+        edits.append(("Core", "WiimoteContinuousScanning", "False"))
+        return [(config_dir / "Dolphin.ini", edits), (config_dir / "WiimoteNew.ini", [("BalanceBoard", "Source", "0")])]
 
-    def _set_dolphin_continuous_scanning_sync(self, enabled):
+    def _dolphin_ini_flag(self, config_dir, section, key):
+        try:
+            text = (config_dir / "Dolphin.ini").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+        header = "[{}]".format(section)
+        in_section = False
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("[") and stripped.endswith("]"):
+                in_section = stripped == header
+            elif in_section and "=" in stripped:
+                name, _, value = stripped.partition("=")
+                if name.strip() == key:
+                    return value.strip().lower() == "true"
+        return False
+
+    def _set_launch_bluetooth_sync(self, config_dir, passthrough, scanning_off=False):
         with _dolphin_ini_lock:
             if self.emulator_login_sync_service.is_dolphin_running():
-                current = self.settings_store.get_dolphin_continuous_scanning(
-                    self.settings_store.load_config()
-                )
-                return {"ok": False, "error": "dolphin_running", "dolphinContinuousScanning": current}
-
-            flag = "True" if enabled else "False"
-            writes = [
-                (target["config_dir"] / "Dolphin.ini", [("Core", "WiimoteContinuousScanning", flag)])
-                for target in self._detected_dolphin_targets()
-            ]
+                return {"ok": False, "error": "dolphin_running"}
+            if passthrough:
+                writes = self._passthrough_writes(config_dir, True)
+            else:
+                edits = []
+                if self._dolphin_ini_flag(config_dir, "BluetoothPassthrough", "Enabled"):
+                    edits.append(("BluetoothPassthrough", "Enabled", "False"))
+                if scanning_off and self._dolphin_ini_flag(config_dir, "Core", "WiimoteContinuousScanning"):
+                    edits.append(("Core", "WiimoteContinuousScanning", "False"))
+                if not edits:
+                    return {"ok": True}
+                writes = [(config_dir / "Dolphin.ini", edits)]
             if not self._write_ini_files(writes):
-                current = self.settings_store.get_dolphin_continuous_scanning(
-                    self.settings_store.load_config()
-                )
-                return {"ok": False, "error": "write_failed", "dolphinContinuousScanning": current}
-            value = self.settings_store.update_dolphin_continuous_scanning(enabled)
-            return {"ok": True, "dolphinContinuousScanning": value}
-
-    async def set_dolphin_balance_board(self, enabled):
-        return await asyncio.to_thread(self._set_dolphin_balance_board_sync, bool(enabled))
-
-    def _set_dolphin_balance_board_sync(self, enabled):
-        with _dolphin_ini_lock:
-            if self.emulator_login_sync_service.is_dolphin_running():
-                current = self.settings_store.get_dolphin_balance_board(
-                    self.settings_store.load_config()
-                )
-                return {"ok": False, "error": "dolphin_running", "dolphinBalanceBoard": current}
-
-            source = "2" if enabled else "0"
-            writes = [
-                (target["config_dir"] / "WiimoteNew.ini", [("BalanceBoard", "Source", source)])
-                for target in self._detected_dolphin_targets()
-            ]
-            if not self._write_ini_files(writes):
-                current = self.settings_store.get_dolphin_balance_board(
-                    self.settings_store.load_config()
-                )
-                return {"ok": False, "error": "write_failed", "dolphinBalanceBoard": current}
-            value = self.settings_store.update_dolphin_balance_board(enabled)
-            return {"ok": True, "dolphinBalanceBoard": value}
+                return {"ok": False, "error": "write_failed"}
+            self.settings_store.update_dolphin_bluetooth_passthrough(passthrough)
+            if passthrough or scanning_off:
+                self.settings_store.update_dolphin_continuous_scanning(False)
+            return {"ok": True}
 
     async def save_dolphin_mapper_mode(self, mode):
         value = self.settings_store.update_dolphin_mapper_mode(mode)

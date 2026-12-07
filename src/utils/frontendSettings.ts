@@ -36,6 +36,7 @@ import { setStormbreakerEnabled, setStormbreakerGameMode } from "./stormbreaker"
 import { setPhantomMouseGuardGameMode } from "./phantomMouseGuard";
 import { setVoiceSettings } from "./voiceChat";
 import { setStreamSettings } from "./streamPlay";
+import { setDolphinPassthroughSettings } from "./dolphinPassthrough";
 import { setChatToastSettings, setUnreadyStartSettings } from "./multiplayerRoomState";
 import { setSteadyWifiOptions } from "./steadyWifiOptions";
 import { setHotspotSettings } from "./hotspotState";
@@ -84,6 +85,7 @@ export function applyFrontendSettings(settings: SettingsResponse): void {
     setAccurateAvatarDebug(settings.debugLogging);
     setVoiceSettings(settings);
     setStreamSettings(settings);
+    setDolphinPassthroughSettings(settings);
     setChatToastSettings(settings);
     setUnreadyStartSettings(settings);
     setSteadyWifiOptions(settings);
