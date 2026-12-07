@@ -1024,7 +1024,7 @@ const JA: LocaleTable = {
     "Firmware": "ファームウェア",
     "Steam controller index": "Steam コントローラー番号",
     "SDL handle": "SDL ハンドル",
-    "help_real_wiimote_slot": "Dolphin は本物の Wii リモコンと Bluetooth で通信するため、このスロットに割り当てるものはありません。ゲームの起動後、リモコンの 1 と 2 を押して接続してください。",
+    "help_real_wiimote_slot": "Dolphin のエミュレートされた Bluetooth で本物の Wii リモコンを使います。上の Wii スタイルより優先されます。",
     "Couch Play can't use real Wii Remotes. Choose a Play Mapping with emulated controllers for this game.": "カウチプレイでは本物の Wii リモコンを使えません。このゲームにはエミュレートしたコントローラーのプレイ用マッピングを選んでください。",
     "Heads-up: real Wii Remotes don't work in Couch Play, because Dolphin's NetPlay doesn't support them. This mapping is fine for Play.": "お知らせ: Dolphin の NetPlay が対応していないため、本物の Wii リモコンはカウチプレイでは使えません。プレイではこのマッピングを問題なく使えます。",
     "Add Controller": "コントローラーを追加",

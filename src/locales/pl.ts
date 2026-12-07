@@ -1048,7 +1048,7 @@ const PL: LocaleTable = {
     "Firmware": "Oprogramowanie układowe",
     "Steam controller index": "Indeks kontrolera Steam",
     "SDL handle": "Uchwyt SDL",
-    "help_real_wiimote_slot": "Dolphin rozmawia z prawdziwym Wii Remote'em przez Bluetooth, więc w tym slocie nie ma czego mapować. Naciśnij 1 i 2 na pilocie, aby go połączyć, gdy gra już działa.",
+    "help_real_wiimote_slot": "Używaj prawdziwego Wii Remote'a przez emulowany Bluetooth Dolphina. To zastępuje Styl Wii powyżej.",
     "Couch Play can't use real Wii Remotes. Choose a Play Mapping with emulated controllers for this game.": "Gra na kanapie nie obsługuje prawdziwych Wii Remote'ów. Wybierz dla tej gry Mapowanie do gry z emulowanymi kontrolerami.",
     "Heads-up: real Wii Remotes don't work in Couch Play, because Dolphin's NetPlay doesn't support them. This mapping is fine for Play.": "Uwaga: prawdziwe Wii Remote'y nie działają w Grze na kanapie, bo NetPlay Dolphina ich nie obsługuje. Do Graj to mapowanie się nadaje.",
     "Add Controller": "Dodaj kontroler",

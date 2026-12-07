@@ -1027,7 +1027,7 @@ const FR: LocaleTable = {
     "Firmware": "Firmware",
     "Steam controller index": "Index de manette Steam",
     "SDL handle": "Handle SDL",
-    "help_real_wiimote_slot": "Dolphin communique avec une vraie Wiimote via Bluetooth, il n'y a donc rien à mapper sur cet emplacement. Appuie sur 1 et 2 sur la manette pour la connecter une fois le jeu lancé.",
+    "help_real_wiimote_slot": "Utilise ta vraie Wiimote via le Bluetooth émulé de Dolphin. Cela remplace le Style Wii ci-dessus.",
     "Couch Play can't use real Wii Remotes. Choose a Play Mapping with emulated controllers for this game.": "Jeu sur canapé ne peut pas utiliser de vraies Wiimotes. Choisis un Mappage de jeu avec des manettes émulées pour ce jeu.",
     "Heads-up: real Wii Remotes don't work in Couch Play, because Dolphin's NetPlay doesn't support them. This mapping is fine for Play.": "À savoir : les vraies Wiimotes ne fonctionnent pas en Jeu sur canapé, car le NetPlay de Dolphin ne les prend pas en charge. Ce mappage convient pour Jouer.",
     "Add Controller": "Ajouter une manette",

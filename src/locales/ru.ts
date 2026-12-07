@@ -1028,7 +1028,7 @@ const RU: LocaleTable = {
     "Firmware": "Прошивка",
     "Steam controller index": "Индекс контроллера Steam",
     "SDL handle": "Дескриптор SDL",
-    "help_real_wiimote_slot": "Dolphin общается с настоящим пультом Wii по Bluetooth, поэтому в этом слоте нечего назначать. Нажми 1 и 2 на пульте, чтобы подключить его, когда игра запущена.",
+    "help_real_wiimote_slot": "Используй настоящий пульт Wii через эмулируемый Bluetooth в Dolphin. Это заменяет стиль Wii выше.",
     "Couch Play can't use real Wii Remotes. Choose a Play Mapping with emulated controllers for this game.": "Игра на диване не поддерживает настоящие пульты Wii. Выбери для этой игры раскладку для игры с эмулируемыми контроллерами.",
     "Heads-up: real Wii Remotes don't work in Couch Play, because Dolphin's NetPlay doesn't support them. This mapping is fine for Play.": "К сведению: настоящие пульты Wii не работают в игре на диване, потому что NetPlay в Dolphin их не поддерживает. Для «Играть» эта раскладка подходит.",
     "Add Controller": "Добавить контроллер",
