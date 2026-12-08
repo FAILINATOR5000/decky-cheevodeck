@@ -1,3 +1,4 @@
+import copy
 import os
 import re
 import shutil
@@ -22,6 +23,9 @@ CURRENT_SCHEMA_VERSION = 1
 FOLDER = "multiplayer_game_options"
 ADAPTERS = ("auto", "team", "4way", "port1", "port2", "off")
 VERSION_HASH = re.compile(r"[0-9a-f]{32}")
+SHADER_CHOICES = ("", "on", "off")
+SHADER_KEYS = ("video_shader_enable", "video_filter", "video_smooth")
+PRESET_HASH = re.compile(r"[0-9a-f]{64}")
 DEFAULTS = {
     "pick": None,
     "checkFrames": DEFAULT_CHECK_FRAMES,
@@ -36,6 +40,9 @@ DEFAULTS = {
     "streamFaceSwap": "",
     "dolphinFakeHdr": "",
     "streamDolphinFakeHdr": "",
+    "retroarchShaders": "",
+    "retroarchShaderRecord": {},
+    "retroarchOffBilinear": "",
     "version": "",
 }
 
@@ -59,7 +66,45 @@ def clean_option(key: str, value):
         return value if value in ("", "on") else None
     if key == "version":
         return value if isinstance(value, str) and (value == "" or VERSION_HASH.fullmatch(value)) else None
+    if key in ("retroarchShaders", "retroarchOffBilinear"):
+        return value if value in SHADER_CHOICES else None
+    if key == "retroarchShaderRecord":
+        return clean_shader_record(value)
     return None
+
+
+def clean_shader_record(raw):
+    if not isinstance(raw, dict) or len(raw) > 64:
+        return None
+    kept = {}
+    for path, entry in raw.items():
+        if not (isinstance(path, str) and path.startswith("/") and len(path) < 4096
+                and path.endswith((".cfg", ".slangp")) and isinstance(entry, dict)
+                and type(entry.get("created")) is bool and isinstance(entry.get("keys"), dict)):
+            continue
+        keys = {}
+        for key, line in entry["keys"].items():
+            if key not in SHADER_KEYS or not isinstance(line, dict):
+                continue
+            original, written = line.get("original"), line.get("written")
+            if _one_line(original, True) and _one_line(written, False):
+                keys[key] = {"original": original, "written": written}
+        cleaned = {"created": entry["created"], "keys": keys}
+        if entry.get("letGo") is True and path.endswith(".cfg"):
+            cleaned["letGo"] = True
+        if path.endswith(".slangp"):
+            preset = entry.get("preset")
+            if keys or not (isinstance(preset, str) and PRESET_HASH.fullmatch(preset)):
+                continue
+            cleaned["preset"] = preset
+        kept[path] = cleaned
+    return kept
+
+
+def _one_line(value, none_ok: bool) -> bool:
+    if value is None:
+        return none_ok
+    return isinstance(value, str) and "\n" not in value and len(value) < 4096
 
 
 class MultiplayerGameOptionsStore:
@@ -92,9 +137,9 @@ class MultiplayerGameOptionsStore:
     def get(self, game_id: int) -> dict:
         path = self._path(game_id)
         if path is None:
-            return dict(DEFAULTS)
+            return copy.deepcopy(DEFAULTS)
         with self._lock:
-            return {**DEFAULTS, **self._read(path)}
+            return {**copy.deepcopy(DEFAULTS), **self._read(path)}
 
     def set(self, game_id: int, changes: dict) -> bool:
         path = self._path(game_id)
@@ -123,6 +168,40 @@ class MultiplayerGameOptionsStore:
                 decky.logger.warning("multiplayer: couldn't save the game's room options (%s)", type(e).__name__)
                 return False
         return True
+
+    def shader_paths(self, game_id: int) -> set:
+        own = self._path(game_id)
+        held = set()
+        with self._lock:
+            try:
+                files = [path for folder in self._root.iterdir() if is_ulid(folder.name) and folder.is_dir()
+                         for path in folder.glob("*.json") if path != own]
+            except OSError:
+                return held
+            for path in files:
+                try:
+                    if b"retroarchShaderRecord" not in path.read_bytes():
+                        continue
+                except OSError:
+                    continue
+                for file, entry in (self._read(path).get("retroarchShaderRecord") or {}).items():
+                    if entry["keys"]:
+                        held.add(file)
+        return held
+
+    def shader_records(self) -> list:
+        records = []
+        with self._lock:
+            try:
+                accounts = [folder for folder in self._root.iterdir() if is_ulid(folder.name) and folder.is_dir()]
+            except OSError:
+                return records
+            for folder in accounts:
+                for path in folder.glob("*.json"):
+                    record = self._read(path).get("retroarchShaderRecord")
+                    if record:
+                        records.append(record)
+        return records
 
     def remove_account(self, ulid) -> None:
         if not is_ulid(ulid):

@@ -2194,6 +2194,10 @@ class Plugin(
         removed = await asyncio.to_thread(self.stream_setup.remove)
         if not removed.get("ok"):
             decky.logger.warning("factory reset: streaming not removed (%s)", removed.get("error", ""))
+        try:
+            await asyncio.to_thread(self.multiplayer_service.revert_shaders)
+        except Exception as exc:
+            decky.logger.warning("factory reset: shader lines not put back (%s)", type(exc).__name__)
         await asyncio.to_thread(self.round_saves.flush, True)
         await asyncio.to_thread(self._run_factory_reset_locked)
         self.steady_wifi.keep(wifi_left)

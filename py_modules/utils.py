@@ -466,14 +466,23 @@ def write_all_or_nothing(writes, *, owner, chown, tag) -> bool:
 
             real = user_file_target(path, owner)
             previous = real.read_bytes() if real.exists() else None
+            mode = stat.S_IMODE(os.stat(real).st_mode) if previous is not None else None
             if callable(change):
                 data = change(previous)
             elif isinstance(change, str):
                 data = change.encode("utf-8")
             else:
                 data = change
-            replace_file(real, data, chown)
-            done.append((real, previous))
+            if data is None:
+                if previous is not None:
+                    dir_fd = open_dir(real.parent, real.parent)
+                    try:
+                        os.unlink(real.name, dir_fd=dir_fd)
+                    finally:
+                        os.close(dir_fd)
+            else:
+                replace_file(real, data, chown)
+            done.append((real, previous, mode))
     except (OSError, ValueError) as exc:
         decky.logger.warning(
             "%s: writing %s failed (%s: %s), undoing %d earlier write(s)",
@@ -483,12 +492,13 @@ def write_all_or_nothing(writes, *, owner, chown, tag) -> bool:
             exc,
             len(done),
         )
-        for real, previous in reversed(done):
+        for real, previous, mode in reversed(done):
             try:
                 if previous is None:
-                    real.unlink()
+                    real.unlink(missing_ok=True)
                 else:
                     replace_file(real, previous, chown)
+                    os.chmod(real, mode)
             except OSError as undo_exc:
                 decky.logger.warning(
                     "%s: could not undo the write to %s (%s: %s)",

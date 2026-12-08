@@ -197,6 +197,8 @@ class DolphinMapperMixin(PluginContext):
         game_id = to_int(game_id, 0)
         if game_id <= 0:
             return {"ok": False}
+        await asyncio.to_thread(self.multiplayer_service.shaders_before_play, game_id,
+                                choice if isinstance(choice, dict) else None)
         needs = await asyncio.to_thread(self.multiplayer_service.play_needs_prepare, game_id,
                                         choice if isinstance(choice, dict) else None, to_int(pads, 0))
         target = needs["target"]

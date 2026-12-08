@@ -257,6 +257,17 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.set_dolphin_option, to_int(game_id, 0), str(key or ""),
                                        str(value or ""))
 
+    async def multiplayer_set_retroarch_shaders(self, game_id: int = 0, value: str = ""):
+        return await asyncio.to_thread(self.multiplayer_service.set_retroarch_shaders, to_int(game_id, 0),
+                                       str(value or ""))
+
+    async def multiplayer_set_retroarch_bilinear(self, game_id: int = 0, value: str = ""):
+        return await asyncio.to_thread(self.multiplayer_service.set_retroarch_bilinear, to_int(game_id, 0),
+                                       str(value or ""))
+
+    async def multiplayer_retroarch_use_vulkan(self, game_id: int = 0):
+        return await asyncio.to_thread(self.multiplayer_service.retroarch_use_vulkan, to_int(game_id, 0))
+
     async def multiplayer_play_choices(self, game_id: int = 0):
         return await asyncio.to_thread(self.multiplayer_service.play_choices, to_int(game_id, 0))
 

@@ -28,6 +28,7 @@ import multiplayer_lounge as lounge
 import multiplayer_protocol as proto
 from services import dolphin_game_mappings, game_clock, game_pipes, stream_room, wii_saves
 import multiplayer_session as session
+import retroarch_shaders as shaders
 import rom_headers
 import rtc_formats
 import steam_shortcuts
@@ -140,6 +141,7 @@ LOCKOUT_SECONDS = 60
 BAD_TAGS_PER_ROOM = 10
 
 SESSION_DIR = "multiplayer"
+SHADER_BACKUPS_DIR = "retroarch_shaders"
 RESTORE_RECORD = "multiplayer_restore.json"
 INSTALL_NAMES = {"flatpak": "Flatpak", "appimage": "AppImage"}
 GAME_VOLUME_RECORD = "game_volume.json"
@@ -474,6 +476,7 @@ class MultiplayerService:
         self._game_mode = game_mode
         self._user_home = Path(user_home)
         self._session_dir = Path(runtime_dir) / SESSION_DIR
+        self._shader_backups = Path(runtime_dir) / SHADER_BACKUPS_DIR
         if round_saves is not None:
             round_saves.set_running(lambda: _running_sessions(str(self._session_dir)))
         self._picks = PlayPicksStore(base_dir=Path(runtime_dir))
@@ -2718,7 +2721,7 @@ class MultiplayerService:
                     "state": "ready", "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None},
                     "backups": backups, "dolphinMappings": self._mapping_target(game_id, route) is not None,
                     **self._play_taps(game_id, route), **self._play_controls(game_id, route),
-                    **self._play_fake_hdr(game_id, route)}
+                    **self._play_fake_hdr(game_id, route), **self._play_shaders(game_id, route)}
         if mode in proto.MODES:
             info.update(self._room_controls(game_id, mode))
         else:
@@ -2808,6 +2811,105 @@ class MultiplayerService:
         own = bool(disc) and session.dolphin_sets_shader(session.dolphin_game_settings(self._user_home, install), disc)
         chosen = self._game_options.get(game_id)
         return {"fakeHdr": {"current": chosen["dolphinFakeHdr"], "stream": chosen["streamDolphinFakeHdr"], "own": own}}
+
+    def _play_shaders(self, game_id: int, route: dict) -> dict:
+        found = self._shader_target(game_id, route)
+        if found is None:
+            return {}
+        return {"shaders": self._shaders_info(game_id, found)}
+
+    def _shaders_info(self, game_id: int, found) -> dict:
+        chosen = self._game_options.get(game_id)
+        return shaders.info(found, chosen["retroarchShaders"], chosen["retroarchShaderRecord"],
+                            self._game_options.shader_paths(game_id))
+
+    def _shader_target(self, game_id: int, route):
+        if route is None:
+            return None
+        emulator, core = _route_emulator(route)
+        game = (self._library() or {}).get(game_id)
+        if emulator != "retroarch" or not core or game is None:
+            return None
+        return shaders.target(session.retroarch(self._user_home), core, route["rom"], game["systemId"],
+                              self._user_home, self._game_options.get(game_id)["retroarchOffBilinear"])
+
+    def _shader_record(self, game_id: int):
+        chosen = self._game_options.get(game_id)
+        return chosen["retroarchShaders"], chosen["retroarchShaderRecord"]
+
+    def set_retroarch_shaders(self, game_id: int, value: str) -> dict:
+        if value not in ("", "on", "off"):
+            return {"ok": False, "error": ERROR_NOT_READY}
+        found = self._shader_target(game_id, self._play_route(game_id)[0])
+        if found is None:
+            return {"ok": False, "error": ERROR_NOT_READY}
+
+        def save(choice, record):
+            return self._game_options.set(game_id, {"retroarchShaders": choice, "retroarchShaderRecord": record})
+        answer = shaders.choose(found, value, lambda: self._shader_record(game_id), save, self._user_home,
+                                self._game_options.shader_paths(game_id))
+        answer["shaders"] = self._shaders_info(game_id, found)
+        return answer
+
+    def set_retroarch_bilinear(self, game_id: int, value: str) -> dict:
+        if value not in ("", "on", "off"):
+            return {"ok": False, "error": ERROR_NOT_READY}
+        found = self._shader_target(game_id, self._play_route(game_id)[0])
+        if found is None:
+            return {"ok": False, "error": ERROR_NOT_READY}
+        if self._shaders_info(game_id, found)["current"] != "off":
+            answer = {"ok": self._game_options.set(game_id, {"retroarchOffBilinear": value})}
+        else:
+            found.bilinear = value
+
+            def save(choice, record):
+                return self._game_options.set(game_id, {"retroarchShaders": choice, "retroarchShaderRecord": record,
+                                                        "retroarchOffBilinear": value})
+            answer = shaders.choose(found, "off", lambda: self._shader_record(game_id), save, self._user_home,
+                                    self._game_options.shader_paths(game_id))
+        answer["shaders"] = self._shaders_info(game_id, self._shader_target(game_id, self._play_route(game_id)[0]))
+        return answer
+
+    def retroarch_use_vulkan(self, game_id: int) -> dict:
+        ra = session.retroarch(self._user_home)
+        answer = shaders.use_vulkan(ra, self._user_home, self._shader_backups)
+        found = self._shader_target(game_id, self._play_route(game_id)[0])
+        if found is not None:
+            answer["shaders"] = self._shaders_info(game_id, found)
+        return answer
+
+    def shaders_before_play(self, game_id: int, choice=None) -> None:
+        self._shaders_before_launch(game_id, self._shader_target(game_id, self._play_route(game_id, choice=choice)[0]))
+
+    def _shaders_before_launch(self, game_id: int, found) -> None:
+        if found is None:
+            return
+        shaders.launch_check(found, lambda: self._shader_record(game_id),
+                             lambda record: self._game_options.set(game_id, {"retroarchShaderRecord": record}),
+                             self._user_home, self._game_options.shader_paths(game_id))
+
+    def revert_shaders(self) -> None:
+        records = self._game_options.shader_records()
+        if not records:
+            return
+        ra = session.retroarch(self._user_home)
+        left = shaders.revert_records(ra, records, self._user_home)
+        if left:
+            decky.logger.info("shaders: %d game(s) keep their shader lines until RetroArch closes", len(left))
+            threading.Thread(target=self._revert_shaders_later, args=(ra, left), name="shaders-revert",
+                             daemon=True).start()
+
+    def _revert_shaders_later(self, ra, records) -> None:
+        deadline = time.monotonic() + shaders.REVERT_WAIT_SECONDS
+        while time.monotonic() < deadline:
+            time.sleep(shaders.REVERT_POLL_SECONDS)
+            if not shaders.running("retroarch"):
+                left = shaders.revert_records(ra, records, self._user_home)
+                if not left:
+                    decky.logger.info("shaders: the games' shader lines are back now RetroArch has closed")
+                    return
+                records = left
+        decky.logger.warning("shaders: %d game(s) kept their shader lines, RetroArch never closed", len(records))
 
     def set_dolphin_option(self, game_id: int, key: str, value: str) -> dict:
         if key not in DOLPHIN_OPTION_KEYS or value not in ("", "on"):
@@ -7739,6 +7841,10 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_WRITE_FAILED}
 
         self._apply_mapping(local, "play")
+        if local["emulator"] == "retroarch" and local.get("core"):
+            self._shaders_before_launch(local["gameId"], shaders.target(
+                session.retroarch(self._user_home), local["core"], rom, local["systemId"], self._user_home,
+                self._game_options.get(local["gameId"])["retroarchOffBilinear"]))
         hidden = self._hide_local_pads(sid, local, steam_input)
         self._session = {
             "id": sid,
