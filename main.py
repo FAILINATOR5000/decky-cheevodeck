@@ -85,6 +85,7 @@ from milestones_store import MilestonesStore
 from activity_store import ActivityStore
 from subscriptions_store import SubscriptionsStore
 from saved_comments_store import SavedCommentsStore
+from game_collections_store import GameCollectionsStore
 from events_store import EventsStore
 from events_cache_store import EventsCacheStore
 from comment_baselines_store import CommentBaselinesStore
@@ -437,6 +438,9 @@ class Plugin(
             default_page_zoom=STEAM_MACHINE_PAGE_ZOOM if self._is_steam_machine() else DEFAULT_PAGE_ZOOM,
         )
         self.saved_comments_store = SavedCommentsStore(
+            base_dir=self.runtime_dir,
+        )
+        self.game_collections_store = GameCollectionsStore(
             base_dir=self.runtime_dir,
         )
         self.events_store = EventsStore(
@@ -1408,6 +1412,7 @@ class Plugin(
             browser_base = base if user_key else self.runtime_dir / GUEST_USER_DIR
             self.browser_store.repoint(browser_base / "browser")
             self.saved_comments_store.repoint(base)
+            self.game_collections_store.repoint(base)
             self.events_store.repoint(base, user_key)
             self.comment_baselines_store.repoint(base)
             self.notifications_store.repoint(base)

@@ -2897,7 +2897,7 @@ class SettingsStore:
             self.save_config(cfg)
             return next_id
 
-    _GAME_SEARCH_TABS = ("mine", "all")
+    _GAME_SEARCH_TABS = ("mine", "collections", "all")
 
     def get_game_search_tab(self, cfg: dict | None = None) -> str:
         source = self.load_config() if cfg is None else cfg

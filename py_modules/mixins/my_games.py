@@ -59,6 +59,31 @@ class MyGamesMixin(PluginContext):
             "gameSearchTab": self.settings_store.update_game_search_tab(tab),
         }
 
+    async def game_collections_list(self):
+        return await self._collections_call("list", self.game_collections_store.list_all)
+
+    async def create_game_collection(self, name, reserved, game=None):
+        return await self._collections_call("create", self.game_collections_store.create, name, reserved, game)
+
+    async def rename_game_collection(self, collection_id, name, reserved):
+        return await self._collections_call("rename", self.game_collections_store.rename, collection_id, name, reserved)
+
+    async def delete_game_collection(self, collection_id):
+        return await self._collections_call("delete", self.game_collections_store.delete, collection_id)
+
+    async def add_game_to_collection(self, collection_id, game):
+        return await self._collections_call("add", self.game_collections_store.add_game, collection_id, game)
+
+    async def remove_game_from_collection(self, collection_id, game_id):
+        return await self._collections_call("remove", self.game_collections_store.remove_game, collection_id, game_id)
+
+    async def _collections_call(self, what, method, *args):
+        try:
+            return await asyncio.to_thread(method, *args)
+        except Exception as e:
+            decky.logger.warning("collections: %s failed: %s", what, type(e).__name__)
+            return {"ok": False, "error": "saveFailed"}
+
     async def refresh_my_games(self):
         cfg = self.settings_store.load_config()
         result = await self.fetch_friend_all_games_full(
