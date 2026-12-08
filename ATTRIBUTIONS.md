@@ -102,6 +102,14 @@ Fake HDR, in a GameCube or Wii game's Per-Game Settings, runs **FakeHDR** from [
 
 SweetFX is under the [**MIT License**](https://github.com/CeeJayDK/SweetFX/blob/master/LICENSE), Copyright (c) 2014 CeeJayDK. The shader ships in `defaults/shaders/dolphin/` with that license text beside it as `CheevoDeck-FakeHDR.COPYING`. When a launch uses Fake HDR, CheevoDeck copies the shader into Dolphin's own `Shaders` folder under the name `CheevoDeck-FakeHDR.glsl`, so it never replaces a shader of yours.
 
+## EmuDeck — the RetroArch shader setup
+
+The Shaders setting in Per-Game Settings used for RetroArch games sets things up exactly as [**EmuDeck**](https://github.com/dragoonDorise/EmuDeck) (by **dragoonDorise**) and its contributors does. For example, the 4x filter when the shader is off as well as the bilinear filtering.
+
+**None of EmuDeck's files or scripts are copied.** EmuDeck is under the GPL-3.0, and what CheevoDeck reproduces is the settings themselves, a few RetroArch config lines per system, written by CheevoDeck's own code. The shaders are RetroArch's own bundled zfast-lcd and crt-easymode, which CheevoDeck points RetroArch at and never ships.
+
+Thank you to everyone who has worked on EmuDeck, it's how most people on a Steam Deck got RetroArch looking right in the first place.
+
 ## Sunshine — the host side of Stream Play
 
 Stream Play's host runs [**Sunshine**](https://github.com/SunshineStream/Sunshine), **SunshineStream**'s game-stream server, to capture the game and send it to each guest. CheevoDeck doesn't ship it. When you set up streaming, the plugin downloads the latest stable AppImage for the device's processor (x86_64 or ARM) from Sunshine's own GitHub release, checks it against the sha256 digest GitHub publishes for that file, and unpacks it into a root-owned folder under `/var/lib/cheevodeck/sunshine`. Update Streaming does the same for a newer release, and Remove Stream Tools deletes it.
