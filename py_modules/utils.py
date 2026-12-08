@@ -417,6 +417,90 @@ def write_user_file(path, data, *, folder, mode=None) -> None:
         out.write(data)
 
 
+def replace_file(real: Path, data: bytes, chown) -> None:
+    dir_fd = open_dir(real.parent, real.parent)
+    try:
+        try:
+            mode = stat.S_IMODE(os.stat(real.name, dir_fd=dir_fd, follow_symlinks=False).st_mode)
+        except FileNotFoundError:
+            mode = None
+        tmp = "." + real.name + ".cheevodeck-tmp"
+        try:
+            os.unlink(tmp, dir_fd=dir_fd)
+        except FileNotFoundError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dir_fd)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+                if mode is not None:
+                    os.fchmod(handle.fileno(), mode)
+                chown(handle.fileno())
+            os.replace(tmp, real.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        except Exception:
+            try:
+                os.unlink(tmp, dir_fd=dir_fd)
+            except OSError:
+                pass
+            raise
+    finally:
+        os.close(dir_fd)
+
+
+def write_all_or_nothing(writes, *, owner, chown, tag) -> bool:
+    prepared = set()
+    done = []
+    try:
+        for path, change in writes:
+            config_dir = path.parent
+            if config_dir not in prepared:
+                made = []
+                probe = config_dir
+                while not probe.exists() and probe.parent != probe:
+                    made.append(probe)
+                    probe = probe.parent
+                config_dir.mkdir(parents=True, exist_ok=True)
+                for level in made:
+                    chown(level)
+                prepared.add(config_dir)
+
+            real = user_file_target(path, owner)
+            previous = real.read_bytes() if real.exists() else None
+            if callable(change):
+                data = change(previous)
+            elif isinstance(change, str):
+                data = change.encode("utf-8")
+            else:
+                data = change
+            replace_file(real, data, chown)
+            done.append((real, previous))
+    except (OSError, ValueError) as exc:
+        decky.logger.warning(
+            "%s: writing %s failed (%s: %s), undoing %d earlier write(s)",
+            tag,
+            path,
+            type(exc).__name__,
+            exc,
+            len(done),
+        )
+        for real, previous in reversed(done):
+            try:
+                if previous is None:
+                    real.unlink()
+                else:
+                    replace_file(real, previous, chown)
+            except OSError as undo_exc:
+                decky.logger.warning(
+                    "%s: could not undo the write to %s (%s: %s)",
+                    tag,
+                    real,
+                    type(undo_exc).__name__,
+                    undo_exc,
+                )
+        return False
+    return True
+
+
 def write_file_atomic(path, data, *, trusted=None) -> None:
     if isinstance(data, str):
         data = data.encode("utf-8")

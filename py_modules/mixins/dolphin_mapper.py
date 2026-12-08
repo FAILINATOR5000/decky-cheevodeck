@@ -1,6 +1,6 @@
 import asyncio
+import functools
 import os
-import stat
 from pathlib import Path
 
 import decky
@@ -11,7 +11,7 @@ import multiplayer_session as session
 from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
 from mixins._context import PluginContext
 from services.dolphin_game_mappings import mapping_system
-from utils import open_dir, to_int, user_file_target
+from utils import to_int, write_all_or_nothing
 
 
 STEAMDECK_CONTROLLER_VID = "28de"
@@ -466,87 +466,21 @@ class DolphinMapperMixin(PluginContext):
         return text
 
     def _write_ini_files(self, writes) -> bool:
-        prepared = set()
-        done = []
         try:
             home = self.user_home.stat()
             owner = (home.st_uid, home.st_gid)
         except OSError:
             owner = None
-        try:
-            for path, change in writes:
-                config_dir = path.parent
-                if config_dir not in prepared:
-                    made = []
-                    probe = config_dir
-                    while not probe.exists() and probe.parent != probe:
-                        made.append(probe)
-                        probe = probe.parent
-                    config_dir.mkdir(parents=True, exist_ok=True)
-                    for level in made:
-                        self._chown_to_user(level)
-                    prepared.add(config_dir)
+        changes = []
+        for path, change in writes:
+            if isinstance(change, str):
+                changes.append((path, change))
+            else:
+                changes.append((path, functools.partial(self._ini_edited, change)))
+        return write_all_or_nothing(changes, owner=owner, chown=self._chown_to_user, tag="dolphin mapper")
 
-                real = user_file_target(path, owner)
-                previous = real.read_bytes() if real.exists() else None
-                if isinstance(change, str):
-                    data = change.encode("utf-8")
-                else:
-                    text = previous.decode("utf-8") if previous is not None else ""
-                    for section, key, value in change:
-                        text = self._set_ini_value(text, section, key, value)
-                    data = text.encode("utf-8")
-                self._replace_ini_file(real, data)
-                done.append((real, previous))
-        except (OSError, ValueError) as exc:
-            decky.logger.warning(
-                "dolphin mapper: writing %s failed (%s: %s), undoing %d earlier write(s)",
-                path,
-                type(exc).__name__,
-                exc,
-                len(done),
-            )
-            for real, previous in reversed(done):
-                try:
-                    if previous is None:
-                        real.unlink()
-                    else:
-                        self._replace_ini_file(real, previous)
-                except OSError as undo_exc:
-                    decky.logger.warning(
-                        "dolphin mapper: could not undo the write to %s (%s: %s)",
-                        real,
-                        type(undo_exc).__name__,
-                        undo_exc,
-                    )
-            return False
-        return True
-
-    def _replace_ini_file(self, real: Path, data: bytes) -> None:
-        dir_fd = open_dir(real.parent, real.parent)
-        try:
-            try:
-                mode = stat.S_IMODE(os.stat(real.name, dir_fd=dir_fd, follow_symlinks=False).st_mode)
-            except FileNotFoundError:
-                mode = None
-            tmp = "." + real.name + ".cheevodeck-tmp"
-            try:
-                os.unlink(tmp, dir_fd=dir_fd)
-            except FileNotFoundError:
-                pass
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dir_fd)
-            try:
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(data)
-                    if mode is not None:
-                        os.fchmod(handle.fileno(), mode)
-                    self._chown_to_user(handle.fileno())
-                os.replace(tmp, real.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
-            except Exception:
-                try:
-                    os.unlink(tmp, dir_fd=dir_fd)
-                except OSError:
-                    pass
-                raise
-        finally:
-            os.close(dir_fd)
+    def _ini_edited(self, edits, previous) -> bytes:
+        text = previous.decode("utf-8") if previous is not None else ""
+        for section, key, value in edits:
+            text = self._set_ini_value(text, section, key, value)
+        return text.encode("utf-8")
