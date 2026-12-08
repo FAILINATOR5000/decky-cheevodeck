@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { prefetchGameIcons } from "../../api";
 import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
@@ -7,7 +7,8 @@ import type { LanguageCode } from "../../locales";
 import type { TrackedSetPickerGame } from "../../types";
 import { useFixPlan } from "../../utils/fixPlan";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
-import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_RIGHT } from "../../utils/gamepadButtons";
+import { playOkSound } from "../../utils/navSound";
+import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
 import { smallTextStyle } from "../../utils/style";
 import { FixRunLine } from "../multiplayer/FixRunLine";
@@ -105,10 +106,10 @@ function PickerFixRunLine(props: { language: LanguageCode; gameId: number }) {
     return <FixRunLine language={props.language} run={run} />;
 }
 
-function PickerRowHints(props: { actions: SearchGameActions; game: TrackedSetPickerGame }) {
+function PickerRowHints(props: { actions: SearchGameActions; game: TrackedSetPickerGame; inCollection: boolean; removeArmed: boolean }) {
     const { actions, game } = props;
     useSyncExternalStore((listener) => actions.subscribe(game.gameId, listener), () => actions.answer(game.gameId));
-    return <ButtonHints style={getCurrentControllerGlyphStyle()} hints={actions.hints(game)} dense />;
+    return <ButtonHints style={getCurrentControllerGlyphStyle()} hints={actions.hints(game, props.inCollection, props.removeArmed)} dense />;
 }
 
 export type PickerGameRowListProps = {
@@ -119,6 +120,7 @@ export type PickerGameRowListProps = {
     onRowFocus: (index: number) => void;
     detail: (game: TrackedSetPickerGame) => ReactNode;
     actions?: SearchGameActions;
+    removeFromCollection?: (game: TrackedSetPickerGame) => void;
 };
 
 type PickerGameRowProps = {
@@ -149,9 +151,15 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
         list.onPick(game);
     }
 
+    const [removeArmed, setRemoveArmed] = useState(false);
+
     function handleFocus() {
         list.onRowFocus(props.index);
         list.actions?.focus(game);
+    }
+
+    function handleBlur() {
+        setRemoveArmed(false);
     }
 
     function handleButtonDown(evt: { detail?: { button?: number; is_repeat?: boolean } }) {
@@ -159,7 +167,18 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
             return;
         }
         const button = evt?.detail?.button;
-        if (button === BUTTON_OPTIONS || button === BUTTON_SECONDARY || button === BUTTON_TRIGGER_RIGHT) {
+        if (button === BUTTON_TRIGGER_LEFT && list.removeFromCollection) {
+            playOkSound();
+            if (!removeArmed) {
+                setRemoveArmed(true);
+                return;
+            }
+            setRemoveArmed(false);
+            list.removeFromCollection(game);
+            return;
+        }
+        setRemoveArmed(false);
+        if (button === BUTTON_OPTIONS || button === BUTTON_SECONDARY || button === BUTTON_TRIGGER_LEFT || button === BUTTON_TRIGGER_RIGHT) {
             list.actions?.press(game, button);
         }
     }
@@ -170,6 +189,7 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
             onClick={handleClick}
             onFocus={handleFocus}
             onGamepadFocus={handleFocus}
+            onGamepadBlur={handleBlur}
             onGamepadDirection={props.onGamepadDirection}
             onButtonDown={list.actions ? handleButtonDown : undefined}
             outerStyle={{ width: "100%", minWidth: 0 }}
@@ -244,7 +264,7 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
                     {list.actions && (
                         <>
                             <div style={{ marginTop: "6px" }}>
-                                <PickerRowHints actions={list.actions} game={game} />
+                                <PickerRowHints actions={list.actions} game={game} inCollection={Boolean(list.removeFromCollection)} removeArmed={removeArmed} />
                             </div>
                             <PickerFixRunLine language={list.actions.language} gameId={game.gameId} />
                         </>

@@ -13,6 +13,7 @@ import { useModalBack } from "../../hooks/useModalBack";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { ErrorText } from "../ui/ErrorText";
 import { SubTabButton } from "../ui/SubTabButton";
+import { MyCollectionsSearch } from "./MyCollectionsSearch";
 import { MyGamesSearch, systemLine } from "./MyGamesSearch";
 import {
     PickerGameRow,
@@ -32,6 +33,7 @@ import type {
 } from "../../types";
 import { cachedConsoles, getCurrentLastConsoleId, loadConsoles, setCurrentLastConsoleId } from "../../utils/consoleCatalog";
 import { logError } from "../../utils/errors";
+import { loadGameCollections, useGameCollections } from "../../utils/gameCollections";
 import { fetchMyGames, myGamesLoading, readMyGames, rememberSearchTab, useMyGames } from "../../utils/myGames";
 import { modalBodyStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
@@ -56,12 +58,13 @@ function openingTab(listing: MyGamesList | null): SearchTab | null {
     if (listing === null) {
         return null;
     }
-    return listing.searchTab === "all" ? "all" : "mine";
+    return listing.searchTab === "all" || listing.searchTab === "collections" ? listing.searchTab : "mine";
 }
 
 export function GameSearchModal(props: GameSearchModalProps) {
     const { language, showIcons, onPick, close } = props;
-    const actions = useSearchGameActions({ language, close, markLaunching: props.markLaunching });
+    const actions = useSearchGameActions({ language, showIcons, close, markLaunching: props.markLaunching });
+    const collections = useGameCollections();
 
     const myGames = useMyGames();
     const versionsById = useMemo(() => new Map((myGames.listing?.games ?? [])
@@ -70,6 +73,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
     const [tab, setTab] = useState<SearchTab | null>(() => openingTab(myGames.listing));
     const [tabFromOpen, setTabFromOpen] = useState(true);
     const myGamesStepBackRef = useRef<() => boolean>(() => false);
+    const collectionsStepBackRef = useRef<() => boolean>(() => false);
     const myGamesRefreshRef = useRef<() => void>(() => undefined);
     const [mineOnSystems, setMineOnSystems] = useState(true);
     const [openSettled, setOpenSettled] = useState(false);
@@ -99,6 +103,10 @@ export function GameSearchModal(props: GameSearchModalProps) {
     const bodyRef = useRef<HTMLDivElement | null>(null);
     const focusedTopForStepRef = useRef<Step | null>("console");
     const returnKeyRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        loadGameCollections();
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -294,6 +302,9 @@ export function GameSearchModal(props: GameSearchModalProps) {
             handleBackToConsoles();
             return true;
         }
+        if (tab === "collections") {
+            return collectionsStepBackRef.current();
+        }
         return tab === "mine" && myGamesStepBackRef.current();
     }
 
@@ -328,9 +339,13 @@ export function GameSearchModal(props: GameSearchModalProps) {
     } : undefined;
     const refreshLabel = refreshSystems ? t(language, "Refresh Systems") : undefined;
 
-    const listReady = tab === "all"
-        ? !(consolesLoading && consoles.length === 0)
-        : tab === "mine" && openSettled && !myGamesLoading(myGames);
+    let listReady = tab === "mine" && openSettled && !myGamesLoading(myGames);
+    if (tab === "all") {
+        listReady = !(consolesLoading && consoles.length === 0);
+    }
+    else if (tab === "collections") {
+        listReady = collections !== null;
+    }
 
     return (
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
@@ -354,6 +369,12 @@ export function GameSearchModal(props: GameSearchModalProps) {
                     focusKey="mygames:tab:mine"
                 />
                 <SubTabButton
+                    label={t(language, "My Collections")}
+                    active={tab === "collections"}
+                    onClick={() => handlePickTab("collections")}
+                    focusKey="mygames:tab:collections"
+                />
+                <SubTabButton
                     label={t(language, "All Games (RA)")}
                     active={tab === "all"}
                     onClick={() => handlePickTab("all")}
@@ -375,6 +396,18 @@ export function GameSearchModal(props: GameSearchModalProps) {
                             onPick={onPick}
                             actions={actions}
                             close={close}
+                        />
+                    </Focusable>
+                )}
+
+                {tab === "collections" && (
+                    <Focusable key="gamesearch:tab:collections">
+                        <MyCollectionsSearch
+                            language={language}
+                            showIcons={showIcons}
+                            stepBackRef={collectionsStepBackRef}
+                            onPick={onPick}
+                            actions={actions}
                         />
                     </Focusable>
                 )}

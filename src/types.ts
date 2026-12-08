@@ -2021,7 +2021,7 @@ export type MyGamesList = {
     stale: boolean;
     games: MyGame[];
     recentSystemId: number;
-    searchTab: "mine" | "all";
+    searchTab: "mine" | "collections" | "all";
     needsSettings?: boolean;
     error?: string;
 };
@@ -2032,6 +2032,22 @@ export type TrackedSetPickerGame = {
     imageIcon: string;
     consoleName: string;
     maxPossible: number;
+};
+
+export type CollectionGame = TrackedSetPickerGame & { addedAt: number };
+
+export type GameCollection = {
+    id: string;
+    name: string;
+    createdAt: number;
+    games: CollectionGame[];
+};
+
+export type GameCollectionsResponse = {
+    ok: boolean;
+    error?: string;
+    id?: string;
+    collections?: GameCollection[];
 };
 
 export type LoadTrackedSetsResponse = {

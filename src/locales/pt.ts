@@ -4216,6 +4216,19 @@ const PT: LocaleTable = {
     "If this is the wrong folder for your library, select it to pick another.": "Se esta não for a pasta certa da sua biblioteca, selecione-a para escolher outra.",
     "{{button}} Install": "{{button}} Instalar",
     "No folders in here.": "Não há pastas aqui.",
+    "My Collections": "As minhas coleções",
+    "Add to Collection": "Adicionar à coleção",
+    "Remove from Collection": "Remover da coleção",
+    "Select a collection to add this game to.": "Escolha uma coleção para adicionar este jogo.",
+    "Create Collection": "Criar coleção",
+    "New Collection": "Nova coleção",
+    "Rename Collection": "Renomear coleção",
+    "Pick a collection": "Escolha uma coleção",
+    "← Collections": "← Coleções",
+    "You already have a collection with that name.": "Você já tem uma coleção com esse nome.",
+    "Couldn't save your collections.": "Não foi possível salvar suas coleções.",
+    "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "Ainda não há jogos nesta coleção. Pressione L2 em um jogo em “Os meus jogos” ou “Todos os jogos (RA)” para adicioná-lo.",
+    "Press again to remove": "Pressione novamente para remover",
 };
 
 export default PT;

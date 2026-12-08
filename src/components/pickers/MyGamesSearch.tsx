@@ -447,11 +447,16 @@ type MyGamesGameListProps = {
     onPick: (game: TrackedSetPickerGame) => void;
     actions?: SearchGameActions;
     onBack: () => void;
+    keyPrefix?: string;
+    backLabel?: string;
+    emptyText?: string;
+    onRemove?: (game: TrackedSetPickerGame, landKey: string) => void;
 };
 
-function MyGamesGameList(props: MyGamesGameListProps) {
+export function MyGamesGameList(props: MyGamesGameListProps) {
     const { systemKey, systemName, rows, titleKeys, progress, elsewhere, versions, query, onQueryChange, language, showIcons, onPick, actions,
         onBack } = props;
+    const prefix = props.keyPrefix ?? "mygames";
     const filtered = useMemo(() => {
         const wanted = searchKey(query.trim());
         if (!wanted) {
@@ -463,16 +468,16 @@ function MyGamesGameList(props: MyGamesGameListProps) {
     const gameWindow = useSlidingWindow({
         items: filtered,
         itemKey: (game) => String(game.gameId),
-        focusKeyFor: (game) => `mygames:game:${game.gameId}`,
-        windowId: `mygames:games:${systemKey}`,
-        heightScope: ["mygames:games", getCurrentModalScale(), showIcons, language, Boolean(actions)].join("|"),
+        focusKeyFor: (game) => `${prefix}:game:${game.gameId}`,
+        windowId: `${prefix}:games:${systemKey}`,
+        heightScope: [`${prefix}:games`, getCurrentModalScale(), showIcons, language, Boolean(actions)].join("|"),
         dynamicLoading: true,
         initialRows: INITIAL_ROWS,
         rowStep: ROW_STEP,
         fullSteps: true,
         prefetchDistance: ROW_LOAD_AHEAD,
         sentinelRootMarginPx: SENTINEL_ROOT_MARGIN_PX,
-        resetKey: `mygames:${systemKey}:${query}:${filtered.length > 0}`
+        resetKey: `${prefix}:${systemKey}:${query}:${filtered.length > 0}`
     });
     const mountedGames = gameWindow.mountedItems;
 
@@ -482,11 +487,25 @@ function MyGamesGameList(props: MyGamesGameListProps) {
     pickRef.current = onPick;
     const focusRef = useRef(gameWindow.onItemFocus);
     focusRef.current = gameWindow.onItemFocus;
+    const removeRef = useRef(props.onRemove);
+    removeRef.current = props.onRemove;
+    const filteredRef = useRef(filtered);
+    filteredRef.current = filtered;
+
+    function removeAndLand(game: TrackedSetPickerGame) {
+        const shown = filteredRef.current;
+        const at = shown.findIndex((row) => row.gameId === game.gameId);
+        const remaining = shown.filter((row) => row.gameId !== game.gameId);
+        const heir = remaining[Math.max(0, Math.min(at, remaining.length - 1))];
+        removeRef.current?.(game, heir ? `${prefix}:game:${heir.gameId}` : `${prefix}:back`);
+    }
+
+    const removable = Boolean(props.onRemove);
 
     const rowList = useMemo<PickerGameRowListProps>(() => {
         const metrics = pickerRowMetrics();
         return {
-            keyPrefix: "mygames:game:",
+            keyPrefix: `${prefix}:game:`,
             showIcons,
             metrics,
             onPick: (game) => {
@@ -530,9 +549,10 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                     </>
                 );
             },
-            actions
+            actions,
+            removeFromCollection: removable ? removeAndLand : undefined
         };
-    }, [language, showIcons, progress, elsewhere, versions, actions?.version]);
+    }, [language, showIcons, progress, elsewhere, versions, actions?.version, prefix, removable]);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "10px" }}>
@@ -540,9 +560,9 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 style={{ display: "flex", flexDirection: "row", gap: "8px", alignItems: "center" }}
                 flow-children="row"
             >
-                <FocusTarget focusKey="mygames:back">
+                <FocusTarget focusKey={`${prefix}:back`}>
                     <DialogButton onClick={onBack} style={compactButtonStyle}>
-                        {t(language, "← Systems")}
+                        {props.backLabel ?? t(language, "← Systems")}
                     </DialogButton>
                 </FocusTarget>
                 <div style={{ fontWeight: 700, minWidth: 0, wordBreak: "break-word" }}>
@@ -554,7 +574,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 style={{ display: "flex", flexDirection: "row", gap: "8px", alignItems: "center" }}
                 flow-children="row"
             >
-                <div data-focus-key="mygames:filter" style={{ flex: 1, minWidth: 0 }}>
+                <div data-focus-key={`${prefix}:filter`} style={{ flex: 1, minWidth: 0 }}>
                     <TextField
                         value={query}
                         onChange={(e: any) => onQueryChange(e?.target?.value ?? "")}
@@ -568,6 +588,10 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 <div style={modalBodyStyle()}>{t(language, "No games match that search.")}</div>
             )}
 
+            {rows.length === 0 && !query.trim() && props.emptyText && (
+                <div style={modalBodyStyle()}>{props.emptyText}</div>
+            )}
+
             {filtered.length > 0 && (
                 <Focusable
                     flow-children="column"
@@ -577,7 +601,7 @@ function MyGamesGameList(props: MyGamesGameListProps) {
                 >
                     <SlidingWindowRows list={gameWindow}>
                         {mountedGames.map((game, i) => (
-                            <div key={`mygames:game:${game.gameId}`} style={{ paddingBottom: "4px" }}>
+                            <div key={`${prefix}:game:${game.gameId}`} style={{ paddingBottom: "4px" }}>
                                 <PickerGameRow
                                     game={game}
                                     index={gameWindow.start + i}

@@ -4275,6 +4275,19 @@ const RU: LocaleTable = {
     "If this is the wrong folder for your library, select it to pick another.": "Если это не та папка с твоей библиотекой, выбери её, чтобы указать другую.",
     "{{button}} Install": "{{button}} Установить",
     "No folders in here.": "Здесь нет папок.",
+    "My Collections": "Мои коллекции",
+    "Add to Collection": "Добавить в коллекцию",
+    "Remove from Collection": "Убрать из коллекции",
+    "Select a collection to add this game to.": "Выбери коллекцию для этой игры.",
+    "Create Collection": "Создать коллекцию",
+    "New Collection": "Новая коллекция",
+    "Rename Collection": "Переименовать коллекцию",
+    "Pick a collection": "Выбери коллекцию",
+    "← Collections": "← Коллекции",
+    "You already have a collection with that name.": "У тебя уже есть коллекция с таким названием.",
+    "Couldn't save your collections.": "Не удалось сохранить твои коллекции.",
+    "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "В этой коллекции пока нет игр. Нажми L2 на игре в «Мои игры» или «Все игры (RA)», чтобы добавить её.",
+    "Press again to remove": "Нажми ещё раз, чтобы убрать",
 };
 
 export default RU;

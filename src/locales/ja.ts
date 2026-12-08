@@ -4037,6 +4037,19 @@ const JA: LocaleTable = {
     "If this is the wrong folder for your library, select it to pick another.": "ライブラリのフォルダーが違う場合は、それを選んで別のフォルダーを選んでください。",
     "{{button}} Install": "{{button}} インストール",
     "No folders in here.": "ここにフォルダーはありません。",
+    "My Collections": "自分のコレクション",
+    "Add to Collection": "コレクションに追加",
+    "Remove from Collection": "コレクションから削除",
+    "Select a collection to add this game to.": "このゲームを追加するコレクションを選んでください。",
+    "Create Collection": "コレクションを作成",
+    "New Collection": "新しいコレクション",
+    "Rename Collection": "コレクション名を変更",
+    "Pick a collection": "コレクションを選ぶ",
+    "← Collections": "← コレクション",
+    "You already have a collection with that name.": "同じ名前のコレクションがすでにあります。",
+    "Couldn't save your collections.": "コレクションを保存できませんでした。",
+    "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "このコレクションにはまだゲームがありません。「自分のゲーム」か「全ゲーム (RA)」でゲームを選んでL2を押すと追加できます。",
+    "Press again to remove": "もう一度押すと削除します",
 };
 
 export default JA;

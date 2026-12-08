@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
 
 import { multiplayerCheck, multiplayerPlayInfo, multiplayerSearchMarks } from "../api";
+import { showAddToCollection } from "../components/collections/AddToCollectionModal";
 import { showPerGameSettings } from "../components/game/PerGameSettingsModal";
 import { openFixIt } from "../components/multiplayer/FixItModal";
 import { openNoticesFirst } from "../components/multiplayer/ImportantNoticeModal";
@@ -11,7 +12,7 @@ import type { PlayInfo, TrackedSetPickerGame } from "../types";
 import { logError } from "../utils/errors";
 import { HOST_GATES, useFixPlan } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
-import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_RIGHT } from "../utils/gamepadButtons";
+import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../utils/gamepadButtons";
 import { rememberMultiplayerGame, rememberMultiplayerPage } from "../utils/multiplayerChoices";
 import { useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
 import { useMyGames } from "../utils/myGames";
@@ -19,10 +20,10 @@ import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp
 import { requestPanelEntry } from "../utils/pendingPanelEntry";
 import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
 import { playChosen } from "../utils/playLaunch";
-import { errorRed } from "../utils/style";
+import { confirmAmber, errorRed } from "../utils/style";
 
 export type SearchGameActions = {
-    hints: (game: TrackedSetPickerGame) => ButtonHint[];
+    hints: (game: TrackedSetPickerGame, inCollection: boolean, removeArmed: boolean) => ButtonHint[];
     language: LanguageCode;
     press: (game: TrackedSetPickerGame, button: number) => void;
     focus: (game: TrackedSetPickerGame) => void;
@@ -34,6 +35,7 @@ export type SearchGameActions = {
 
 type SearchGameActionsProps = {
     language: LanguageCode;
+    showIcons: boolean;
     close: () => void;
     markLaunching?: () => void;
 };
@@ -206,11 +208,17 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         observer?.disconnect();
     }
 
-    function hints(game: TrackedSetPickerGame): ButtonHint[] {
+    function hints(game: TrackedSetPickerGame, inCollection: boolean, removeArmed: boolean): ButtonHint[] {
         const { props, blocked, inRoom, owned } = live.current;
         const language = props.language;
         const shown: ButtonHint[] = [{ button: "a", label: withMark(t(language, "Info"), false) }];
+        let collectLabel = withMark(t(language, inCollection ? "Remove from Collection" : "Add to Collection"), false);
+        if (removeArmed) {
+            collectLabel = <span style={{ color: confirmAmber }}>{t(language, "Press again to remove")}</span>;
+        }
+        const collect: ButtonHint = { button: "l2", label: collectLabel };
         if (!owned.has(game.gameId)) {
+            shown.push(collect);
             return shown;
         }
         const known = answers.get(game.gameId);
@@ -221,6 +229,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
         }
         shown.push({ button: "r2", label: withMark(t(language, "Per-Game Settings"), unplayable) });
+        shown.push(collect);
         return shown;
     }
 
@@ -319,6 +328,14 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     }
 
     function press(game: TrackedSetPickerGame, button: number) {
+        if (button === BUTTON_TRIGGER_LEFT) {
+            if (busy || launchInFlight()) {
+                return;
+            }
+            const { language, showIcons } = live.current.props;
+            showAddToCollection({ language, showIcons, game });
+            return;
+        }
         if (busy || !live.current.owned.has(game.gameId)) {
             return;
         }

@@ -206,6 +206,8 @@ import type {
     TrackedSetConsoleListResponse,
     TrackedSetGameListResponse,
     MyGamesList,
+    GameCollectionsResponse,
+    TrackedSetPickerGame,
     TrackedSetGameSort,
     TrackedSetFilter,
     TrackedSetViewMode,
@@ -3437,6 +3439,14 @@ export const saveMyGamesLastSystemId = callable<[number], { ok: boolean; myGames
 export const saveGameSearchTab = callable<[MyGamesList["searchTab"]], { ok: boolean; gameSearchTab: string }>(
     "save_game_search_tab"
 );
+export const gameCollectionsList = callable<[], GameCollectionsResponse>("game_collections_list");
+export const createGameCollection = callable<[string, string, TrackedSetPickerGame | null], GameCollectionsResponse>(
+    "create_game_collection"
+);
+export const renameGameCollection = callable<[string, string, string], GameCollectionsResponse>("rename_game_collection");
+export const deleteGameCollection = callable<[string], GameCollectionsResponse>("delete_game_collection");
+export const addGameToCollection = callable<[string, TrackedSetPickerGame], GameCollectionsResponse>("add_game_to_collection");
+export const removeGameFromCollection = callable<[string, number], GameCollectionsResponse>("remove_game_from_collection");
 export const checkSetCompletion = callable<[string, boolean], TrackedSetResponse>("check_set_completion");
 export const checkAllSetsCompletion = callable<[], CheckAllSetsResponse>("check_all_sets_completion");
 export const saveTrackedSetsAutoCheck = callable<[boolean], { ok: boolean; trackedSetsAutoCheck: boolean }>(
