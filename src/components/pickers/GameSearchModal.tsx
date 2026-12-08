@@ -39,6 +39,7 @@ import { modalBodyStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../uti
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
 import { playOkSound } from "../../utils/navSound";
+import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
 
 export type GameSearchModalProps = {
     language: LanguageCode;
@@ -53,6 +54,7 @@ type Step = "console" | "games";
 type SearchTab = MyGamesList["searchTab"];
 
 const NAV_ENTER_MAINTAIN_Y = 3;
+const TAB_ORDER: SearchTab[] = ["mine", "collections", "all"];
 
 function openingTab(listing: MyGamesList | null): SearchTab | null {
     if (listing === null) {
@@ -214,6 +216,31 @@ export function GameSearchModal(props: GameSearchModalProps) {
         setTab(next);
     }
 
+    function switchTab(next: SearchTab) {
+        playOkSound();
+        tabFocusedRef.current = false;
+        handlePickTab(next);
+    }
+
+    function handleTabButtons(evt: { detail?: { button?: number; is_repeat?: boolean } }) {
+        if (tab === null || evt?.detail?.is_repeat) {
+            return;
+        }
+        const at = TAB_ORDER.indexOf(tab);
+        const button = evt?.detail?.button;
+        if (button === BUTTON_BUMPER_LEFT && at > 0) {
+            switchTab(TAB_ORDER[at - 1]);
+        }
+        else if (button === BUTTON_BUMPER_RIGHT && at < TAB_ORDER.length - 1) {
+            switchTab(TAB_ORDER[at + 1]);
+        }
+    }
+
+    const tabLegend = {
+        [BUTTON_BUMPER_LEFT]: <></>,
+        [BUTTON_BUMPER_RIGHT]: t(language, "Change Tabs")
+    };
+
     const loadGames = async (consoleId: number, refresh: boolean) => {
         const runId = gamesRunIdRef.current + 1;
         gamesRunIdRef.current = runId;
@@ -361,6 +388,8 @@ export function GameSearchModal(props: GameSearchModalProps) {
                 style={{ display: "flex", gap: "6px", marginBottom: "12px" }}
                 onOptionsButton={refreshSystems}
                 onOptionsActionDescription={refreshLabel}
+                onButtonDown={handleTabButtons}
+                actionDescriptionMap={tabLegend}
             >
                 <SubTabButton
                     label={t(language, "My Games")}
@@ -384,7 +413,13 @@ export function GameSearchModal(props: GameSearchModalProps) {
 
             <div ref={bodyRef}>
                 {tab === "mine" && (
-                    <Focusable key="gamesearch:tab:mine" onOptionsButton={refreshSystems} onOptionsActionDescription={refreshLabel}>
+                    <Focusable
+                        key="gamesearch:tab:mine"
+                        onOptionsButton={refreshSystems}
+                        onOptionsActionDescription={refreshLabel}
+                        onButtonDown={handleTabButtons}
+                        actionDescriptionMap={tabLegend}
+                    >
                         <MyGamesSearch
                             language={language}
                             showIcons={showIcons}
@@ -401,7 +436,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                 )}
 
                 {tab === "collections" && (
-                    <Focusable key="gamesearch:tab:collections">
+                    <Focusable key="gamesearch:tab:collections" onButtonDown={handleTabButtons} actionDescriptionMap={tabLegend}>
                         <MyCollectionsSearch
                             language={language}
                             showIcons={showIcons}
@@ -413,7 +448,13 @@ export function GameSearchModal(props: GameSearchModalProps) {
                 )}
 
                 {tab === "all" && (
-                    <Focusable key="gamesearch:tab:all" onOptionsButton={refreshSystems} onOptionsActionDescription={refreshLabel}>
+                    <Focusable
+                        key="gamesearch:tab:all"
+                        onOptionsButton={refreshSystems}
+                        onOptionsActionDescription={refreshLabel}
+                        onButtonDown={handleTabButtons}
+                        actionDescriptionMap={tabLegend}
+                    >
                         {step === "console" && (
                             <ConsoleStep
                                 consoles={consoles}
@@ -458,6 +499,8 @@ export function GameSearchModal(props: GameSearchModalProps) {
                     marginTop: "16px"
                 }}
                 flow-children="row"
+                onButtonDown={handleTabButtons}
+                actionDescriptionMap={tabLegend}
             >
                 <DialogButton onClick={close} focusable={listReady}>
                     {t(language, "Cancel")}
