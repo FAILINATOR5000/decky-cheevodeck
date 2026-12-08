@@ -3529,6 +3529,7 @@ export type PlayInfo = {
     streamStickDpad?: StickDpad;
     streamFaceSwap?: FaceSwap;
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
+    shaders?: ShadersInfo;
     labelsNeeded?: boolean;
     versions?: GameVersions;
 };
@@ -3546,6 +3547,21 @@ export type PlayChoice = (PlayPick & { version?: string }) | { version: string }
 
 export type StickDpad = "" | "on" | "off";
 export type FakeHdr = "" | "on";
+export type ShaderChoice = "" | "on" | "off";
+
+export type ShadersInfo = {
+    current: ShaderChoice;
+    group: "lcd" | "crt";
+    smoothing: boolean;
+    bilinear: ShaderChoice;
+    running: boolean;
+    blocked: "" | "overrides" | "presets";
+    missing: boolean;
+    shared: boolean;
+    video: "ok" | "switch" | "game";
+    widescreen: boolean;
+    recorded: boolean;
+};
 export type DolphinOption = "dolphinFakeHdr" | "streamDolphinFakeHdr";
 export type FaceSwap = "" | "ab" | "xy" | "abxy";
 export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap";

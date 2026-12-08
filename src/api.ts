@@ -28,6 +28,8 @@ import type {
     ControlsOption,
     DolphinOption,
     FakeHdr,
+    ShaderChoice,
+    ShadersInfo,
     BulkToggleTrackedAction,
     GameGuidesRecord,
     GuidesMapping,
@@ -1325,6 +1327,16 @@ export const multiplayerSetControlsOption = callable<[number, ControlsOption, st
 );
 export const multiplayerSetDolphinOption = callable<[number, DolphinOption, FakeHdr], { ok: boolean }>(
     "multiplayer_set_dolphin_option"
+);
+export const multiplayerSetRetroarchShaders = callable<
+    [number, ShaderChoice],
+    { ok: boolean; error?: string; shaders?: ShadersInfo }
+>("multiplayer_set_retroarch_shaders");
+export const multiplayerSetRetroarchBilinear = callable<[number, ShaderChoice], { ok: boolean; error?: string; shaders?: ShadersInfo }>(
+    "multiplayer_set_retroarch_bilinear"
+);
+export const multiplayerRetroarchUseVulkan = callable<[number], { ok: boolean; error?: string; shaders?: ShadersInfo }>(
+    "multiplayer_retroarch_use_vulkan"
 );
 export const multiplayerRestoreRecord = callable<[], { ok: boolean; record: MultiplayerRestoreRecord | null }>("multiplayer_restore_record");
 export const multiplayerClearRestore = callable<[string], { ok: boolean; error?: string }>("multiplayer_clear_restore");

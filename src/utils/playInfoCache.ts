@@ -1,5 +1,5 @@
 import { multiplayerVersionLabels, multiplayerVersionName } from "../api";
-import type { ControlsOption, DolphinOption, FaceSwap, FakeHdr, MultiplayerAdapter, PlayInfo, StickDpad } from "../types";
+import type { ControlsOption, DolphinOption, FaceSwap, FakeHdr, MultiplayerAdapter, PlayInfo, ShadersInfo, StickDpad } from "../types";
 
 const playInfos = new Map<number, PlayInfo>();
 
@@ -58,5 +58,12 @@ export function rememberFakeHdr(gameId: number, key: DolphinOption, value: FakeH
     const field = key === "dolphinFakeHdr" ? "current" : "stream";
     if (cached?.fakeHdr) {
         playInfos.set(gameId, { ...cached, fakeHdr: { ...cached.fakeHdr, [field]: value } });
+    }
+}
+
+export function rememberShaders(gameId: number, shaders: ShadersInfo) {
+    const cached = playInfos.get(gameId);
+    if (cached?.shaders) {
+        playInfos.set(gameId, { ...cached, shaders });
     }
 }

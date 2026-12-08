@@ -14,6 +14,7 @@ import type {
     PlayInfo,
     PlayPick,
     SaveBackupsInfo,
+    ShadersInfo,
     StickDpad
 } from "../../types";
 import { logError } from "../../utils/errors";
@@ -24,7 +25,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
-import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo } from "../../utils/playInfoCache";
+import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders } from "../../utils/playInfoCache";
 import { chooseVersion, launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
@@ -234,6 +235,11 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => (was.fakeHdr ? { ...was, fakeHdr: { ...was.fakeHdr, [field]: value } } : was));
     }
 
+    function savedShaders(shaders: ShadersInfo) {
+        rememberShaders(gameId, shaders);
+        setInfo((was) => ({ ...was, shaders }));
+    }
+
     let body: ReactNode;
     if (tab === "controls") {
         if (info.dolphinMappings) {
@@ -339,7 +345,16 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             : <div style={modalBodyStyle()}>{t(language, "Save backups aren't available for this game.")}</div>;
     }
     else if (tab === "effects") {
-        body = <EffectsBody language={language} gameId={gameId} fakeHdr={info.fakeHdr} onSaved={savedFakeHdr} />;
+        body = (
+            <EffectsBody
+                language={language}
+                gameId={gameId}
+                fakeHdr={info.fakeHdr}
+                shaders={info.shaders}
+                onSaved={savedFakeHdr}
+                onShaders={savedShaders}
+            />
+        );
     }
     else if (tab === "versions" && versions) {
         body = (
