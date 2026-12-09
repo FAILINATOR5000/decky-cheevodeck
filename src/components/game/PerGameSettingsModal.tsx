@@ -1,10 +1,11 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow } from "../../api";
+import { dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow } from "../../api";
 import { t, type LanguageCode } from "../../locales";
 import type {
     ControlsOption,
+    DolphinGameMappings,
     DolphinOption,
     FaceSwap,
     FakeHdr,
@@ -82,7 +83,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     useSyncExternalStore(subscribeRunningApp, runningAppSnapshot);
     const titleRef = useRef<HTMLDivElement | null>(null);
 
-    const loaded = useRef<{ choices?: PlayChoices; installs?: PlayInstallRow[]; backups?: SaveBackupsInfo }>({});
+    const loaded = useRef<{ choices?: PlayChoices; installs?: PlayInstallRow[]; backups?: SaveBackupsInfo; dolphin?: DolphinGameMappings }>({});
     useEffect(() => {
         if (context) {
             return;
@@ -102,6 +103,15 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                     }
                 })
                 .catch((e) => logError("per-game settings: couldn't list this game's backups", e));
+        }
+        if (info.dolphinMappings) {
+            dolphinGameMappings(gameId)
+                .then((found) => {
+                    if (found.ok && !loaded.current.dolphin) {
+                        loaded.current.dolphin = found;
+                    }
+                })
+                .catch((e) => logError("per-game settings: couldn't read this game's Dolphin mappings", e));
         }
     }, []);
 
@@ -249,6 +259,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                     language={language}
                     gameId={gameId}
                     slot={slot}
+                    initial={context ? undefined : loaded.current.dolphin}
+                    onLoaded={context ? undefined : (found) => { loaded.current.dolphin = found; }}
                     onSync={() => {
                         props.launching();
                         close();

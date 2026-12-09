@@ -31,11 +31,13 @@ export function DolphinMappingsBody(props: {
     language: LanguageCode;
     gameId: number;
     slot?: DolphinGameMappingSlot;
+    initial?: DolphinGameMappings;
+    onLoaded?: (found: DolphinGameMappings) => void;
     onSync?: () => void;
 }) {
     const { language, gameId } = props;
     const slots = props.slot ? SLOTS.filter((each) => each.slot === props.slot) : SLOTS;
-    const [info, setInfo] = useState<DolphinGameMappings | null>(null);
+    const [info, setInfo] = useState<DolphinGameMappings | null>(props.initial ?? null);
     const [syncNote, setSyncNote] = useState("");
 
     useEffect(() => {
@@ -47,6 +49,12 @@ export function DolphinMappingsBody(props: {
             })
             .catch((e) => logError("dolphin mappings: couldn't read this game's mappings", e));
     }, [gameId]);
+
+    useEffect(() => {
+        if (info) {
+            props.onLoaded?.(info);
+        }
+    }, [info]);
 
     const mappings = info?.mappings ?? [];
     const passthroughShown = !props.slot && info?.system === "wii" && info.passthroughSupported === true;
