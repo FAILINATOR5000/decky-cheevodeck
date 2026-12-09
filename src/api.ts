@@ -59,6 +59,7 @@ import type {
     PlayChoices,
     PlayPick,
     DolphinGameMappings,
+    DolphinSyncHotkey,
     DolphinGameMappingSlot,
     MultiplayerFriendsState,
     MpSubscribeRooms,
@@ -582,9 +583,13 @@ export const clearDolphinMappings = callable<[], OkResult>("clear_dolphin_mappin
 export const reorderDolphinMappings = callable<[string[]], ReorderDolphinMappingsResponse>("reorder_dolphin_mappings");
 export const applyDolphinMapping = callable<[string], ApplyDolphinMappingResponse>("apply_dolphin_mapping");
 export const dolphinGameMappings = callable<[number], DolphinGameMappings>("dolphin_game_mappings");
-export const setDolphinGamePassthrough = callable<[number, boolean], { ok: boolean; passthrough?: boolean }>(
+export const setDolphinGamePassthrough = callable<[number, boolean], { ok: boolean; passthrough?: boolean; sync?: DolphinSyncHotkey | null }>(
     "set_dolphin_game_passthrough"
 );
+export const bindDolphinSyncHotkey = callable<[number], { ok: boolean; error?: string; sync?: DolphinSyncHotkey | null }>(
+    "bind_dolphin_sync_hotkey"
+);
+export const pressDolphinSync = callable<[number], { ok: boolean; error?: string }>("press_dolphin_sync");
 export const setDolphinGameMapping = callable<[number, DolphinGameMappingSlot, string], { ok: boolean; play?: string; stream?: string }>(
     "set_dolphin_game_mapping"
 );

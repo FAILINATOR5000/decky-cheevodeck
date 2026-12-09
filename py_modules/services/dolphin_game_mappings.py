@@ -1,7 +1,9 @@
 import threading
 from pathlib import Path
 
+import bluetooth_adapter
 import decky
+import dolphin_hotkeys
 import dolphin_ini
 import multiplayer_session as session
 
@@ -43,29 +45,38 @@ class DolphinGameMappings:
         return self._store.set_passthrough(game_id, enabled, self.live_ids())
 
     def play_passthrough(self, game_id: int, system_id: int, install: str) -> bool:
-        if mapping_system(system_id) != "wii" or install not in INSTALLS:
+        if not self._wants_passthrough(game_id, system_id, install):
             return False
-        if not self._store.get(game_id, self.live_ids())["passthrough"]:
-            return False
-        with self._lock:
-            result = self._bluetooth(session.dolphin_config(self._home, install).parent, True)
-        if result.get("ok"):
-            decky.logger.info("dolphin mappings: game %s launches with Bluetooth passthrough on the %s install",
-                              game_id, install)
-        elif result.get("error") == "no_adapter":
+        bluetooth_adapter.ensure_access()
+        if self.passthrough_keys(game_id, system_id, install) is None:
             decky.logger.warning("dolphin mappings: no Bluetooth adapter Dolphin can open, game %s launches with "
                                  "its Play mapping instead of passthrough", game_id)
             return False
-        else:
-            decky.logger.warning("dolphin mappings: couldn't turn Bluetooth passthrough on for game %s (%s)",
-                                 game_id, result.get("error", "failed"))
+        decky.logger.info("dolphin mappings: game %s launches with Bluetooth passthrough on the %s install",
+                          game_id, install)
         return True
+
+    def passthrough_keys(self, game_id: int, system_id: int, install: str):
+        if not self._wants_passthrough(game_id, system_id, install):
+            return None
+        if not any(bluetooth_adapter.has_access(adapter) for adapter in bluetooth_adapter.usb_adapters()):
+            return None
+        keys = ["Dolphin.BluetoothPassthrough.Enabled=True", "Dolphin.Core.WiimoteContinuousScanning=False"]
+        saved = dolphin_hotkeys.read_section(session.dolphin_config(self._home, install), "BluetoothPassthrough") or {}
+        if bluetooth_adapter.stale_choice(saved.get("VID"), saved.get("PID")):
+            keys += ["Dolphin.BluetoothPassthrough.VID=-1", "Dolphin.BluetoothPassthrough.PID=-1"]
+        return keys
+
+    def _wants_passthrough(self, game_id: int, system_id: int, install: str) -> bool:
+        if mapping_system(system_id) != "wii" or install not in INSTALLS:
+            return False
+        return bool(self._store.get(game_id, self.live_ids())["passthrough"])
 
     def room_launch(self, install: str, netplay: bool) -> None:
         if install not in INSTALLS:
             return
         with self._lock:
-            result = self._bluetooth(session.dolphin_config(self._home, install).parent, False, netplay)
+            result = self._bluetooth(session.dolphin_config(self._home, install).parent, netplay)
         if not result.get("ok"):
             decky.logger.warning("dolphin mappings: couldn't turn Bluetooth passthrough off on the %s install (%s)",
                                  install, result.get("error", "failed"))

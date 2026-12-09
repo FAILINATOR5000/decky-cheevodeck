@@ -244,7 +244,17 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     if (tab === "controls") {
         if (info.dolphinMappings) {
             const slot = !context ? undefined : context.mode === "stream" ? "stream" : "play";
-            body = <DolphinMappingsBody language={language} gameId={gameId} slot={slot} />;
+            body = (
+                <DolphinMappingsBody
+                    language={language}
+                    gameId={gameId}
+                    slot={slot}
+                    onSync={() => {
+                        props.launching();
+                        close();
+                    }}
+                />
+            );
         }
         else {
             const sections: ReactNode[] = [];

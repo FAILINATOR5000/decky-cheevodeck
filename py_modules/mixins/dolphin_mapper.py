@@ -1,10 +1,12 @@
 import asyncio
 import functools
 import os
+import threading
 from pathlib import Path
 
 import bluetooth_adapter
 import decky
+import dolphin_hotkeys
 import dolphin_ini
 import dolphin_seed
 import multiplayer_session as session
@@ -166,9 +168,33 @@ class DolphinMapperMixin(PluginContext):
         system = mapping_system(system_id)
         slots = self.dolphin_launch_mappings.slots(game_id)
         target = self.multiplayer_service.play_mapping_target(game_id) if system else None
+        supported = bool(bluetooth_adapter.usb_adapters())
         return {"ok": True, "system": system, **slots, "automap": bool(target and target["automap"]),
-                "passthroughSupported": bool(bluetooth_adapter.usb_adapters()),
+                "passthroughSupported": supported,
+                "sync": self._sync_summary(target["install"]) if supported and target else None,
                 "mappings": self.dolphin_launch_mappings.mappings_for(system) if system else []}
+
+    def _sync_hotkeys_path(self, install):
+        config = session.dolphin_config(self.user_home, install)
+        return config.parent / "Hotkeys.ini" if config is not None else None
+
+    def _sync_summary(self, install):
+        path = self._sync_hotkeys_path(install)
+        if path is None:
+            return None
+        binding = dolphin_hotkeys.sync_binding(path)
+        summary = {"state": binding["state"], "label": binding["label"],
+                   "clash": [name.rpartition("/")[2] for name in dolphin_hotkeys.sync_clash(path, binding)]}
+        if binding["state"] == "unbound":
+            summary["suggest"] = dolphin_hotkeys.free_key(path) or ""
+        return summary
+
+    def _sync_target(self, game_id):
+        system_id, _name = self.multiplayer_service.game_system(game_id)
+        if mapping_system(system_id) != "wii":
+            return None
+        target = self.multiplayer_service.play_mapping_target(game_id)
+        return target["install"] if target else None
 
     async def dolphin_game_mappings(self, game_id: int = 0):
         game_id = to_int(game_id, 0)
@@ -183,9 +209,62 @@ class DolphinMapperMixin(PluginContext):
         saved = await asyncio.to_thread(self.dolphin_launch_mappings.set_passthrough, game_id, enabled is True)
         if saved is None:
             return {"ok": False}
+        sync = None
         if saved.get("passthrough"):
             await asyncio.to_thread(bluetooth_adapter.ensure_access)
-        return {"ok": True, **saved}
+            install = await asyncio.to_thread(self._sync_target, game_id)
+            sync = await asyncio.to_thread(self._sync_summary, install) if install else None
+        return {"ok": True, **saved, "sync": sync}
+
+    async def bind_dolphin_sync_hotkey(self, game_id: int = 0):
+        game_id = to_int(game_id, 0)
+        if game_id <= 0:
+            return {"ok": False}
+        return await asyncio.to_thread(self._bind_sync_hotkey_sync, game_id)
+
+    def _bind_sync_hotkey_sync(self, game_id):
+        install = self._sync_target(game_id)
+        path = self._sync_hotkeys_path(install) if install else None
+        if path is None:
+            return {"ok": False, "error": "not_dolphin"}
+        with _dolphin_ini_lock:
+            if self.emulator_login_sync_service.is_dolphin_running():
+                return {"ok": False, "error": "dolphin_running"}
+            if dolphin_hotkeys.sync_binding(path)["state"] != "unbound":
+                return {"ok": False, "error": "not_unbound", "sync": self._sync_summary(install)}
+            key = dolphin_hotkeys.free_key(path)
+            if key is None:
+                return {"ok": False, "error": "no_free_key"}
+            edit = [("Hotkeys", dolphin_hotkeys.SYNC_KEY, dolphin_hotkeys.binding_for(key))]
+            if not self._write_ini_files([(path, edit)]):
+                return {"ok": False, "error": "write_failed"}
+        decky.logger.info("dolphin sync: bound Press Sync Button to %s on the %s install", key, install)
+        return {"ok": True, "sync": self._sync_summary(install)}
+
+    async def press_dolphin_sync(self, game_id: int = 0):
+        game_id = to_int(game_id, 0)
+        if game_id <= 0:
+            return {"ok": False}
+        return await asyncio.to_thread(self._press_sync_sync, game_id)
+
+    def _press_sync_sync(self, game_id):
+        install = self._sync_target(game_id)
+        path = self._sync_hotkeys_path(install) if install else None
+        if path is None:
+            return {"ok": False, "error": "not_dolphin"}
+        if not self.emulator_login_sync_service.is_dolphin_running():
+            return {"ok": False, "error": "not_running"}
+        binding = dolphin_hotkeys.sync_binding(path)
+        if binding["state"] != "key":
+            return {"ok": False, "error": binding["state"]}
+        threading.Thread(target=self._press_sync_later, args=(binding["codes"],), daemon=True).start()
+        return {"ok": True}
+
+    def _press_sync_later(self, codes):
+        try:
+            dolphin_hotkeys.press(codes, settle=1.5)
+        except OSError as exc:
+            decky.logger.warning("dolphin sync: couldn't press the Sync hotkey (%s)", exc)
 
     async def set_dolphin_game_mapping(self, game_id: int = 0, slot: str = "", mapping_id: str = ""):
         game_id = to_int(game_id, 0)
@@ -352,27 +431,21 @@ class DolphinMapperMixin(PluginContext):
                     return value.strip()
         return None
 
-    def _set_launch_bluetooth_sync(self, config_dir, passthrough, scanning_off=False):
+    def _set_launch_bluetooth_sync(self, config_dir, scanning_off=False):
         with _dolphin_ini_lock:
             if self.emulator_login_sync_service.is_dolphin_running():
                 return {"ok": False, "error": "dolphin_running"}
-            if passthrough:
-                if not bluetooth_adapter.ensure_access():
-                    return {"ok": False, "error": "no_adapter"}
-                writes = self._passthrough_writes(config_dir, True)
-            else:
-                edits = []
-                if self._dolphin_ini_flag(config_dir, "BluetoothPassthrough", "Enabled"):
-                    edits.append(("BluetoothPassthrough", "Enabled", "False"))
-                if scanning_off and self._dolphin_ini_flag(config_dir, "Core", "WiimoteContinuousScanning"):
-                    edits.append(("Core", "WiimoteContinuousScanning", "False"))
-                if not edits:
-                    return {"ok": True}
-                writes = [(config_dir / "Dolphin.ini", edits)]
-            if not self._write_ini_files(writes):
+            edits = []
+            if self._dolphin_ini_flag(config_dir, "BluetoothPassthrough", "Enabled"):
+                edits.append(("BluetoothPassthrough", "Enabled", "False"))
+            if scanning_off and self._dolphin_ini_flag(config_dir, "Core", "WiimoteContinuousScanning"):
+                edits.append(("Core", "WiimoteContinuousScanning", "False"))
+            if not edits:
+                return {"ok": True}
+            if not self._write_ini_files([(config_dir / "Dolphin.ini", edits)]):
                 return {"ok": False, "error": "write_failed"}
-            self.settings_store.update_dolphin_bluetooth_passthrough(passthrough)
-            if passthrough or scanning_off:
+            self.settings_store.update_dolphin_bluetooth_passthrough(False)
+            if scanning_off:
                 self.settings_store.update_dolphin_continuous_scanning(False)
             return {"ok": True}
 

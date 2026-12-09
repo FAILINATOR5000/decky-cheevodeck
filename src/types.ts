@@ -3601,8 +3601,16 @@ export type DolphinGameMappings = {
     stream?: string;
     passthrough?: boolean;
     passthroughSupported?: boolean;
+    sync?: DolphinSyncHotkey | null;
     automap?: boolean;
     mappings?: DolphinMapping[];
+};
+
+export type DolphinSyncHotkey = {
+    state: "key" | "unbound" | "other" | "nofile";
+    label: string;
+    clash: string[];
+    suggest?: string;
 };
 
 export type SaveBackupReason = "launch" | "couch" | "link" | "stream" | "end" | "mid" | "wii-copy-back" | "restore" | "rtc";

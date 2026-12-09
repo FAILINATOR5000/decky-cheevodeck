@@ -3400,6 +3400,8 @@ class MultiplayerService:
         rename = _status_title(game["title"] if game is not None else "", name) if args else ""
         fake_hdr = target is not None and emulator == "dolphin" \
             and self._fake_hdr(game_id, target["install"], route["rom"], "play")
+        passthrough = self._mappings.passthrough_keys(game_id, target["systemId"], target["install"]) \
+            if target is not None and emulator == "dolphin" else None
         sid = secrets.token_hex(8)
         try:
             ensure_dir(self._session_dir)
@@ -3465,6 +3467,8 @@ class MultiplayerService:
                           f" ({route['picked']} pick)" if route.get("picked") else "")
         if fake_hdr:
             args = f"{args} -C {session.FAKE_HDR_KEY}".strip()
+        if passthrough:
+            args = " ".join([args] + [f"-C {session.quote(key)}" for key in passthrough]).strip()
         options = session.compose_launch_options(original, args) if args else original
         return {
             "ok": True,
