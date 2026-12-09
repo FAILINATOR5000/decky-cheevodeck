@@ -647,6 +647,10 @@ class _OpenNode:
         self.combo_since = None
         self.combo_spent = False
         self.holding = set()
+        self.waiting = None
+        self.waiting_until = None
+        self.waiting_fires = None
+        self.waiting_short_from = None
 
 
 class BackButtonService:
@@ -661,6 +665,8 @@ class BackButtonService:
         self._voice_room = False
         self._hold_keys = frozenset()
         self._room_keys = frozenset()
+        self._press_wait = 0.0
+        self._long_gap = 1.0
         self._shut = False
         self._recovery_logs = False
         self._combo_fired_at = None
@@ -677,6 +683,8 @@ class BackButtonService:
             cfg = self._settings_store.load_config()
             self._combo_enabled = bool(cfg.get("recoveryButtonCombo", False))
             self._recovery_logs = bool(cfg.get("recoveryLogs", False))
+            self._press_wait = self._settings_store.get_back_button_short_press_ms(cfg) / 1000
+            self._long_gap = self._settings_store.get_back_button_long_press_ms(cfg) / 1000
             bindings = self._settings_store.get_shortcut_bindings(cfg) if self._voice_room else {}
             hold = cfg.get("mpVoicePushToTalk", False)
             self._hold_keys = frozenset(key for key, action in bindings.items() if hold and action in HOLD_ACTIONS)
@@ -751,7 +759,7 @@ class BackButtonService:
             watched = self._watch_list(stop_r, netlink, nodes)
 
             while True:
-                timeout = RESCAN_RETRY_SECONDS if retries else self._combo_time_left(nodes)
+                timeout = RESCAN_RETRY_SECONDS if retries else self._time_left(nodes)
                 ready, _, _ = select.select(watched, [], [], timeout)
 
                 if stop_r in ready:
@@ -765,6 +773,7 @@ class BackButtonService:
                         if failed and not retries:
                             decky.logger.warning("back buttons: gave up opening %d controller node(s)", failed)
                     self._check_combo(nodes)
+                    self._check_waiting(nodes)
                     continue
 
                 time.sleep(BATCH_SECONDS)
@@ -800,6 +809,7 @@ class BackButtonService:
                     watched = self._watch_list(stop_r, netlink, nodes)
 
                 self._check_combo(nodes)
+                self._check_waiting(nodes)
         except Exception as exc:
             decky.logger.warning("back buttons: thread failed (%s: %s)", type(exc).__name__, exc)
         finally:
@@ -921,6 +931,8 @@ class BackButtonService:
         data = with_added_byte(fmt, data)
         state = button_state(fmt, data)
         self._decode_menu_combo(node, fmt, data, state)
+        if node.waiting is not None and other_button_held(fmt, data):
+            self._stop_waiting(node, "another button went down")
         if state == node.state:
             return
         pressed = pressed_buttons(fmt, node.state, state)
@@ -931,6 +943,22 @@ class BackButtonService:
             if button in node.holding:
                 node.holding.discard(button)
                 self._hold(node, button, False)
+            if button == node.waiting:
+                now = time.monotonic()
+                fires = node.waiting_fires
+                short_from = node.waiting_short_from
+                if now >= node.waiting_until:
+                    self._clear_waiting(node)
+                    self._on_press(node, fires)
+                elif short_from is not None and now >= short_from:
+                    self._clear_waiting(node)
+                    self._on_press(node, button)
+                else:
+                    self._stop_waiting(node, "let go early")
+        chord = len(pressed) > 1
+        if pressed and node.waiting is not None:
+            self._stop_waiting(node, f"{','.join(pressed)} went down too")
+            chord = True
         if pressed:
             held = self._hold_buttons(pressed)
             for button in held:
@@ -946,7 +974,19 @@ class BackButtonService:
                 decky.logger.info("back buttons: %s on %s held back (other button held)", ",".join(pressed), node.name)
             return
         for button in pressed:
-            self._on_press(node, button)
+            plan = self._press_plan(button)
+            if plan is None:
+                self._on_press(node, button)
+            elif chord:
+                if self._debug_logging():
+                    decky.logger.info("back buttons: %s on %s held back (chord)", button, node.name)
+            else:
+                now = time.monotonic()
+                wait, fires, short_after = plan
+                node.waiting = button
+                node.waiting_until = now + wait
+                node.waiting_fires = fires
+                node.waiting_short_from = None if short_after is None else now + short_after
 
     def _decode_menu_combo(self, node: _OpenNode, fmt: str, data: bytes, paddles: int) -> None:
         menu_state = menu_combo_state(fmt, data)
@@ -996,15 +1036,18 @@ class BackButtonService:
             if self._recovery_logs:
                 decky.logger.info("back buttons: recovery combo held on %s, firing in %.0fs", node.name, COMBO_HOLD_SECONDS)
 
-    def _combo_time_left(self, nodes: dict):
+    def _time_left(self, nodes: dict):
         left = None
         now = time.monotonic()
         for node in nodes.values():
-            if node.combo_since is None:
-                continue
-            remaining = max(0.0, COMBO_HOLD_SECONDS - (now - node.combo_since))
-            if left is None or remaining < left:
-                left = remaining
+            if node.combo_since is not None:
+                remaining = max(0.0, COMBO_HOLD_SECONDS - (now - node.combo_since))
+                if left is None or remaining < left:
+                    left = remaining
+            if node.waiting_until is not None:
+                remaining = max(0.0, node.waiting_until - now)
+                if left is None or remaining < left:
+                    left = remaining
         return left
 
     def _check_combo(self, nodes: dict) -> None:
@@ -1017,6 +1060,26 @@ class BackButtonService:
             if not self._combo_enabled:
                 continue
             self._fire_combo(node, now)
+
+    def _check_waiting(self, nodes: dict) -> None:
+        now = time.monotonic()
+        for node in nodes.values():
+            if node.waiting is None or now < node.waiting_until:
+                continue
+            fires = node.waiting_fires
+            self._clear_waiting(node)
+            self._on_press(node, fires)
+
+    def _stop_waiting(self, node: _OpenNode, reason: str) -> None:
+        if self._debug_logging():
+            decky.logger.info("back buttons: %s on %s dropped while timed (%s)", node.waiting, node.name, reason)
+        self._clear_waiting(node)
+
+    def _clear_waiting(self, node: _OpenNode) -> None:
+        node.waiting = None
+        node.waiting_until = None
+        node.waiting_fires = None
+        node.waiting_short_from = None
 
     def _fire_combo(self, node: _OpenNode, now: float) -> None:
         if self._combo_fired_at is not None and now - self._combo_fired_at < COMBO_COOLDOWN_SECONDS:
@@ -1085,6 +1148,26 @@ class BackButtonService:
         if self._debug_logging():
             decky.logger.info("back buttons: %s on %s sent voiceMute", key, node.name)
         self._emit({"action": "voiceMute", "browserSnapshot": False})
+
+    def _press_plan(self, button: str):
+        cfg = self._settings_store.load_config()
+        if button == BROWSER_SNAPSHOT_BUTTON and cfg.get("browserSnapshot", False):
+            return None
+        bindings = self._settings_store.get_shortcut_bindings(cfg)
+        long_key = button + "Long"
+        long_bound = bindings.get(long_key, "none") != "none" and bindings.get(button) != "pushToTalk"
+        if long_bound and (self._sends(long_key, cfg) or self._sends(button, cfg)):
+            return self._press_wait + self._long_gap, long_key, self._press_wait
+        if self._press_wait and self._sends(button, cfg):
+            return self._press_wait, button, None
+        return None
+
+    def _sends(self, key: str, cfg: dict) -> bool:
+        if key in self._room_keys:
+            return True
+        if not cfg.get("backButtonsGlobal", False):
+            return False
+        return self._settings_store.get_shortcut_bindings(cfg).get(key) in SUMMON_ACTIONS
 
     def _on_press(self, node: _OpenNode, button: str) -> None:
         if button in self._room_keys:

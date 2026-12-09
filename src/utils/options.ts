@@ -32,6 +32,9 @@ const IPC_SLOW_THRESHOLD_MS_OPTIONS = [50, 100, 150, 200, 250, 300, 350, 400, 45
 const PARALLEL_RA_CALLS_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const LARGE_VIEWPORT_BONUS_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 const QAM_RETURN_DELAY_MS_OPTIONS = [0, 40, 80, 100, 150, 200, 250, 300, 350, 400, 500] as const;
+const BACK_BUTTON_SHORT_PRESS_MS_OPTIONS = [0, 250, 500, 750, 1000, 1250, 1500, 1750, 2000] as const;
+const BACK_BUTTON_LONG_PRESS_MS_OPTIONS = [500, 750, 1000, 1250, 1500, 1750, 2000] as const;
+export const LONG_PRESS_GAP_RECOMMENDED_MS = 750;
 const PARALLEL_CDN_FETCHES_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const MAX_ICON_WORKERS_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const AVATAR_WORKERS_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
@@ -267,9 +270,13 @@ export const SHORTCUT_BUTTONS: { id: ShortcutButton; helpKey: string }[] = [
     { id: "l3", helpKey: "help_shortcut_l3" },
     { id: "r3", helpKey: "help_shortcut_r3" },
     { id: "l4", helpKey: "help_shortcut_l4" },
+    { id: "l4Long", helpKey: "help_shortcut_long_press" },
     { id: "l5", helpKey: "help_shortcut_l5" },
+    { id: "l5Long", helpKey: "help_shortcut_long_press" },
     { id: "r4", helpKey: "help_shortcut_r4" },
+    { id: "r4Long", helpKey: "help_shortcut_long_press" },
     { id: "r5", helpKey: "help_shortcut_r5" },
+    { id: "r5Long", helpKey: "help_shortcut_long_press" },
     { id: "menuUp", helpKey: "help_shortcut_menu_up" },
     { id: "menuDown", helpKey: "help_shortcut_menu_down" },
     { id: "menuLeft", helpKey: "help_shortcut_menu_left" },
@@ -295,9 +302,32 @@ function menuCombo(button: ShortcutButton) {
     return MENU_COMBOS.find((combo) => combo.id === button) ?? null;
 }
 
+const LONG_PRESSES: { id: ShortcutButton; paddle: ShortcutButton }[] = [
+    { id: "l4Long", paddle: "l4" },
+    { id: "l5Long", paddle: "l5" },
+    { id: "r4Long", paddle: "r4" },
+    { id: "r5Long", paddle: "r5" }
+];
+
+export function longPressPaddle(button: ShortcutButton) {
+    return LONG_PRESSES.find((entry) => entry.id === button)?.paddle ?? null;
+}
+
+export function longPressBlocked(button: ShortcutButton, bindings: Record<ShortcutButton, ShortcutAction>) {
+    const paddle = longPressPaddle(button);
+    return paddle !== null && bindings[paddle] === "pushToTalk";
+}
+
+export function longPressOf(paddle: ShortcutButton) {
+    return LONG_PRESSES.find((entry) => entry.paddle === paddle)?.id ?? null;
+}
+
 export function shortcutButtonGlyphs(button: ShortcutButton): GlyphButton[] {
     const combo = menuCombo(button);
-    return combo ? ["menu", combo.glyph] : [button as GlyphButton];
+    if (combo) {
+        return ["menu", combo.glyph];
+    }
+    return [(longPressPaddle(button) ?? button) as GlyphButton];
 }
 
 export function shortcutRowFocusKey(button: ShortcutButton): string {
@@ -312,7 +342,9 @@ export function voiceShortcutFocusKey(bindings: Record<ShortcutButton, ShortcutA
     return shortcutRowFocusKey(bound?.id ?? "l4");
 }
 
-const GLOBAL_SHORTCUT_BUTTONS: readonly ShortcutButton[] = ["l4", "l5", "r4", "r5", ...MENU_COMBOS.map((combo) => combo.id)];
+const GLOBAL_SHORTCUT_BUTTONS: readonly ShortcutButton[] = [
+    "l4", "l5", "r4", "r5", ...MENU_COMBOS.map((combo) => combo.id), ...LONG_PRESSES.map((entry) => entry.id)
+];
 
 export const GLOBAL_SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     "browser",
@@ -419,7 +451,11 @@ export const DEFAULT_SHORTCUT_BINDINGS: Record<ShortcutButton, ShortcutAction> =
     menuL1: "doNotDisturb",
     menuR1: "notifications",
     menuL3: "milestones",
-    menuR3: "none"
+    menuR3: "none",
+    l4Long: "none",
+    l5Long: "none",
+    r4Long: "none",
+    r5Long: "none"
 };
 
 type GlobalShortcutRow = { action: ShortcutAction; backButton: ShortcutButton | null; combo: ShortcutButton | null };
@@ -455,6 +491,9 @@ export function shortcutButtonLabel(value: ShortcutButton, language: LanguageCod
     if (menuCombo(value)) {
         return null;
     }
+    if (longPressPaddle(value)) {
+        return t(language, "Long Press");
+    }
     if (value === "l5") {
         return "L5 / M1";
     }
@@ -473,13 +512,16 @@ export function shortcutActionLabel(value: ShortcutAction, language: LanguageCod
 
 function actionsForButton(button: ShortcutButton, current: ShortcutAction, showDeveloperOptions: boolean) {
     return SHORTCUT_ACTIONS.filter((action) => {
-        if (action.id === "pushToTalk" || action.id === "voiceMute") {
+        if (action.id === "pushToTalk") {
+            return GLOBAL_SHORTCUT_BUTTONS.includes(button) && !longPressPaddle(button);
+        }
+        if (action.id === "voiceMute") {
             return GLOBAL_SHORTCUT_BUTTONS.includes(button);
         }
         if (action.id !== "snapshot") {
             return true;
         }
-        if (menuCombo(button)) {
+        if (menuCombo(button) || longPressPaddle(button)) {
             return false;
         }
         return showDeveloperOptions || current === "snapshot";
@@ -715,6 +757,28 @@ export function nextQamReturnDelayMs(current: number) {
     const currentIndex = QAM_RETURN_DELAY_MS_OPTIONS.indexOf(normalized as any);
 
     return QAM_RETURN_DELAY_MS_OPTIONS[(currentIndex + 1) % QAM_RETURN_DELAY_MS_OPTIONS.length];
+}
+
+export function backButtonShortPressMsLabel(value: number, language: LanguageCode = DEFAULT_LANGUAGE) {
+    return value === 0 ? t(language, "Instant") : `${value} ms`;
+}
+
+export function nextBackButtonShortPressMs(current: number) {
+    const normalized = BACK_BUTTON_SHORT_PRESS_MS_OPTIONS.includes(current as any) ? current : 0;
+    const currentIndex = BACK_BUTTON_SHORT_PRESS_MS_OPTIONS.indexOf(normalized as any);
+
+    return BACK_BUTTON_SHORT_PRESS_MS_OPTIONS[(currentIndex + 1) % BACK_BUTTON_SHORT_PRESS_MS_OPTIONS.length];
+}
+
+export function backButtonLongPressMsLabel(value: number) {
+    return `+${value} ms`;
+}
+
+export function nextBackButtonLongPressMs(current: number) {
+    const normalized = BACK_BUTTON_LONG_PRESS_MS_OPTIONS.includes(current as any) ? current : 1000;
+    const currentIndex = BACK_BUTTON_LONG_PRESS_MS_OPTIONS.indexOf(normalized as any);
+
+    return BACK_BUTTON_LONG_PRESS_MS_OPTIONS[(currentIndex + 1) % BACK_BUTTON_LONG_PRESS_MS_OPTIONS.length];
 }
 
 export function nextLargeViewportBonus(current: number) {

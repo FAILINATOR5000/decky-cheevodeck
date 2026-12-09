@@ -629,6 +629,24 @@ class OptionsMixin(PluginContext):
             "backButtonsGlobal": value,
         }
 
+    async def save_back_button_short_press_ms(self, back_button_short_press_ms: int):
+        value = self.settings_store.update_back_button_short_press_ms(back_button_short_press_ms)
+        self.back_button_service.sync()
+
+        return {
+            "ok": True,
+            "backButtonShortPressMs": value,
+        }
+
+    async def save_back_button_long_press_ms(self, back_button_long_press_ms: int):
+        value = self.settings_store.update_back_button_long_press_ms(back_button_long_press_ms)
+        self.back_button_service.sync()
+
+        return {
+            "ok": True,
+            "backButtonLongPressMs": value,
+        }
+
     async def save_lobby_server(self, lobby_server: str = "", use_default: bool = False):
         wanted = DEFAULT_LOBBY_SERVER if use_default else str(lobby_server or "").strip()
         if wanted and parse_server(wanted) is None:

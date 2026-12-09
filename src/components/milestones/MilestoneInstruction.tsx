@@ -6,6 +6,8 @@ import type { MilestoneDef, ShortcutAction, ShortcutButton } from "../../types";
 import {
     DEFAULT_SHORTCUT_BINDINGS,
     SHORTCUT_BUTTONS,
+    longPressBlocked,
+    longPressPaddle,
     shortcutActionLabel,
     shortcutButtonGlyphs,
     worksOutsidePanel
@@ -24,9 +26,12 @@ export type InstructionContext = {
 function usableButtons(action: ShortcutAction, map: Record<ShortcutButton, ShortcutAction>, ctx: InstructionContext, global: boolean) {
     return SHORTCUT_BUTTONS
         .map((row) => row.id)
-        .filter((button) => map[button] === action)
+        .filter((button) => map[button] === action && !longPressBlocked(button, map))
         .filter((button) => !global || worksOutsidePanel(button, action))
-        .filter((button) => !PADDLES.has(button) || ctx.paddles.includes(button));
+        .filter((button) => {
+            const paddle = longPressPaddle(button) ?? button;
+            return !PADDLES.has(paddle) || ctx.paddles.includes(paddle);
+        });
 }
 
 function bindingGroup(buttons: ShortcutButton[], ctx: InstructionContext): ReactNode {
@@ -36,6 +41,7 @@ function bindingGroup(buttons: ShortcutButton[], ctx: InstructionContext): React
                 <Fragment key={button}>
                     {index > 0 && <span>{t(ctx.language, "or")}</span>}
                     <GlyphGroup buttons={shortcutButtonGlyphs(button)} fontSize={ctx.fontSize} />
+                    {longPressPaddle(button) && <span>{t(ctx.language, "Long Press")}</span>}
                 </Fragment>
             ))}
         </span>

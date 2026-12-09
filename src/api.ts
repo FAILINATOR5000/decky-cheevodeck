@@ -295,6 +295,12 @@ export const saveDeferModalCleanup = callable<[boolean], { ok: boolean; deferMod
 export const saveBackButtonsGlobal = callable<[boolean], { ok: boolean; backButtonsGlobal: boolean }>(
     "save_back_buttons_global"
 );
+export const saveBackButtonShortPressMs = callable<[number], { ok: boolean; backButtonShortPressMs: number }>(
+    "save_back_button_short_press_ms"
+);
+export const saveBackButtonLongPressMs = callable<[number], { ok: boolean; backButtonLongPressMs: number }>(
+    "save_back_button_long_press_ms"
+);
 export const saveLobbyServer = callable<[string, boolean], { ok: boolean; error?: string; lobbyServer: string }>("save_lobby_server");
 export const saveBrowserSnapshot = callable<[boolean], { ok: boolean; browserSnapshot: boolean }>(
     "save_browser_snapshot"

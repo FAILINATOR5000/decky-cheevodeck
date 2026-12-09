@@ -146,6 +146,8 @@ import {
     saveShowIcons,
     saveDeferModalCleanup,
     saveBackButtonsGlobal,
+    saveBackButtonShortPressMs,
+    saveBackButtonLongPressMs,
     saveBrowserSnapshot,
     saveMpFriendsEnabled,
     saveMpShowOnline,
@@ -285,6 +287,8 @@ import {
     nextIpcSlowThresholdMs,
     nextLargeViewportBonus,
     nextQamReturnDelayMs,
+    nextBackButtonShortPressMs,
+    nextBackButtonLongPressMs,
     nextParallelRaCalls,
     nextParallelCdnFetches,
     nextMaxIconWorkers,
@@ -517,6 +521,8 @@ type UseOptionsControllerArgs = {
     deferModalCleanup: boolean;
     backButtonsGlobal: boolean;
     browserSnapshot: boolean;
+    backButtonShortPressMs: number;
+    backButtonLongPressMs: number;
     mpFriendsEnabled: boolean;
     mpShowOnline: boolean;
     mpSuggestFriends: boolean;
@@ -599,6 +605,8 @@ type UseOptionsControllerArgs = {
     setDeferModalCleanup: Dispatch<SetStateAction<boolean>>;
     setBackButtonsGlobal: Dispatch<SetStateAction<boolean>>;
     setBrowserSnapshot: Dispatch<SetStateAction<boolean>>;
+    setBackButtonShortPressMs: Dispatch<SetStateAction<number>>;
+    setBackButtonLongPressMs: Dispatch<SetStateAction<number>>;
     setMpFriendsEnabled: Dispatch<SetStateAction<boolean>>;
     setMpShowOnline: Dispatch<SetStateAction<boolean>>;
     setMpSuggestFriends: Dispatch<SetStateAction<boolean>>;
@@ -1018,6 +1026,8 @@ export function buildOptionsController({
     deferModalCleanup,
     backButtonsGlobal,
     browserSnapshot,
+    backButtonShortPressMs,
+    backButtonLongPressMs,
     mpFriendsEnabled,
     mpShowOnline,
     mpSuggestFriends,
@@ -1100,6 +1110,8 @@ export function buildOptionsController({
     setDeferModalCleanup,
     setBackButtonsGlobal,
     setBrowserSnapshot,
+    setBackButtonShortPressMs,
+    setBackButtonLongPressMs,
     setMpFriendsEnabled,
     setMpShowOnline,
     setMpSuggestFriends,
@@ -1372,6 +1384,8 @@ export function buildOptionsController({
         setDeferModalCleanup(Boolean(result.deferModalCleanup ?? true));
         setBackButtonsGlobal(Boolean(result.backButtonsGlobal ?? false));
         setBrowserSnapshot(Boolean(result.browserSnapshot ?? false));
+        setBackButtonShortPressMs(result.backButtonShortPressMs ?? 0);
+        setBackButtonLongPressMs(result.backButtonLongPressMs ?? 1000);
         setMpFriendsEnabled(Boolean(result.mpFriendsEnabled ?? false));
         setMpShowOnline(Boolean(result.mpShowOnline ?? true));
         setMpSuggestFriends(Boolean(result.mpSuggestFriends ?? true));
@@ -3609,6 +3623,24 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.backButtonsGlobal ?? fallbackValue),
         });
 
+    const onCycleBackButtonShortPressMs = () =>
+        saveSettingWithRollback<number>({
+            nextValue: nextBackButtonShortPressMs(backButtonShortPressMs),
+            previousValue: backButtonShortPressMs,
+            applyValue: setBackButtonShortPressMs,
+            saveCall: saveBackButtonShortPressMs,
+            getSavedValue: (result, fallbackValue) => result.backButtonShortPressMs ?? fallbackValue,
+        });
+
+    const onCycleBackButtonLongPressMs = () =>
+        saveSettingWithRollback<number>({
+            nextValue: nextBackButtonLongPressMs(backButtonLongPressMs),
+            previousValue: backButtonLongPressMs,
+            applyValue: setBackButtonLongPressMs,
+            saveCall: saveBackButtonLongPressMs,
+            getSavedValue: (result, fallbackValue) => result.backButtonLongPressMs ?? fallbackValue,
+        });
+
     const onToggleBrowserSnapshot = (nextValue: boolean) =>
         saveSettingWithRollback<boolean>({
             nextValue,
@@ -4132,6 +4164,8 @@ export function buildOptionsController({
         deferModalCleanup,
         backButtonsGlobal,
         browserSnapshot,
+        backButtonShortPressMs,
+        backButtonLongPressMs,
         mpFriendsEnabled,
         mpShowOnline,
         mpSuggestFriends,
@@ -4414,6 +4448,8 @@ export function buildOptionsController({
         onToggleShowIcons,
         onToggleDeferModalCleanup,
         onToggleBackButtonsGlobal,
+        onCycleBackButtonShortPressMs,
+        onCycleBackButtonLongPressMs,
         onToggleBrowserSnapshot,
         onToggleMpFriendsEnabled,
         onToggleMpShowOnline,

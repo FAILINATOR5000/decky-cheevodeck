@@ -77,6 +77,8 @@ export function useSettingsController({
     const [deferModalCleanup, setDeferModalCleanup] = useState(true);
     const [backButtonsGlobal, setBackButtonsGlobal] = useState(false);
     const [browserSnapshot, setBrowserSnapshot] = useState(false);
+    const [backButtonShortPressMs, setBackButtonShortPressMs] = useState(0);
+    const [backButtonLongPressMs, setBackButtonLongPressMs] = useState(1000);
     const [mpFriendsEnabled, setMpFriendsEnabled] = useState(false);
     const [mpShowOnline, setMpShowOnline] = useState(true);
     const [mpSuggestFriends, setMpSuggestFriends] = useState(true);
@@ -380,6 +382,8 @@ export function useSettingsController({
         setDeferModalCleanup(source.deferModalCleanup);
         setBackButtonsGlobal(source.backButtonsGlobal);
         setBrowserSnapshot(source.browserSnapshot);
+        setBackButtonShortPressMs(source.backButtonShortPressMs);
+        setBackButtonLongPressMs(source.backButtonLongPressMs);
         setMpFriendsEnabled(source.mpFriendsEnabled);
         setMpShowOnline(source.mpShowOnline);
         setMpSuggestFriends(source.mpSuggestFriends);
@@ -675,6 +679,8 @@ export function useSettingsController({
         deferModalCleanup,
         backButtonsGlobal,
         browserSnapshot,
+        backButtonShortPressMs,
+        backButtonLongPressMs,
         mpFriendsEnabled,
         mpShowOnline,
         mpSuggestFriends,
@@ -937,6 +943,8 @@ export function useSettingsController({
         setDeferModalCleanup,
         setBackButtonsGlobal,
         setBrowserSnapshot,
+        setBackButtonShortPressMs,
+        setBackButtonLongPressMs,
         setMpFriendsEnabled,
         setMpShowOnline,
         setMpSuggestFriends,

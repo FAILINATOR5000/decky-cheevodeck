@@ -113,6 +113,7 @@ import { NotificationsMultipathModal, type MultipathOption } from "../components
 import { useAboutController } from "../hooks/useAboutController";
 import { useFocusPaintWake } from "../hooks/useFocusPaintWake";
 import { useMenuCombos } from "../hooks/useMenuCombos";
+import { usePaddleHold } from "../hooks/usePaddleHold";
 import { useAccountActions } from "../hooks/useAccountActions";
 import { useAchievementsController } from "../hooks/useAchievementsController";
 import { useFocusController } from "../hooks/useFocusController";
@@ -4674,6 +4675,8 @@ function AchievementsRoot() {
     }
 
     useMenuCombos(rootRef, shortcutBindings, runShortcutAction);
+    const { backButtonShortPressMs, backButtonLongPressMs } = settingsState;
+    usePaddleHold(rootRef, shortcutBindings, backButtonShortPressMs, backButtonLongPressMs, loadingOrSetup === null, runShortcutAction);
 
     function runShortcutAction(action: ShortcutAction) {
         if (action === "pushToTalk" || action === "voiceMute") {

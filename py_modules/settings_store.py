@@ -34,6 +34,8 @@ IPC_SLOW_THRESHOLD_MS_OPTIONS = {50, 100, 150, 200, 250, 300, 350, 400, 450, 500
 PARALLEL_RA_CALLS_OPTIONS = {1, 2, 3, 4, 5, 6, 7, 8}
 LARGE_VIEWPORT_BONUS_OPTIONS = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}
 QAM_RETURN_DELAY_MS_OPTIONS = {0, 40, 80, 100, 150, 200, 250, 300, 350, 400, 500}
+BACK_BUTTON_SHORT_PRESS_MS_OPTIONS = {0, 250, 500, 750, 1000, 1250, 1500, 1750, 2000}
+BACK_BUTTON_LONG_PRESS_MS_OPTIONS = {500, 750, 1000, 1250, 1500, 1750, 2000}
 PARALLEL_CDN_FETCHES_OPTIONS = {1, 2, 3, 4, 5, 6, 7, 8}
 MAX_ICON_WORKERS_OPTIONS = {1, 2, 3, 4, 5, 6, 7, 8}
 
@@ -282,7 +284,10 @@ SETUP_STEPS_VERSION = 2
 
 _MENU_COMBO_SHORTCUT_BUTTONS = ("menuUp", "menuDown", "menuLeft", "menuRight", "menuL1", "menuR1", "menuL3", "menuR3")
 
-_ALLOWED_SHORTCUT_BUTTONS = ("menu", "view", "l3", "r3", "l4", "l5", "r4", "r5", *_MENU_COMBO_SHORTCUT_BUTTONS)
+_LONG_PRESS_SHORTCUT_BUTTONS = ("l4Long", "l5Long", "r4Long", "r5Long")
+
+_ALLOWED_SHORTCUT_BUTTONS = ("menu", "view", "l3", "r3", "l4", "l5", "r4", "r5", *_MENU_COMBO_SHORTCUT_BUTTONS,
+                             *_LONG_PRESS_SHORTCUT_BUTTONS)
 
 _ALLOWED_SHORTCUT_ACTIONS = (
     "none",
@@ -351,6 +356,10 @@ def _default_shortcut_bindings() -> dict:
         "menuR1": "notifications",
         "menuL3": "milestones",
         "menuR3": "none",
+        "l4Long": "none",
+        "l5Long": "none",
+        "r4Long": "none",
+        "r5Long": "none",
     }
 
 
@@ -360,9 +369,13 @@ _HOLD_SHORTCUT_BUTTONS = ("l4", "l5", "r4", "r5", *_MENU_COMBO_SHORTCUT_BUTTONS)
 def _shortcut_action_allowed(button: str, action: str) -> bool:
     if action not in _ALLOWED_SHORTCUT_ACTIONS:
         return False
-    if action in ("pushToTalk", "voiceMute"):
+    if action == "pushToTalk":
         return button in _HOLD_SHORTCUT_BUTTONS
-    return not (action == "snapshot" and button in _MENU_COMBO_SHORTCUT_BUTTONS)
+    if action == "voiceMute":
+        return button in _HOLD_SHORTCUT_BUTTONS or button in _LONG_PRESS_SHORTCUT_BUTTONS
+    if action == "snapshot":
+        return button not in _MENU_COMBO_SHORTCUT_BUTTONS and button not in _LONG_PRESS_SHORTCUT_BUTTONS
+    return True
 
 
 def _default_quick_menu_shortcuts() -> list:
@@ -472,6 +485,8 @@ _KNOBS = (
     Knob("deferModalCleanup", default=True, normalize=True, read=READ_BOOL),
     Knob("backButtonsGlobal", default=False, normalize=True, read=READ_BOOL),
     Knob("browserSnapshot", default=False, normalize=True, read=READ_BOOL),
+    Knob("backButtonShortPressMs", default=0, normalize=True),
+    Knob("backButtonLongPressMs", default=1000, normalize=True),
     Knob("lobbyServer", default=DEFAULT_LOBBY_SERVER, normalize=True),
     Knob("mpFriendsEnabled", default=False, reset=False, normalize=True, read=READ_BOOL),
     Knob("mpShowOnline", default=True, normalize=True, read=READ_BOOL),
@@ -2405,6 +2420,16 @@ class SettingsStore:
         cfg = self._update_config("backButtonsGlobal", bool(value))
 
         return bool(cfg.get("backButtonsGlobal", False))
+
+    def update_back_button_short_press_ms(self, value: int) -> int:
+        cfg = self._update_config("backButtonShortPressMs", to_int(value, 0))
+
+        return self.get_back_button_short_press_ms(cfg)
+
+    def update_back_button_long_press_ms(self, value: int) -> int:
+        cfg = self._update_config("backButtonLongPressMs", to_int(value, 1000))
+
+        return self.get_back_button_long_press_ms(cfg)
 
     def update_lobby_server(self, value: str) -> str:
         cfg = self._update_config("lobbyServer", str(value or ""))
@@ -5190,6 +5215,14 @@ class SettingsStore:
     def get_qam_return_delay_ms(self, cfg: dict) -> int:
         value = to_int(cfg.get("qamReturnDelayMs", 0), 0)
         return value if value in QAM_RETURN_DELAY_MS_OPTIONS else 0
+
+    def get_back_button_short_press_ms(self, cfg: dict) -> int:
+        value = to_int(cfg.get("backButtonShortPressMs", 0), 0)
+        return value if value in BACK_BUTTON_SHORT_PRESS_MS_OPTIONS else 0
+
+    def get_back_button_long_press_ms(self, cfg: dict) -> int:
+        value = to_int(cfg.get("backButtonLongPressMs", 1000), 1000)
+        return value if value in BACK_BUTTON_LONG_PRESS_MS_OPTIONS else 1000
 
     def get_parallel_ra_calls(self, cfg: dict) -> int:
         value = to_int(cfg.get("parallelRaCalls", 4), 4)

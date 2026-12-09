@@ -38,6 +38,10 @@ import {
     ipcSlowThresholdMsLabel,
     largeViewportBonusLabel,
     qamReturnDelayMsLabel,
+    backButtonShortPressMsLabel,
+    backButtonLongPressMsLabel,
+    LONG_PRESS_GAP_RECOMMENDED_MS,
+    longPressBlocked,
     parallelRaCallsLabel,
     parallelCdnFetchesLabel,
     maxIconWorkersLabel,
@@ -272,6 +276,8 @@ type OptionsPageState = {
     debugLogging: boolean;
     deferModalCleanup: boolean;
     backButtonsGlobal: boolean;
+    backButtonShortPressMs: number;
+    backButtonLongPressMs: number;
     browserSnapshot: boolean;
     mpFriendsEnabled: boolean;
     mpShowOnline: boolean;
@@ -544,6 +550,8 @@ type OptionsPageActions = {
     onToggleDebugLogging: (nextValue: boolean) => void | Promise<void>;
     onToggleDeferModalCleanup: (nextValue: boolean) => void | Promise<void>;
     onToggleBackButtonsGlobal: (nextValue: boolean) => void | Promise<void>;
+    onCycleBackButtonShortPressMs: () => void | Promise<void>;
+    onCycleBackButtonLongPressMs: () => void | Promise<void>;
     onToggleBrowserSnapshot: (nextValue: boolean) => void | Promise<void>;
     onToggleMpFriendsEnabled: (nextValue: boolean) => void | Promise<void>;
     onToggleMpShowOnline: (nextValue: boolean) => void | Promise<void>;
@@ -1309,6 +1317,34 @@ function SystemTab(props: TabContentProps) {
                 disabled={disabled}
                 help={t(state.language, "help_back_buttons_global")}
             />
+            <OptionValueRow
+                outerStyle={buttonOuterStyle}
+                focusKey="options:back-button-short-press-ms"
+                onClick={actions.onCycleBackButtonShortPressMs}
+                disabled={disabled}
+                label={t(state.language, "Short Press Time")}
+                value={backButtonShortPressMsLabel(state.backButtonShortPressMs, state.language)}
+                help={t(state.language, "help_short_press_time")}
+            />
+            <OptionValueRow
+                outerStyle={buttonOuterStyle}
+                focusKey="options:back-button-long-press-ms"
+                onClick={actions.onCycleBackButtonLongPressMs}
+                disabled={disabled}
+                label={t(state.language, "Long Press Time")}
+                value={backButtonLongPressMsLabel(state.backButtonLongPressMs)}
+                help={
+                    <>
+                        {t(state.language, "help_long_press_time", { ms: state.backButtonShortPressMs + state.backButtonLongPressMs })}
+                        {state.backButtonLongPressMs < LONG_PRESS_GAP_RECOMMENDED_MS && (
+                            <>
+                                <br />
+                                {t(state.language, "long_press_gap_warning")}
+                            </>
+                        )}
+                    </>
+                }
+            />
             {state.showDeveloperOptions && (
                 <OptionToggle
                     outerStyle={buttonOuterStyle}
@@ -1355,7 +1391,7 @@ function SystemTab(props: TabContentProps) {
                                 void actions.onClearShortcutBinding(entry.id);
                             }
                         }}
-                        disabled={disabled}
+                        disabled={disabled || longPressBlocked(entry.id, state.shortcutBindings)}
                         label={
                             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                                 {shortcutButtonGlyphs(entry.id).map((glyph) => (
