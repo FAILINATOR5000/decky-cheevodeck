@@ -198,6 +198,8 @@ import {
     saveShowAllToggleFriend,
     saveShowTrackedNotesMain,
     saveShowRichPresence,
+    saveShowPlayButtonMain,
+    saveShowPlayButtonGameOverview,
     saveShowRetroPoints,
     saveSocialEntryDefault,
     saveGameNotesAButtonMode,
@@ -580,6 +582,8 @@ type UseOptionsControllerArgs = {
     showAllToggleFriend: boolean;
     showTrackedNotesMain: boolean;
     showRichPresence: boolean;
+    showPlayButtonMain: boolean;
+    showPlayButtonGameOverview: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedHeaderStyle: HeaderStyle;
@@ -678,6 +682,8 @@ type UseOptionsControllerArgs = {
     setShowAllToggleFriend: Dispatch<SetStateAction<boolean>>;
     setShowTrackedNotesMain: Dispatch<SetStateAction<boolean>>;
     setShowRichPresence: Dispatch<SetStateAction<boolean>>;
+    setShowPlayButtonMain: Dispatch<SetStateAction<boolean>>;
+    setShowPlayButtonGameOverview: Dispatch<SetStateAction<boolean>>;
     setShowRetroPoints: Dispatch<SetStateAction<boolean>>;
     setAchievementStyle: Dispatch<SetStateAction<AchievementStyle>>;
     setTrackedHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
@@ -1085,6 +1091,8 @@ export function buildOptionsController({
     showAllToggleFriend,
     showTrackedNotesMain,
     showRichPresence,
+    showPlayButtonMain,
+    showPlayButtonGameOverview,
     showRetroPoints,
     achievementStyle,
     trackedHeaderStyle,
@@ -1183,6 +1191,8 @@ export function buildOptionsController({
     setShowAllToggleFriend,
     setShowTrackedNotesMain,
     setShowRichPresence,
+    setShowPlayButtonMain,
+    setShowPlayButtonGameOverview,
     setShowRetroPoints,
     setAchievementStyle,
     setTrackedHeaderStyle,
@@ -1454,6 +1464,8 @@ export function buildOptionsController({
         setShowAllToggleFriend(Boolean(result.showAllToggleFriend ?? false));
         setShowTrackedNotesMain(Boolean(result.showTrackedNotesMain ?? false));
         setShowRichPresence(Boolean(result.showRichPresence ?? true));
+        setShowPlayButtonMain(Boolean(result.showPlayButtonMain ?? true));
+        setShowPlayButtonGameOverview(Boolean(result.showPlayButtonGameOverview ?? true));
         setShowRetroPoints(Boolean(result.showRetroPoints ?? false));
         setAchievementStyle(result.achievementStyle ?? "left");
         setTrackedHeaderStyle(result.trackedHeaderStyle ?? "typed");
@@ -3868,6 +3880,24 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.showRichPresence ?? fallbackValue),
         });
 
+    const onToggleShowPlayButtonMain = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showPlayButtonMain,
+            applyValue: setShowPlayButtonMain,
+            saveCall: saveShowPlayButtonMain,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showPlayButtonMain ?? fallbackValue),
+        });
+
+    const onToggleShowPlayButtonGameOverview = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showPlayButtonGameOverview,
+            applyValue: setShowPlayButtonGameOverview,
+            saveCall: saveShowPlayButtonGameOverview,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showPlayButtonGameOverview ?? fallbackValue),
+        });
+
     const onToggleQuickMenuShortcut = (id: QuickMenuShortcut, nextValue: boolean) => {
         if (nextValue && quickMenuShortcuts.length >= QUICK_MENU_SHORTCUT_LIMIT) {
             setQuickMenuShortcutRefused(id);
@@ -4223,6 +4253,8 @@ export function buildOptionsController({
         showAllToggleFriend,
         showTrackedNotesMain,
         showRichPresence,
+        showPlayButtonMain,
+        showPlayButtonGameOverview,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -4507,6 +4539,8 @@ export function buildOptionsController({
         onToggleShowAllToggleFriend,
         onToggleShowTrackedNotesMain,
         onToggleShowRichPresence,
+        onToggleShowPlayButtonMain,
+        onToggleShowPlayButtonGameOverview,
         onToggleShowRetroPoints,
         onToggleAlwaysStaggerMounting
     };

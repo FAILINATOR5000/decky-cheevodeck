@@ -582,6 +582,7 @@ type MainAchievementsPageProps = {
         showTrackedNotesMain: boolean;
         showRichPresence: boolean;
         richPresenceExpanded: boolean;
+        showPlayButton: boolean;
         showRetroPoints: boolean;
         showAButtonMode: boolean;
         controllerGlyphStyle: ControllerGlyphStyle;
@@ -900,6 +901,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             showTrackedNotesMain,
             showRichPresence,
             richPresenceExpanded,
+            showPlayButton,
             showRetroPoints,
             showAButtonMode,
             controllerGlyphStyle,
@@ -1109,7 +1111,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         gameId: payload?.gameId ?? null,
         title: payload?.title ?? "",
         consoleName: payload?.consoleName ?? null,
-        isActive: view === "achievements",
+        isActive: view === "achievements" && showPlayButton,
         language,
         openMultiplayer
     });
@@ -2626,7 +2628,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     focusFallback={["main:play:play", "action:quickmenu"]}
                                 />
                             )}
-                            {payload?.gameId != null && (
+                            {showPlayButton && payload?.gameId != null && (
                                 <PlaySplitButton
                                     focusKeyBase="main:play"
                                     backKey="action:quickmenu"
@@ -2639,7 +2641,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     style={{ marginTop: "6px" }}
                                 />
                             )}
-                            {play.fixRun !== null && <FixRunLine language={language} run={play.fixRun} />}
+                            {showPlayButton && play.fixRun !== null && <FixRunLine language={language} run={play.fixRun} />}
                             {payload?.gameId && (
                                 <div
                                     style={{

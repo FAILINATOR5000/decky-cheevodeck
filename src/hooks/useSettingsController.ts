@@ -131,6 +131,8 @@ export function useSettingsController({
     const [showAllToggleFriend, setShowAllToggleFriend] = useState(false);
     const [showTrackedNotesMain, setShowTrackedNotesMain] = useState(false);
     const [showRichPresence, setShowRichPresence] = useState(true);
+    const [showPlayButtonMain, setShowPlayButtonMain] = useState(true);
+    const [showPlayButtonGameOverview, setShowPlayButtonGameOverview] = useState(true);
     const [showRetroPoints, setShowRetroPoints] = useState(false);
     const [achievementStyle, setAchievementStyle] = useState<AchievementStyle>("left");
     const [trackedHeaderStyle, setTrackedHeaderStyle] = useState<HeaderStyle>("typed");
@@ -437,6 +439,8 @@ export function useSettingsController({
             setShowAllToggleFriend(source.showAllToggleFriend);
             setShowTrackedNotesMain(source.showTrackedNotesMain);
             setShowRichPresence(source.showRichPresence);
+            setShowPlayButtonMain(source.showPlayButtonMain);
+            setShowPlayButtonGameOverview(source.showPlayButtonGameOverview);
         }
         setShowRetroPoints(source.showRetroPoints);
         setAchievementStyle(source.achievementStyle);
@@ -733,6 +737,8 @@ export function useSettingsController({
         showAllToggleFriend,
         showTrackedNotesMain,
         showRichPresence,
+        showPlayButtonMain,
+        showPlayButtonGameOverview,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -1005,6 +1011,8 @@ export function useSettingsController({
         setShowAllToggleFriend,
         setShowTrackedNotesMain,
         setShowRichPresence,
+        setShowPlayButtonMain,
+        setShowPlayButtonGameOverview,
         setShowRetroPoints,
         setAchievementStyle,
         setTrackedHeaderStyle,

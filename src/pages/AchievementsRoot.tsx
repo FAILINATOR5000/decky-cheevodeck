@@ -636,6 +636,8 @@ function AchievementsRoot() {
         showAllToggleFriend,
         showTrackedNotesMain,
         showRichPresence,
+        showPlayButtonMain,
+        showPlayButtonGameOverview,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -4956,6 +4958,7 @@ function AchievementsRoot() {
                                         showTrackedNotesMain,
                                         showRichPresence,
                                         richPresenceExpanded,
+                                        showPlayButton: showPlayButtonMain,
                                         showRetroPoints,
                                         showAButtonMode,
                                         controllerGlyphStyle,
@@ -6099,6 +6102,7 @@ function AchievementsRoot() {
                                         buttonSpacing={buttonSpacing}
                                         showIcons={showIcons}
                                         showRetroPoints={showRetroPoints}
+                                        showPlayButton={showPlayButtonGameOverview}
                                         achievementStyle={achievementStyle}
                                         viewedUsername={viewingBannerUsernameFor(gameOverviewViewedUsername, gameOverviewViewedUserRef)}
                                         gameId={gameOverviewGameId}

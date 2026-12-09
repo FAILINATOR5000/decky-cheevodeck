@@ -1148,6 +1148,8 @@ export type SettingsResponse = {
     showAllToggleFriend: boolean;
     showTrackedNotesMain: boolean;
     showRichPresence: boolean;
+    showPlayButtonMain: boolean;
+    showPlayButtonGameOverview: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedColor: TrackedColor;

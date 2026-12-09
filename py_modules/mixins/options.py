@@ -1044,6 +1044,22 @@ class OptionsMixin(PluginContext):
             "showRichPresence": value,
         }
 
+    async def save_show_play_button_main(self, show_play_button_main: bool):
+        value = self.settings_store.update_show_play_button_main(show_play_button_main)
+
+        return {
+            "ok": True,
+            "showPlayButtonMain": value,
+        }
+
+    async def save_show_play_button_game_overview(self, show_play_button_game_overview: bool):
+        value = self.settings_store.update_show_play_button_game_overview(show_play_button_game_overview)
+
+        return {
+            "ok": True,
+            "showPlayButtonGameOverview": value,
+        }
+
     async def save_quick_menu_shortcuts(self, quick_menu_shortcuts=None):
         value = self.settings_store.update_quick_menu_shortcuts(quick_menu_shortcuts or [])
         self.milestones_service.state_changed()

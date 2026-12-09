@@ -412,6 +412,8 @@ type OptionsPageState = {
     showAllToggleFriend: boolean;
     showTrackedNotesMain: boolean;
     showRichPresence: boolean;
+    showPlayButtonMain: boolean;
+    showPlayButtonGameOverview: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedHeaderStyle: HeaderStyle;
@@ -681,6 +683,8 @@ type OptionsPageActions = {
     onToggleShowAllToggleFriend: (nextValue: boolean) => void | Promise<void>;
     onToggleShowTrackedNotesMain: (nextValue: boolean) => void | Promise<void>;
     onToggleShowRichPresence: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowPlayButtonMain: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowPlayButtonGameOverview: (nextValue: boolean) => void | Promise<void>;
     onToggleShowRetroPoints: (nextValue: boolean) => void | Promise<void>;
     onToggleAlwaysStaggerMounting: (nextValue: boolean) => void | Promise<void>;
     onOpenLanguage: () => void | Promise<void>;
@@ -1758,6 +1762,24 @@ function GuiTab(props: TabContentProps) {
                 onChange={actions.onToggleShowRichPresence}
                 disabled={disabled}
                 help={t(state.language, "help_show_rich_presence")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showPlayButtonMain"
+                label={t(state.language, "Show Play Button - Main")}
+                value={state.showPlayButtonMain}
+                onChange={actions.onToggleShowPlayButtonMain}
+                disabled={disabled}
+                help={t(state.language, "help_show_play_button_main")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showPlayButtonGameOverview"
+                label={t(state.language, "Show Play Button - Game Overview")}
+                value={state.showPlayButtonGameOverview}
+                onChange={actions.onToggleShowPlayButtonGameOverview}
+                disabled={disabled}
+                help={t(state.language, "help_show_play_button_game_overview")}
                 separator
             />
             <SectionTitle label={t(state.language, "Notifications")} />

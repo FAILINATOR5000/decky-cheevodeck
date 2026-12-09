@@ -3108,6 +3108,12 @@ export const saveShowTrackedNotesMain = callable<[boolean], { ok: boolean; showT
 export const saveShowRichPresence = callable<[boolean], { ok: boolean; showRichPresence: boolean }>(
     "save_show_rich_presence"
 );
+export const saveShowPlayButtonMain = callable<[boolean], { ok: boolean; showPlayButtonMain: boolean }>(
+    "save_show_play_button_main"
+);
+export const saveShowPlayButtonGameOverview = callable<[boolean], { ok: boolean; showPlayButtonGameOverview: boolean }>(
+    "save_show_play_button_game_overview"
+);
 export const saveShowRetroPoints = callable<[boolean], { ok: boolean; showRetroPoints: boolean }>(
     "save_show_retro_points"
 );

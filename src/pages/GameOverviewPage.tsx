@@ -208,6 +208,7 @@ type GameOverviewPageProps = {
     buttonSpacing: ButtonSpacing;
     showIcons: boolean;
     showRetroPoints: boolean;
+    showPlayButton: boolean;
     achievementStyle: AchievementStyle;
 
     viewedUsername: string | null;
@@ -281,6 +282,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         buttonSpacing,
         showIcons,
         showRetroPoints,
+        showPlayButton,
         achievementStyle,
         viewedUsername,
         gameId,
@@ -346,7 +348,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         gameId,
         title: payloadHere ? loadedPayload?.title ?? "" : "",
         consoleName: payloadHere ? loadedPayload?.consoleName ?? null : null,
-        isActive: view === "gameOverview",
+        isActive: view === "gameOverview" && showPlayButton,
         language,
         openMultiplayer: onOpenMultiplayer
     });
@@ -875,7 +877,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     </div>
                                 </>
                             )}
-                            {gameId != null && (
+                            {showPlayButton && gameId != null && (
                                 <PlaySplitButton
                                     focusKeyBase="gameoverview:play"
                                     backKey="gameoverview:back"
@@ -888,7 +890,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     style={{ marginTop: "4px" }}
                                 />
                             )}
-                            {play.fixRun !== null && <FixRunLine language={language} run={play.fixRun} />}
+                            {showPlayButton && play.fixRun !== null && <FixRunLine language={language} run={play.fixRun} />}
                             {hasGameInfo && (
                                 <div
                                     style={{
