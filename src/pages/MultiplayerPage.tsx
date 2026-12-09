@@ -40,6 +40,7 @@ import { openChatSay } from "../components/multiplayer/ChatSayModal";
 import { openMessageCenter } from "../components/multiplayer/MessageCenterModal";
 import { openHostRoom } from "../components/multiplayer/HostRoomModal";
 import { confirmFriendsService, friendsServiceOn } from "../components/multiplayer/FriendsServiceConfirm";
+import { confirmRequestHelp } from "../components/multiplayer/RequestHelpConfirm";
 import { openStreamScreenWarning } from "../components/multiplayer/StreamScreenWarningModal";
 import { openUnreadyStart } from "../components/multiplayer/UnreadyStartModal";
 import { openImportantNotice } from "../components/multiplayer/ImportantNoticeModal";
@@ -49,7 +50,7 @@ import { SectionTitle } from "../components/ui/SectionTitle";
 import { useMultiplayer } from "../components/multiplayer/MultiplayerContext";
 import { CheevoCheckGamesModal } from "../components/pickers/CheevoCheckGamesModal";
 import { skipWhileHidden } from "../components/panel/skipWhileHidden";
-import { landOnTop, usePageLanding, type LandingWindows } from "../focusRecords";
+import { landOnTop, overrideRecord, topEntryId, usePageLanding, type LandingWindows } from "../focusRecords";
 import { requestRoute } from "../utils/pendingPanelEntry";
 import { t, type LanguageCode } from "../locales";
 import type {
@@ -447,6 +448,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         rememberMultiplayerLoungeGame(game);
     }
 
+    const sosHost = mp.hosted;
+    const sosUntilMs = (sosHost?.sosUntil ?? 0) * 1000;
+    const sosAsked = Boolean(sosHost && (sosHost.sosPending || sosUntilMs > Date.now()));
+    const sosShown = Boolean(sosHost && sosHost.state === "playing" && sosHost.where === "online" && !sosHost.private
+        && (sosHost.mode === "stream" || (sosHost.mode === "couch" && sosHost.emulator === "retroarch")));
     usePageLanding({
         view: "multiplayer",
         active: visible,
@@ -476,15 +482,18 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         },
         defaultKey: "multiplayer:back",
         ready: tabs.tab === "friends" ? friends.state.data !== null : drawLower && (mp.gameId === null || mp.modes !== null),
-        holds: (key) => landingWindows.current?.holds(key) ?? false,
-        open: (key) => landingWindows.current?.open(key),
+        holds: (key) => (key === "multiplayer:sos" && sosShown && !sosAsked) || (landingWindows.current?.holds(key) ?? false),
+        open: (key) => {
+            if (key !== "multiplayer:sos") {
+                landingWindows.current?.open(key);
+            }
+        },
         timing: { revealDeadlineMs: 1000, pressGuardCeilingMs: 1050 }
     });
 
     const shown = mp.gameId !== null && mp.gameId === currentGameId ? state.payload : mp.headerPayload;
     const art = useGameHeaderArt(mp.gameId, shown, state.showIcons && visible);
     const linkInstalls = useCoreInstalls(() => undefined);
-    const sosUntilMs = (mp.hosted?.sosUntil ?? 0) * 1000;
     useEffect(() => {
         const wait = sosUntilMs - Date.now();
         if (wait <= 0) {
@@ -1525,9 +1534,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         />
     );
 
-    const sosShown = Boolean(hosted && hosted.state === "playing" && hosted.where === "online" && !hosted.private
-        && (hosted.mode === "stream" || (hosted.mode === "couch" && hosted.emulator === "retroarch")));
-    const sosAsked = Boolean(hosted && (hosted.sosPending || sosUntilMs > Date.now()));
     const sosBlocked = Boolean(hosted && (hosted.locked || !hosted.seats.some((seat) => seat === null)));
     const headerFocus = state.showIcons && mp.gameId !== null && !sosShown ? {
         key: "multiplayer:game",
@@ -1546,21 +1552,27 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         if (sosAsked || sosBlocked) {
             return;
         }
-        if (!await friendsServiceOn()) {
+        const serviceOn = await friendsServiceOn();
+        const entryId = topEntryId();
+        const landOnPlay = () => overrideRecord(entryId, { focusKey: "multiplayer:play", fallbacks: ["multiplayer:back"] });
+        confirmRequestHelp(language, () => {
+            if (serviceOn) {
+                landOnPlay();
+                void actions.sendSos();
+                return;
+            }
             confirmFriendsService(language, () => {
+                landOnPlay();
                 saveMpFriendsEnabled(true)
                     .then(() => multiplayerSendSos())
                     .catch((e) => logError("multiplayerSendSos", e));
             });
-            return;
-        }
-        void actions.sendSos();
+        });
     }
     const sosCaptionSize = textSize(11);
     const sosSide = bannerSize(40);
     const sosFits = sosRoom !== null && sosRoom >= sosSide + 8 && sosWord <= sosRoom + 2 * textSize(8);
     const sosColumn = Math.min(sosCaptionSize * 5.5, sosRoom ?? 0);
-    const sosLabel = t(language, sosAsked ? "Help Requested" : "Request Help");
     const sosSquare = sosShown && (
         <div ref={setSosBox} style={{ flex: 1, minWidth: 0, alignSelf: "stretch", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <div
@@ -1569,10 +1581,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 aria-hidden
                 style={{ position: "absolute", top: 0, left: 0, width: "min-content", visibility: "hidden", pointerEvents: "none", wordBreak: "auto-phrase", fontSize: `${sosCaptionSize}px`, lineHeight: 1.2 } as CSSProperties}
             >
-                <div>{t(language, "Request Help")}</div>
-                <div>{t(language, "Help Requested")}</div>
+                <div>{t(language, "Help")}</div>
             </div>
-            {sosFits && (
+            {sosFits && !sosAsked && (
                 <>
                     <FocusTarget
                         focusKey="multiplayer:sos"
@@ -1583,7 +1594,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                             onClick={() => void requestHelp()}
                             onGamepadFocus={() => setSosFocused(true)}
                             onGamepadBlur={() => setSosFocused(false)}
-                            style={{ width: "100%", minWidth: 0, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: sosAsked || sosBlocked ? 0.45 : 1 }}
+                            style={{ width: "100%", minWidth: 0, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: sosBlocked ? 0.45 : 1 }}
                         >
                             <FaLifeRing size={bannerSize(16)} />
                         </DialogButton>
@@ -1606,13 +1617,13 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                             visibility: sosFocused ? "visible" : "hidden"
                         } as CSSProperties}
                     >
-                        {sosLabel}
+                        {t(language, "Help")}
                     </div>
                 </>
             )}
         </div>
     );
-    const sosButton = sosShown && sosRoom !== null && !sosFits && (
+    const sosButton = sosShown && sosRoom !== null && !sosFits && !sosAsked && (
         <PanelSectionRow>
             <FocusableItem
                 bottomSeparator="none"
@@ -1621,7 +1632,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 focusFallback={["multiplayer:play", "multiplayer:back"]}
                 onClick={() => void requestHelp()}
             >
-                <span style={{ opacity: sosAsked || sosBlocked ? 0.45 : 1 }}>{sosLabel}</span>
+                <span style={{ opacity: sosBlocked ? 0.45 : 1 }}>{t(language, "Request Help")}</span>
             </FocusableItem>
         </PanelSectionRow>
     );
