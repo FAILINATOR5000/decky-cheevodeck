@@ -7,6 +7,7 @@ import { BackButton } from "../components/ui/BackButton";
 import { ErrorText } from "../components/ui/ErrorText";
 import { FadeImage } from "../components/ui/FadeImage";
 import { FocusableItem } from "../components/ui/FocusableItem";
+import { showAddToCollection } from "../components/collections/AddToCollectionModal";
 import { FocusTarget } from "../components/ui/FocusTarget";
 import { CommentsList } from "../components/comments/CommentsList";
 import { CommentActionStrip } from "../components/comments/CommentActionStrip";
@@ -330,6 +331,13 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     const [landingOpenKey, setLandingOpenKey] = useState<string | null>(null);
     const [, setLandingOpenHeld] = useState(0);
     const payloadHere = loadedPayload?.gameId === gameId;
+    const collectGame = payloadHere && gameId != null && loadedPayload?.title ? {
+        gameId,
+        title: loadedPayload.title,
+        imageIcon: loadedPayload.imageIcon ?? "",
+        consoleName: loadedPayload.consoleName ?? "",
+        maxPossible: loadedPayload.numAchievements
+    } : null;
     const restoreClaim = commentsCardClaim ?? commentsPostClaim;
     const restoreSettled = !holdCommentsBody
         && (restoreClaim?.token ?? 0) > 0
@@ -997,6 +1005,25 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     {t(language, "Leaderboards")}
                                 </span>
                             </div>
+                        </FocusableItem>
+                    </PanelSectionRow>
+                )}
+
+                {gameId != null && (
+                    <PanelSectionRow>
+                        <FocusableItem
+                            focusKey="gameoverview:collection"
+                            focusFallback={["gameoverview:leaderboards", "gameoverview:searchmore", "gameoverview:back"]}
+                            bottomSeparator="none"
+                            disabled={collectGame === null}
+                            onClick={() => {
+                                if (collectGame) {
+                                    showAddToCollection({ language, showIcons, game: collectGame });
+                                }
+                            }}
+                            outerStyle={{ width: "100%", minWidth: 0, marginTop: "4px" }}
+                        >
+                            {t(language, "Add to Collection")}
                         </FocusableItem>
                     </PanelSectionRow>
                 )}
