@@ -2843,11 +2843,23 @@ class MultiplayerService:
         found = self._shader_target(game_id, self._play_route(game_id)[0])
         if found is None:
             return {"ok": False, "error": ERROR_NOT_READY}
+        refused = self._overrides_for(game_id, found, value)
+        if refused is not None:
+            return refused
 
         def save(choice, record):
             return self._game_options.set(game_id, {"retroarchShaders": choice, "retroarchShaderRecord": record})
         answer = shaders.choose(found, value, lambda: self._shader_record(game_id), save, self._user_home,
                                 self._game_options.shader_paths(game_id))
+        answer["shaders"] = self._shaders_info(game_id, found)
+        return answer
+
+    def _overrides_for(self, game_id: int, found, value: str):
+        if value == "" or found.loads_overrides():
+            return None
+        answer = shaders.use_overrides(found.ra, self._user_home, self._shader_backups)
+        if answer["ok"]:
+            return None
         answer["shaders"] = self._shaders_info(game_id, found)
         return answer
 
@@ -2857,6 +2869,9 @@ class MultiplayerService:
         found = self._shader_target(game_id, self._play_route(game_id)[0])
         if found is None:
             return {"ok": False, "error": ERROR_NOT_READY}
+        refused = self._overrides_for(game_id, found, value)
+        if refused is not None:
+            return refused
         if self._shaders_info(game_id, found)["current"] != "off":
             answer = {"ok": self._game_options.set(game_id, {"retroarchOffBilinear": value})}
         else:

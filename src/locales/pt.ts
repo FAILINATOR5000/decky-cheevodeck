@@ -4123,7 +4123,7 @@ const PT: LocaleTable = {
     "Use Bilinear Filtering When Shaders Are Off": "Usar filtragem bilinear com os shaders desligados",
     "When Shaders is turned off, whether or not to apply a smoothing effect to the pixels. When Default is selected, it uses your current RetroArch settings.": "Se um efeito de suavização é aplicado aos pixels quando os shaders estão desligados. Com Padrão selecionado, são usadas as suas configurações atuais do RetroArch.",
     "EmuDeck turns this off in widescreen.": "O EmuDeck desliga isto em tela panorâmica.",
-    "Overrides are turned off in RetroArch.": "As substituições estão desligadas no RetroArch.",
+    "Overrides are turned off in RetroArch. Changing this setting turns them on.": "As substituições estão desligadas no RetroArch. Mudar esta configuração as liga.",
     "Shader presets are turned off in RetroArch.": "As predefinições de shaders estão desligadas no RetroArch.",
     "This system's shader isn't available in your RetroArch.": "O shader deste sistema não está disponível no seu RetroArch.",
     "Shaders need RetroArch's Vulkan video driver.": "Os shaders precisam do driver de vídeo Vulkan do RetroArch.",

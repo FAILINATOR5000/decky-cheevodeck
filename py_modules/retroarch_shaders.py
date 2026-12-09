@@ -764,6 +764,30 @@ def info(t: Target, choice: str, record, taken=frozenset()) -> dict:
     }
 
 
+def use_overrides(ra, home, backups: Path) -> dict:
+    with LOCK:
+        try:
+            if running("retroarch"):
+                raise ShaderError("running")
+            if ra.cfg_path is None:
+                raise ShaderError("missing")
+            _real, data = _read(ra.cfg_path)
+            after = _edited(_text(data), [("auto_overrides_enable", "true")], ("auto_overrides_enable",)).encode("utf-8")
+            if after != data:
+                _keep_backup(backups, data)
+                plan = Plan()
+                plan.put(ra.cfg_path, data, after, 'auto_overrides_enable set to "true" in retroarch.cfg')
+                _commit(plan, home)
+        except ShaderError as exc:
+            decky.logger.warning("shaders: RetroArch's overrides weren't turned on (%s)", exc.code)
+            return {"ok": False, "error": exc.code}
+        except OSError as exc:
+            decky.logger.warning("shaders: retroarch.cfg wasn't backed up (%s), overrides left off",
+                                 type(exc).__name__)
+            return {"ok": False, "error": "write"}
+    return {"ok": True}
+
+
 def use_vulkan(ra, home, backups: Path) -> dict:
     with LOCK:
         try:

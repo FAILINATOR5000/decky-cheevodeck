@@ -82,7 +82,7 @@ function ShadersRow(props: { language: LanguageCode; gameId: number; shaders: Sh
     const { language, gameId, shaders, onShaders } = props;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const stuck = shaders.blocked !== "" || shaders.missing || shaders.shared;
+    const stuck = shaders.blocked === "presets" || shaders.missing || shaders.shared;
 
     function answered(found: { ok: boolean; error?: string; shaders?: ShadersInfo }) {
         if (found.shaders) {
@@ -135,7 +135,7 @@ function ShadersRow(props: { language: LanguageCode; gameId: number; shaders: Sh
         lines.push("EmuDeck turns this off in widescreen.");
     }
     if (shaders.blocked === "overrides") {
-        lines.push("Overrides are turned off in RetroArch.");
+        lines.push("Overrides are turned off in RetroArch. Changing this setting turns them on.");
     }
     else if (shaders.blocked === "presets") {
         lines.push("Shader presets are turned off in RetroArch.");
