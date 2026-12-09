@@ -29,6 +29,7 @@ import {
     multiplayerRunningApp,
     multiplayerStart,
     multiplayerStartCancel,
+    noteGamePlayed,
     refreshCurrentGame,
     saveBackupsPlayEnded,
     saveBackupsPlayStarted,
@@ -565,6 +566,7 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
         });
         const result = fallback || mapped?.prepare ? await playThroughEmulator(gameId, appid, choice, pads) : runShortcut(appid);
         if (result.ok) {
+            void noteGamePlayed(gameId).catch((e) => logError("play: noting the game for Recent Games", e));
             stopPlayFollow();
             playBackupAppid = appid;
             const follow: PlayFollow = { appid, kind, timer: 0, started: false };

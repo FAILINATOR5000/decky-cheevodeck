@@ -115,6 +115,7 @@ class GamesAchievementsMixin(PluginContext):
         await self.resolve_pending_memories(result.get("currentGameId"))
         await self._feed_own_games_list(ulid, result)
         await self._feed_own_rich_presence(ulid, result)
+        await self._feed_recent_games(ulid, result)
         return result
 
     def _check_current_game_sync(self):

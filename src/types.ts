@@ -2029,6 +2029,7 @@ export type MyGamesList = {
     stale: boolean;
     games: MyGame[];
     recentSystemId: number;
+    recentGameIds: number[];
     searchTab: "mine" | "collections" | "all";
     needsSettings?: boolean;
     error?: string;

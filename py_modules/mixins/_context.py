@@ -44,6 +44,7 @@ from services.milestones_service import MilestonesService
 from subscriptions_store import SubscriptionsStore
 from saved_comments_store import SavedCommentsStore
 from game_collections_store import GameCollectionsStore
+from recent_games_store import RecentGamesStore
 from events_store import EventsStore
 from events_cache_store import EventsCacheStore
 from comment_baselines_store import CommentBaselinesStore
@@ -80,6 +81,7 @@ class PluginContext:
     subscriptions_store: SubscriptionsStore
     saved_comments_store: SavedCommentsStore
     game_collections_store: GameCollectionsStore
+    recent_games_store: RecentGamesStore
     events_store: EventsStore
     events_cache_store: EventsCacheStore
     tracked_sets_store: TrackedSetsStore

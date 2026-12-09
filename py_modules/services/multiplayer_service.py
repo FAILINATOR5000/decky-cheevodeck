@@ -5553,7 +5553,7 @@ class MultiplayerService:
                 self._spawn(self._unmute_moonlight())
             decky.logger.info("multiplayer: joined game launched")
             self._announce()
-        return {"ok": True, "gameId": game_id}
+        return {"ok": True, "gameId": game_id, "streamClient": joined is not None and current["mode"] == "stream"}
 
     def _heard(self, transport, data, addr) -> None:
         room = self._room

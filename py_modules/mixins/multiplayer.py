@@ -223,7 +223,10 @@ class MultiplayerMixin(PluginContext):
         )
 
     async def multiplayer_launch_started(self):
-        return self.multiplayer_service.launch_started()
+        result = self.multiplayer_service.launch_started()
+        if result.get("ok") and not result.get("streamClient"):
+            self._spawn_background_task(self.note_game_played(result.get("gameId")))
+        return result
 
     async def multiplayer_launch_ended(self):
         return self.multiplayer_service.launch_ended()

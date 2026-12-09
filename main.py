@@ -86,6 +86,7 @@ from activity_store import ActivityStore
 from subscriptions_store import SubscriptionsStore
 from saved_comments_store import SavedCommentsStore
 from game_collections_store import GameCollectionsStore
+from recent_games_store import RecentGamesStore
 from events_store import EventsStore
 from events_cache_store import EventsCacheStore
 from comment_baselines_store import CommentBaselinesStore
@@ -441,6 +442,9 @@ class Plugin(
             base_dir=self.runtime_dir,
         )
         self.game_collections_store = GameCollectionsStore(
+            base_dir=self.runtime_dir,
+        )
+        self.recent_games_store = RecentGamesStore(
             base_dir=self.runtime_dir,
         )
         self.events_store = EventsStore(
@@ -1413,6 +1417,7 @@ class Plugin(
             self.browser_store.repoint(browser_base / "browser")
             self.saved_comments_store.repoint(base)
             self.game_collections_store.repoint(base)
+            self.recent_games_store.repoint(base)
             self.events_store.repoint(base, user_key)
             self.comment_baselines_store.repoint(base)
             self.notifications_store.repoint(base)
