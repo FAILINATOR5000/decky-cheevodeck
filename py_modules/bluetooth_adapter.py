@@ -8,6 +8,7 @@ UDEV_DATA = Path("/run/udev/data")
 RULES_FILE = Path("/etc/udev/rules.d/52-cheevodeck-bluetooth.rules")
 UDEVADM = "/usr/bin/udevadm"
 RADIO_INTERFACE = ("e0", "01", "01")
+UNSUPPORTED = {("13d3", "3553")}
 RULE = 'SUBSYSTEM=="usb", ATTR{{idVendor}}=="{vid}", ATTR{{idProduct}}=="{pid}", TAG+="uaccess"'
 
 
@@ -19,6 +20,10 @@ def _read(path):
 
 
 def usb_adapters():
+    return [adapter for adapter in _scan() if (adapter["vid"], adapter["pid"]) not in UNSUPPORTED]
+
+
+def _scan():
     try:
         entries = sorted(USB_DEVICES.iterdir())
     except OSError:
@@ -68,11 +73,11 @@ def ensure_access():
     return usable + granted
 
 
-def stale_choice(vid, pid, adapters):
+def stale_choice(vid, pid):
     try:
         vid, pid = int(vid), int(pid)
     except (TypeError, ValueError):
         return False
     if vid < 0 or pid < 0:
         return False
-    return not any(int(adapter["vid"], 16) == vid and int(adapter["pid"], 16) == pid for adapter in adapters)
+    return not any(int(adapter["vid"], 16) == vid and int(adapter["pid"], 16) == pid for adapter in _scan())

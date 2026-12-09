@@ -327,7 +327,7 @@ class DolphinMapperMixin(PluginContext):
         edits.append(("Core", "WiimoteContinuousScanning", "False"))
         vid = self._dolphin_ini_value(config_dir, "BluetoothPassthrough", "VID")
         pid = self._dolphin_ini_value(config_dir, "BluetoothPassthrough", "PID")
-        if bluetooth_adapter.stale_choice(vid, pid, bluetooth_adapter.usb_adapters()):
+        if bluetooth_adapter.stale_choice(vid, pid):
             edits += [("BluetoothPassthrough", "VID", "-1"), ("BluetoothPassthrough", "PID", "-1")]
         return [(config_dir / "Dolphin.ini", edits), (config_dir / "WiimoteNew.ini", [("BalanceBoard", "Source", "0")])]
 
