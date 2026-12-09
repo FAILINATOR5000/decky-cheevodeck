@@ -4197,6 +4197,7 @@ export const EN: LocaleTable = {
     "No folders in here.": "No folders in here.",
     "My Collections": "My Collections",
     "Add to Collection": "Add to Collection",
+    "game_card_settings": "Settings",
     "Remove from Collection": "Remove from Collection",
     "Select a collection to add this game to.": "Select a collection to add this game to.",
     "Create Collection": "Create Collection",

@@ -4039,6 +4039,7 @@ const JA: LocaleTable = {
     "No folders in here.": "ここにフォルダーはありません。",
     "My Collections": "自分のコレクション",
     "Add to Collection": "コレクションに追加",
+    "game_card_settings": "設定",
     "Remove from Collection": "コレクションから削除",
     "Select a collection to add this game to.": "このゲームを追加するコレクションを選んでください。",
     "Create Collection": "コレクションを作成",

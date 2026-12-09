@@ -4185,6 +4185,7 @@ const DE: LocaleTable = {
     "No folders in here.": "Hier sind keine Ordner.",
     "My Collections": "Meine Sammlungen",
     "Add to Collection": "Zur Sammlung hinzufügen",
+    "game_card_settings": "Einstellungen",
     "Remove from Collection": "Aus der Sammlung entfernen",
     "Select a collection to add this game to.": "Wähle eine Sammlung für dieses Spiel.",
     "Create Collection": "Sammlung erstellen",

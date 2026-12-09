@@ -12,7 +12,7 @@ import { PageHelpButton, PageNavStrip } from "../components/ui/PageNavStrip";
 import { SubTabButton } from "../components/ui/SubTabButton";
 import { ModeChart } from "../components/multiplayer/ModeChart";
 import { ModeSummaryCard } from "../components/multiplayer/ModeCompare";
-import { showFixIt, type FixItRequest } from "../components/multiplayer/FixItModal";
+import { openFixIt, showFixIt, type FixItRequest } from "../components/multiplayer/FixItModal";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { setMultiplayerPageShown, useFixPlan } from "../utils/fixPlan";
 import { forgetGameFile, gameFilePickFailure, useGameFilePick } from "../utils/gameFilePick";
@@ -24,8 +24,9 @@ import { TextViewerModal } from "../components/ui/TextViewerModal";
 import { ToggleRow } from "../components/ui/ToggleRow";
 import { GameHeaderCard, useGameHeaderArt } from "../components/games/GameHeaderCard";
 import { openCorePicker } from "../components/multiplayer/CorePickerModal";
-import { showRoomControls } from "../components/game/PerGameSettingsModal";
+import { showPerGameSettings, showRoomControls } from "../components/game/PerGameSettingsModal";
 import { showPlayWith } from "../components/game/PlayWithModal";
+import { showAddToCollection } from "../components/collections/AddToCollectionModal";
 import { RoomChatBox } from "../components/multiplayer/RoomChatBox";
 import { RoomTable, type RoomTableVoice, type StreamSeatState } from "../components/multiplayer/RoomTable";
 import { ROOM_TABS, RoomTabs } from "../components/multiplayer/RoomTabs";
@@ -67,6 +68,7 @@ import type {
 } from "../types";
 import { showManagedModal } from "../utils/modalRegistry";
 import { logError } from "../utils/errors";
+import { BUTTON_TRIGGER_LEFT } from "../utils/gamepadButtons";
 import { multiplayerGuestGames, multiplayerPlayInfo, multiplayerSendSos, multiplayerTakeRefreshNote, saveMpFriendsEnabled } from "../api";
 import { anyGameRunning, otherGameRunning } from "../utils/multiplayerSession";
 import { cachedPlayInfo, nameVersion } from "../utils/playInfoCache";
@@ -843,6 +845,50 @@ function MultiplayerPage(props: MultiplayerPageProps) {
 
     const title = shown?.title ?? local?.title ?? mp.games?.find((game) => game.gameId === mp.gameId)?.title ?? null;
 
+    const settingsOffered = Boolean(mp.games?.some((game) => game.gameId === mp.gameId))
+        && !hosted && !joined && !playing && !anyGameRunning();
+    const askingSettings = useRef(false);
+    async function openGameSettings() {
+        if (!settingsOffered || mp.gameId === null || title === null || askingSettings.current) {
+            return;
+        }
+        const gameId = mp.gameId;
+        askingSettings.current = true;
+        try {
+            const info = await multiplayerPlayInfo(gameId, null);
+            if (info.launchable || info.versions?.anyLaunchable) {
+                showPerGameSettings({ language, gameId, title, info });
+            }
+            else {
+                await openFixIt(language, { target: "play", gameId, title });
+            }
+        }
+        catch (e) {
+            logError("play together: couldn't ask about the game before opening its settings", e);
+        }
+        finally {
+            askingSettings.current = false;
+        }
+    }
+
+    function collectGame(evt: { detail?: { button?: number } }) {
+        if (evt.detail?.button !== BUTTON_TRIGGER_LEFT || mp.gameId === null || title === null) {
+            return;
+        }
+        const listed = mp.games?.find((game) => game.gameId === mp.gameId);
+        showAddToCollection({
+            language,
+            showIcons: state.showIcons,
+            game: {
+                gameId: mp.gameId,
+                title,
+                imageIcon: shown?.imageIcon ?? listed?.imageIcon ?? "",
+                consoleName: shown?.consoleName ?? listed?.system ?? "",
+                maxPossible: shown?.numAchievements ?? 0
+            }
+        });
+    }
+
     function pressBack() {
         void page.onBack();
     }
@@ -1483,6 +1529,16 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         && (hosted.mode === "stream" || (hosted.mode === "couch" && hosted.emulator === "retroarch")));
     const sosAsked = Boolean(hosted && (hosted.sosPending || sosUntilMs > Date.now()));
     const sosBlocked = Boolean(hosted && (hosted.locked || !hosted.seats.some((seat) => seat === null)));
+    const headerFocus = state.showIcons && mp.gameId !== null && !sosShown ? {
+        key: "multiplayer:game",
+        fallback: ["multiplayer:play", "multiplayer:back"],
+        hints: [
+            ...(settingsOffered ? [{ button: "a" as const, label: t(language, "game_card_settings") }] : []),
+            { button: "l2" as const, label: t(language, "Add to Collection") }
+        ],
+        onActivate: () => void openGameSettings(),
+        onButtonDown: collectGame
+    } : undefined;
     if (!sosShown && sosFocused) {
         setSosFocused(false);
     }
@@ -2438,6 +2494,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                     completion={shown?.userCompletion ?? null}
                                     highestAwardKind={shown?.highestAwardKind}
                                     aside={sosSquare || undefined}
+                                    focus={headerFocus}
                                 />
                             </div>
                         </PanelSectionRow>

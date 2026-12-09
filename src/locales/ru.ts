@@ -4277,6 +4277,7 @@ const RU: LocaleTable = {
     "No folders in here.": "Здесь нет папок.",
     "My Collections": "Мои коллекции",
     "Add to Collection": "Добавить в коллекцию",
+    "game_card_settings": "Настройки",
     "Remove from Collection": "Убрать из коллекции",
     "Select a collection to add this game to.": "Выбери коллекцию для этой игры.",
     "Create Collection": "Создать коллекцию",

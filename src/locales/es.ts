@@ -4229,6 +4229,7 @@ const ES: LocaleTable = {
     "No folders in here.": "Aquí no hay carpetas.",
     "My Collections": "Mis colecciones",
     "Add to Collection": "Añadir a una colección",
+    "game_card_settings": "Ajustes",
     "Remove from Collection": "Quitar de la colección",
     "Select a collection to add this game to.": "Elige una colección para añadir este juego.",
     "Create Collection": "Crear colección",

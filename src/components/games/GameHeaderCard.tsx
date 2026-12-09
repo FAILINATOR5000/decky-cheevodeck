@@ -1,9 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Focusable } from "@decky/ui";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { getCachedGameImageDataUri, getGameImageCached } from "../../api";
 import { AwardStatusBadge } from "../achievements/AwardStatusBadge";
+import { ButtonHints, type ButtonHint } from "../ui/ButtonHints";
 import { FadeImage } from "../ui/FadeImage";
+import { FocusTarget } from "../ui/FocusTarget";
+import { focusReticle } from "../ui/HeadingStop";
 import { t, type LanguageCode } from "../../locales";
+import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { consoleInlineName } from "../../utils/consoles";
 import { logError } from "../../utils/errors";
 import { bannerSize, headerSize, textSize } from "../../utils/scale";
@@ -80,17 +85,46 @@ export function useGameHeaderArt(
     return shown;
 }
 
+type GameHeaderFocus = {
+    key: string;
+    fallback: string[];
+    hints: ButtonHint[];
+    onActivate: () => void;
+    onButtonDown: (evt: { detail?: { button?: number } }) => void;
+};
+
 type GameHeaderCardProps = GameHeaderArt & {
     title: string | null;
     aside?: ReactNode;
+    focus?: GameHeaderFocus;
     consoleName: string | null;
     completion: string | null;
     highestAwardKind: string | null | undefined;
     language: LanguageCode;
 };
 
+function CardStop(props: { focus: GameHeaderFocus; style: CSSProperties; children: ReactNode }) {
+    const { focus } = props;
+    const [focused, setFocused] = useState(false);
+    return (
+        <FocusTarget focusKey={focus.key} focusFallback={focus.fallback} style={{ display: "flex", width: "100%" }}>
+            <Focusable
+                onActivate={focus.onActivate}
+                noFocusRing
+                onGamepadFocus={() => setFocused(true)}
+                onGamepadBlur={() => setFocused(false)}
+                onButtonDown={focus.onButtonDown}
+                style={{ ...props.style, ...focusReticle(focused, false) }}
+            >
+                {props.children}
+            </Focusable>
+        </FocusTarget>
+    );
+}
+
 export function GameHeaderCard(props: GameHeaderCardProps) {
-    const { language, iconUri, ingameUri, aside } = props;
+    const { language, iconUri, ingameUri, focus } = props;
+    const aside = focus ? undefined : props.aside;
     const artHeight = bannerSize(64);
     const gap = textSize(8);
     const imageStyle = {
@@ -99,9 +133,10 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
         display: "block",
         flexShrink: 0
     };
-    return (
-        <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: `${textSize(6)}px`, alignItems: "flex-start" }}>
-            {(iconUri || ingameUri || aside) && (
+    const columnStyle: CSSProperties = { width: "100%", display: "flex", flexDirection: "column", gap: `${textSize(6)}px`, alignItems: "flex-start" };
+    const body = (
+        <>
+            {(iconUri || ingameUri || aside || focus) && (
                 <div
                     style={{
                         display: "flex",
@@ -119,7 +154,8 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
                             style={{ ...imageStyle, width: `${artHeight}px`, objectFit: "cover" }}
                         />
                     )}
-                    {iconUri && ingameUri && (
+                    {!iconUri && focus && <div style={{ ...imageStyle, width: `${artHeight}px` }} />}
+                    {(iconUri || focus) && ingameUri && (
                         <div style={{ width: "1px", alignSelf: "stretch", background: "rgba(255,255,255,0.18)", flexShrink: 0 }} />
                     )}
                     {ingameUri && (
@@ -150,6 +186,11 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
                 {props.completion ? t(language, "Completion: {{value}}", { value: props.completion }) : ""}
                 {!props.consoleName && !props.completion ? "\u00a0" : ""}
             </div>
-        </div>
+            {focus && <ButtonHints style={getCurrentControllerGlyphStyle()} hints={focus.hints} />}
+        </>
     );
+    if (focus) {
+        return <CardStop focus={focus} style={columnStyle}>{body}</CardStop>;
+    }
+    return <div style={columnStyle}>{body}</div>;
 }
