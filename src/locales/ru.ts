@@ -1349,6 +1349,7 @@ const RU: LocaleTable = {
     "Search Game": "Найти игру",
     "Select a Game": "Выбери игру",
     "Pick a system": "Выбери систему",
+    "Pick a category": "Выбери категорию",
     "All systems": "Все системы",
     "Rename Goal": "Переименовать цель",
     "Delete Goal": "Удалить цель",

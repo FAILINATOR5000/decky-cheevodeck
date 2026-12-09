@@ -6,12 +6,14 @@ import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import { highestAwardLabel } from "../../pages/AllGamesPage";
 import type { MyGame, TrackedSetConsole, TrackedSetPickerGame } from "../../types";
+import { MOSAIC_TILES, todaysAllSystemsGames } from "../../utils/allSystemsMosaic";
 import { formatInteger } from "../../utils/format";
 import { fetchMyGames, myGamesLoading, rememberMyGamesSystem, useMyGames } from "../../utils/myGames";
 import { requestRoute } from "../../utils/pendingPanelEntry";
 import { getCurrentModalScale } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
 import { compactButtonStyle, modalBodyStyle } from "../../utils/style";
+import type { SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { ErrorText } from "../ui/ErrorText";
 import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
@@ -29,6 +31,8 @@ import { RecentConsoleSection } from "./RecentConsoleSection";
 
 const ALL = "all";
 const ALL_ID = -1;
+const RECENT = "recent";
+const RECENT_ID = -2;
 const NAV_ENTER_MAINTAIN_Y = 3;
 const INITIAL_ROWS = 40;
 const ROW_STEP = 40;
@@ -37,6 +41,7 @@ const SENTINEL_ROOT_MARGIN_PX = 600;
 
 const NO_GAMES: MyGame[] = [];
 const NO_ROWS: TrackedSetPickerGame[] = [];
+const NO_IDS: number[] = [];
 
 type SystemEntry = { key: string; id: number; name: string; count: number };
 
@@ -47,6 +52,9 @@ type MyGamesIndex = {
     progress: Map<number, NonNullable<MyGame["progress"]>>;
     elsewhere: Set<number>;
     versions: Map<number, number>;
+    recentMosaic: SetMosaicEntry[];
+    allMosaic: SetMosaicEntry[];
+    mosaicGames: TrackedSetPickerGame[];
 };
 
 export function systemLine(language: LanguageCode, system: string, versions: number | undefined): string {
@@ -61,7 +69,11 @@ function systemKeyOf(game: MyGame): string {
     return game.systemId > 0 ? String(game.systemId) : `name:${game.system}`;
 }
 
-function indexMyGames(games: MyGame[]): MyGamesIndex {
+function mosaicEntry(row: TrackedSetPickerGame): SetMosaicEntry {
+    return { gameId: row.gameId, imageIcon: row.imageIcon };
+}
+
+function indexMyGames(games: MyGame[], recentIds: number[]): MyGamesIndex {
     const all: TrackedSetPickerGame[] = [];
     const rowsBySystem = new Map<string, TrackedSetPickerGame[]>();
     const names = new Map<string, { id: number; name: string }>();
@@ -103,8 +115,22 @@ function indexMyGames(games: MyGame[]): MyGamesIndex {
         systems.push({ key, id: system.id, name: system.name, count: rowsBySystem.get(key)?.length ?? 0 });
     }
     rowsBySystem.set(ALL, all);
+
+    const byId = new Map(all.map((row) => [row.gameId, row]));
+    const recent: TrackedSetPickerGame[] = [];
+    for (const gameId of recentIds) {
+        const row = byId.get(gameId);
+        if (row) {
+            recent.push(row);
+        }
+    }
+    rowsBySystem.set(RECENT, recent);
+    const recentTiles = recent.slice(0, MOSAIC_TILES);
+    const allTiles = todaysAllSystemsGames(all, recentIds);
+
     return { systems: [{ key: ALL, id: ALL_ID, name: "", count: all.length }, ...systems], rowsBySystem, titleKeys, progress, elsewhere,
-        versions };
+        versions, recentMosaic: recentTiles.map(mosaicEntry), allMosaic: allTiles.map(mosaicEntry),
+        mosaicGames: [...recentTiles, ...allTiles] };
 }
 
 type MyGamesSearchProps = {
@@ -134,7 +160,8 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
     const pendingFocusRef = useRef<string | null>(null);
 
     const games = listing?.games ?? NO_GAMES;
-    const index = useMemo(() => indexMyGames(games), [games]);
+    const recentIds = Array.isArray(listing?.recentGameIds) ? listing.recentGameIds : NO_IDS;
+    const index = useMemo(() => indexMyGames(games, recentIds), [games, recentIds]);
 
     const nothingToShow = listing !== null && !listing.scanned && !listing.cached;
     useEffect(function loadWithNothingToShow() {
@@ -239,6 +266,8 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
     const selectedEntry = index.systems.find((entry) => entry.key === systemKey);
     const selectedName = systemKey === ALL
         ? t(language, "All Systems")
+        : systemKey === RECENT
+        ? t(language, "Recent Games")
         : props.consoles.find((item) => item.id === selectedEntry?.id)?.name || selectedEntry?.name || t(language, "Unknown console");
 
     return (
@@ -271,6 +300,9 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
                         systems={index.systems}
                         consoles={props.consoles}
                         recentSystemId={recentSystemId ?? listing.recentSystemId ?? 0}
+                        recentMosaic={index.recentMosaic}
+                        allMosaic={index.allMosaic}
+                        mosaicGames={index.mosaicGames}
                         language={language}
                         showIcons={showIcons}
                         openFirst={pendingFocusRef.current ?? undefined}
@@ -310,6 +342,9 @@ type MyGamesSystemsProps = {
     systems: SystemEntry[];
     consoles: TrackedSetConsole[];
     recentSystemId: number;
+    recentMosaic: SetMosaicEntry[];
+    allMosaic: SetMosaicEntry[];
+    mosaicGames: TrackedSetPickerGame[];
     language: LanguageCode;
     showIcons: boolean;
     openFirst?: string;
@@ -331,8 +366,14 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
         });
         const [all, ...rest] = built;
         rest.sort((a, b) => a.item.name.localeCompare(b.item.name));
-        return { all, rest };
+        const recentGames: SystemRow = {
+            entry: { key: RECENT, id: RECENT_ID, name: "", count: 0 },
+            item: { id: RECENT_ID, name: t(language, "Recent Games"), iconUrl: "", active: true }
+        };
+        return { recentGames, all, rest };
     }, [systems, consoles, language]);
+
+    useWarmWindowIcons(props.mosaicGames, showIcons);
 
     const recent = recentSystemId > 0 ? rows.rest.find((row) => row.entry.id === recentSystemId) ?? null : null;
     const listed = useMemo(() => (recent ? rows.rest.filter((row) => row !== recent) : rows.rest), [rows, recent]);
@@ -358,7 +399,7 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
     const focusRef = useRef(systemWindow.onItemFocus);
     focusRef.current = systemWindow.onItemFocus;
     const keysRef = useRef(new Map<TrackedSetConsole, string>());
-    keysRef.current = new Map([rows.all, ...rows.rest].map((row) => [row.item, row.entry.key]));
+    keysRef.current = new Map([rows.recentGames, rows.all, ...rows.rest].map((row) => [row.item, row.entry.key]));
 
     const rowList = useMemo<ConsoleRowListProps>(() => ({
         language,
@@ -379,16 +420,26 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
             <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>
-                {t(language, "Pick a system")}
+                {t(language, "Pick a category")}
             </div>
             {props.refreshStatus}
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                {props.recentMosaic.length > 0 && (
+                    <ConsoleRow
+                        item={rows.recentGames.item}
+                        dimmed={false}
+                        list={rowList}
+                        rowKey={RECENT}
+                        mosaic={props.recentMosaic}
+                    />
+                )}
                 <ConsoleRow
                     item={rows.all.item}
                     dimmed={false}
                     list={rowList}
                     rowKey={ALL}
                     count={rows.all.entry.count}
+                    mosaic={props.allMosaic}
                     allSystems
                 />
                 {recent && (

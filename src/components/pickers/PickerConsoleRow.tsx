@@ -3,6 +3,7 @@ import React from "react";
 import { t, type LanguageCode } from "../../locales";
 import type { TrackedSetConsole } from "../../types";
 import { formatInteger } from "../../utils/format";
+import { SetMosaicSquare, type SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { FocusableItem } from "../ui/FocusableItem";
 import type { PickerRowMetrics } from "./PickerGameRow";
 
@@ -39,6 +40,7 @@ type ConsoleRowProps = {
     rowKey?: string;
     count?: number;
     allSystems?: boolean;
+    mosaic?: SetMosaicEntry[];
     recent?: boolean;
     index?: number;
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
@@ -49,6 +51,7 @@ export const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps)
     const { language, showIcons, metrics } = list;
 
     const fallbackLetter = item.name.trim().charAt(0).toUpperCase() || "?";
+    const mosaic = props.mosaic ?? [];
 
     function handleClick() {
         list.onPick(item);
@@ -84,7 +87,10 @@ export const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps)
                     opacity: dimmed ? 0.5 : 1
                 }}
             >
-                {showIcons && (
+                {showIcons && mosaic.length > 0 && (
+                    <SetMosaicSquare entries={mosaic} size={metrics.iconSize} />
+                )}
+                {showIcons && mosaic.length === 0 && (
                     <div
                         style={{
                             width: `${metrics.iconSize}px`,

@@ -1340,6 +1340,7 @@ const JA: LocaleTable = {
     "Search Game": "ゲームを検索",
     "Select a Game": "ゲームを選ぶ",
     "Pick a system": "機種を選ぶ",
+    "Pick a category": "カテゴリーを選ぶ",
     "All systems": "すべての機種",
     "Rename Goal": "目標の名前を変更",
     "Delete Goal": "目標を削除",

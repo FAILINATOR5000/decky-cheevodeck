@@ -1350,6 +1350,7 @@ const DE: LocaleTable = {
     "Search Game": "Spiel suchen",
     "Select a Game": "Wähle ein Spiel",
     "Pick a system": "Wähle ein System",
+    "Pick a category": "Wähle eine Kategorie",
     "All systems": "Alle Systeme",
     "Rename Goal": "Ziel umbenennen",
     "Delete Goal": "Ziel löschen",

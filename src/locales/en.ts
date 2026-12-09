@@ -1344,6 +1344,7 @@ export const EN: LocaleTable = {
     "Search Game": "Search Game",
     "Select a Game": "Select a Game",
     "Pick a system": "Pick a system",
+    "Pick a category": "Pick a category",
     "All systems": "All systems",
     "Rename Goal": "Rename Goal",
     "Delete Goal": "Delete Goal",
