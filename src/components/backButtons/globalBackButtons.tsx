@@ -29,6 +29,7 @@ import { openPanelOn, quickAccessIsHidden } from "../../utils/quickAccess";
 import { browserJustOpened, browserModalOpen, minimizeBrowserModal, openBrowserModal } from "../browser/BrowserModal";
 import { openCalculatorModal } from "../calculator/CalculatorModal";
 import { GuidesReaderModal } from "../guides/GuidesReaderModal";
+import { GameSearchModal } from "../pickers/GameSearchModal";
 import { openLastMemory } from "../memories/openLastMemory";
 import { learnNoticesDue, openNoticesFirst } from "../multiplayer/ImportantNoticeModal";
 import { NotificationsModal } from "../notifications/NotificationsModal";
@@ -64,6 +65,7 @@ type SummonAction =
     | "batterySaver"
     | "notifications"
     | "playTogether"
+    | "search"
     | PageAction;
 
 let summoning = false;
@@ -260,6 +262,41 @@ async function openPlayTogether(language: LanguageCode) {
     }
 }
 
+async function openGameSearch(language: LanguageCode) {
+    if (summoning) {
+        return;
+    }
+    summoning = true;
+    let showIcons = true;
+    try {
+        showIcons = (await getSettings()).showIcons;
+    } catch (e) {
+        logError("backButtons: couldn't read settings for Search Game", e);
+    } finally {
+        summoning = false;
+    }
+    if (!mayOpen("search")) {
+        return;
+    }
+    showManagedModal((close) => (
+        <GameSearchModal
+            language={language}
+            showIcons={showIcons}
+            outsidePanel
+            onPick={(game) => {
+                recordMilestoneEvent("search_game_info");
+                close();
+                window.setTimeout(() => {
+                    if (quickAccessIsHidden()) {
+                        openPanelOn({ kind: "game", gameId: game.gameId, viewedUsername: null, viewedUserRef: null });
+                    }
+                }, 0);
+            }}
+            close={close}
+        />
+    ));
+}
+
 async function landOn(action: PageAction) {
     if (summoning) {
         return;
@@ -374,6 +411,10 @@ async function onBackButton(payload: BackButtonPayload) {
             break;
         case "playTogether":
             void openPlayTogether(language);
+            break;
+        case "search":
+            recordMilestoneEvent("shortcut_search");
+            void openGameSearch(language);
             break;
         default:
             void landOn(summon);

@@ -18,6 +18,7 @@ import { useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
 import { useMyGames } from "../utils/myGames";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
 import { requestPanelEntry } from "../utils/pendingPanelEntry";
+import { openPanelOn, quickAccessIsHidden } from "../utils/quickAccess";
 import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
 import { playChosen } from "../utils/playLaunch";
 import { confirmAmber, errorRed } from "../utils/style";
@@ -38,6 +39,7 @@ type SearchGameActionsProps = {
     showIcons: boolean;
     close: () => void;
     markLaunching?: () => void;
+    outsidePanel?: boolean;
 };
 
 type Answers = { launchable?: boolean; host?: string | null };
@@ -285,9 +287,21 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     }
 
     function openHost(gameId: number) {
-        const { language, close } = live.current.props;
+        const { language, close, outsidePanel } = live.current.props;
         rememberMultiplayerGame(gameId);
         rememberMultiplayerPage("play");
+        if (outsidePanel) {
+            close();
+            const land = () => window.setTimeout(() => {
+                if (quickAccessIsHidden()) {
+                    openPanelOn({ kind: "multiplayer" });
+                }
+            }, 0);
+            if (!openNoticesFirst(language, land)) {
+                land();
+            }
+            return;
+        }
         requestPanelEntry({ kind: "multiplayer" });
         close();
         openNoticesFirst(language);
@@ -388,7 +402,7 @@ export function useSearchGameActions(props: SearchGameActionsProps): SearchGameA
 
     useEffect(() => () => calls.stop(), []);
 
-    if (!props.markLaunching) {
+    if (!props.markLaunching && !props.outsidePanel) {
         return undefined;
     }
     const run = fixPlan.run;

@@ -46,6 +46,7 @@ export type GameSearchModalProps = {
     showIcons: boolean;
     onPick: (game: TrackedSetPickerGame) => void;
     markLaunching?: () => void;
+    outsidePanel?: boolean;
     close: () => void;
 };
 
@@ -65,7 +66,7 @@ function openingTab(listing: MyGamesList | null): SearchTab | null {
 
 export function GameSearchModal(props: GameSearchModalProps) {
     const { language, showIcons, onPick, close } = props;
-    const actions = useSearchGameActions({ language, showIcons, close, markLaunching: props.markLaunching });
+    const actions = useSearchGameActions({ language, showIcons, close, markLaunching: props.markLaunching, outsidePanel: props.outsidePanel });
     const collections = useGameCollections();
 
     const myGames = useMyGames();

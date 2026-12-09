@@ -359,6 +359,7 @@ export const GLOBAL_SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     "notifications",
     "socialActivity",
     "playTogether",
+    "search",
     "profile",
     "socialhub",
     "news",

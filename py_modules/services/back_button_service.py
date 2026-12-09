@@ -112,6 +112,7 @@ SUMMON_ACTIONS = (
     "notifications",
     "socialActivity",
     "playTogether",
+    "search",
     "profile",
     "socialhub",
     "news",
