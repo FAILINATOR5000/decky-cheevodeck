@@ -2,6 +2,7 @@ import { Navigation, QuickAccessTab } from "@decky/ui";
 import { clearResumeState, saveResumeState } from "../../api";
 import { markPanelEntry } from "../../focusRecords";
 import { logError } from "../../utils/errors";
+import { expectPageBack } from "../../utils/footerPrompts";
 import { focusOurPlugin } from "../../utils/quickAccess";
 
 export async function openGameOverviewForGame(gameId: number) {
@@ -16,6 +17,7 @@ export async function openGameOverviewForGame(gameId: number) {
         return;
     }
 
+    expectPageBack();
     try {
         focusOurPlugin();
         Navigation.OpenQuickAccessMenu(QuickAccessTab.Decky);

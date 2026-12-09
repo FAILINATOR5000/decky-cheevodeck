@@ -67,6 +67,7 @@ const CANCEL_ACTION = 1;
 
 let activeStore: ActionStore | null = null;
 let backLabel: string | null = null;
+let pageBackLabel: string | null = null;
 let heldBack: ReactNode = null;
 
 function holdBack(store: ActionStore): void {
@@ -131,6 +132,16 @@ export function setFooterBack(label: string | null): void {
         }
     }
     catch {
+    }
+}
+
+export function rememberPageBack(label: string): void {
+    pageBackLabel = label;
+}
+
+export function expectPageBack(): void {
+    if (pageBackLabel !== null) {
+        setFooterBack(pageBackLabel);
     }
 }
 

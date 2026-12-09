@@ -1,4 +1,5 @@
 import type { FriendProfileBackSource, MilestonesTab, NewsEventsSubView, SocialView } from "../types";
+import { expectPageBack } from "./footerPrompts";
 
 export type PanelEntry =
     | { kind: "guides" }
@@ -22,6 +23,7 @@ let pendingEntry: PanelEntryRequest | null = null;
 
 export function requestPanelEntry(entry: PanelEntry, options?: { land?: string }): void {
     pendingEntry = { entry, land: options?.land ?? null };
+    expectPageBack();
 }
 
 export function takePanelEntry(): PanelEntryRequest | null {
@@ -38,6 +40,7 @@ let pendingRoute: PanelRoute | null = null;
 
 export function requestRoute(route: PanelRoute): void {
     pendingRoute = route;
+    expectPageBack();
 }
 
 export function takeRoute(): PanelRoute | null {

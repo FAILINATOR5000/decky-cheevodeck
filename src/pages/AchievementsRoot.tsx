@@ -235,7 +235,7 @@ import { requestJumpToTop } from "../utils/jumpToTop";
 import { captureSnapshot } from "../utils/snapshot";
 import { playOkSound, playToggleSound, PRESS_TOAST_DELAY_MS } from "../utils/navSound";
 import { toggleScreenDarken } from "../components/darken/screenDarken";
-import { guardFooterPrompts, setFooterBack } from "../utils/footerPrompts";
+import { guardFooterPrompts, rememberPageBack, setFooterBack } from "../utils/footerPrompts";
 import {
     drainOpenModals,
     restoreOpenModals,
@@ -769,7 +769,12 @@ function AchievementsRoot() {
         saveSettingWithRollback
     } = settingsActions;
 
-    useEffect(() => setFooterBack(t(language, view === "achievements" ? "Exit" : "Back")), [view, language]);
+    useEffect(() => {
+        if (settingsLoaded) {
+            setFooterBack(t(language, view === "achievements" ? "Exit" : "Back"));
+            rememberPageBack(t(language, "Back"));
+        }
+    }, [view, language, settingsLoaded]);
 
     const [loadingText, setLoadingText] = useState(t(language, "Refreshing Achievements..."));
 
