@@ -47,6 +47,7 @@ import {
     saveFriendShowAllAchievements,
     savePlayersNearYouTapMode,
     savePlayersNearYouCollapsed,
+    saveRichPresenceExpanded,
     savePlayersNearYouMode,
     saveDolphinAdvancedCollapsed,
     saveDolphinSystemFilter,
@@ -633,6 +634,7 @@ function AchievementsRoot() {
         showAllToggleMain,
         showAllToggleFriend,
         showTrackedNotesMain,
+        showRichPresence,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -679,6 +681,7 @@ function AchievementsRoot() {
         playersNearYouEnabled,
         playersNearYouTapMode,
         playersNearYouCollapsed,
+        richPresenceExpanded,
         dolphinAdvancedCollapsed,
         bigListThreshold,
         alwaysStaggerMounting,
@@ -756,6 +759,7 @@ function AchievementsRoot() {
         setKeepGuidesOffline,
         setPlayersNearYouTapMode,
         setPlayersNearYouCollapsed,
+        setRichPresenceExpanded,
         setDolphinAdvancedCollapsed,
         setDolphinSystemFilter,
         setFavoriteFriends,
@@ -4530,6 +4534,11 @@ function AchievementsRoot() {
         void savePlayersNearYouCollapsed(next);
     };
 
+    const handleRichPresenceExpandedChange = (next: boolean) => {
+        setRichPresenceExpanded(next);
+        void saveRichPresenceExpanded(next);
+    };
+
     const handlePlayersNearYouModeChange = (next: PlayersNearYouMode) => {
         recordMilestoneEvent("pny_mode");
         setPlayersNearYouMode(next);
@@ -4942,6 +4951,8 @@ function AchievementsRoot() {
                                         showAllAchievements,
                                         showAllToggleMain,
                                         showTrackedNotesMain,
+                                        showRichPresence,
+                                        richPresenceExpanded,
                                         showRetroPoints,
                                         showAButtonMode,
                                         controllerGlyphStyle,
@@ -4990,6 +5001,7 @@ function AchievementsRoot() {
                                     actions={{
                                         ...achievementsActions,
                                         goToFriends: () => goToFriends(),
+                                        onChangeRichPresenceExpanded: handleRichPresenceExpandedChange,
                                         onOpenProfile: () => {
                                             recordMilestoneEvent("profile_from_avatar");
                                             goToOwnProfile();

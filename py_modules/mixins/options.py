@@ -1018,6 +1018,14 @@ class OptionsMixin(PluginContext):
             "showMilestonesButton": value,
         }
 
+    async def save_show_rich_presence(self, show_rich_presence: bool):
+        value = self.settings_store.update_show_rich_presence(show_rich_presence)
+
+        return {
+            "ok": True,
+            "showRichPresence": value,
+        }
+
     async def save_quick_menu_shortcuts(self, quick_menu_shortcuts=None):
         value = self.settings_store.update_quick_menu_shortcuts(quick_menu_shortcuts or [])
         self.milestones_service.state_changed()

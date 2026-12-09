@@ -746,6 +746,39 @@ class FriendsService:
                 "payload": cached_payload or None,
             }
 
+    def feed_own_rich_presence(self, rich_presence, game_id: int, game_title) -> bool:
+        rich_presence = str(rich_presence or "").strip() or None
+        status_text = rich_presence or "Your profile"
+        fed = {
+            "richPresence": rich_presence,
+            "statusText": status_text,
+            "lastGameId": game_id,
+            "lastGameTitle": str(game_title or "").strip() or None,
+        }
+        with self._cache_store.friends_lock():
+            wrapper = self._cache_store.load_friends()
+            payload = wrapper.get("payload") or {}
+            rows = list(payload.get("friends") or [])
+            self_index = -1
+            for index, row in enumerate(rows):
+                if row.get("isSelf"):
+                    self_index = index
+                    break
+            if self_index < 0:
+                return False
+
+            current = rows[self_index]
+            if fed["lastGameTitle"] is None and norm_game_id(current.get("lastGameId")) == game_id:
+                fed["lastGameTitle"] = current.get("lastGameTitle")
+            if all(current.get(key) == value for key, value in fed.items()):
+                return False
+            rows[self_index] = {**current, **fed}
+
+            next_payload = dict(payload)
+            next_payload["friends"] = rows
+            self._cache_store.save_friends(next_payload, wrapper.get("meta") or {})
+        return True
+
     def patch_friend_row_into_cache(self, row) -> dict:
         if not isinstance(row, dict):
             return {"ok": False}

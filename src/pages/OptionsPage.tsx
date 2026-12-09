@@ -405,6 +405,7 @@ type OptionsPageState = {
     showAllToggleMain: boolean;
     showAllToggleFriend: boolean;
     showTrackedNotesMain: boolean;
+    showRichPresence: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedHeaderStyle: HeaderStyle;
@@ -671,6 +672,7 @@ type OptionsPageActions = {
     onToggleShowAllToggleMain: (nextValue: boolean) => void | Promise<void>;
     onToggleShowAllToggleFriend: (nextValue: boolean) => void | Promise<void>;
     onToggleShowTrackedNotesMain: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowRichPresence: (nextValue: boolean) => void | Promise<void>;
     onToggleShowRetroPoints: (nextValue: boolean) => void | Promise<void>;
     onToggleAlwaysStaggerMounting: (nextValue: boolean) => void | Promise<void>;
     onOpenLanguage: () => void | Promise<void>;
@@ -1711,6 +1713,15 @@ function GuiTab(props: TabContentProps) {
                 onChange={actions.onToggleShowTrackedNotesMain}
                 disabled={disabled}
                 help={t(state.language, "help_show_tracked_notes_main")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showRichPresence"
+                label={t(state.language, "Show Rich Presence")}
+                value={state.showRichPresence}
+                onChange={actions.onToggleShowRichPresence}
+                disabled={disabled}
+                help={t(state.language, "help_show_rich_presence")}
                 separator
             />
             <SectionTitle label={t(state.language, "Notifications")} />

@@ -11,6 +11,7 @@ import { rootMountReason } from "../focusRecords";
 import type { LanguageCode } from "../locales";
 import type { Payload, ResumeState, ViewKey } from "../types";
 import { noteCurrentGameMoved } from "../utils/currentGameCheck";
+import { noteRichPresence } from "../utils/richPresence";
 import { logError } from "../utils/errors"
 import { t } from "../locales"
 
@@ -119,6 +120,7 @@ export function useGameDataController({
                     }
                 }
                 else {
+                    noteRichPresence(result.payload?.gameId, result.richPresence);
                     setSettingsMode(false);
                     setError(result.error ?? null);
                     setPayload(result.payload);
@@ -178,6 +180,7 @@ export function useGameDataController({
             if (result.changed && !result.sameGame) {
                 noteCurrentGameMoved();
             }
+            noteRichPresence(result.currentGameId, result.richPresence);
             if (!mountedRef.current) {
                 return;
             }

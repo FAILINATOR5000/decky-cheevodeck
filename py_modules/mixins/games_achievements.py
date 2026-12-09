@@ -101,6 +101,12 @@ class GamesAchievementsMixin(PluginContext):
             "mainAchievementAction": value,
         }
 
+    async def save_rich_presence_expanded(self, value: bool):
+        return {
+            "ok": True,
+            "richPresenceExpanded": self.settings_store.update_rich_presence_expanded(value),
+        }
+
     async def check_current_game(self):
         ulid = self._active_ulid()
         async with self._game_check_slot():
@@ -108,6 +114,7 @@ class GamesAchievementsMixin(PluginContext):
 
         await self.resolve_pending_memories(result.get("currentGameId"))
         await self._feed_own_games_list(ulid, result)
+        await self._feed_own_rich_presence(ulid, result)
         return result
 
     def _check_current_game_sync(self):
@@ -146,6 +153,7 @@ class GamesAchievementsMixin(PluginContext):
             game_id = norm_game_id(((result or {}).get("payload") or {}).get("gameId"))
             await self._follow_game_switch({"currentGameId": game_id, "cachedGameId": game_id})
         await self._feed_own_games_list(ulid, result)
+        await self._feed_own_rich_presence(ulid, result)
         return result
 
     def _refresh_current_game_sync(self, force):

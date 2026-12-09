@@ -1797,6 +1797,9 @@ export const savePlayersNearYouTapMode = callable<
 export const savePlayersNearYouCollapsed = callable<[boolean], { ok: boolean; playersNearYouCollapsed: boolean }>(
     "save_players_near_you_collapsed"
 );
+export const saveRichPresenceExpanded = callable<[boolean], { ok: boolean; richPresenceExpanded: boolean }>(
+    "save_rich_presence_expanded"
+);
 export const savePlayersNearYouMode = callable<
     [number | null | undefined, PlayersNearYouMode],
     { ok: boolean; mode: PlayersNearYouMode | null }
@@ -3095,6 +3098,9 @@ export const saveShowAllToggleFriend = callable<[boolean], { ok: boolean; showAl
 );
 export const saveShowTrackedNotesMain = callable<[boolean], { ok: boolean; showTrackedNotesMain: boolean }>(
     "save_show_tracked_notes_main"
+);
+export const saveShowRichPresence = callable<[boolean], { ok: boolean; showRichPresence: boolean }>(
+    "save_show_rich_presence"
 );
 export const saveShowRetroPoints = callable<[boolean], { ok: boolean; showRetroPoints: boolean }>(
     "save_show_retro_points"

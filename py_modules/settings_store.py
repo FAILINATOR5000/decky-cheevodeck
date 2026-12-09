@@ -554,6 +554,7 @@ _KNOBS = (
     Knob("showAllToggleMain", default=False, normalize=True),
     Knob("showAllToggleFriend", default=False, normalize=True),
     Knob("showTrackedNotesMain", default=False, normalize=True),
+    Knob("showRichPresence", default=True),
     Knob("showRetroPoints", default=False, normalize=True),
     Knob("achievementStyle", default="left", normalize=True),
     Knob("trackedColor", default="default", normalize=True),
@@ -691,6 +692,7 @@ _KNOBS = (
     Knob("playersNearYouMaxTickMinutes", default=15),
     Knob("playersNearYouTapMode", default="profile"),
     Knob("playersNearYouCollapsed", default=False),
+    Knob("richPresenceExpanded", default=True),
     Knob("dolphinAdvancedCollapsed", default=True),
     Knob("dolphinPadOrderCollapsed", default=True),
     Knob("dolphinMappingsSeeded", default=False, reset=False, ship=False),
@@ -1458,6 +1460,11 @@ class SettingsStore:
 
         return self.get_show_tracked_notes_main(cfg)
 
+    def update_show_rich_presence(self, value: bool) -> bool:
+        cfg = self._update_config("showRichPresence", bool(value))
+
+        return self.get_show_rich_presence(cfg)
+
     def update_tracked_color(self, value: str) -> str:
         value = str(value or "default").strip().lower()
         cfg = self._update_config("trackedColor", value)
@@ -1860,6 +1867,11 @@ class SettingsStore:
         cfg = self._update_config("playersNearYouCollapsed", bool(value))
 
         return self.get_players_near_you_collapsed(cfg)
+
+    def update_rich_presence_expanded(self, value: bool) -> bool:
+        cfg = self._update_config("richPresenceExpanded", bool(value))
+
+        return self.get_rich_presence_expanded(cfg)
 
     def update_dolphin_advanced_collapsed(self, value: bool) -> bool:
         cfg = self._update_config("dolphinAdvancedCollapsed", bool(value))
@@ -4755,6 +4767,9 @@ class SettingsStore:
     def get_show_tracked_notes_main(self, cfg: dict) -> bool:
         return bool(cfg.get("showTrackedNotesMain", False))
 
+    def get_show_rich_presence(self, cfg: dict) -> bool:
+        return bool(cfg.get("showRichPresence", True))
+
     def get_show_retro_points(self, cfg: dict) -> bool:
         return bool(cfg.get("showRetroPoints", False))
 
@@ -5276,6 +5291,9 @@ class SettingsStore:
 
     def get_players_near_you_collapsed(self, cfg: dict) -> bool:
         return bool(cfg.get("playersNearYouCollapsed", False))
+
+    def get_rich_presence_expanded(self, cfg: dict) -> bool:
+        return bool(cfg.get("richPresenceExpanded", True))
 
     def get_dolphin_advanced_collapsed(self, cfg: dict) -> bool:
         return bool(cfg.get("dolphinAdvancedCollapsed", True))

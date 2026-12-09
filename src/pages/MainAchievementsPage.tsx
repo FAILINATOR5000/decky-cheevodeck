@@ -83,6 +83,7 @@ import { skipWhileHidden } from "../components/panel/skipWhileHidden";
 import { useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
 import { useHotspotOn } from "../utils/hotspotState";
 import { PlaySplitButton } from "../components/game/PlaySplitButton";
+import { RichPresenceLine } from "../components/game/RichPresenceLine";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { QuickMenuScanStatus, readScanStatus, type ScanSnapshot } from "../components/quickMenu/QuickMenuScanStatus";
 import { useGamePlayController } from "../hooks/useGamePlayController";
@@ -579,6 +580,8 @@ type MainAchievementsPageProps = {
         showAllAchievements: boolean;
         showAllToggleMain: boolean;
         showTrackedNotesMain: boolean;
+        showRichPresence: boolean;
+        richPresenceExpanded: boolean;
         showRetroPoints: boolean;
         showAButtonMode: boolean;
         controllerGlyphStyle: ControllerGlyphStyle;
@@ -627,6 +630,7 @@ type MainAchievementsPageProps = {
     };
     actions: {
         goToFriends: () => void | Promise<void>;
+        onChangeRichPresenceExpanded: (expanded: boolean) => void;
         onOpenProfile: () => void | Promise<void>;
         goToLeaderboards: () => void | Promise<void>;
         goToOptions: (focusKey?: string) => void | Promise<void>;
@@ -894,6 +898,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             showAllAchievements,
             showAllToggleMain,
             showTrackedNotesMain,
+            showRichPresence,
+            richPresenceExpanded,
             showRetroPoints,
             showAButtonMode,
             controllerGlyphStyle,
@@ -945,6 +951,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         },
         actions: {
             goToFriends,
+            onChangeRichPresenceExpanded,
             onOpenProfile,
             goToLeaderboards,
             goToOptions,
@@ -2606,6 +2613,18 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 >
                                     {renderGameTickerLine(language, tickerEvent, tickerVariant)}
                                 </div>
+                            )}
+                            {showRichPresence && payload?.gameId != null && (
+                                <RichPresenceLine
+                                    language={language}
+                                    gameId={payload.gameId}
+                                    gameTitle={payload.title ?? null}
+                                    expanded={richPresenceExpanded}
+                                    selfRow={friendsPayload?.friends.find((row) => row.isSelf) ?? null}
+                                    onToggle={() => onChangeRichPresenceExpanded(!richPresenceExpanded)}
+                                    focusKey="main:currentgame:status"
+                                    focusFallback={["main:play:play", "action:quickmenu"]}
+                                />
                             )}
                             {payload?.gameId != null && (
                                 <PlaySplitButton

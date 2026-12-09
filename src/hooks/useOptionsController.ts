@@ -195,6 +195,7 @@ import {
     saveShowAllToggleMain,
     saveShowAllToggleFriend,
     saveShowTrackedNotesMain,
+    saveShowRichPresence,
     saveShowRetroPoints,
     saveSocialEntryDefault,
     saveGameNotesAButtonMode,
@@ -572,6 +573,7 @@ type UseOptionsControllerArgs = {
     showAllToggleMain: boolean;
     showAllToggleFriend: boolean;
     showTrackedNotesMain: boolean;
+    showRichPresence: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedHeaderStyle: HeaderStyle;
@@ -667,6 +669,7 @@ type UseOptionsControllerArgs = {
     setShowAllToggleMain: Dispatch<SetStateAction<boolean>>;
     setShowAllToggleFriend: Dispatch<SetStateAction<boolean>>;
     setShowTrackedNotesMain: Dispatch<SetStateAction<boolean>>;
+    setShowRichPresence: Dispatch<SetStateAction<boolean>>;
     setShowRetroPoints: Dispatch<SetStateAction<boolean>>;
     setAchievementStyle: Dispatch<SetStateAction<AchievementStyle>>;
     setTrackedHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
@@ -1071,6 +1074,7 @@ export function buildOptionsController({
     showAllToggleMain,
     showAllToggleFriend,
     showTrackedNotesMain,
+    showRichPresence,
     showRetroPoints,
     achievementStyle,
     trackedHeaderStyle,
@@ -1166,6 +1170,7 @@ export function buildOptionsController({
     setShowAllToggleMain,
     setShowAllToggleFriend,
     setShowTrackedNotesMain,
+    setShowRichPresence,
     setShowRetroPoints,
     setAchievementStyle,
     setTrackedHeaderStyle,
@@ -1434,6 +1439,7 @@ export function buildOptionsController({
         setShowAllToggleMain(Boolean(result.showAllToggleMain ?? false));
         setShowAllToggleFriend(Boolean(result.showAllToggleFriend ?? false));
         setShowTrackedNotesMain(Boolean(result.showTrackedNotesMain ?? false));
+        setShowRichPresence(Boolean(result.showRichPresence ?? true));
         setShowRetroPoints(Boolean(result.showRetroPoints ?? false));
         setAchievementStyle(result.achievementStyle ?? "left");
         setTrackedHeaderStyle(result.trackedHeaderStyle ?? "typed");
@@ -3821,6 +3827,15 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.showMilestonesButton ?? fallbackValue),
         });
 
+    const onToggleShowRichPresence = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showRichPresence,
+            applyValue: setShowRichPresence,
+            saveCall: saveShowRichPresence,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showRichPresence ?? fallbackValue),
+        });
+
     const onToggleQuickMenuShortcut = (id: QuickMenuShortcut, nextValue: boolean) => {
         if (nextValue && quickMenuShortcuts.length >= QUICK_MENU_SHORTCUT_LIMIT) {
             setQuickMenuShortcutRefused(id);
@@ -4173,6 +4188,7 @@ export function buildOptionsController({
         showAllToggleMain,
         showAllToggleFriend,
         showTrackedNotesMain,
+        showRichPresence,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -4454,6 +4470,7 @@ export function buildOptionsController({
         onToggleShowAllToggleMain,
         onToggleShowAllToggleFriend,
         onToggleShowTrackedNotesMain,
+        onToggleShowRichPresence,
         onToggleShowRetroPoints,
         onToggleAlwaysStaggerMounting
     };

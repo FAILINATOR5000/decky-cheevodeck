@@ -128,6 +128,7 @@ export function useSettingsController({
     const [showAllToggleMain, setShowAllToggleMain] = useState(false);
     const [showAllToggleFriend, setShowAllToggleFriend] = useState(false);
     const [showTrackedNotesMain, setShowTrackedNotesMain] = useState(false);
+    const [showRichPresence, setShowRichPresence] = useState(true);
     const [showRetroPoints, setShowRetroPoints] = useState(false);
     const [achievementStyle, setAchievementStyle] = useState<AchievementStyle>("left");
     const [trackedHeaderStyle, setTrackedHeaderStyle] = useState<HeaderStyle>("typed");
@@ -271,6 +272,7 @@ export function useSettingsController({
     const [wantToPlayCacheMinutes, setWantToPlayCacheMinutes] = useState(20);
     const [playersNearYouTapMode, setPlayersNearYouTapMode] = useState<PlayersNearYouTapMode>("profile");
     const [playersNearYouCollapsed, setPlayersNearYouCollapsed] = useState(false);
+    const [richPresenceExpanded, setRichPresenceExpanded] = useState(true);
     const [dolphinAdvancedCollapsed, setDolphinAdvancedCollapsed] = useState(true);
     const [dolphinPadOrderCollapsed, setDolphinPadOrderCollapsed] = useState(true);
     const [bigListThreshold, setBigListThreshold] = useState(9999);
@@ -430,6 +432,7 @@ export function useSettingsController({
             setShowAllToggleMain(source.showAllToggleMain);
             setShowAllToggleFriend(source.showAllToggleFriend);
             setShowTrackedNotesMain(source.showTrackedNotesMain);
+            setShowRichPresence(source.showRichPresence);
         }
         setShowRetroPoints(source.showRetroPoints);
         setAchievementStyle(source.achievementStyle);
@@ -579,6 +582,7 @@ export function useSettingsController({
         setWantToPlayCacheMinutes(source.wantToPlayCacheMinutes);
         setPlayersNearYouTapMode(source.playersNearYouTapMode);
         setPlayersNearYouCollapsed(source.playersNearYouCollapsed);
+        setRichPresenceExpanded(source.richPresenceExpanded);
         setDolphinAdvancedCollapsed(source.dolphinAdvancedCollapsed);
         setDolphinPadOrderCollapsed(source.dolphinPadOrderCollapsed);
         setBigListThreshold(source.bigListThreshold);
@@ -722,6 +726,7 @@ export function useSettingsController({
         showAllToggleMain,
         showAllToggleFriend,
         showTrackedNotesMain,
+        showRichPresence,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -868,6 +873,7 @@ export function useSettingsController({
         wantToPlayCacheMinutes,
         playersNearYouTapMode,
         playersNearYouCollapsed,
+        richPresenceExpanded,
         dolphinAdvancedCollapsed,
         dolphinPadOrderCollapsed,
         bigListThreshold,
@@ -990,6 +996,7 @@ export function useSettingsController({
         setShowAllToggleMain,
         setShowAllToggleFriend,
         setShowTrackedNotesMain,
+        setShowRichPresence,
         setShowRetroPoints,
         setAchievementStyle,
         setTrackedHeaderStyle,
@@ -1121,6 +1128,7 @@ export function useSettingsController({
         setWantToPlayCacheMinutes,
         setPlayersNearYouTapMode,
         setPlayersNearYouCollapsed,
+        setRichPresenceExpanded,
         setDolphinAdvancedCollapsed,
         setDolphinPadOrderCollapsed,
         setBigListThreshold,

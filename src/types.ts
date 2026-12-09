@@ -1048,6 +1048,7 @@ export type SettingsResponse = {
     playersNearYouMaxTickMinutes: number;
     playersNearYouTapMode: PlayersNearYouTapMode;
     playersNearYouCollapsed: boolean;
+    richPresenceExpanded: boolean;
     dolphinAdvancedCollapsed: boolean;
     dolphinPadOrderCollapsed: boolean;
     gamesListCacheMinutes: number;
@@ -1143,6 +1144,7 @@ export type SettingsResponse = {
     showAllToggleMain: boolean;
     showAllToggleFriend: boolean;
     showTrackedNotesMain: boolean;
+    showRichPresence: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedColor: TrackedColor;
@@ -1542,6 +1544,7 @@ export type RefreshResponse =
           payload: Payload;
           error?: string;
           changed: boolean;
+          richPresence?: string | null;
       };
 
 export type FriendsRefreshResponse = RaPayloadResponse<FriendsPayload>;
@@ -2591,6 +2594,7 @@ export type CheckCurrentGameResponse = {
     changed: boolean;
     currentGameId?: number | null;
     cachedGameId?: number | null;
+    richPresence?: string | null;
 };
 
 export type GamePayloadResponse = {

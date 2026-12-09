@@ -505,6 +505,10 @@ class CurrentGameService:
             "refreshedAt": int(time.time()),
         }
 
+    @staticmethod
+    def _rich_presence(profile) -> str | None:
+        return str(profile.get("RichPresenceMsg", profile.get("richPresenceMsg")) or "").strip() or None
+
     def _account_moved(self, account_key: str) -> bool:
         return str(self._settings_store.load_config().get("activeUlid") or "") != account_key
 
@@ -518,6 +522,7 @@ class CurrentGameService:
         try:
             profile = self._ra.get_user_profile(username, web_api_key)
             current_game_id = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
+            rich_presence = self._rich_presence(profile)
 
             same_game = bool(cached) and (current_game_id == cached_game_id)
             changed = not same_game
@@ -531,6 +536,7 @@ class CurrentGameService:
                     "changed": True,
                     "currentGameId": current_game_id,
                     "cachedGameId": cached_game_id,
+                    "richPresence": rich_presence,
                 }
 
             if same_game and auto_refresh:
@@ -571,6 +577,7 @@ class CurrentGameService:
                 "changed": changed,
                 "currentGameId": current_game_id,
                 "cachedGameId": cached_game_id,
+                "richPresence": rich_presence,
             }
         except Exception as e:
             return {
@@ -592,6 +599,7 @@ class CurrentGameService:
         try:
             profile = self._ra.get_user_profile(username, web_api_key)
             current_game_id = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
+            rich_presence = self._rich_presence(profile)
             cached_game_id = norm_game_id(cached_meta.get("gameId"))
 
             if not force and cached and current_game_id is not None and current_game_id == cached_game_id:
@@ -603,7 +611,7 @@ class CurrentGameService:
                 cached_recent_marker = cached_meta.get("recentUnlockMarker")
 
                 if current_recent_marker == cached_recent_marker:
-                    return {"payload": cached, "changed": False}
+                    return {"payload": cached, "changed": False, "richPresence": rich_presence}
 
                 with self._cache_store.payload_lock():
                     fresh_wrapper = self._cache_store.load_payload()
@@ -618,7 +626,7 @@ class CurrentGameService:
                     current_game_id, fresh_cached, account_key, data_at, "unlock", recent_same_game,
                 )
                 self._nudge_milestones(cleanup.get("removedIds"), patched_payload, account_key, recent)
-                return {"payload": patched_payload, "changed": True}
+                return {"payload": patched_payload, "changed": True, "richPresence": rich_presence}
 
             recent = None
             if cached_game_id is not None and cached_game_id != current_game_id:
@@ -658,7 +666,7 @@ class CurrentGameService:
                 self._milestones_service.record_event("game_loaded")
             self._nudge_milestones(cleanup.get("removedIds"), payload, account_key, recent)
 
-            return {"payload": payload, "changed": True}
+            return {"payload": payload, "changed": True, "richPresence": rich_presence}
         except Exception as e:
             return {
                 "needsSettings": False,

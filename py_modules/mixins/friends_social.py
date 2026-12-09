@@ -470,6 +470,30 @@ class FriendsSocialMixin(PluginContext):
             return {"ok": False}
         return await asyncio.to_thread(self.friends_service.patch_friend_row_into_cache, row)
 
+    async def _feed_own_rich_presence(self, ulid: str, result) -> None:
+        if not ulid or not isinstance(result, dict) or "richPresence" not in result:
+            return
+        payload = result.get("payload")
+        if not isinstance(payload, dict):
+            return
+        game_id = norm_game_id(payload.get("gameId"))
+        if game_id is None:
+            return
+        if "currentGameId" in result and norm_game_id(result.get("currentGameId")) != game_id:
+            return
+        try:
+            await asyncio.to_thread(
+                self._patch_own_rich_presence, ulid, result.get("richPresence"), game_id, payload.get("title"),
+            )
+        except Exception as e:
+            decky.logger.warning("friends: couldn't feed own rich presence: %s", type(e).__name__)
+
+    def _patch_own_rich_presence(self, ulid: str, rich_presence, game_id: int, game_title) -> None:
+        if self._active_ulid() != ulid:
+            return
+        if self.friends_service.feed_own_rich_presence(rich_presence, game_id, game_title) and self._debug_logging:
+            decky.logger.info("friends: fed own rich presence for game %s into the self row", game_id)
+
     async def fetch_friend_all_games_full(self, user: str, ulid: str = ""):
         cfg = self.settings_store.load_config()
         web_api_key = str(cfg.get("webApiKey", "")).strip()
