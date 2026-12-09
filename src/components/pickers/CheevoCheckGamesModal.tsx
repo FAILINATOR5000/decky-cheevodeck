@@ -10,13 +10,16 @@ import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { useModalBack } from "../../hooks/useModalBack";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
+import { SetMosaicSquare, type SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { AllSystemsIcon } from "./PickerConsoleRow";
 import { consolesWithoutRecent, RecentConsoleSection, resolveRecentConsole } from "./RecentConsoleSection";
 import { FadeImage } from "../ui/FadeImage";
 import { FocusableItem } from "../ui/FocusableItem";
 import { t, type LanguageCode } from "../../locales";
 import type { CheevoCheckBrowseRow, CheevoCheckListKind } from "../../types";
+import { MOSAIC_TILES, todaysAllSystemsGames } from "../../utils/allSystemsMosaic";
 import { logError } from "../../utils/errors";
+import { readMyGames, useMyGames } from "../../utils/myGames";
 import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
@@ -36,6 +39,7 @@ export type CheevoCheckGamesModalProps = {
         onFull: (row: CheevoCheckBrowseRow) => void;
         onDone: (gameIds: number[]) => void;
     };
+    recentGames?: boolean;
 };
 
 type Step = "console" | "games";
@@ -47,6 +51,16 @@ type SystemGroup = {
 };
 
 const ALL_CONSOLES_ID = -1;
+const RECENT_ID = -2;
+
+const NO_IDS: number[] = [];
+const NO_ENTRIES: SetMosaicEntry[] = [];
+
+type Mosaics = { recent: SetMosaicEntry[]; all: SetMosaicEntry[] };
+
+function mosaicEntry(game: { gameId: number; imageIcon: string }): SetMosaicEntry {
+    return { gameId: game.gameId, imageIcon: game.imageIcon || null };
+}
 
 const INITIAL_ROWS = 40;
 const ROW_STEP = 40;
@@ -99,6 +113,44 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
     const [query, setQuery] = useState("");
 
     const [recentSystemId, setRecentSystemId] = useState(0);
+
+    const myGames = useMyGames();
+    const listing = props.recentGames ? myGames.listing : null;
+    const recentIds = Array.isArray(listing?.recentGameIds) ? listing.recentGameIds : NO_IDS;
+
+    useEffect(function readRecentGames() {
+        if (props.recentGames) {
+            void readMyGames();
+        }
+    }, [props.recentGames]);
+
+    const recentRows = useMemo(() => {
+        const byId = new Map(rows.filter((row) => row.gameId > 0).map((row) => [row.gameId, row]));
+        const found: CheevoCheckBrowseRow[] = [];
+        for (const gameId of recentIds) {
+            const row = byId.get(gameId);
+            if (row) {
+                found.push(row);
+            }
+        }
+        return found;
+    }, [rows, recentIds]);
+
+    const allGames = listing?.games;
+    const mosaics = useMemo<Mosaics>(() => ({
+        recent: recentRows.slice(0, MOSAIC_TILES).map(mosaicEntry),
+        all: allGames ? todaysAllSystemsGames(allGames, recentIds).map(mosaicEntry) : NO_ENTRIES
+    }), [recentRows, allGames, recentIds]);
+
+    useEffect(function warmMosaicIcons() {
+        if (showIcons) {
+            void prefetchGameIcons([...mosaics.recent, ...mosaics.all]);
+        }
+    }, [mosaics, showIcons]);
+
+    const recentGroup = useMemo<SystemGroup | null>(() => (recentRows.length > 0
+        ? { id: RECENT_ID, name: t(language, "Recent Games"), count: recentRows.length }
+        : null), [recentRows, language]);
 
     const [catalogIconsById, setCatalogIconsById] = useState<Record<number, string>>({});
 
@@ -184,8 +236,11 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
         if (selectedSystem.id === ALL_CONSOLES_ID) {
             return rows;
         }
+        if (selectedSystem.id === RECENT_ID) {
+            return recentRows;
+        }
         return rows.filter((row) => (row.systemId ?? 0) === selectedSystem.id);
-    }, [rows, selectedSystem]);
+    }, [rows, recentRows, selectedSystem]);
 
     useLayoutEffect(function focusTopOfListWhenReady() {
         if (focusedTopForStepRef.current === step) {
@@ -208,7 +263,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
     }, [step, systemGroups, systemRows]);
 
     function handlePickSystem(item: SystemGroup) {
-        if (item.id !== ALL_CONSOLES_ID) {
+        if (item.id !== ALL_CONSOLES_ID && item.id !== RECENT_ID) {
             void saveCheevoCheckLastSystemId(item.id).catch((e) => {
                 logError("saveCheevoCheckLastSystemId", e);
             });
@@ -220,7 +275,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
 
     function handleBackToSystems() {
         returnKeyRef.current = selectedSystem ? `searchconsole:${selectedSystem.id}` : null;
-        if (selectedSystem && selectedSystem.id !== ALL_CONSOLES_ID) {
+        if (selectedSystem && selectedSystem.id !== ALL_CONSOLES_ID && selectedSystem.id !== RECENT_ID) {
             setRecentSystemId(selectedSystem.id);
         }
         focusedTopForStepRef.current = null;
@@ -253,7 +308,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
             return;
         }
         if (row.gameId > 0) {
-            if (selectedSystem?.id === ALL_CONSOLES_ID && row.systemId > 0) {
+            if (selectedSystem && selectedSystem.id < 0 && row.systemId > 0) {
                 void saveCheevoCheckLastSystemId(row.systemId).catch((e) => {
                     logError("saveCheevoCheckLastSystemId", e);
                 });
@@ -289,6 +344,9 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
                         <Focusable key="step:console">
                             <ConsoleStep
                                 systems={systemGroups}
+                                recentGroup={recentGroup}
+                                mosaics={mosaics}
+                                categories={props.recentGames === true}
                                 recentSystemId={recentSystemId}
                                 consoleIcons={catalogIconsById}
                                 language={language}
@@ -336,6 +394,9 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
 
 type ConsoleStepProps = {
     systems: SystemGroup[];
+    recentGroup: SystemGroup | null;
+    mosaics: Mosaics;
+    categories: boolean;
     recentSystemId: number;
     consoleIcons: Record<number, string>;
     language: LanguageCode;
@@ -344,7 +405,7 @@ type ConsoleStepProps = {
 };
 
 function ConsoleStep(props: ConsoleStepProps) {
-    const { systems, recentSystemId, consoleIcons, language, showIcons, onPick } = props;
+    const { systems, recentGroup, mosaics, recentSystemId, consoleIcons, language, showIcons, onPick } = props;
 
     const realSystems = useMemo(() => systems.slice(1), [systems]);
     const recentSystem = resolveRecentConsole(realSystems, recentSystemId);
@@ -393,15 +454,27 @@ function ConsoleStep(props: ConsoleStepProps) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>
-                {t(language, "Pick a system")}
+                {t(language, props.categories ? "Pick a category" : "Pick a system")}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <Focusable autoFocus>
+                {recentGroup && (
+                    <Focusable autoFocus>
+                        <ConsoleRow
+                            key={`searchconsole:${recentGroup.id}`}
+                            item={recentGroup}
+                            iconUrl={null}
+                            list={rowList}
+                            mosaic={mosaics.recent}
+                        />
+                    </Focusable>
+                )}
+                <Focusable autoFocus={!recentGroup}>
                     <ConsoleRow
                         key={`searchconsole:${allSystems.id}`}
                         item={allSystems}
                         iconUrl={null}
                         list={rowList}
+                        mosaic={mosaics.all}
                     />
                 </Focusable>
                 {recentSystem && (
@@ -467,6 +540,7 @@ type ConsoleRowProps = {
     item: SystemGroup;
     iconUrl: string | null;
     list: ConsoleRowListProps;
+    mosaic?: SetMosaicEntry[];
     recent?: boolean;
     index?: number;
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
@@ -478,6 +552,7 @@ const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps) {
 
     const fallbackLetter = item.name.trim().charAt(0).toUpperCase() || "?";
     const name = item.name || t(language, "Unknown console");
+    const mosaic = props.mosaic ?? NO_ENTRIES;
 
     function handleClick() {
         list.onPick(item);
@@ -507,7 +582,10 @@ const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps) {
                     minWidth: 0
                 }}
             >
-                {showIcons && (
+                {showIcons && mosaic.length > 0 && (
+                    <SetMosaicSquare entries={mosaic} size={metrics.iconSize} />
+                )}
+                {showIcons && mosaic.length === 0 && (
                     <div
                         style={{
                             width: `${metrics.iconSize}px`,
@@ -564,17 +642,19 @@ const ConsoleRow = React.memo(function ConsoleRow(props: ConsoleRowProps) {
                     >
                         {props.recent ? t(language, "{{system}} · Recent", { system: name }) : name}
                     </div>
-                    <div
-                        style={{
-                            ...smallTextStyle(),
-                            fontSize: `${metrics.bodyFontSize}px`,
-                            lineHeight: metrics.bodyLineHeight,
-                            opacity: 1,
-                            minWidth: 0
-                        }}
-                    >
-                        {t(language, "{{count}} games", { count: item.count })}
-                    </div>
+                    {item.id !== RECENT_ID && (
+                        <div
+                            style={{
+                                ...smallTextStyle(),
+                                fontSize: `${metrics.bodyFontSize}px`,
+                                lineHeight: metrics.bodyLineHeight,
+                                opacity: 1,
+                                minWidth: 0
+                            }}
+                        >
+                            {t(language, "{{count}} games", { count: item.count })}
+                        </div>
+                    )}
                 </div>
             </div>
         </FocusableItem>

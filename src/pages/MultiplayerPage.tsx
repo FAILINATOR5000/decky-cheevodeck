@@ -973,6 +973,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 language={language}
                 showIcons={state.showIcons}
                 kind="supported"
+                recentGames
                 rows={pickerRows()}
                 onPick={(gameId) => {
                     pick(gameId);
@@ -993,6 +994,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 language={language}
                 showIcons={state.showIcons}
                 kind="supported"
+                recentGames
                 rows={pickerRows()}
                 onPick={() => undefined}
                 onWebSearch={(search) => {
@@ -1087,6 +1089,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 language={language}
                 showIcons={state.showIcons}
                 kind="supported"
+                recentGames
                 rows={rows}
                 onPick={(gameId) => {
                     actions.changeGame(gameId);
