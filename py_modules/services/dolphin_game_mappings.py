@@ -43,7 +43,7 @@ class DolphinGameMappings:
         return self._store.set_passthrough(game_id, enabled, self.live_ids())
 
     def play_passthrough(self, game_id: int, system_id: int, install: str) -> bool:
-        if mapping_system(system_id) != "wii" or install not in INSTALLS or session.is_steam_deck():
+        if mapping_system(system_id) != "wii" or install not in INSTALLS:
             return False
         if not self._store.get(game_id, self.live_ids())["passthrough"]:
             return False
@@ -52,6 +52,10 @@ class DolphinGameMappings:
         if result.get("ok"):
             decky.logger.info("dolphin mappings: game %s launches with Bluetooth passthrough on the %s install",
                               game_id, install)
+        elif result.get("error") == "no_adapter":
+            decky.logger.warning("dolphin mappings: no Bluetooth adapter Dolphin can open, game %s launches with "
+                                 "its Play mapping instead of passthrough", game_id)
+            return False
         else:
             decky.logger.warning("dolphin mappings: couldn't turn Bluetooth passthrough on for game %s (%s)",
                                  game_id, result.get("error", "failed"))

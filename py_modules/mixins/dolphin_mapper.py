@@ -3,6 +3,7 @@ import functools
 import os
 from pathlib import Path
 
+import bluetooth_adapter
 import decky
 import dolphin_ini
 import dolphin_seed
@@ -71,7 +72,7 @@ class DolphinMapperMixin(PluginContext):
         self._seed_dolphin_mappings_if_needed()
         passthrough = self.settings_store.get_dolphin_bluetooth_passthrough(self.settings_store.load_config())
         return {**self.dolphin_mappings_store.load_all(), "dolphinBluetoothPassthrough": passthrough,
-                "passthroughSupported": not session.is_steam_deck()}
+                "passthroughSupported": bool(bluetooth_adapter.usb_adapters())}
 
     def _seed_dolphin_mappings_if_needed(self) -> None:
         cfg = self.settings_store.load_config()
@@ -166,7 +167,7 @@ class DolphinMapperMixin(PluginContext):
         slots = self.dolphin_launch_mappings.slots(game_id)
         target = self.multiplayer_service.play_mapping_target(game_id) if system else None
         return {"ok": True, "system": system, **slots, "automap": bool(target and target["automap"]),
-                "passthroughSupported": not session.is_steam_deck(),
+                "passthroughSupported": bool(bluetooth_adapter.usb_adapters()),
                 "mappings": self.dolphin_launch_mappings.mappings_for(system) if system else []}
 
     async def dolphin_game_mappings(self, game_id: int = 0):
@@ -182,6 +183,8 @@ class DolphinMapperMixin(PluginContext):
         saved = await asyncio.to_thread(self.dolphin_launch_mappings.set_passthrough, game_id, enabled is True)
         if saved is None:
             return {"ok": False}
+        if saved.get("passthrough"):
+            await asyncio.to_thread(bluetooth_adapter.ensure_access)
         return {"ok": True, **saved}
 
     async def set_dolphin_game_mapping(self, game_id: int = 0, slot: str = "", mapping_id: str = ""):
@@ -298,6 +301,11 @@ class DolphinMapperMixin(PluginContext):
                     self.settings_store.load_config()
                 )
                 return {"ok": False, "error": "dolphin_running", "dolphinBluetoothPassthrough": current}
+            if enabled and not bluetooth_adapter.ensure_access():
+                current = self.settings_store.get_dolphin_bluetooth_passthrough(
+                    self.settings_store.load_config()
+                )
+                return {"ok": False, "error": "no_adapter", "dolphinBluetoothPassthrough": current}
 
             writes = []
             for target in self._detected_dolphin_targets():
@@ -317,13 +325,21 @@ class DolphinMapperMixin(PluginContext):
         if not enabled:
             return [(config_dir / "Dolphin.ini", edits)]
         edits.append(("Core", "WiimoteContinuousScanning", "False"))
+        vid = self._dolphin_ini_value(config_dir, "BluetoothPassthrough", "VID")
+        pid = self._dolphin_ini_value(config_dir, "BluetoothPassthrough", "PID")
+        if bluetooth_adapter.stale_choice(vid, pid, bluetooth_adapter.usb_adapters()):
+            edits += [("BluetoothPassthrough", "VID", "-1"), ("BluetoothPassthrough", "PID", "-1")]
         return [(config_dir / "Dolphin.ini", edits), (config_dir / "WiimoteNew.ini", [("BalanceBoard", "Source", "0")])]
 
     def _dolphin_ini_flag(self, config_dir, section, key):
+        value = self._dolphin_ini_value(config_dir, section, key)
+        return value is not None and value.lower() == "true"
+
+    def _dolphin_ini_value(self, config_dir, section, key):
         try:
             text = (config_dir / "Dolphin.ini").read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return False
+            return None
         header = "[{}]".format(section)
         in_section = False
         for line in text.splitlines():
@@ -333,14 +349,16 @@ class DolphinMapperMixin(PluginContext):
             elif in_section and "=" in stripped:
                 name, _, value = stripped.partition("=")
                 if name.strip() == key:
-                    return value.strip().lower() == "true"
-        return False
+                    return value.strip()
+        return None
 
     def _set_launch_bluetooth_sync(self, config_dir, passthrough, scanning_off=False):
         with _dolphin_ini_lock:
             if self.emulator_login_sync_service.is_dolphin_running():
                 return {"ok": False, "error": "dolphin_running"}
             if passthrough:
+                if not bluetooth_adapter.ensure_access():
+                    return {"ok": False, "error": "no_adapter"}
                 writes = self._passthrough_writes(config_dir, True)
             else:
                 edits = []
