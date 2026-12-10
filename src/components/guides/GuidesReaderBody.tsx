@@ -61,6 +61,9 @@ type GuidesReaderBodyProps = {
     pages?: GuidePage[];
     showProgress?: boolean;
     exitable?: boolean;
+    onSecondary?: () => void;
+    secondaryLabel?: ReactNode;
+    placeholder?: ReactNode;
 };
 
 type MountedWindow = {
@@ -1084,7 +1087,7 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
     const boxHeight = props.maxHeightCss ?? (fullHeight ? "62vh" : "64vh");
     const scrollStyle = {
         flex: 1,
-        minHeight: fullHeight ? 0 : boxHeight,
+        minHeight: fullHeight && content ? 0 : boxHeight,
         maxHeight: boxHeight,
         width: "100%",
     };
@@ -1151,7 +1154,7 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
             ) : null}
         </div>
     ) : (
-        <div style={{ padding: "8px 10px" }} />
+        <div style={{ padding: "8px 10px" }}>{props.placeholder}</div>
     );
 
     const frame = {
@@ -1184,9 +1187,9 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
                         onOKActionDescription={props.activateLabel ?? undefined}
                         onCancelActionDescription={props.escapeLabel
                             ?? (props.onEscape ? undefined : "")}
-                        onSecondaryActionDescription={props.exitable ? t(language, "Exit Text") : undefined}
+                        onSecondaryActionDescription={props.exitable ? t(language, "Exit Text") : props.secondaryLabel}
 
-                        onSecondaryButton={props.exitable ? () => setReleased(true) : undefined}
+                        onSecondaryButton={props.exitable ? () => setReleased(true) : props.onSecondary}
                         onOptionsActionDescription={props.onBookmark && fullLegend ? t(language, "Bookmark") : undefined}
                         actionDescriptionMap={fullLegend && (props.onZoom || props.onPageTurn || props.onSearchStep)
                             ? {

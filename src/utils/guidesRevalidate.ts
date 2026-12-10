@@ -44,6 +44,10 @@ async function revalidate(req: ArmedRevalidate): Promise<void> {
         const section = req.pageKey === "0" ? undefined : req.pageKey;
         const fetched = await session.fetchGuideContent(req.gameUrl, req.faqId, section);
         if (!fetched.content) {
+            if (fetched.failure === "challenge") {
+                logGuidesDebug("revalidate", req.faqId, `page=${req.pageKey} hit the security check, not backing off`);
+                return;
+            }
             await finishGuideRevalidate(req.gameId, req.faqId, "", req.pageKey, gate.generation, []);
             logGuidesDebug(
                 "revalidate",

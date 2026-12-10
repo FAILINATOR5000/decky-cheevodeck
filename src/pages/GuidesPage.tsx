@@ -17,6 +17,7 @@ import { ErrorText } from "../components/ui/ErrorText";
 import { GuidesReaderModal } from "../components/guides/GuidesReaderModal";
 import { GuidesQamReader } from "../components/guides/GuidesQamReader";
 import { GuideContextBanner } from "../components/guides/GuideContextBanner";
+import { guideFailureText } from "../utils/guidesFetch";
 import { showManagedModal } from "../utils/modalRegistry";
 import { playOkSound } from "../utils/navSound";
 import { t, type LanguageCode } from "../locales";
@@ -404,6 +405,26 @@ function GuidesPageView(props: GuidesPageProps) {
                     </PanelSectionRow>
                 )}
 
+                {g.status === "resolved" && g.listFailure !== null && (
+                    <>
+                        {g.listFailure === "challenge" && (
+                            <PanelSectionRow>
+                                <FocusableItem
+                                    focusKey="guides:verify"
+                                    focusFallback={["guides:retry", "guides:refresh", "guides:correctgame"]}
+                                    outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
+                                    onClick={() => ga.verify("list")}
+                                >
+                                    {t(lang, "Verify")}
+                                </FocusableItem>
+                            </PanelSectionRow>
+                        )}
+                        <PanelSectionRow>
+                            <ErrorText>{guideFailureText(lang, g.listFailure, "list")}</ErrorText>
+                        </PanelSectionRow>
+                    </>
+                )}
+
                 {g.status === "unavailable" && (
                     <PanelSectionRow>
                         <ErrorText>{t(lang, "Guides need the Steam browser, which isn't available here.")}</ErrorText>
@@ -427,6 +448,18 @@ function GuidesPageView(props: GuidesPageProps) {
 
                 {g.status === "network" && (
                     <>
+                        {g.listFailure === "challenge" && (
+                            <PanelSectionRow>
+                                <FocusableItem
+                                    focusKey="guides:verify"
+                                    focusFallback={["guides:retry", "guides:refresh", "guides:correctgame"]}
+                                    outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
+                                    onClick={() => ga.verify("list")}
+                                >
+                                    {t(lang, "Verify")}
+                                </FocusableItem>
+                            </PanelSectionRow>
+                        )}
                         <PanelSectionRow>
                             <FocusableItem
                                 focusKey="guides:retry"
@@ -437,7 +470,7 @@ function GuidesPageView(props: GuidesPageProps) {
                             </FocusableItem>
                         </PanelSectionRow>
                         <PanelSectionRow>
-                            <ErrorText>{t(lang, "GameFAQs didn't respond. Check your connection and try again.")}</ErrorText>
+                            <ErrorText>{guideFailureText(lang, g.listFailure, "list")}</ErrorText>
                         </PanelSectionRow>
                     </>
                 )}
@@ -689,10 +722,24 @@ function GuidesSearchBox(props: {
                     <ErrorText>{t(language, "Couldn't find any results for your search.")}</ErrorText>
                 </PanelSectionRow>
             )}
-            {state.searchFailed && (
-                <PanelSectionRow>
-                    <ErrorText>{t(language, "GameFAQs didn't respond. Check your connection and try again.")}</ErrorText>
-                </PanelSectionRow>
+            {state.searchFailure !== null && (
+                <>
+                    {state.searchFailure === "challenge" && (
+                        <PanelSectionRow>
+                            <FocusableItem
+                                focusKey="guides:manualsearch:verify"
+                                focusFallback={["guides:manualsearch:go", "guides:manualsearch:field"]}
+                                outerStyle={regularButtonSpacingStyle(props.buttonSpacing)}
+                                onClick={() => actions.verify("search")}
+                            >
+                                {t(language, "Verify")}
+                            </FocusableItem>
+                        </PanelSectionRow>
+                    )}
+                    <PanelSectionRow>
+                        <ErrorText>{guideFailureText(language, state.searchFailure, "search")}</ErrorText>
+                    </PanelSectionRow>
+                </>
             )}
             {state.candidates.length > 0 && (
                 <>

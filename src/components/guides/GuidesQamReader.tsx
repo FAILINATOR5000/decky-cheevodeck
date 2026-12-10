@@ -221,6 +221,14 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
         void persistRef.current().then(() => props.onOpenModal(startLine, currentSection?.slug ?? null, startInto));
     }
 
+    const blankAction = g.content
+        ? null
+        : g.readerError === "challenge"
+            ? { run: () => ga.verify("page"), label: t(lang, "Verify") }
+            : g.readerError !== null
+                ? { run: () => ga.retryReader(), label: t(lang, "Try Again") }
+                : null;
+
     const [updateOutcome, setUpdateOutcome] = useState<GuideUpdateOutcome | null>(null);
     const [updating, setUpdating] = useState(false);
 
@@ -329,7 +337,7 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
     }
 
 
-    const hintLine = (
+    const hintLine = g.content ? (
         <PanelSectionRow>
             <ButtonHints
                 style={props.controllerGlyphStyle}
@@ -344,28 +352,49 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
                 ]}
             />
         </PanelSectionRow>
+    ) : blankAction && (
+        <PanelSectionRow>
+            <ButtonHints
+                style={props.controllerGlyphStyle}
+                hints={[{ button: "a" as const, label: blankAction.label }]}
+            />
+        </PanelSectionRow>
     );
 
     const updateOutcomeRows = (
         <>
-            {updateOutcome === "updated" && (
+            {updateOutcome?.result === "updated" && (
                 <PanelSectionRow>
                     <div style={{ ...bodyTextStyle(), color: achievementGreen }}>
                         {t(lang, "Updated Successfully")}
                     </div>
                 </PanelSectionRow>
             )}
-            {updateOutcome === "current" && (
+            {updateOutcome?.result === "current" && (
                 <PanelSectionRow>
                     <div style={{ ...bodyTextStyle(), color: warnAmber }}>
                         {t(lang, "No updates available")}
                     </div>
                 </PanelSectionRow>
             )}
-            {updateOutcome === "failed" && (
-                <PanelSectionRow>
-                    <ErrorText>{t(lang, "GameFAQs didn't respond. Check your connection and try again.")}</ErrorText>
-                </PanelSectionRow>
+            {updateOutcome?.result === "failed" && (
+                <>
+                    <PanelSectionRow>
+                        <ErrorText>{guideFailureText(lang, updateOutcome.failure)}</ErrorText>
+                    </PanelSectionRow>
+                    {updateOutcome.failure === "challenge" && (
+                        <PanelSectionRow>
+                            <FocusableItem
+                                focusKey="guides:reader:update:verify"
+                                focusFallback={["guides:reader:update", "guides:reader:body"]}
+                                outerStyle={regularButtonSpacingStyle(props.buttonSpacing)}
+                                onClick={() => ga.verify("update")}
+                            >
+                                {t(lang, "Verify")}
+                            </FocusableItem>
+                        </PanelSectionRow>
+                    )}
+                </>
             )}
         </>
     );
@@ -420,7 +449,7 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
                                 lineRef.current ?? g.restoreLine ?? 0,
                                 intoRef.current
                             )}
-                            disabled={!g.openFaqId}
+                            disabled={!g.openFaqId || !g.content}
                             style={COMPACT_BUTTON_STYLE}
                         >
                             <BookmarkIcon />
@@ -551,19 +580,28 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
                     restoreInto={g.restoreInto}
                     restoreToken={g.restoreToken}
                     onLineChange={(line, into) => { lineRef.current = line; intoRef.current = into; }}
-                    onActivate={expand}
-                    activateLabel={legendGlyph("⛶")}
+                    onActivate={g.content ? expand : blankAction?.run}
+                    activateLabel={g.content ? legendGlyph("⛶") : (blankAction?.label ?? "")}
                     onEscape={escapeFromText}
-                    exitable={true}
-                    onBookmark={bookmarkHere}
-                    onZoom={(delta) => { if (delta < 0) { ga.zoomOut(); } else { ga.zoomIn(); } }}
-                    onPageTurn={wholeGuide ? undefined : turnPage}
+                    exitable={g.content !== null}
+                    onBookmark={g.content ? bookmarkHere : undefined}
+                    onZoom={g.content ? (delta) => { if (delta < 0) { ga.zoomOut(); } else { ga.zoomIn(); } } : undefined}
+                    onPageTurn={wholeGuide || !g.content ? undefined : turnPage}
                     restoreFraction={wholeGuide ? 0 : g.chunkFraction}
                     onScrollFraction={(fraction) => { fractionRef.current = fraction; }}
+                    placeholder={g.content ? null : g.readerError !== null
+                        ? <ErrorText>{guideFailureText(lang, g.readerError)}</ErrorText>
+                        : loadIsSlow && (
+                            <InlineSpinner
+                                label={g.cfWaiting
+                                    ? t(lang, "Waiting for GameFAQs security check…")
+                                    : t(lang, "Loading guide…")}
+                            />
+                        )}
                 />
             </PanelSectionRow>
 
-            {loadIsSlow && (
+            {loadIsSlow && g.content && (
                 <PanelSectionRow>
                     <div style={{ minWidth: 0, padding: "2px 0" }}>
                         <InlineSpinner
@@ -576,9 +614,35 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
             )}
 
             {g.readerError !== null && (
-                <PanelSectionRow>
-                    <ErrorText>{guideFailureText(lang, g.readerError)}</ErrorText>
-                </PanelSectionRow>
+                <>
+                    {g.content && (
+                        <PanelSectionRow>
+                            <ErrorText>{guideFailureText(lang, g.readerError)}</ErrorText>
+                        </PanelSectionRow>
+                    )}
+                    {g.readerError === "challenge" && (
+                        <PanelSectionRow>
+                            <FocusableItem
+                                focusKey="guides:reader:verify"
+                                focusFallback={["guides:reader:retry", "guides:reader:body"]}
+                                outerStyle={regularButtonSpacingStyle(props.buttonSpacing)}
+                                onClick={() => ga.verify("page")}
+                            >
+                                {t(lang, "Verify")}
+                            </FocusableItem>
+                        </PanelSectionRow>
+                    )}
+                    <PanelSectionRow>
+                        <FocusableItem
+                            focusKey="guides:reader:retry"
+                            focusFallback={["guides:reader:body"]}
+                            outerStyle={regularButtonSpacingStyle(props.buttonSpacing)}
+                            onClick={() => ga.retryReader()}
+                        >
+                            {t(lang, "Try Again")}
+                        </FocusableItem>
+                    </PanelSectionRow>
+                </>
             )}
 
             {readerFooter}

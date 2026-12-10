@@ -1,7 +1,7 @@
 import { fetchNoCors } from "@decky/api";
 import { debugLoggingEnabled, logGuidesDebug, probeGamefaqsReachable } from "../api";
 import { browserTargetIds } from "../components/browser/browserSession";
-import { verifyViewLive } from "../components/browser/VerifyBrowserModal";
+import { openVerifyBrowser, verifyViewLive } from "../components/browser/VerifyBrowserModal";
 import { t, type LanguageCode } from "../locales";
 
 const GAMEFAQS_BASE = "https://gamefaqs.gamespot.com";
@@ -29,9 +29,7 @@ const CDP_FAIL_LIMIT = 2;
 
 const PROBE_AFTER_EMPTY_POLLS = 2;
 
-const CF_REATTACH_HOLD_MS = 5000;
-
-const CF_RENAV_AFTER_MS = 12000;
+const CF_VERIFY_AFTER_MS = 8000;
 
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -50,27 +48,56 @@ async function gameFaqsReachable(): Promise<boolean | null> {
 }
 
 // Public shapes
-export type GuideFetchFailure = "challenge" | "offline" | "no-view" | "stalled" | "empty" | "timeout";
+export type GuideFetchFailure = "challenge" | "blocked" | "offline" | "no-view" | "stalled" | "empty" | "timeout";
 
 export type GuideReaderError = GuideFetchFailure | "unknown";
 
-export function guideFailureText(language: LanguageCode, failure: GuideReaderError | null): string {
+export function guideFailureText(
+    language: LanguageCode,
+    failure: GuideReaderError | null,
+    context: "guide" | "list" | "search" = "guide"
+): string {
     switch (failure) {
         case "challenge":
-            return t(language, "GameFAQs is running a security check. Try again in a moment.");
+            return t(language, "GameFAQs wants to check you're human. Press Verify, then check the box.");
+        case "blocked":
+            return t(language, "GameFAQs is blocking this connection right now. Try again later.");
         case "offline":
             return t(language, "GameFAQs didn't respond. Check your connection and try again.");
         case "no-view":
             return t(language, "Couldn't open the page viewer. Try again.");
         case "stalled":
             return t(language, "GameFAQs never finished loading the page. Try again.");
-        case "empty":
-            return t(language, "There's no readable guide text on this page.");
         case "timeout":
             return t(language, "GameFAQs took too long to answer. Try again.");
+        case "empty":
+            return context === "guide"
+                ? t(language, "There's no readable guide text on this page.")
+                : t(language, "Couldn't read GameFAQs' results. Try again.");
         default:
-            return t(language, "Couldn't load this guide.");
+            return context === "guide"
+                ? t(language, "Couldn't load this guide.")
+                : t(language, "Couldn't read GameFAQs' results. Try again.");
     }
+}
+
+function gameFaqsCleared(url: string, title: string): boolean {
+    let host = "";
+    try {
+        host = new URL(url).hostname;
+    }
+    catch {
+        return false;
+    }
+    return host === new URL(GAMEFAQS_BASE).hostname && title.includes("GameFAQs");
+}
+
+export function verifyGameFaqs(language: LanguageCode, onClosed: (cleared: boolean) => void): void {
+    openVerifyBrowser({
+        url: GAMEFAQS_BASE + "/",
+        title: t(language, "GameFAQs is doing a Cloudflare security check. Check the box below to finish verification. Use either the trackpad, right stick with R2 as click, or simply tap the check box."),
+        isCleared: gameFaqsCleared,
+    }, onClosed);
 }
 
 export interface GuideSearchResult {
@@ -280,6 +307,10 @@ export class GuidesBrowserSession {
         scrapeJs: string,
         label: string
     ): Promise<{ value: any; failure: GuideFetchFailure | null }> {
+        if (verifyViewLive()) {
+            logGuidesDebug("loadurl", label, "held, verify is open");
+            return { value: null, failure: "challenge" };
+        }
         let view = this.ensureView();
         if (!view) return { value: null, failure: "no-view" };
 
@@ -306,6 +337,7 @@ export class GuidesBrowserSession {
         let noTabPolls = 0;
         let noTabMisses = 0;
         let cdpFails = 0;
+        let listFails = 0;
         let emptyPolls = 0;
         let probeStarted = false;
         let reachable: boolean | null = null;
@@ -316,8 +348,7 @@ export class GuidesBrowserSession {
         let polls = 0;
         let nudges = 0;
         let lastNudgeAt = 0;
-        let cfHoldUntilMs = 0;
-        let cfSeenAt = -1;
+        let cfTitleSince = -1;
         let adopted = false;
         let cfAnnounced = false;
         const announceCf = (active: boolean) => {
@@ -396,7 +427,7 @@ export class GuidesBrowserSession {
                         (t.url === url || t.url === encoded || t.url === canonical ||
                             t.url.startsWith(url) || t.url.startsWith(canonical))
                 );
-                if (!tab && (adopted || ++noTabPolls > ADOPT_AFTER_NO_TAB_POLLS)) {
+                if (!tab && !verifyViewLive() && (adopted || ++noTabPolls > ADOPT_AFTER_NO_TAB_POLLS)) {
                     tab = tabs.find(
                         (t) =>
                             t.type === "page" &&
@@ -409,6 +440,7 @@ export class GuidesBrowserSession {
                         logGuidesDebug("poll", label, "adopted-redirect " + (tab.url || ""));
                     }
                 }
+                listFails = 0;
                 if (tab?.id) {
                     ownTargets.add(tab.id);
                 }
@@ -417,6 +449,10 @@ export class GuidesBrowserSession {
             }
             catch (e) {
                 logGuidesDebug("poll", label, "list-fail " + String(e));
+                listFails++;
+                if (listFails >= 2) {
+                    startProbe();
+                }
                 continue;
             }
             if (!wsUrl) {
@@ -445,29 +481,20 @@ export class GuidesBrowserSession {
             // script spots it and then the challenge never clears. The tab
             // title already says when it's done, and reading that needs no
             // attach at all.
-            if (/just a moment|attention required/i.test(matchedTitle)) {
+            const blockTitle = /attention required/i.test(matchedTitle);
+            if (blockTitle || /just a moment/i.test(matchedTitle)) {
                 announceCf(true);
                 cfEverSeen = true;
-                if (cfSeenAt < 0) cfSeenAt = elapsed();
-                if (elapsed() - cfSeenAt > CF_RENAV_AFTER_MS && nudges < NUDGE_MAX) {
-                    nudges++;
-                    lastNudgeAt = elapsed();
-                    cfSeenAt = -1;
-                    logGuidesDebug("poll", label, "cf-renav " + nudges + " at " + elapsed() + "ms");
-                    announceCf(false);
-                    try {
-                        view.LoadURL(url);
-                    }
-                    catch {  }
-                    continue;
+                if (cfTitleSince < 0) cfTitleSince = elapsed();
+                if (elapsed() - cfTitleSince >= CF_VERIFY_AFTER_MS) {
+                    failure = blockTitle ? "blocked" : "challenge";
+                    logGuidesDebug("poll", label, "cf-" + failure + "(title) at " + elapsed() + "ms");
+                    break;
                 }
                 if (polls % 5 === 1) logGuidesDebug("poll", label, "cf-wait(title) " + elapsed() + "ms");
                 continue;
             }
-            if (elapsed() < cfHoldUntilMs) {
-                if (polls % 5 === 1) logGuidesDebug("poll", label, "cf-hold " + elapsed() + "ms");
-                continue;
-            }
+            cfTitleSince = -1;
 
             let value: any;
             try {
@@ -491,10 +518,10 @@ export class GuidesBrowserSession {
                 continue;
             }
             if (value && value.diag && value.diag.cf) {
-                cfHoldUntilMs = elapsed() + CF_REATTACH_HOLD_MS;
                 cfEverSeen = true;
-                if (cfSeenAt < 0) cfSeenAt = elapsed();
-                announceCf(true);
+                failure = value.diag.stage ? "challenge" : "blocked";
+                logGuidesDebug("poll", label, "cf-" + failure + "(diag) at " + elapsed() + "ms");
+                break;
             }
             if (superseded()) {
                 logGuidesDebug("poll", label, "superseded " + elapsed() + "ms");
@@ -595,16 +622,20 @@ export class GuidesBrowserSession {
     }
 
     // Fetch entry points
-    async searchGames(term: string): Promise<GuideSearchResult[] | null> {
-        const { value } = await this.loadAndScrape(searchUrl(term), SEARCH_SCRAPER, "search:" + term);
-        if (!value || typeof value.text !== "string") return null;
-        return parseSearchJson(value.text);
+    async searchGames(term: string): Promise<{ results: GuideSearchResult[] | null; failure: GuideFetchFailure | null }> {
+        const { value, failure } = await this.loadAndScrape(searchUrl(term), SEARCH_SCRAPER, "search:" + term);
+        if (!value || typeof value.text !== "string") {
+            return { results: null, failure: failure ?? (value ? "empty" : null) };
+        }
+        return { results: parseSearchJson(value.text), failure: null };
     }
 
-    async fetchGuideList(gameUrl: string): Promise<GuideListEntry[] | null> {
-        const { value } = await this.loadAndScrape(guideListUrl(gameUrl), GUIDE_LIST_SCRAPER, "list:" + gameUrl);
-        if (!value || !Array.isArray(value.entries)) return null;
-        return value.entries as GuideListEntry[];
+    async fetchGuideList(gameUrl: string): Promise<{ entries: GuideListEntry[] | null; failure: GuideFetchFailure | null }> {
+        const { value, failure } = await this.loadAndScrape(guideListUrl(gameUrl), GUIDE_LIST_SCRAPER, "list:" + gameUrl);
+        if (!value || !Array.isArray(value.entries)) {
+            return { entries: null, failure: failure ?? (value ? "empty" : null) };
+        }
+        return { entries: value.entries as GuideListEntry[], failure: null };
     }
 
     async fetchGuideContent(gameUrl: string, faqId: string, sectionSlug?: string): Promise<GuidePageFetch> {
@@ -753,8 +784,10 @@ function parseSearchJson(text: string): GuideSearchResult[] {
 }
 
 // Injected scrapers
-const CF_CHALLENGE_CHECK = `const cfChallenge =
-        document.querySelector("#challenge-form, #cf-wrapper, #challenge-running, #challenge-stage") !== null ||
+const CF_CHALLENGE_CHECK = `const cfStage =
+        document.querySelector("#challenge-form, #challenge-running, #challenge-stage") !== null;
+    const cfChallenge = cfStage ||
+        document.querySelector("#cf-wrapper") !== null ||
         /just a moment|attention required/i.test(document.title || "");
     // A definitive verdict only counts while standing on a real GameFAQs
     // document. The parked blank page does not qualify, and neither does
@@ -774,6 +807,7 @@ const CF_CHALLENGE_CHECK = `const cfChallenge =
         state: document.readyState,
         host: location.hostname || "",
         cf: cfChallenge,
+        stage: cfStage,
         len: ((document.body && document.body.innerText) || "").length,
     };`;
 

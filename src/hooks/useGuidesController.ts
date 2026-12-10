@@ -9,6 +9,7 @@ import type {
 } from "../types";
 import {
     GuidesBrowserSession,
+    verifyGameFaqs,
     type GuideContent,
     type GuideListEntry,
     type GuideReaderError,
@@ -49,6 +50,7 @@ import {
 import { subPopWouldLand } from "../focusRecords";
 import { onDataImported } from "../utils/dataTransferImported";
 import { recordMilestoneEvent } from "../utils/milestoneEvents";
+import { mayOpenVerifyUnasked } from "../components/browser/VerifyBrowserModal";
 
 export type GuidesStatus =
     | "idle"
@@ -59,6 +61,28 @@ export type GuidesStatus =
     | "error"
     | "network"
     | "unavailable";
+
+type VerifyReturn = {
+    gameId: number;
+    kind: "list" | "search" | "page" | "update";
+    cleared: boolean;
+    failure: GuideReaderError;
+    term?: string;
+    faqId?: string;
+    slug?: string | null;
+    restoreTo?: number | null;
+    intoTo?: number;
+};
+
+let verifyReturn: VerifyReturn | null = null;
+
+type ReaderLoad = {
+    faqId: string;
+    slug: string | null;
+    listEntry: GuideListEntry | null;
+    restoreTo?: number | null;
+    intoTo?: number;
+};
 
 export interface GuidesResumeTarget {
     subView: GuidesSubView;
@@ -98,7 +122,8 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
     const [searching, setSearching] = useState(false);
     const [manualSearchTerm, setManualSearchTerm] = useState("");
     const [searchNoResults, setSearchNoResults] = useState(false);
-    const [searchFailed, setSearchFailed] = useState(false);
+    const [searchFailure, setSearchFailure] = useState<GuideReaderError | null>(null);
+    const [listFailure, setListFailure] = useState<GuideReaderError | null>(null);
     const [cfWaiting, setCfWaiting] = useState(false);
 
     const [openFaqId, setOpenFaqId] = useState<string | null>(null);
@@ -125,6 +150,17 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
     const activeGenerationRef = useRef(0);
     const sectionsRef = useRef<{ faqId: string | null; list: GuideTocEntry[] }>({ faqId: null, list: [] });
     const [loadEpoch, setLoadEpoch] = useState(0);
+    const heldFailureRef = useRef<GuideReaderError | null>(null);
+    const pendingSearchRef = useRef<string | null>(null);
+    const pendingPageRef = useRef<ReaderLoad | null>(null);
+    const lastFailedLoadRef = useRef<ReaderLoad | null>(null);
+    const readerLoadRef = useRef(0);
+    const [autoVerify, setAutoVerify] = useState<VerifyReturn["kind"] | null>(null);
+    const offerVerify = (kind: VerifyReturn["kind"], failure: GuideReaderError | null) => {
+        if (failure === "challenge") {
+            setAutoVerify(kind);
+        }
+    };
 
     useEffect(() => {
         if (!isActive) {
@@ -138,6 +174,44 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             void session.destroy();
         };
     }, [isActive]);
+
+    useEffect(() => {
+        const back = verifyReturn;
+        if (!isActive || !back || gameId == null || !sessionRef.current) {
+            return;
+        }
+        verifyReturn = null;
+        if (back.gameId !== gameId) {
+            logGuidesDebug("verify", String(gameId), `dropped a ${back.kind} return for game ${back.gameId}`);
+            return;
+        }
+        logGuidesDebug("verify", String(gameId), `${back.kind} cleared=${back.cleared}`);
+        const target: ReaderLoad | null = back.faqId
+            ? { faqId: back.faqId, slug: back.slug ?? null, listEntry: null, restoreTo: back.restoreTo, intoTo: back.intoTo }
+            : null;
+        if (back.cleared) {
+            if (back.kind === "search" && back.term) {
+                setManualSearchTerm(back.term);
+                pendingSearchRef.current = back.term;
+            }
+            else if (back.kind === "page" && target && back.restoreTo !== undefined) {
+                pendingPageRef.current = target;
+            }
+            return;
+        }
+        if (back.kind === "list") {
+            heldFailureRef.current = back.failure;
+        }
+        else if (back.kind === "search") {
+            heldFailureRef.current = back.failure;
+            setManualSearchTerm(back.term ?? "");
+            setSearchFailure(back.failure);
+        }
+        else if (back.kind === "page" && target) {
+            lastFailedLoadRef.current = target;
+            setReaderError(back.failure);
+        }
+    }, [isActive, gameId]);
 
     const resolveAndLoad = useCallback(
         async (targetGameId: number) => {
@@ -154,6 +228,9 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
                 setLoadEpoch((n) => n + 1);
             };
 
+            const held = heldFailureRef.current;
+            heldFailureRef.current = null;
+
             setStatus("resolving");
             setCandidates([]);
             setGuideList([]);
@@ -168,7 +245,7 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             if (rec.gamefaqs && rec.gamefaqs.gameUrl) {
                 logGuidesDebug("resolve", String(targetGameId), "stored-mapping " + rec.gamefaqs.gameUrl);
                 setMapping(rec.gamefaqs);
-                await loadList(targetGameId, rec.gamefaqs.gameUrl);
+                await loadList(targetGameId, rec.gamefaqs.gameUrl, false, held);
                 return;
             }
 
@@ -184,17 +261,27 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
                 return;
             }
 
+            if (held) {
+                logGuidesDebug("resolve", String(targetGameId), `search held, ${held}`);
+                loadedForGameIdRef.current = null;
+                setListFailure(held);
+                setStatus("network");
+                return;
+            }
             const searchTerm = normalizeRaTitle(title);
             logGuidesDebug("resolve", String(targetGameId), "search " + searchTerm);
-            const results = await session.searchGames(searchTerm);
+            setListFailure(null);
+            const { results, failure } = await session.searchGames(searchTerm);
             if (!stillCurrent()) {
                 abandon();
                 return;
             }
             if (results === null) {
-                logGuidesDebug("resolve", String(targetGameId), "search-fetch-failed");
+                logGuidesDebug("resolve", String(targetGameId), `search-fetch-failed (${failure ?? "no reason"})`);
                 loadedForGameIdRef.current = null;
+                setListFailure(failure ?? "unknown");
                 setStatus("network");
+                offerVerify("list", failure);
                 return;
             }
 
@@ -266,7 +353,7 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
     );
 
     const loadList = useCallback(
-        async (targetGameId: number, gameUrl: string, force = false) => {
+        async (targetGameId: number, gameUrl: string, force = false, held: GuideReaderError | null = null) => {
             const generation = activeGenerationRef.current;
             const mySession = sessionRef.current;
             const stillCurrent = () =>
@@ -290,6 +377,9 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
                 }
                 if (cached.cached && cached.entries && cached.entries.length > 0) {
                     setGuideList(await withOfflineGuides(targetGameId, gameUrl, cached.entries));
+                    if (held === "challenge" || held === "blocked") {
+                        setListFailure(held);
+                    }
                     setStatus("resolved");
                     setListLoading(false);
                     return;
@@ -302,11 +392,21 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
                 releaseClaim();
                 return;
             }
-            const entries = await session.fetchGuideList(gameUrl);
-            if (!stillCurrent()) {
-                setListLoading(false);
-                releaseClaim();
-                return;
+            let entries: GuideListEntry[] | null = null;
+            let failure: GuideReaderError | null = held;
+            if (held) {
+                logGuidesDebug("list", gameUrl, `fetch held, ${held}`);
+            }
+            else {
+                setListFailure(null);
+                const fetched = await session.fetchGuideList(gameUrl);
+                if (!stillCurrent()) {
+                    setListLoading(false);
+                    releaseClaim();
+                    return;
+                }
+                entries = fetched.entries;
+                failure = fetched.failure ?? (entries === null ? "unknown" : null);
             }
             if (entries === null) {
                 const stale = await getCachedGuideList(targetGameId, true);
@@ -316,16 +416,26 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
                     return;
                 }
                 if (stale.cached && stale.entries && stale.entries.length > 0) {
-                    logGuidesDebug("list", gameUrl, `fetch-failed, served ${stale.entries.length} from expired cache`);
+                    logGuidesDebug("list", gameUrl, `fetch-failed (${failure}), served ${stale.entries.length} from expired cache`);
                     setGuideList(await withOfflineGuides(targetGameId, gameUrl, stale.entries));
                     setListLoading(false);
+                    if (force || failure === "challenge" || failure === "blocked") {
+                        setListFailure(failure);
+                    }
                     setStatus("resolved");
+                    if (!held) {
+                        offerVerify("list", failure);
+                    }
                     return;
                 }
-                logGuidesDebug("list", gameUrl, `fetch-failed force=${force}`);
+                logGuidesDebug("list", gameUrl, `fetch-failed (${failure}) force=${force}`);
                 setListLoading(false);
                 loadedForGameIdRef.current = null;
+                setListFailure(failure);
                 setStatus("network");
+                if (!held) {
+                    offerVerify("list", failure);
+                }
                 return;
             }
             logGuidesDebug("list", gameUrl, `fetched=${entries.length} force=${force}`);
@@ -372,8 +482,10 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
         ) => {
             const generation = activeGenerationRef.current;
             const mySession = sessionRef.current;
+            const ticket = ++readerLoadRef.current;
+            const overtaken = () => readerLoadRef.current !== ticket;
             const stillCurrent = () =>
-                activeGenerationRef.current === generation && sessionRef.current === mySession;
+                activeGenerationRef.current === generation && sessionRef.current === mySession && !overtaken();
             const targetGameId = gameId;
             if (targetGameId == null) return;
 
@@ -394,13 +506,18 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             );
             const loaded = fetched.content;
 
+            if (overtaken()) {
+                return;
+            }
             if (!stillCurrent()) {
                 setReaderLoading(false);
                 setReaderFetching(false);
                 return;
             }
             if (!loaded) {
+                lastFailedLoadRef.current = { faqId, slug: sectionSlug, listEntry, restoreTo, intoTo };
                 setReaderError(fetched.failure ?? "unknown");
+                offerVerify("page", fetched.failure);
                 setReaderLoading(false);
                 setReaderFetching(false);
                 return;
@@ -624,14 +741,15 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             activeGenerationRef.current === generation && sessionRef.current === session;
         setSearching(true);
         setSearchNoResults(false);
-        setSearchFailed(false);
-        const results = await session.searchGames(term.trim());
+        setSearchFailure(null);
+        const { results, failure } = await session.searchGames(term.trim());
         if (!stillCurrent()) {
             setSearching(false);
             return;
         }
         if (results === null) {
-            setSearchFailed(true);
+            setSearchFailure(failure ?? "unknown");
+            offerVerify("search", failure);
             setSearching(false);
             return;
         }
@@ -660,7 +778,7 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             setMapping(newMapping);
             setCandidates([]);
             setSearchNoResults(false);
-            setSearchFailed(false);
+            setSearchFailure(null);
             setOpenFaqId(null);
             setContent(null);
             setGuideList([]);
@@ -688,6 +806,56 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
         void resolveAndLoad(gameId);
     };
 
+    const retryReader = () => {
+        const last = lastFailedLoadRef.current;
+        if (last && last.faqId === openFaqId) {
+            void loadContent(last.faqId, last.slug, last.listEntry, last.restoreTo, last.intoTo);
+            return;
+        }
+        if (!openFaqId) return;
+        const saved = recordRef.current?.guides[openFaqId] ?? null;
+        const target = saved && saved.kind === "formatted" && saved.lastAnchor ? saved.lastAnchor : null;
+        void loadContent(openFaqId, target, guideList.find((g) => g.faqId === openFaqId) || null);
+    };
+
+    const verify = (kind: VerifyReturn["kind"]) => {
+        if (gameId == null) return;
+        const pending: VerifyReturn = { gameId, kind, cleared: false, failure: "challenge" };
+        if (kind === "list") {
+            pending.failure = listFailure ?? "challenge";
+        }
+        else if (kind === "search") {
+            pending.failure = searchFailure ?? "challenge";
+            pending.term = manualSearchTerm.trim();
+        }
+        else if (kind === "page") {
+            const last = lastFailedLoadRef.current;
+            pending.failure = readerError ?? "challenge";
+            pending.faqId = openFaqId ?? undefined;
+            if (last && last.faqId === openFaqId && last.restoreTo !== undefined) {
+                pending.slug = last.slug;
+                pending.restoreTo = last.restoreTo;
+                pending.intoTo = last.intoTo;
+            }
+        }
+        logGuidesDebug("verify", String(gameId), `open from ${kind}`);
+        verifyGameFaqs(language, (cleared) => {
+            verifyReturn = { ...pending, cleared };
+        });
+    };
+
+    useEffect(() => {
+        if (!autoVerify || !isActive) {
+            return;
+        }
+        setAutoVerify(null);
+        if (!mayOpenVerifyUnasked()) {
+            logGuidesDebug("verify", String(gameId), `auto held for ${autoVerify}`);
+            return;
+        }
+        verify(autoVerify);
+    }, [autoVerify, isActive]);
+
     const updateGuide = async (
         faqId: string,
         fromSection: string | null = null,
@@ -697,21 +865,24 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
         const session = sessionRef.current;
         const gameUrl = mapping?.gameUrl;
         if (gameId == null || !faqId || !session || !gameUrl) {
-            return "failed";
+            return { result: "failed", failure: "unknown" };
         }
 
         const sectionList = sectionsRef.current.faqId === faqId ? sectionsRef.current.list : [];
         const firstSlug = sectionList[0]?.slug ?? "0";
         let currentSlug = fromSection ?? sectionList[sectionIndex]?.slug ?? firstSlug;
 
-        let fresh = (await session.fetchGuideContent(gameUrl, faqId, currentSlug === "0" ? undefined : currentSlug)).content;
-        if (!fresh && currentSlug !== firstSlug) {
+        let fetched = await session.fetchGuideContent(gameUrl, faqId, currentSlug === "0" ? undefined : currentSlug);
+        const sectionMissing = fetched.failure !== "challenge" && fetched.failure !== "blocked" && fetched.failure !== "offline";
+        if (!fetched.content && sectionMissing && currentSlug !== firstSlug) {
             logGuidesDebug("update", faqId, `section ${currentSlug} is gone, falling back to the first`);
             currentSlug = firstSlug;
-            fresh = (await session.fetchGuideContent(gameUrl, faqId, currentSlug === "0" ? undefined : currentSlug)).content;
+            fetched = await session.fetchGuideContent(gameUrl, faqId, currentSlug === "0" ? undefined : currentSlug);
         }
+        const fresh = fetched.content;
         if (!fresh) {
-            return "failed";
+            offerVerify("update", fetched.failure);
+            return { result: "failed", failure: fetched.failure ?? "unknown" };
         }
         const next = JSON.stringify(fresh);
         const before = await getCachedGuidePage(gameId, faqId, currentSlug, true);
@@ -725,7 +896,7 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
         );
         if (!saved?.cached) {
             logGuidesDebug("update", faqId, `reset abandoned, page=${currentSlug} would not save`);
-            return "failed";
+            return { result: "failed", failure: "unknown" };
         }
 
         await pruneGuideCacheTo(gameId, faqId, [currentSlug]);
@@ -742,7 +913,7 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             );
         }
         logGuidesDebug("update", faqId, `reset to page=${currentSlug} changed=${changed}`);
-        return changed ? "updated" : "current";
+        return { result: changed ? "updated" : "current", failure: null };
     };
 
     const refreshList = async () => {
@@ -810,12 +981,28 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
     }, [isActive, resumeTarget, onResumeConsumed]);
 
     useEffect(() => {
-        if (!isActive || subView !== "reader" || !openFaqId || content || readerLoading || readerError) return;
+        if (!isActive || subView !== "reader" || !openFaqId || content || readerLoading || readerError || listLoading) return;
         if (!mapping?.gameUrl) return;
+        const listEntry = guideList.find((g) => g.faqId === openFaqId) || null;
+        const pending = pendingPageRef.current;
+        if (pending && pending.faqId === openFaqId) {
+            pendingPageRef.current = null;
+            void loadContent(openFaqId, pending.slug, listEntry, pending.restoreTo, pending.intoTo);
+            return;
+        }
         const saved = recordRef.current?.guides[openFaqId] ?? null;
         const target = saved && saved.kind === "formatted" && saved.lastAnchor ? saved.lastAnchor : null;
-        void loadContent(openFaqId, target, guideList.find((g) => g.faqId === openFaqId) || null);
-    }, [isActive, subView, openFaqId, content, readerLoading, readerError, mapping, guideList, loadContent]);
+        void loadContent(openFaqId, target, listEntry);
+    }, [isActive, subView, openFaqId, content, readerLoading, readerError, listLoading, mapping, guideList, loadContent]);
+
+    useEffect(() => {
+        const term = pendingSearchRef.current;
+        if (!term || !isActive || status === "idle" || status === "resolving" || listLoading) {
+            return;
+        }
+        pendingSearchRef.current = null;
+        void manualSearch(term);
+    }, [isActive, status, listLoading]);
 
     const prevGameIdRef = useRef<number | null>(null);
     const hadGameRef = useRef(false);
@@ -829,6 +1016,8 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             setGuideList([]);
             setCandidates([]);
             setStatus("idle");
+            setListFailure(null);
+            setSearchFailure(null);
         }
         prevGameIdRef.current = gameId;
         if (gameId != null) {
@@ -877,7 +1066,8 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
         searching,
         manualSearchTerm,
         searchNoResults,
-        searchFailed,
+        searchFailure,
+        listFailure,
         cfWaiting,
         openFaqId,
         content,
@@ -918,6 +1108,8 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
         updateGuide,
         refreshList,
         retryLoad,
+        retryReader,
+        verify,
         clearMapping,
         zoomIn,
         zoomOut,
@@ -931,6 +1123,9 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
 }
 
 export type GuidesControllerState = ReturnType<typeof useGuidesController>["state"];
-export type GuideUpdateOutcome = "updated" | "current" | "failed";
+export type GuideUpdateOutcome = {
+    result: "updated" | "current" | "failed";
+    failure: GuideReaderError | null;
+};
 
 export type GuidesControllerActions = ReturnType<typeof useGuidesController>["actions"];

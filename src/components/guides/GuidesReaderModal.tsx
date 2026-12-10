@@ -15,7 +15,8 @@ import {
 import { BUMPER_LEFT, BUMPER_RIGHT, GuidesReaderBody } from "./GuidesReaderBody";
 import { legendGlyph } from "../ui/legendGlyph";
 import { GuidesBookmarksModal } from "./GuidesBookmarksModal";
-import { MODAL_ECHO_WINDOW_MS, showManagedModal } from "../../utils/modalRegistry";
+import { MODAL_ECHO_WINDOW_MS, modalEchoPending, showManagedModal } from "../../utils/modalRegistry";
+import { mayOpenVerifyUnasked, verifyBrowserAvailable } from "../browser/VerifyBrowserModal";
 import { scanGuideHtml, SEARCH_MATCH_LIMIT, SEARCH_MIN_TERM } from "../../utils/guidesSearch";
 import type { GuideBookmark } from "../../types";
 import { FadeImage } from "../ui/FadeImage";
@@ -29,6 +30,7 @@ import { chunkFormattedHtml, joinFormattedPages, type GuidePage } from "../../ut
 import {
     guideFailureText,
     GuidesBrowserSession,
+    verifyGameFaqs,
     type GuideContent,
     type GuidePageFetch,
     type GuideReaderError,
@@ -108,6 +110,11 @@ type GuidesReaderModalProps = {
 
 type AnchoredGuide = { content: GuideContent; pages: GuidePage[] };
 
+type FailedLoad =
+    | { kind: "first" }
+    | { kind: "turn"; delta: number }
+    | { kind: "bookmark"; bookmark: GuideBookmark };
+
 function anchoredContent(content: GuideContent): AnchoredGuide {
     if (content.kind === "formatted") {
         const pages = chunkFormattedHtml(content.html);
@@ -160,15 +167,16 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
     const [loadFailure, setLoadFailure] = useState<GuideReaderError | null>(null);
     const [networkFetch, setNetworkFetch] = useState(false);
     const failIsSlow = useSlowWait(loadFailure !== null);
-    const showingPlaceholder = !positionLoaded || (loading && !content);
+    const showingPlaceholder = !positionLoaded;
+    const waitingForGuide = !positionLoaded || (loading && !content);
     useEffect(() => {
-        if (!showingPlaceholder) {
+        if (!waitingForGuide) {
             setWaitIsSlow(false);
             return;
         }
         const timer = setTimeout(() => setWaitIsSlow(true), SLOW_WAIT_MS);
         return () => clearTimeout(timer);
-    }, [showingPlaceholder]);
+    }, [waitingForGuide]);
     const [sections, setSections] = useState<GuideTocEntry[]>(
         () => (initialContent?.kind === "formatted" ? urlSections(initialContent.toc) : [])
     );
@@ -284,53 +292,58 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
     };
 
     const sessionRef = useRef<GuidesBrowserSession | null>(null);
+    const failedLoadRef = useRef<FailedLoad | null>(null);
+
+    const loadFirst = async (session: GuidesBrowserSession, cancelled: () => boolean) => {
+        let savedLine = 0;
+        if (gameId != null && faqId) {
+            try {
+                const record = await loadGameGuides(gameId);
+                const saved = record?.guides?.[faqId];
+                if (saved) {
+                    savedLine = saved.lastPage || 0;
+                    if (!seededRef.current && initialLine == null) {
+                        restoreIntoRef.current = saved.lastScroll || 0;
+                    }
+                    setBookmarks(Array.isArray(saved.bookmarks) ? saved.bookmarks : []);
+                }
+            }
+            catch {
+            }
+        }
+        if (cancelled()) return;
+
+        let loaded = initialContent;
+        if (!loaded) {
+            setLoading(true);
+            setLoadFailure(null);
+            const fetched = await fetchPage(session, initialSection || "0");
+            if (cancelled()) return;
+            loaded = fetched.content;
+            if (!loaded) {
+                failedLoadRef.current = { kind: "first" };
+                setLoadFailure(fetched.failure ?? "unknown");
+                verifyUnasked(fetched.failure);
+            }
+        }
+
+        if (loaded && !seededRef.current) {
+            restoreLineRef.current = initialLine ?? savedLine;
+            if (initialLine != null) {
+                restoreIntoRef.current = props.initialInto ?? 0;
+            }
+            setSections(loaded.kind === "formatted" ? urlSections(loaded.toc) : []);
+            setDoc(anchoredContent(loaded));
+        }
+        setLoading(false);
+        setPositionLoaded(true);
+    };
+
     useEffect(() => {
         const session = new GuidesBrowserSession({ onChallenge: setCfWaiting });
         sessionRef.current = session;
         let cancelled = false;
-
-        void (async () => {
-            let savedLine = 0;
-            if (gameId != null && faqId) {
-                try {
-                    const record = await loadGameGuides(gameId);
-                    const saved = record?.guides?.[faqId];
-                    if (saved) {
-                        savedLine = saved.lastPage || 0;
-                        if (!seededRef.current && initialLine == null) {
-                            restoreIntoRef.current = saved.lastScroll || 0;
-                        }
-                        setBookmarks(Array.isArray(saved.bookmarks) ? saved.bookmarks : []);
-                    }
-                }
-                catch {
-                }
-            }
-            if (cancelled) return;
-
-            let loaded = initialContent;
-            if (!loaded) {
-                setLoading(true);
-                setLoadFailure(null);
-                const fetched = await fetchPage(session, initialSection || "0");
-                if (cancelled) return;
-                loaded = fetched.content;
-                if (!loaded) {
-                    setLoadFailure(fetched.failure ?? "unknown");
-                }
-            }
-
-            if (loaded && !seededRef.current) {
-                restoreLineRef.current = initialLine ?? savedLine;
-                if (initialLine != null) {
-                    restoreIntoRef.current = props.initialInto ?? 0;
-                }
-                setSections(loaded.kind === "formatted" ? urlSections(loaded.toc) : []);
-                setDoc(anchoredContent(loaded));
-            }
-            setLoading(false);
-            setPositionLoaded(true);
-        })();
+        void loadFirst(session, () => cancelled);
 
         return () => {
             cancelled = true;
@@ -365,7 +378,9 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
                 const fetched = await fetchPage(session, target.slug);
                 const loaded = fetched.content;
                 if (!loaded) {
+                    failedLoadRef.current = { kind: "turn", delta };
                     setLoadFailure(fetched.failure ?? "unknown");
+                    verifyUnasked(fetched.failure);
                     return;
                 }
                 lineRef.current = null;
@@ -458,7 +473,9 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
                 const fetched = await fetchPage(session, target);
                 const loaded = fetched.content;
                 if (!loaded) {
+                    failedLoadRef.current = { kind: "bookmark", bookmark };
                     setLoadFailure(fetched.failure ?? "unknown");
+                    verifyUnasked(fetched.failure);
                     return;
                 }
                 lineRef.current = null;
@@ -473,6 +490,54 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
             }
         })();
     }
+
+    function retryFailedLoad() {
+        const failed = failedLoadRef.current;
+        const session = sessionRef.current;
+        if (!failed || !session) {
+            return;
+        }
+        failedLoadRef.current = null;
+        setLoadFailure(null);
+        if (failed.kind === "turn") {
+            turnSection(failed.delta);
+        }
+        else if (failed.kind === "bookmark") {
+            jumpToBookmark(failed.bookmark);
+        }
+        else {
+            autoFocusedRef.current = false;
+            void loadFirst(session, () => sessionRef.current !== session);
+        }
+    }
+    const retryRef = useRef(retryFailedLoad);
+    retryRef.current = retryFailedLoad;
+
+    function verify() {
+        verifyGameFaqs(language, (cleared) => {
+            if (cleared) {
+                retryRef.current();
+            }
+        });
+    }
+
+    function verifyUnasked(failure: GuideReaderError | null) {
+        if (failure !== "challenge") {
+            return;
+        }
+        if (!mayOpenVerifyUnasked()) {
+            logGuidesDebug("verify", faqId ?? "", "auto held in the viewer");
+            return;
+        }
+        verify();
+    }
+
+    const canVerify = loadFailure === "challenge" && verifyBrowserAvailable();
+    const failureAction = !failIsSlow || loadFailure === null
+        ? null
+        : canVerify
+            ? { run: verify, label: t(language, "Verify") }
+            : { run: retryFailedLoad, label: t(language, "Try Again") };
 
     function stepZoom(delta: number) {
         const next = clampGuideZoom(getCurrentGuideModalZoom() + delta * GUIDE_ZOOM_STEP);
@@ -535,7 +600,7 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
 
     function handleCancel() {
         const now = Date.now();
-        if (now - escapeAtRef.current < MODAL_ECHO_WINDOW_MS) {
+        if (now - escapeAtRef.current < MODAL_ECHO_WINDOW_MS || modalEchoPending()) {
             return;
         }
         escapeAtRef.current = now;
@@ -569,7 +634,7 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
                 <style>{FADE_IN_KEYFRAMES}{MODAL_WIDTH_CSS}</style>
 
                 <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
-                    {props.mouseKeyboardMode && (
+                    {props.mouseKeyboardMode && content && (
                         <>
                             <DialogButton
                                 onClick={() => stepZoom(-1)}
@@ -652,7 +717,7 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
                         }}
                     >
                         {currentSection ? currentSection.label : (positionLoaded ? title : "")}
-                        {failIsSlow && (
+                        {failIsSlow && content && (
                             <span
                                 style={{
                                     display: "inline-flex",
@@ -816,18 +881,29 @@ export function GuidesReaderModal(props: GuidesReaderModalProps) {
                         showProgress={true}
                         autoFocus={!autoFocusedRef.current}
                         onAutoFocused={() => { autoFocusedRef.current = true; }}
-                        onActivate={revealSearch}
+                        onActivate={content ? revealSearch : failureAction?.run}
                         onEscape={handleCancel}
-                        activateLabel={<SearchIcon size="1.25em" />}
+                        activateLabel={content ? <SearchIcon size="1.25em" /> : (failureAction?.label ?? "")}
+                        onSecondary={content && canVerify && failIsSlow ? verify : undefined}
+                        secondaryLabel={content && canVerify && failIsSlow ? t(language, "Verify") : undefined}
+                        placeholder={content ? null : loading
+                            ? (waitIsSlow && (
+                                <InlineSpinner
+                                    label={cfWaiting
+                                        ? t(language, "Waiting for GameFAQs security check…")
+                                        : t(language, "Loading guide…")}
+                                />
+                            ))
+                            : (failIsSlow && <ErrorText>{guideFailureText(language, loadFailure)}</ErrorText>)}
                         escapeLabel={searching ? undefined : legendGlyph("✕")}
                         searchTerm={liveTerm}
                         searchAnchor={currentMatch?.anchor ?? null}
                         searchOccurrence={currentMatch?.occurrence ?? -1}
                         searchJumpToken={searchJump}
                         maxHeightCss={searchOpen ? `calc(62vh - ${SEARCH_ROW_PX + 8}px)` : undefined}
-                        onBookmark={bookmarkHere}
-                        onZoom={stepZoom}
-                        onPageTurn={sectionPaged ? turnSection : undefined}
+                        onBookmark={content ? bookmarkHere : undefined}
+                        onZoom={content ? stepZoom : undefined}
+                        onPageTurn={sectionPaged && content ? turnSection : undefined}
                         onSearchStep={searchOpen ? stepMatch : undefined}
                         restoreLine={lineRef.current ?? restoreLineRef.current}
                         restoreInto={restoreIntoRef.current}
