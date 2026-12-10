@@ -451,6 +451,19 @@ function revealLanded(entryId: number, key: string) {
     element.scrollIntoView({ block: "nearest" });
 }
 
+function keepLanded(entryId: number, key: string) {
+    const entry = topEntry();
+    const element = keyedElement(key);
+    if (entry?.id !== entryId || !element || !rootElement || !writerLive() || isCovered()) {
+        return;
+    }
+    const found = resolve(element, rootElement);
+    if (found) {
+        store(entry, recordFor(entry.view, found));
+        logFocusDebug("record", "landed", `${nameEntry(entry)} ${describeRecord(topRecord(entry))}`);
+    }
+}
+
 function holdLanded(entryId: number, key: string, since: number) {
     const view = rootElement?.ownerDocument.defaultView;
     if (!view) {
@@ -466,6 +479,7 @@ function holdLanded(entryId: number, key: string, since: number) {
         }
         if (pending.revealedEarly || Date.now() - since >= curtainTiming().revealGraceMs) {
             revealLanded(entryId, key);
+            keepLanded(entryId, key);
             endLanding(entryId, "settled", `landed ${key}`, !pending.revealedEarly);
             return;
         }
@@ -494,6 +508,7 @@ function confirmLanded(entryId: number, key: string, tries: number) {
             }
             if (pending.revealedEarly) {
                 revealLanded(entryId, key);
+                keepLanded(entryId, key);
                 endLanding(entryId, "settled", `landed ${key}`);
             }
             else {
