@@ -275,10 +275,12 @@ export function MyCollectionsSearch(props: MyCollectionsSearchProps) {
         return <div ref={rootRef} />;
     }
 
+    const listEntry = preferredId === CREATE_TARGET ? NAV_ENTER_MAINTAIN_Y : NAV_ENTER_PREFERRED_CHILD;
+
     return (
         <div ref={rootRef} style={{ display: "flex", flexDirection: "column", gap: "10px", minHeight: floor.step === step && floor.height > 0 ? floor.height : undefined }}>
             {open === null && (
-                <Focusable key="collections:list" navEntryPreferPosition={NAV_ENTER_PREFERRED_CHILD} resetNavOnEntry>
+                <Focusable key="collections:list" navEntryPreferPosition={listEntry} resetNavOnEntry>
                     <CollectionList
                         collections={sorted}
                         language={language}
