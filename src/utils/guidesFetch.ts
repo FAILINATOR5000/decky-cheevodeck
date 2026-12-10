@@ -518,10 +518,13 @@ export class GuidesBrowserSession {
                 continue;
             }
             if (value && value.diag && value.diag.cf) {
-                cfEverSeen = true;
-                failure = value.diag.stage ? "challenge" : "blocked";
-                logGuidesDebug("poll", label, "cf-" + failure + "(diag) at " + elapsed() + "ms");
-                break;
+                const isChallenge = value.diag.stage || /just a moment/i.test(String(value.diag.title || ""));
+                if (isChallenge || value.diag.state !== "loading") {
+                    cfEverSeen = true;
+                    failure = isChallenge ? "challenge" : "blocked";
+                    logGuidesDebug("poll", label, "cf-" + failure + "(diag) at " + elapsed() + "ms");
+                    break;
+                }
             }
             if (superseded()) {
                 logGuidesDebug("poll", label, "superseded " + elapsed() + "ms");
@@ -808,6 +811,7 @@ const CF_CHALLENGE_CHECK = `const cfStage =
         host: location.hostname || "",
         cf: cfChallenge,
         stage: cfStage,
+        title: document.title || "",
         len: ((document.body && document.body.innerText) || "").length,
     };`;
 
