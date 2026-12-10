@@ -40,6 +40,10 @@ No code was carried over. scawp's approach unbinds the controller's individual u
 
 Nothing was copied, but I'd have been stuck a lot longer without their work. Thanks, scawp (© 2022).
 
+## WiFi Optimizer — Steady Wi-Fi
+
+CheevoDeck does not copy, but got inspired by some of the implementations in the [**WiFi Optimizer**](https://github.com/ArcadaLabs-Jason/WifiOptimizer) plugin by **Arcada Labs**. Just giving thanks as it pointed me in the right direction for what I did to improve my own Steady Wi-Fi feature.
+
 ## ra-scan — the ROM-scanning approach
 
 Cheevo Check, the ROM-library scanner on CheevoDeck's Utilities page, exists because [**ra-scan**](https://github.com/TheDragonary/RetroAchievements-ROM-Scanner) by **TheDragonary** showed the shape of the problem: walk a ROM directory, work out which console a file belongs to from its folder, pull RetroAchievements' per-console hash lists, hash each file with RA's own hasher, and match locally.
