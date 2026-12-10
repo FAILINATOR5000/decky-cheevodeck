@@ -21,6 +21,7 @@ from pathlib import Path
 
 import cheevo_check_tools
 import decky
+import dolphin_hotkeys
 import dolphin_ini
 import pad_ini
 import emulator_catalog as catalog
@@ -3463,6 +3464,8 @@ class MultiplayerService:
             self._plug_multitap(sid, emulator, self._route_shortcut(route), tap[0], tap[1], game_id)
         hidden = self._hide_pad_names(sid, target["systemId"], target["install"], steam_input) \
             if target is not None else None
+        if passthrough:
+            self._bind_sync_for_launch(sid, target["install"])
         decky.logger.info("play: launching %s through the %s shortcut%s", game_id, _route_kind(route),
                           f" ({route['picked']} pick)" if route.get("picked") else "")
         if fake_hdr:
@@ -8480,6 +8483,7 @@ class MultiplayerService:
         if isinstance(raw, dict):
             self._put_pads_back(raw)
             self._put_ini_back(raw)
+            self._put_sync_back(raw)
         try:
             path.unlink()
         except FileNotFoundError:
@@ -8937,6 +8941,81 @@ class MultiplayerService:
             decky.logger.warning("dolphin pads: couldn't put %s back (%s)", path.name, type(e).__name__)
             return
         decky.logger.info("dolphin pads: put back %s of %s controller lines in %s", done, len(changes), path.name)
+
+    def _bind_sync_for_launch(self, sid: str, install: str) -> None:
+        path = self._sync_hotkeys_file(install)
+        with dolphin_ini.INI_LOCK:
+            try:
+                real = user_file_target(path, child_owner())
+                text = real.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                return
+            except (OSError, ValueError) as e:
+                decky.logger.warning("dolphin sync: couldn't read %s (%s), no Sync key for this launch", path.name,
+                                     type(e).__name__)
+                return
+            plan = dolphin_hotkeys.session_bind(text)
+            bound = dolphin_hotkeys.swap_line(text, plan["was"], plan["now"]) if plan is not None else None
+            if bound is None:
+                return
+            try:
+                self._journal(sid, {"sync": {"file": str(path), **plan}})
+            except OSError as e:
+                decky.logger.warning("dolphin sync: couldn't record the Sync key (%s), none for this launch",
+                                     type(e).__name__)
+                return
+            try:
+                mode = stat.S_IMODE(os.stat(real).st_mode)
+                with atomic_file(real, trusted=real.parent, keep_mode=mode,
+                                 tmp_name=f".{real.name}.cheevodeck-tmp") as out:
+                    out.write(bound.encode("utf-8"))
+            except OSError as e:
+                decky.logger.warning("dolphin sync: couldn't write %s (%s), no Sync key for this launch", path.name,
+                                     type(e).__name__)
+                return
+        decky.logger.info("dolphin sync: Press Sync Button gets %s for this launch (%s install)", plan["key"], install)
+
+    def _sync_hotkeys_file(self, install: str) -> Path:
+        return session.dolphin_config(self._user_home, install).parent / "Hotkeys.ini"
+
+    def held_sync_bind(self, path: Path):
+        raw = load_json_file(self._session_dir / RESTORE_RECORD, None)
+        held = raw.get("sync") if isinstance(raw, dict) else None
+        return held if self._sync_entry(held) and held["file"] == str(path) else None
+
+    def _sync_entry(self, entry) -> bool:
+        if not isinstance(entry, dict) or entry.get("key") not in dolphin_hotkeys.BIND_KEYS:
+            return False
+        files = {str(self._sync_hotkeys_file(install)) for install in dolphin_game_mappings.INSTALLS}
+        lines = [entry.get("now")] + ([entry["was"]] if entry.get("was") is not None else [])
+        return entry.get("file") in files and all(
+            isinstance(line, str) and "\n" not in line and "\r" not in line
+            and line.partition("=")[0].strip() == dolphin_hotkeys.SYNC_KEY for line in lines)
+
+    def _put_sync_back(self, raw: dict) -> None:
+        entry = raw.get("sync")
+        if not self._sync_entry(entry):
+            return
+        path = Path(entry["file"])
+        with dolphin_ini.INI_LOCK:
+            try:
+                real = user_file_target(path, child_owner())
+                text = real.read_text(encoding="utf-8")
+                restored = dolphin_hotkeys.swap_line(text, entry["now"], entry["was"])
+                if restored is not None:
+                    mode = stat.S_IMODE(os.stat(real).st_mode)
+                    with atomic_file(real, trusted=real.parent, keep_mode=mode,
+                                     tmp_name=f".{real.name}.cheevodeck-tmp") as out:
+                        out.write(restored.encode("utf-8"))
+            except FileNotFoundError:
+                return
+            except (OSError, ValueError) as e:
+                decky.logger.warning("dolphin sync: couldn't put %s back (%s)", path.name, type(e).__name__)
+                return
+        if restored is None:
+            decky.logger.info("dolphin sync: Press Sync Button changed during the game, left as it is")
+        else:
+            decky.logger.info("dolphin sync: Press Sync Button put back")
 
     def _steady_engage(self) -> None:
         if self._wifi_events is not None and not self._wifi_events.active:

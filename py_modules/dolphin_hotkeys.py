@@ -8,7 +8,7 @@ import decky
 
 SYNC_KEY = "Wii/Press Sync Button"
 KEYBOARD_DEVICE = "XInput2/0/Virtual core pointer"
-BIND_KEYS = ["F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"]
+BIND_KEYS = ["F19", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"]
 
 KEY_CODES = {
     "Escape": 1, "minus": 12, "equal": 13, "BackSpace": 14, "Tab": 15, "Return": 28, "space": 57,
@@ -19,7 +19,7 @@ KEY_CODES = {
     "Home": 102, "Up": 103, "Prior": 104, "Left": 105, "Right": 106, "End": 107, "Down": 108,
     "Next": 109, "Insert": 110, "Delete": 111,
     "F1": 59, "F2": 60, "F3": 61, "F4": 62, "F5": 63, "F6": 64, "F7": 65, "F8": 66, "F9": 67, "F10": 68,
-    "F11": 87, "F12": 88,
+    "F11": 87, "F12": 88, "F19": 189,
 }
 KEY_CODES.update({str(digit): 2 + (digit - 1) % 10 for digit in range(10)})
 KEY_CODES.update({letter: code for letter, code in zip("qwertyuiop", range(16, 26), strict=True)})
@@ -39,6 +39,10 @@ def read_section(path, wanted):
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
+    return _section(text, wanted)
+
+
+def _section(text, wanted):
     values = {}
     section = ""
     for line in text.splitlines():
@@ -49,10 +53,6 @@ def read_section(path, wanted):
             name, _, value = stripped.partition("=")
             values[name.strip()] = value.strip()
     return values
-
-
-def _hotkeys(path):
-    return read_section(path, "Hotkeys")
 
 
 def _parts(expression):
@@ -72,8 +72,11 @@ def _parts(expression):
     return names or None
 
 
-def sync_binding(path):
-    values = _hotkeys(path)
+def sync_binding(text):
+    return _binding(_section(text, "Hotkeys") if text is not None else None)
+
+
+def _binding(values):
     if values is None:
         return {"state": "nofile", "label": "", "codes": []}
     expression = values.get(SYNC_KEY, "")
@@ -103,25 +106,87 @@ def _keyboard_names(expression, device):
     return names
 
 
-def _keyboard_bindings(path):
-    values = _hotkeys(path) or {}
+def _keyboard_bindings(values):
     device = values.get("Device", "")
     return {name: _keyboard_names(expression, device) for name, expression in values.items() if name != "Device"}
 
 
-def free_key(path):
-    used = set().union(*_keyboard_bindings(path).values())
+def _free_key(values):
+    used = set().union(*_keyboard_bindings(values).values())
     for key in BIND_KEYS:
         if key not in used:
             return key
     return None
 
 
-def sync_clash(path, binding):
+def _clash(values, binding):
     if binding["state"] != "key":
         return []
     keys = set(binding["label"].split("+"))
-    return sorted(name for name, names in _keyboard_bindings(path).items() if name != SYNC_KEY and names == keys)
+    return sorted(name for name, names in _keyboard_bindings(values).items() if name != SYNC_KEY and names == keys)
+
+
+def sync_summary(text):
+    values = _section(text, "Hotkeys") if text is not None else None
+    binding = _binding(values)
+    state = binding["state"]
+    clash = _clash(values, binding) if values is not None else []
+    if state in ("unbound", "other"):
+        state = "session" if _free_key(values) else "nokey"
+    elif clash:
+        state = "session" if _free_key(values) else "clash"
+    return {"state": state, "label": binding["label"] if binding["state"] == "key" else "",
+            "clash": [name.rpartition("/")[2] for name in clash]}
+
+
+def session_bind(text):
+    values = _section(text, "Hotkeys")
+    binding = _binding(values)
+    if binding["state"] == "unbound":
+        theirs = ""
+    elif binding["state"] == "other" or _clash(values, binding):
+        theirs = values[SYNC_KEY]
+    else:
+        return None
+    key = _free_key(values)
+    if key is None:
+        return None
+    ours = binding_for(key)
+    value = "({}) | {}".format(theirs, ours) if theirs else ours
+    return {"was": _line(text, SYNC_KEY), "now": "{} = {}".format(SYNC_KEY, value), "key": key}
+
+
+def _line(text, wanted):
+    section = ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1]
+        elif section == "Hotkeys" and stripped.partition("=")[0].strip() == wanted:
+            return line
+    return None
+
+
+def swap_line(text, find, put):
+    lines = text.splitlines(keepends=True)
+    section = ""
+    for index, line in enumerate(lines):
+        bare = line.rstrip("\r\n")
+        stripped = bare.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1]
+            if section == "Hotkeys" and find is None:
+                if bare == line:
+                    lines[index] = line + "\n"
+                lines.insert(index + 1, put + "\n")
+                return "".join(lines)
+        elif section == "Hotkeys" and find is not None and bare == find:
+            if put is None:
+                del lines[index]
+            else:
+                lines[index] = put + line[len(bare):]
+            return "".join(lines)
+    return None
 
 
 def binding_for(key):

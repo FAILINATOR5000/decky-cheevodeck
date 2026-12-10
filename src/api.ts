@@ -586,9 +586,6 @@ export const dolphinGameMappings = callable<[number], DolphinGameMappings>("dolp
 export const setDolphinGamePassthrough = callable<[number, boolean], { ok: boolean; passthrough?: boolean; sync?: DolphinSyncHotkey | null }>(
     "set_dolphin_game_passthrough"
 );
-export const bindDolphinSyncHotkey = callable<[number], { ok: boolean; error?: string; sync?: DolphinSyncHotkey | null }>(
-    "bind_dolphin_sync_hotkey"
-);
 export const pressDolphinSync = callable<[number], { ok: boolean; error?: string }>("press_dolphin_sync");
 export const setDolphinGameMapping = callable<[number, DolphinGameMappingSlot, string], { ok: boolean; play?: string; stream?: string }>(
     "set_dolphin_game_mapping"

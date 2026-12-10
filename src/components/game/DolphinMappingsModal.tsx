@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { bindDolphinSyncHotkey, dolphinGameMappings, pressDolphinSync, setDolphinGameMapping, setDolphinGamePassthrough } from "../../api";
+import { dolphinGameMappings, pressDolphinSync, setDolphinGameMapping, setDolphinGamePassthrough } from "../../api";
 import { t, type LanguageCode } from "../../locales";
 import type { DolphinGameMappings, DolphinGameMappingSlot } from "../../types";
 import { REAL_WIIMOTE } from "../../utils/dolphin";
@@ -11,7 +11,6 @@ import { MappingCardBody } from "../mapping/MappingCardBody";
 import { showMappingPicker } from "../mapping/MappingPickerModal";
 import { FocusableItem } from "../ui/FocusableItem";
 import { ToggleRow } from "../ui/ToggleRow";
-import { confirmSyncHotkey } from "./SyncHotkeyConfirm";
 
 const SLOTS: { slot: DolphinGameMappingSlot; label: string; help: string }[] = [
     { slot: "play", label: "Play Mapping", help: "Used for Play, Couch Play and Link Play." },
@@ -19,12 +18,10 @@ const SLOTS: { slot: DolphinGameMappingSlot; label: string; help: string }[] = [
 ];
 
 const SYNC_NOTES: Record<string, string> = {
-    unbound: "dolphin_sync_unbound",
-    no_free_key: "dolphin_sync_unbound",
-    other: "dolphin_sync_other",
+    nokey: "dolphin_sync_nokey",
     nofile: "dolphin_sync_nofile",
     not_running: "dolphin_sync_not_running",
-    dolphin_running: "dolphin_sync_dolphin_running"
+    not_play: "dolphin_sync_not_running"
 };
 
 export function DolphinMappingsBody(props: {
@@ -76,23 +73,9 @@ export function DolphinMappingsBody(props: {
             .then((saved) => {
                 if (saved.ok) {
                     setInfo((was) => was && { ...was, passthrough: saved.passthrough === true, sync: saved.sync ?? was.sync });
-                    if (next && saved.sync?.state === "unbound" && saved.sync.suggest) {
-                        confirmSyncHotkey(language, saved.sync.suggest, bindSync);
-                    }
                 }
             })
             .catch((e) => logError("dolphin mappings: couldn't save the game's Bluetooth passthrough", e));
-    }
-
-    function bindSync() {
-        bindDolphinSyncHotkey(gameId)
-            .then((bound) => {
-                if (bound.sync) {
-                    setInfo((was) => was && { ...was, sync: bound.sync });
-                }
-                setSyncNote(bound.ok ? "" : SYNC_NOTES[bound.error ?? ""] ?? "");
-            })
-            .catch((e) => logError("dolphin mappings: couldn't bind Dolphin's Sync hotkey", e));
     }
 
     function pressSync() {
@@ -108,7 +91,13 @@ export function DolphinMappingsBody(props: {
     }
 
     const sync = info?.sync;
-    const syncHelp = sync?.state === "key" ? t(language, "help_dolphin_sync", { key: sync.label }) : t(language, SYNC_NOTES[sync?.state ?? "nofile"]);
+    let syncHelp = t(language, SYNC_NOTES[sync?.state ?? "nofile"] ?? "dolphin_sync_nofile");
+    if (sync?.state === "key" || sync?.state === "clash") {
+        syncHelp = t(language, "help_dolphin_sync", { key: sync.label });
+    }
+    else if (sync?.state === "session") {
+        syncHelp = t(language, "help_dolphin_sync_session");
+    }
 
     function openPicker(slot: DolphinGameMappingSlot, label: string) {
         showMappingPicker({
@@ -146,7 +135,7 @@ export function DolphinMappingsBody(props: {
                         focusKey="dolphinmappings:sync"
                         focusFallback={["dolphinmappings:passthrough", "dolphinmappings:slot:play"]}
                         outerStyle={{ width: "100%", minWidth: 0 }}
-                        disabled={sync.state !== "key"}
+                        disabled={sync.state !== "key" && sync.state !== "session"}
                         onClick={pressSync}
                         bottomSeparator="none"
                     >
@@ -155,7 +144,10 @@ export function DolphinMappingsBody(props: {
                     <div style={modalBodyStyle()}>{syncHelp}</div>
                     {sync.clash.length > 0 && (
                         <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
-                            {t(language, "dolphin_sync_clash", { key: sync.label, hotkey: sync.clash.join(", ") })}
+                            {t(language, sync.state === "session" ? "dolphin_sync_clash_session" : "dolphin_sync_clash", {
+                                key: sync.label,
+                                hotkey: sync.clash.join(", ")
+                            })}
                         </div>
                     )}
                     {syncNote && (

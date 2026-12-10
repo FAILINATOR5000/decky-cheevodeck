@@ -3607,10 +3607,9 @@ export type DolphinGameMappings = {
 };
 
 export type DolphinSyncHotkey = {
-    state: "key" | "unbound" | "other" | "nofile";
+    state: "key" | "session" | "clash" | "nokey" | "nofile";
     label: string;
     clash: string[];
-    suggest?: string;
 };
 
 export type SaveBackupReason = "launch" | "couch" | "link" | "stream" | "end" | "mid" | "wii-copy-back" | "restore" | "rtc";

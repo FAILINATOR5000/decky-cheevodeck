@@ -178,16 +178,21 @@ class DolphinMapperMixin(PluginContext):
         config = session.dolphin_config(self.user_home, install)
         return config.parent / "Hotkeys.ini" if config is not None else None
 
+    def _sync_hotkeys(self, path):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None, None
+        held = self.multiplayer_service.held_sync_bind(path)
+        if held is not None:
+            text = dolphin_hotkeys.swap_line(text, held["now"], held["was"]) or text
+        return text, held
+
     def _sync_summary(self, install):
         path = self._sync_hotkeys_path(install)
         if path is None:
             return None
-        binding = dolphin_hotkeys.sync_binding(path)
-        summary = {"state": binding["state"], "label": binding["label"],
-                   "clash": [name.rpartition("/")[2] for name in dolphin_hotkeys.sync_clash(path, binding)]}
-        if binding["state"] == "unbound":
-            summary["suggest"] = dolphin_hotkeys.free_key(path) or ""
-        return summary
+        return dolphin_hotkeys.sync_summary(self._sync_hotkeys(path)[0])
 
     def _sync_target(self, game_id):
         system_id, _name = self.multiplayer_service.game_system(game_id)
@@ -216,31 +221,6 @@ class DolphinMapperMixin(PluginContext):
             sync = await asyncio.to_thread(self._sync_summary, install) if install else None
         return {"ok": True, **saved, "sync": sync}
 
-    async def bind_dolphin_sync_hotkey(self, game_id: int = 0):
-        game_id = to_int(game_id, 0)
-        if game_id <= 0:
-            return {"ok": False}
-        return await asyncio.to_thread(self._bind_sync_hotkey_sync, game_id)
-
-    def _bind_sync_hotkey_sync(self, game_id):
-        install = self._sync_target(game_id)
-        path = self._sync_hotkeys_path(install) if install else None
-        if path is None:
-            return {"ok": False, "error": "not_dolphin"}
-        with _dolphin_ini_lock:
-            if self.emulator_login_sync_service.is_dolphin_running():
-                return {"ok": False, "error": "dolphin_running"}
-            if dolphin_hotkeys.sync_binding(path)["state"] != "unbound":
-                return {"ok": False, "error": "not_unbound", "sync": self._sync_summary(install)}
-            key = dolphin_hotkeys.free_key(path)
-            if key is None:
-                return {"ok": False, "error": "no_free_key"}
-            edit = [("Hotkeys", dolphin_hotkeys.SYNC_KEY, dolphin_hotkeys.binding_for(key))]
-            if not self._write_ini_files([(path, edit)]):
-                return {"ok": False, "error": "write_failed"}
-        decky.logger.info("dolphin sync: bound Press Sync Button to %s on the %s install", key, install)
-        return {"ok": True, "sync": self._sync_summary(install)}
-
     async def press_dolphin_sync(self, game_id: int = 0):
         game_id = to_int(game_id, 0)
         if game_id <= 0:
@@ -254,10 +234,15 @@ class DolphinMapperMixin(PluginContext):
             return {"ok": False, "error": "not_dolphin"}
         if not self.emulator_login_sync_service.is_dolphin_running():
             return {"ok": False, "error": "not_running"}
-        binding = dolphin_hotkeys.sync_binding(path)
-        if binding["state"] != "key":
-            return {"ok": False, "error": binding["state"]}
-        threading.Thread(target=self._press_sync_later, args=(binding["codes"],), daemon=True).start()
+        text, held = self._sync_hotkeys(path)
+        if held is not None:
+            codes = [dolphin_hotkeys.KEY_CODES[held["key"]]]
+        else:
+            state = dolphin_hotkeys.sync_summary(text)["state"]
+            if state != "key":
+                return {"ok": False, "error": "not_play" if state == "session" else state}
+            codes = dolphin_hotkeys.sync_binding(text)["codes"]
+        threading.Thread(target=self._press_sync_later, args=(codes,), daemon=True).start()
         return {"ok": True}
 
     def _press_sync_later(self, codes):
