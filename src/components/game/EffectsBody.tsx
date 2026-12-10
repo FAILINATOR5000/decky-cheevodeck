@@ -40,11 +40,11 @@ export function EffectsBody(props: {
     const name = t(language, "Fake HDR");
     const about = t(language, "Adds a soft glow to bright areas, like an HDR look. Based on CeeJay.dk's SweetFX shader.");
     const own = fakeHdr?.own && <div>{t(language, "This game has its own Dolphin setting.")}</div>;
+    const space = language === "ja" ? "" : " ";
     function note(scope: string): ReactNode {
         return (
             <>
-                <div>{about}</div>
-                <div>{scope}</div>
+                <div>{about}{space}{scope}</div>
                 {own}
             </>
         );
