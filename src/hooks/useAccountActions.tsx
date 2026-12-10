@@ -42,8 +42,10 @@ import type {
     SwitchUserResult,
     ViewKey
 } from "../types";
+import { checkCurrentGameOnNextMount } from "../utils/currentGameCheck";
 import { getErrorMessage, logError } from "../utils/errors";
 import { showManagedModal } from "../utils/modalRegistry";
+import { forgetRichPresence } from "../utils/richPresence";
 import { removeMoonlightShortcut } from "../utils/streamPlay";
 import type { ScalePreset } from "../types";
 import type { MainUiPreset } from "../utils/options";
@@ -537,8 +539,10 @@ export function useAccountActions({
                 outcome = result.credentialsRejected ? "credentials-rejected" : "switched";
 
                 rebuildTrailFresh("account-switch", result.activeUlid);
+                forgetRichPresence();
 
                 if (!mountedRef.current) {
+                    checkCurrentGameOnNextMount();
                     return;
                 }
 

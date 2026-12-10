@@ -30,3 +30,13 @@ export function subscribeRichPresence(listener: () => void): () => void {
 export function latestRichPresence(): LatestRichPresence | null {
     return latest;
 }
+
+export function forgetRichPresence() {
+    if (latest === null) {
+        return;
+    }
+    latest = null;
+    for (const listener of listeners) {
+        listener();
+    }
+}

@@ -10,7 +10,7 @@ import { checkCurrentGame, clearResumeState, logFocusDebug, refreshCurrentGame, 
 import { rootMountReason } from "../focusRecords";
 import type { LanguageCode } from "../locales";
 import type { Payload, ResumeState, ViewKey } from "../types";
-import { noteCurrentGameMoved } from "../utils/currentGameCheck";
+import { noteCurrentGameMoved, takeCheckOnNextMount } from "../utils/currentGameCheck";
 import { noteRichPresence } from "../utils/richPresence";
 import { logError } from "../utils/errors"
 import { t } from "../locales"
@@ -163,7 +163,8 @@ export function useGameDataController({
             return;
         }
 
-        if (rootMountReason() === "modalReturn") {
+        const afterSwitch = takeCheckOnNextMount();
+        if (rootMountReason() === "modalReturn" && !afterSwitch) {
             logFocusDebug("check", "skipped", "modal return");
             return;
         }
