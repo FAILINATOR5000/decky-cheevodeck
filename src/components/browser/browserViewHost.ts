@@ -24,6 +24,30 @@ export function isViewMarker(value: string): boolean {
     return String(value || "").startsWith(VIEW_MARKER_PREFIX);
 }
 
+const CHALLENGE_PARAM = /[?&]__cf_chl/i;
+
+export function isChallengeUrl(url: string): boolean {
+    return CHALLENGE_PARAM.test(url);
+}
+
+const POINTER_PARK_X = 0.4;
+const POINTER_PARK_Y = 0.5;
+
+export function parkPointerThenClose(win: Window, close: (x: number, y: number) => void): number {
+    releaseWebBrowserActionset();
+    const scale = win.devicePixelRatio || 1;
+    const x = Math.round(win.screenLeft + win.innerWidth * scale * POINTER_PARK_X);
+    const y = Math.round(win.screenTop + win.innerHeight * scale * POINTER_PARK_Y);
+    try {
+        SteamClient.Input?.SetMousePosition?.(0, x, y);
+        SteamClient.Browser?.HideCursorUntilMouseEvent?.();
+    }
+    catch (e) {
+        logError("parkPointerThenClose", e);
+    }
+    return win.requestAnimationFrame(() => close(x, y));
+}
+
 const INPUT_LEVEL_UNKNOWN = 1;
 const INPUT_LEVEL_NONE = 2;
 
@@ -253,7 +277,7 @@ export class BrowserViewHost {
         return this.rawView;
     }
 
-    create(slot = 0): boolean {
+    create(slot = 0, baseName = VIEW_NAME): boolean {
         if (this.torndown) return false;
         if (this.wrapper) return true;
         const inst = resolveWindowInstance();
@@ -261,7 +285,7 @@ export class BrowserViewHost {
             return false;
         }
         try {
-            const name = slot > 0 ? `${VIEW_NAME} ${slot + 1}` : VIEW_NAME;
+            const name = slot > 0 ? `${baseName} ${slot + 1}` : baseName;
             const wrapper = inst.CreateBrowserView(name, CREATE_OPTIONS) as SteamBrowserWrapper;
             const raw = wrapper?.GetBrowser?.();
             if (!wrapper || !raw) {

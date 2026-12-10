@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ModalRoot } from "@decky/ui";
 import {
+    parkPointerThenClose,
     releaseWebBrowserActionset,
     requestGamepadFocus,
     resolveBrowserComponents,
     subscribeVirtualKeyboard
 } from "./browserViewHost";
+import { BROWSER_MODAL_CSS } from "./browserDialogCss";
 import { BrowserChrome } from "./BrowserChrome";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { BrowserPanel } from "./BrowserPanel";
@@ -43,100 +45,6 @@ const FIND_SELECT_DELAY_MS = 150;
 const FIND_COUNT_SETTLE_MS = 120;
 
 const PENDING_VIEW_MAX_MS = 4000;
-
-const POINTER_PARK_X = 0.4;
-const POINTER_PARK_Y = 0.5;
-
-const BROWSER_MODAL_CSS = `
-.cd-browser-dialog.DialogContent, .cd-browser-dialog {
-    width: min(94vw, 1100px);
-    padding: 0;
-    border-color: #4a4f58;
-}
-.cd-browser-dialog.DialogContent.cd-browser-expanded, .cd-browser-dialog.cd-browser-expanded {
-    width: 100vw;
-}
-*:has(> .cd-browser-dialog.cd-browser-expanded) {
-    padding: 0 !important;
-}
-.cd-browser-dialog.cd-browser-expanded {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-*:has(> .cd-browser-dialog.cd-browser-fullscreen) {
-    position: absolute !important;
-    top: 0 !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: auto !important;
-    height: auto !important;
-    max-height: none !important;
-}
-.cd-browser-dialog.cd-browser-fullscreen {
-    border: none !important;
-}
-.FullModalOverlay:has(.cd-browser-fullscreen) ~ .GamepadMode,
-*:has(> .FullModalOverlay .cd-browser-fullscreen) + *:not(:has([class*="Layout_"])) {
-    visibility: hidden !important;
-}
-.cd-browser-expanded .cd-browser-outer {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-.cd-browser-dialog .DialogContent_InnerWidth {
-    padding: 0;
-    width: 100%;
-    max-width: none;
-}
-.cd-browser-outer {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-}
-.cd-browser-stage {
-    position: relative;
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0 4px 4px;
-    overflow: clip;
-}
-.cd-browser-scroll {
-    scrollbar-width: none;
-}
-.cd-browser-scroll::-webkit-scrollbar {
-    display: none;
-}
-.cd-browser-overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    min-width: 0;
-    overflow: hidden;
-    z-index: 1;
-}
-.cd-browser-container {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-}
-.cd-browser-container > * {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-}
-.cd-browser-view {
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-    height: var(--cd-view-hold, auto);
-}
-`;
 
 function BrowserModal({ language, close, startUrl }: { language: LanguageCode; close: () => void; startUrl: string }) {
     const outerRef = useRef<HTMLDivElement | null>(null);
@@ -217,23 +125,12 @@ function BrowserModal({ language, close, startUrl }: { language: LanguageCode; c
             return;
         }
         pointerCloseRef.current = true;
-        releaseWebBrowserActionset();
         const win = stageRef.current?.ownerDocument.defaultView ?? window;
-        const scale = win.devicePixelRatio || 1;
-        const x = Math.round(win.screenLeft + win.innerWidth * scale * POINTER_PARK_X);
-        const y = Math.round(win.screenTop + win.innerHeight * scale * POINTER_PARK_Y);
-        try {
-            SteamClient.Input?.SetMousePosition?.(0, x, y);
-            SteamClient.Browser?.HideCursorUntilMouseEvent?.();
-        }
-        catch (e) {
-            logError("BrowserModal.closeFromPointer", e);
-        }
-        win.requestAnimationFrame(() => {
+        parkPointerThenClose(win, (x, y) => {
             logFocusDebug(
                 "browser-close",
                 "pointer parked and hidden",
-                `${minimize ? "minimize" : "close"} at=${x},${y} window=${win.innerWidth}x${win.innerHeight}@${win.screenLeft},${win.screenTop} dpr=${scale} steamScale=${steamDisplayScale()} screen=${win.screen.width}x${win.screen.height}`
+                `${minimize ? "minimize" : "close"} at=${x},${y} window=${win.innerWidth}x${win.innerHeight}@${win.screenLeft},${win.screenTop} dpr=${win.devicePixelRatio || 1} steamScale=${steamDisplayScale()} screen=${win.screen.width}x${win.screen.height}`
             );
             if (!mountedRef.current) {
                 return;

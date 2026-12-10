@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isChallengeUrl } from "../components/browser/browserViewHost";
 import {
     addBrowserAdExemption,
     addBrowserLegacySite,
@@ -134,8 +135,6 @@ const BARE_HOST = /^[^\s/?#]+\.[a-z]{2,}(?:[:/?#]|$)/i;
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 
-const CHALLENGE_PARAM = /[?&]__cf_chl/i;
-
 const RESTORE_DEADLINE_MS = 6000;
 
 const EARLY_RESTORE_STEP_MS = 120;
@@ -152,10 +151,6 @@ function within<T>(work: Promise<T>, ms: number | undefined, fallback: T): Promi
         return work;
     }
     return Promise.race([work, new Promise<T>((resolve) => window.setTimeout(() => resolve(fallback), ms))]);
-}
-
-function isChallengeUrl(url: string): boolean {
-    return CHALLENGE_PARAM.test(url);
 }
 
 function withoutChallenge(url: string): string {

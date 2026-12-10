@@ -30,6 +30,7 @@ import { finishPendingFixes, multiplayerPageOnScreen } from "./utils/fixPlan";
 import { registerVoiceChat, unregisterVoiceChat } from "./utils/voiceChat";
 import { registerGameVolume, unregisterGameVolume } from "./utils/gameVolume";
 import { closeBrowserForUnload } from "./components/browser/BrowserModal";
+import { closeVerifyForUnload } from "./components/browser/VerifyBrowserModal";
 import { releaseWebBrowserActionset } from "./components/browser/browserViewHost";
 import { registerBrowserDownloads, unregisterBrowserDownloads } from "./components/browser/browserDownloads";
 import { registerGlobalBackButtons, unregisterGlobalBackButtons } from "./components/backButtons/globalBackButtons";
@@ -162,6 +163,7 @@ export default definePlugin(() => {
             unregisterEmulatorJobs();
             unregisterMemoryFullscreen();
             closeBrowserForUnload();
+            closeVerifyForUnload();
             stopCardCollage();
         }
     };
