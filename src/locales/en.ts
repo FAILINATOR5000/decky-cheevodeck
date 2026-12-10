@@ -3583,7 +3583,7 @@ export const EN: LocaleTable = {
     "Voice Mute": "Voice Mute",
     "PTT": "PTT",
     "Not used while Push to Talk is on.": "Not used while Push to Talk is on.",
-    "help_mp_ptt_setup": "Set up Push-To-Talk and Voice Mute by configuring them as mapped shortcuts in Options. Press this button to be brought there to assign them to a button. Works in a voice room without Global Buttons, mapped to either back paddles or button combos.",
+    "help_mp_ptt_setup": "Set up Push-To-Talk and Voice Mute by configuring them as mapped shortcuts in Options. Press this button to be brought there to assign them to a button. Works in a voice room without Global Buttons, mapped to either back paddles or button combos. PTT can only be mapped to short presses (not long press).",
     "Mic Sensitivity": "Mic Sensitivity",
     "help_mic_sensitivity": "How loud you need to speak before your mic opens. High picks up quieter voices, and more of the room around you.",
     "Low": "Low",

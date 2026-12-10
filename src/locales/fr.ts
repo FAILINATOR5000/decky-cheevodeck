@@ -3607,7 +3607,7 @@ const FR: LocaleTable = {
     "Voice Mute": "Couper le micro",
     "PTT": "PTT",
     "Not used while Push to Talk is on.": "Inutilisé tant qu'Appuyer pour parler est activé.",
-    "help_mp_ptt_setup": "Configure Appuyer pour parler et Couper le micro comme raccourcis assignés dans Options. Ce bouton t'y emmène pour leur attribuer un bouton. Fonctionne dans un salon vocal sans Boutons globaux, sur les boutons arrière ou des combinaisons de boutons.",
+    "help_mp_ptt_setup": "Configure Appuyer pour parler et Couper le micro comme raccourcis assignés dans Options. Ce bouton t'y emmène pour leur attribuer un bouton. Fonctionne dans un salon vocal sans Boutons globaux, sur les boutons arrière ou des combinaisons de boutons. PTT ne peut être assigné qu'à un appui court (pas à un appui long).",
     "Mic Sensitivity": "Sensibilité du micro",
     "help_mic_sensitivity": "À quel volume parler avant que ton micro s'ouvre. Élevée capte les voix plus basses, mais aussi davantage la pièce autour de toi.",
     "Low": "Faible",
