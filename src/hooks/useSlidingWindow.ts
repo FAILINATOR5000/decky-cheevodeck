@@ -69,7 +69,7 @@ function sumHeights<T>(items: T[], from: number, to: number, itemKey: (item: T) 
     return { px, unknown };
 }
 
-function findScroller(element: HTMLElement): HTMLElement | null {
+export function findScroller(element: HTMLElement): HTMLElement | null {
     const view = element.ownerDocument.defaultView;
     if (!view) {
         return null;

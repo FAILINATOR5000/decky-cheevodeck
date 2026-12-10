@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } fro
 import { CollectionNameModal } from "../collections/CollectionNameModal";
 import { CollectionRow, type CollectionRowListProps } from "../collections/CollectionRow";
 import type { SearchGameActions } from "../../hooks/useSearchGameActions";
-import { useSlidingWindow } from "../../hooks/useSlidingWindow";
+import { findScroller, useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import type { CollectionGame, GameCollection, MyGame, MyGamesList, TrackedSetPickerGame } from "../../types";
 import {
@@ -144,8 +144,31 @@ export function MyCollectionsSearch(props: MyCollectionsSearchProps) {
         }
         if (root.offsetHeight > floor.height) {
             setFloor({ step, height: root.offsetHeight });
+            return;
         }
+        giveBackRoom();
     });
+
+    function giveBackRoom() {
+        const root = rootRef.current;
+        const scroller = root ? findScroller(root) : null;
+        const content = root?.lastElementChild as HTMLElement | null | undefined;
+        if (!root || !scroller || !content) {
+            return;
+        }
+        const natural = content.offsetTop + content.offsetHeight - root.offsetTop;
+        const below = Math.floor(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop);
+        setFloor((held) => {
+            const spare = held.height - natural;
+            if (spare <= 0) {
+                return held;
+            }
+            if (scroller.scrollHeight - spare <= scroller.clientHeight) {
+                return { step: held.step, height: natural };
+            }
+            return below > 0 ? { step: held.step, height: held.height - Math.min(below, spare) } : held;
+        });
+    }
 
     function land(key: string) {
         pendingFocusRef.current = key;
