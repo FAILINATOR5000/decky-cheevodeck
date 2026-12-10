@@ -297,6 +297,8 @@ function notificationAoSnapshot(achievementId: number): AchievementOverviewSnaps
     };
 }
 
+const SCROLL_WITH_STEAM_ANIMATION = 1;
+
 let pendingSearchGameId: number | null = null;
 
 let pendingSearchBackSource: GameOverviewSource = "search";
@@ -4929,6 +4931,7 @@ function AchievementsRoot() {
                                 runShortcutAction(action);
                             }}
                             onCancelButton={cancelHandlerForView(view)}
+                            scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}
                         >
                             <LandingCurtain>
                                 <MainAchievementsPage
