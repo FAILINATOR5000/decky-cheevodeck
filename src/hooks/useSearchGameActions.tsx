@@ -230,7 +230,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             shown.push({ button: "y", label: withMark(t(language, "play_game"), unplayable) });
             shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
         }
-        shown.push({ button: "r2", label: withMark(t(language, "Per-Game Settings"), unplayable) });
+        shown.push({ button: "r2", label: withMark(t(language, "game_card_settings"), unplayable) });
         shown.push(collect);
         return shown;
     }
