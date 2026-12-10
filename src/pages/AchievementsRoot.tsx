@@ -5243,6 +5243,7 @@ function AchievementsRoot() {
                                         recoveryButtonCombo: settingsState.recoveryButtonCombo,
                                         recoveryLogs: settingsState.recoveryLogs,
                                         stormbreaker: settingsState.stormbreaker,
+                                        catchClosedStorms: settingsState.catchClosedStorms,
                                         dynamicInitialRows,
                                         dynamicRowStep,
                                         dynamicPrefetchDistance,
@@ -5255,6 +5256,7 @@ function AchievementsRoot() {
                                         onToggleRecoveryButtonCombo: (nextValue) => optionsFor().actions.onToggleRecoveryButtonCombo(nextValue),
                                         onToggleRecoveryLogs: (nextValue) => optionsFor().actions.onToggleRecoveryLogs(nextValue),
                                         onToggleStormbreaker: (nextValue) => optionsFor().actions.onToggleStormbreaker(nextValue),
+                                        onToggleCatchClosedStorms: (nextValue) => optionsFor().actions.onToggleCatchClosedStorms(nextValue),
                                         onClearRecoveryLogs: () => optionsFor().actions.onClearRecoveryLogs()
                                     }}
                                 />

@@ -355,6 +355,9 @@ export const clearRecoveryLogs = callable<[], { ok: boolean; removed: number }>(
 export const saveStormbreaker = callable<[boolean], { ok: boolean; stormbreaker: boolean }>(
     "save_stormbreaker"
 );
+export const saveCatchClosedStorms = callable<[boolean], { ok: boolean; catchClosedStorms: boolean }>(
+    "save_catch_closed_storms"
+);
 export const logStormbreakerEvent = callable<[string, string], { ok: boolean }>(
     "log_stormbreaker_event"
 );

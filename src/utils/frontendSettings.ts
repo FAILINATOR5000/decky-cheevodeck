@@ -32,7 +32,7 @@ import {
     setDeviceIsSteamMachine
 } from "./scale";
 import { setSnapshotHotkey } from "./snapshotHotkey";
-import { setStormbreakerEnabled, setStormbreakerGameMode } from "./stormbreaker";
+import { setStormbreakerCatchClosed, setStormbreakerEnabled, setStormbreakerGameMode } from "./stormbreaker";
 import { setPhantomMouseGuardGameMode } from "./phantomMouseGuard";
 import { setVoiceSettings } from "./voiceChat";
 import { setStreamSettings } from "./streamPlay";
@@ -100,6 +100,7 @@ export function applyFrontendSettings(settings: SettingsResponse): void {
             setStormbreakerGameMode(settings.gameMode);
             setPhantomMouseGuardGameMode(settings.gameMode);
         }
+        setStormbreakerCatchClosed(settings.catchClosedStorms);
         setStormbreakerEnabled(settings.stormbreaker);
     }
     catch (e) {

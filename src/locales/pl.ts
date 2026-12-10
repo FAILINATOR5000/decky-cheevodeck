@@ -281,6 +281,8 @@ const PL: LocaleTable = {
     "Stormbreaker": "Stormbreaker",
     "help_stormbreaker": "Zatrzymuje rzadkie zawieszanie się SteamOS, które może wystąpić przy otwieraniu menu szybkiego dostępu. Gdy się zaczyna, menu raz mignie i działa dalej, zamiast zawiesić interfejs Steam. Działa tylko w tym momencie i nie zmienia kodu Steam.",
     "Handled by the Stormbreaker plugin": "Obsługuje to wtyczka Stormbreaker",
+    "Catch Closed Storms": "Wyłapuj burze przy zamkniętym menu",
+    "help_catch_closed_storms": "Pozwala Stormbreakerowi zatrzymać zawieszenie także wtedy, gdy zaczyna się przy zamykaniu menu szybkiego dostępu, a nie tylko przy otwieraniu. Wyłącz, aby Stormbreaker działał tylko przy otwartym menu.",
     "Clear Recovery Logs": "Wyczyść dzienniki odzyskiwania",
     "Recovery Logs": "Odzyskiwanie",
     "Recovery logs cleared.": "Dzienniki usunięte.",

@@ -528,6 +528,7 @@ _KNOBS = (
     Knob("recoveryButtonCombo", default=False, normalize=True, read=READ_BOOL),
     Knob("recoveryLogs", default=False, normalize=True, read=READ_BOOL),
     Knob("stormbreaker", default=True, normalize=True, read=READ_BOOL),
+    Knob("catchClosedStorms", default=True, normalize=True, read=READ_BOOL),
     Knob("legacyCommentsLoading", default=False, normalize=True, read=READ_BOOL),
     Knob("showAllAchievements", default=True, normalize=True, read=READ_BOOL),
     Knob("unlockLookbackMinutes", from_attr="_recent_unlock_lookback_minutes", normalize=True),
@@ -2631,6 +2632,11 @@ class SettingsStore:
         cfg = self._update_config("stormbreaker", bool(value))
 
         return bool(cfg.get("stormbreaker", True))
+
+    def update_catch_closed_storms(self, value: bool) -> bool:
+        cfg = self._update_config("catchClosedStorms", bool(value))
+
+        return bool(cfg.get("catchClosedStorms", True))
 
     def update_legacy_comments_loading(self, value: bool) -> bool:
         cfg = self._update_config("legacyCommentsLoading", bool(value))

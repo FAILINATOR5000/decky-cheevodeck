@@ -163,6 +163,7 @@ import {
     saveRecoveryLogs,
     clearRecoveryLogs,
     saveStormbreaker,
+    saveCatchClosedStorms,
     saveLibraryBadge,
     saveMemoriesAutoCapture,
     saveMemoriesDeleteSource,
@@ -254,7 +255,7 @@ import type {
 import { logError } from "../utils/errors";
 import { setModalAutoCleanup, setQamReturnDelay } from "../utils/modalRegistry";
 import { setSnapshotHotkey } from "../utils/snapshotHotkey";
-import { setStormbreakerEnabled } from "../utils/stormbreaker";
+import { setStormbreakerCatchClosed, setStormbreakerEnabled } from "../utils/stormbreaker";
 import {
     nextActivityCacheMinutes,
     nextAchievementStyle,
@@ -538,6 +539,7 @@ type UseOptionsControllerArgs = {
     recoveryButtonCombo: boolean;
     recoveryLogs: boolean;
     stormbreaker: boolean;
+    catchClosedStorms: boolean;
     libraryBadge: boolean;
     memoriesAutoCapture: boolean;
     memoriesDeleteSource: boolean;
@@ -624,6 +626,7 @@ type UseOptionsControllerArgs = {
     setRecoveryButtonCombo: Dispatch<SetStateAction<boolean>>;
     setRecoveryLogs: Dispatch<SetStateAction<boolean>>;
     setStormbreaker: Dispatch<SetStateAction<boolean>>;
+    setCatchClosedStorms: Dispatch<SetStateAction<boolean>>;
     setLibraryBadge: Dispatch<SetStateAction<boolean>>;
     setMemoriesAutoCapture: Dispatch<SetStateAction<boolean>>;
     setMemoriesDeleteSource: Dispatch<SetStateAction<boolean>>;
@@ -1047,6 +1050,7 @@ export function buildOptionsController({
     recoveryButtonCombo,
     recoveryLogs,
     stormbreaker,
+    catchClosedStorms,
     libraryBadge,
     memoriesAutoCapture,
     memoriesDeleteSource,
@@ -1133,6 +1137,7 @@ export function buildOptionsController({
     setRecoveryButtonCombo,
     setRecoveryLogs,
     setStormbreaker,
+    setCatchClosedStorms,
     setLibraryBadge,
     setMemoriesAutoCapture,
     setMemoriesDeleteSource,
@@ -1409,6 +1414,7 @@ export function buildOptionsController({
         setRecoveryButtonCombo(Boolean(result.recoveryButtonCombo ?? false));
         setRecoveryLogs(Boolean(result.recoveryLogs ?? false));
         setStormbreaker(Boolean(result.stormbreaker ?? true));
+        setCatchClosedStorms(Boolean(result.catchClosedStorms ?? true));
         setLegacyCommentsLoading(Boolean(result.legacyCommentsLoading));
         setBatterySaverDisablesSocialActivity(Boolean(result.batterySaverDisablesSocialActivity ?? true));
         setBatterySaverDisablesComments(Boolean(result.batterySaverDisablesComments ?? true));
@@ -3774,6 +3780,18 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.stormbreaker ?? fallbackValue),
         });
 
+    const onToggleCatchClosedStorms = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: catchClosedStorms,
+            applyValue: (value) => {
+                setCatchClosedStorms(value);
+                setStormbreakerCatchClosed(value);
+            },
+            saveCall: saveCatchClosedStorms,
+            getSavedValue: (result, fallbackValue) => Boolean(result.catchClosedStorms ?? fallbackValue),
+        });
+
     const onClearActivityCache = async () => {
         try {
             await clearActivityCache();
@@ -4209,6 +4227,7 @@ export function buildOptionsController({
         recoveryButtonCombo,
         recoveryLogs,
         stormbreaker,
+        catchClosedStorms,
         libraryBadge,
         memoriesAutoCapture,
         memoriesDeleteSource,
@@ -4496,6 +4515,7 @@ export function buildOptionsController({
         onToggleRecoveryButtonCombo,
         onToggleRecoveryLogs,
         onToggleStormbreaker,
+        onToggleCatchClosedStorms,
         onClearRecoveryLogs,
         onClearActivityCache,
         onClearAllSaveBackups,

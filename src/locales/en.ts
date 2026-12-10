@@ -281,6 +281,8 @@ export const EN: LocaleTable = {
     "Stormbreaker": "Stormbreaker",
     "help_stormbreaker": "Stops a rare SteamOS freeze that can start as the Quick Access Menu opens. When one begins, the menu blinks once and carries on instead of Steam's interface freezing. It only acts during that moment and changes no Steam code.",
     "Handled by the Stormbreaker plugin": "Handled by the Stormbreaker plugin",
+    "Catch Closed Storms": "Catch Closed Storms",
+    "help_catch_closed_storms": "Lets Stormbreaker also stop the freeze when it starts as the Quick Access Menu closes, not only as it opens. Turn it off to have Stormbreaker act only while the menu is open.",
     "Clear Recovery Logs": "Clear Recovery Logs",
     "Recovery Logs": "Recovery Logs",
     "Recovery logs cleared.": "Recovery logs cleared.",

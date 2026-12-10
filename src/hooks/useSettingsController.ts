@@ -92,6 +92,7 @@ export function useSettingsController({
     const [recoveryButtonCombo, setRecoveryButtonCombo] = useState(false);
     const [recoveryLogs, setRecoveryLogs] = useState(false);
     const [stormbreaker, setStormbreaker] = useState(true);
+    const [catchClosedStorms, setCatchClosedStorms] = useState(true);
     const [legacyCommentsLoading, setLegacyCommentsLoading] = useState(false);
     const [showAllAchievements, setShowAllAchievements] = useState(true);
     const [unlockLookbackMinutes, setUnlockLookbackMinutes] = useState(1440);
@@ -399,6 +400,7 @@ export function useSettingsController({
         setRecoveryButtonCombo(source.recoveryButtonCombo);
         setRecoveryLogs(source.recoveryLogs);
         setStormbreaker(source.stormbreaker);
+        setCatchClosedStorms(source.catchClosedStorms);
         setLegacyCommentsLoading(Boolean(source.legacyCommentsLoading));
         setShowAllAchievements(source.showAllAchievements);
         setUnlockLookbackMinutes(source.unlockLookbackMinutes);
@@ -698,6 +700,7 @@ export function useSettingsController({
         recoveryButtonCombo,
         recoveryLogs,
         stormbreaker,
+        catchClosedStorms,
         legacyCommentsLoading,
         showAllAchievements,
         unlockLookbackMinutes,
@@ -964,6 +967,7 @@ export function useSettingsController({
         setRecoveryButtonCombo,
         setRecoveryLogs,
         setStormbreaker,
+        setCatchClosedStorms,
         setLegacyCommentsLoading,
         setBatterySaverDisablesSocialActivity,
         setBatterySaverDisablesComments,

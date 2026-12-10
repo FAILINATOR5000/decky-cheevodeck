@@ -44,6 +44,7 @@ type QamGuardPageState = {
     recoveryButtonCombo: boolean;
     recoveryLogs: boolean;
     stormbreaker: boolean;
+    catchClosedStorms: boolean;
     dynamicInitialRows: number;
     dynamicRowStep: number;
     dynamicPrefetchDistance: number;
@@ -57,6 +58,7 @@ type QamGuardPageActions = {
     onToggleRecoveryButtonCombo: (nextValue: boolean) => void | Promise<void>;
     onToggleRecoveryLogs: (nextValue: boolean) => void | Promise<void>;
     onToggleStormbreaker: (nextValue: boolean) => void | Promise<void>;
+    onToggleCatchClosedStorms: (nextValue: boolean) => void | Promise<void>;
     onClearRecoveryLogs: () => void | Promise<void>;
 };
 
@@ -135,6 +137,15 @@ function QamGuardView(props: QamGuardPageProps) {
                     <InfoText>{t(language, "Handled by the Stormbreaker plugin")}</InfoText>
                 </PanelSectionRow>
             )}
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="qamGuard:toggle:catchClosedStorms"
+                label={t(language, "Catch Closed Storms")}
+                value={state.catchClosedStorms}
+                onChange={actions.onToggleCatchClosedStorms}
+                disabled={disabled}
+                help={t(language, "help_catch_closed_storms")}
+            />
             <OptionToggle
                 outerStyle={buttonOuterStyle}
                 focusKey="qamGuard:toggle:automaticRecovery"

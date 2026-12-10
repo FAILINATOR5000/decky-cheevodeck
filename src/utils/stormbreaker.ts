@@ -43,6 +43,7 @@ const HOOKS_MAX = 60;
 const QUICK_ACCESS_MENU = 2;
 
 let enabled = false;
+let catchClosed = true;
 let gameMode = true;
 let detach: Array<() => void> = [];
 let recent: Array<{ at: number; side: Side }> = [];
@@ -151,7 +152,8 @@ function startBreak(now: number): void {
         report("storm", `${count} focus changes in ${span}ms, left to the Stormbreaker plugin`);
         return;
     }
-    if (!quickAccessIsOpen()) {
+    const menuOpen = quickAccessIsOpen();
+    if (!menuOpen && !catchClosed) {
         report("storm", `${count} focus changes in ${span}ms with the menu closed, left alone`);
         return;
     }
@@ -170,7 +172,7 @@ function startBreak(now: number): void {
     }
     breaking = { view, hiddenAt: now, events: 0, count, span };
     checkTimer = window.setInterval(() => checkBreak(performance.now()), CHECK_MS);
-    report("storm", `${count} focus changes in ${span}ms, view hidden`);
+    report("storm", `${count} focus changes in ${span}ms${menuOpen ? "" : " with the menu closed"}, view hidden`);
 }
 
 function onFocusChange(side: Side): void {
@@ -251,6 +253,10 @@ export function setStormbreakerGameMode(on: boolean): void {
     if (!on) {
         detachAll();
     }
+}
+
+export function setStormbreakerCatchClosed(on: boolean): void {
+    catchClosed = on;
 }
 
 export function setStormbreakerEnabled(on: boolean): void {

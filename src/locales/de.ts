@@ -281,6 +281,8 @@ const DE: LocaleTable = {
     "Stormbreaker": "Stormbreaker",
     "help_stormbreaker": "Stoppt ein seltenes Einfrieren von SteamOS, das beim Öffnen des Schnellzugriffsmenüs entstehen kann. Beginnt es, blinkt das Menü einmal kurz und läuft weiter, statt dass die Steam-Oberfläche einfriert. Greift nur in diesem Moment ein und verändert keinen Steam-Code.",
     "Handled by the Stormbreaker plugin": "Wird vom Stormbreaker-Plugin übernommen",
+    "Catch Closed Storms": "Stürme bei geschlossenem Menü abfangen",
+    "help_catch_closed_storms": "Lässt Stormbreaker das Einfrieren auch stoppen, wenn es beim Schließen des Schnellzugriffsmenüs beginnt, nicht nur beim Öffnen. Schalte es aus, damit Stormbreaker nur bei geöffnetem Menü eingreift.",
     "Clear Recovery Logs": "Wiederherstellungsprotokolle löschen",
     "Recovery Logs": "Wiederherstellung",
     "Recovery logs cleared.": "Protokolle gelöscht.",

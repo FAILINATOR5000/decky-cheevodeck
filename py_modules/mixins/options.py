@@ -918,6 +918,14 @@ class OptionsMixin(PluginContext):
             "stormbreaker": value,
         }
 
+    async def save_catch_closed_storms(self, catch_closed_storms: bool):
+        value = self.settings_store.update_catch_closed_storms(catch_closed_storms)
+
+        return {
+            "ok": True,
+            "catchClosedStorms": value,
+        }
+
     async def log_stormbreaker_event(self, stage=None, extra=None):
         stage_text = str(stage or "").strip() or "?"
         extra_text = str(extra or "").strip()

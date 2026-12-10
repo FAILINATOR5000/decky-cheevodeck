@@ -969,6 +969,7 @@ export type SettingsResponse = {
     recoveryButtonCombo: boolean;
     recoveryLogs: boolean;
     stormbreaker: boolean;
+    catchClosedStorms: boolean;
     legacyCommentsLoading: boolean;
     showAllAchievements: boolean;
     unlockLookbackMinutes: number;

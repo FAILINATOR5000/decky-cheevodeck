@@ -281,6 +281,8 @@ const FR: LocaleTable = {
     "Stormbreaker": "Stormbreaker",
     "help_stormbreaker": "Arrête un blocage rare de SteamOS qui peut survenir à l'ouverture du menu d'accès rapide. Quand il commence, le menu clignote une fois et continue de fonctionner au lieu de figer l'interface de Steam. N'intervient qu'à ce moment-là et ne modifie aucun code de Steam.",
     "Handled by the Stormbreaker plugin": "Pris en charge par le plugin Stormbreaker",
+    "Catch Closed Storms": "Arrêter les tempêtes menu fermé",
+    "help_catch_closed_storms": "Permet à Stormbreaker d'arrêter aussi le blocage lorsqu'il commence à la fermeture du menu d'accès rapide, et pas seulement à son ouverture. Désactivez-le pour que Stormbreaker n'intervienne que lorsque le menu est ouvert.",
     "Clear Recovery Logs": "Effacer les journaux de récupération",
     "Recovery Logs": "Récupération",
     "Recovery logs cleared.": "Journaux effacés.",

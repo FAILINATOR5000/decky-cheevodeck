@@ -281,6 +281,8 @@ const JA: LocaleTable = {
     "Stormbreaker": "Stormbreaker",
     "help_stormbreaker": "クイックアクセスメニューを開くときに起こることがある、SteamOSのまれなフリーズを止めます。フリーズが始まると、Steamの画面が固まる代わりに、メニューが一度点滅してそのまま使えます。その瞬間だけ動作し、Steamのコードは一切変更しません。",
     "Handled by the Stormbreaker plugin": "Stormbreaker プラグインが担当しています",
+    "Catch Closed Storms": "閉じたメニューでも止める",
+    "help_catch_closed_storms": "クイックアクセスメニューを開くときだけでなく、閉じるときに始まるフリーズもStormbreakerが止めるようにします。オフにすると、Stormbreakerはメニューが開いているときだけ動作します。",
     "Clear Recovery Logs": "復旧ログを消去",
     "Recovery Logs": "復旧ログ",
     "Recovery logs cleared.": "消去しました。",

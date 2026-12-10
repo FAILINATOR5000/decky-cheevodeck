@@ -281,6 +281,8 @@ const PT: LocaleTable = {
     "Stormbreaker": "Stormbreaker",
     "help_stormbreaker": "Interrompe um congelamento raro do SteamOS que pode começar ao abrir o menu de acesso rápido. Quando ele começa, o menu pisca uma vez e continua funcionando, em vez de a interface do Steam congelar. Só age nesse momento e não altera nenhum código do Steam.",
     "Handled by the Stormbreaker plugin": "Gerenciado pelo plugin Stormbreaker",
+    "Catch Closed Storms": "Deter tempestades com o menu fechado",
+    "help_catch_closed_storms": "Permite que o Stormbreaker também interrompa o congelamento quando ele começa ao fechar o menu de acesso rápido, não só ao abri-lo. Desative para que o Stormbreaker só atue com o menu aberto.",
     "Clear Recovery Logs": "Limpar registos de recuperação",
     "Recovery Logs": "Recuperação",
     "Recovery logs cleared.": "Registos limpos.",
