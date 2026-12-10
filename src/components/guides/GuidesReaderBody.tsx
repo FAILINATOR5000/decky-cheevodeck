@@ -142,6 +142,19 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
     const [bodyFocused, setBodyFocused] = useState(false);
     const bodyFocusedRef = useRef(false);
     const [released, setReleased] = useState(false);
+    const textNavRef = useRef<any>(null);
+    const stopNavRef = useRef<any>(null);
+    const handOffRef = useRef<"stop" | "text" | null>(null);
+    useLayoutEffect(() => {
+        const to = handOffRef.current;
+        handOffRef.current = null;
+        if (to === "stop") {
+            stopNavRef.current?.TakeFocus(true);
+        }
+        else if (to === "text") {
+            textNavRef.current?.TakeFocus(true);
+        }
+    }, [released]);
     const scrollerRef = useRef<HTMLElement | null>(null);
     const currentLineRef = useRef<number | null>(null);
     const currentIntoRef = useRef(0);
@@ -1181,6 +1194,7 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
                 <ScrollPanelGroup focusable={false} style={scrollStyle}>
                     <Focusable
                         focusable={!released}
+                        navRef={textNavRef}
                         onActivate={props.onActivate ?? (() => { })}
                         noFocusRing={true}
                         onCancelButton={handleEscape}
@@ -1189,7 +1203,12 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
                             ?? (props.onEscape ? undefined : "")}
                         onSecondaryActionDescription={props.exitable ? t(language, "Exit Text") : props.secondaryLabel}
 
-                        onSecondaryButton={props.exitable ? () => setReleased(true) : props.onSecondary}
+                        onSecondaryButton={props.exitable
+                            ? () => {
+                                handOffRef.current = "stop";
+                                setReleased(true);
+                            }
+                            : props.onSecondary}
                         onOptionsActionDescription={props.onBookmark && fullLegend ? t(language, "Bookmark") : undefined}
                         actionDescriptionMap={fullLegend && (props.onZoom || props.onPageTurn || props.onSearchStep)
                             ? {
@@ -1271,11 +1290,15 @@ export function GuidesReaderBody(props: GuidesReaderBodyProps) {
                 {released && (
                     <Focusable
                         autoFocus
+                        navRef={stopNavRef}
                         onGamepadBlur={() => setReleased(false)}
                         style={{ display: "flex", padding: "1px 4px 2px" }}
                     >
                         <DialogButton
-                            onClick={() => setReleased(false)}
+                            onClick={() => {
+                                handOffRef.current = "text";
+                                setReleased(false);
+                            }}
                             style={{ minWidth: 0, width: "100%", height: "4px", padding: 0, opacity: 0.25 }}
                         />
                     </Focusable>
