@@ -1,5 +1,7 @@
 import { fetchNoCors } from "@decky/api";
 import { debugLoggingEnabled, logGuidesDebug, probeGamefaqsReachable } from "../api";
+import { browserTargetIds } from "../components/browser/browserSession";
+import { verifyViewLive } from "../components/browser/VerifyBrowserModal";
 import { t, type LanguageCode } from "../locales";
 
 const GAMEFAQS_BASE = "https://gamefaqs.gamespot.com";
@@ -9,6 +11,8 @@ const PARK_MARKER = "cheevodeck-parked";
 
 const liveSessions = new Set<GuidesBrowserSession>();
 let sessionCounter = 0;
+
+const ownTargets = new Set<string>();
 
 const POLL_INTERVAL_MS = 300;
 const LOAD_DEADLINE_MS = 30000;
@@ -379,7 +383,9 @@ export class GuidesBrowserSession {
             let matchedTitle = "";
             try {
                 const res = await fetchNoCors(CDP_TAB_LIST);
-                const tabs: CdpTab[] = JSON.parse(await res.text());
+                const browserTabs = browserTargetIds();
+                const tabs: CdpTab[] = (JSON.parse(await res.text()) as CdpTab[])
+                    .filter((t) => !t.id || !browserTabs.has(t.id));
                 // Whole url, or a prefix of it, and nothing looser. GameFAQs
                 // pages carry ad iframes whose own targets contain this url
                 // as a substring, and an includes() here scrapes one of those.
@@ -402,6 +408,9 @@ export class GuidesBrowserSession {
                         adopted = true;
                         logGuidesDebug("poll", label, "adopted-redirect " + (tab.url || ""));
                     }
+                }
+                if (tab?.id) {
+                    ownTargets.add(tab.id);
                 }
                 wsUrl = tab && tab.webSocketDebuggerUrl ? tab.webSocketDebuggerUrl : null;
                 matchedTitle = tab && typeof tab.title === "string" ? tab.title : "";
@@ -648,7 +657,7 @@ export class GuidesBrowserSession {
     }
 
     private async sweep(hadView: boolean): Promise<void> {
-        const wide = liveSessions.size === 0;
+        const wide = liveSessions.size === 0 && !verifyViewLive();
         if (!wide && !hadView) return;
         try {
             const res = await fetchNoCors(CDP_TAB_LIST);
@@ -659,11 +668,18 @@ export class GuidesBrowserSession {
                 if (t.type !== "page" || typeof t.url !== "string" || !t.id) continue;
                 const mine = t.url.startsWith("data:") && t.url.indexOf(ownPark) !== -1;
                 const orphan = wide &&
-                    (t.url.startsWith(GAMEFAQS_BASE) ||
+                    (ownTargets.has(t.id) ||
                         (t.url.startsWith("data:") && t.url.indexOf(PARK_MARKER) !== -1));
                 if (!mine && !orphan) continue;
                 await fetchNoCors("http://localhost:8080/json/close/" + t.id).catch(() => undefined);
+                ownTargets.delete(t.id);
                 swept++;
+            }
+            if (wide) {
+                const listed = new Set(tabs.map((t) => t.id));
+                for (const id of ownTargets) {
+                    if (!listed.has(id)) ownTargets.delete(id);
+                }
             }
             if (swept > 0) logGuidesDebug("teardown", "swept", `${swept} wide=${wide}`);
         }

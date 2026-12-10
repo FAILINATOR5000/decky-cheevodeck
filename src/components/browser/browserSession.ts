@@ -958,6 +958,16 @@ export class ViewSession {
     }
 }
 
+export function browserTargetIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const session of sessions) {
+        if (session.targetId) {
+            ids.add(session.targetId);
+        }
+    }
+    return ids;
+}
+
 export function setActiveSession(session: ViewSession | null): void {
     activeSession = session;
     setActiveTarget(session?.targetId ?? "");
