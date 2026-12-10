@@ -209,6 +209,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => (was.versions ? { ...was, versions: { ...was.versions, how: "chosen", active: hash } } : was));
         loaded.current.choices = undefined;
         loaded.current.installs = undefined;
+        loaded.current.dolphin = undefined;
         multiplayerSetVersion(gameId, hash)
             .then((saved) => {
                 if (!saved.ok) {
