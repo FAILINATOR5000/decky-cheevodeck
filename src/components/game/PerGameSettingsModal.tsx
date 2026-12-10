@@ -2,6 +2,7 @@ import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow } from "../../api";
+import { useModalFloor } from "../../hooks/useModalFloor";
 import { t, type LanguageCode } from "../../locales";
 import type {
     ControlsOption,
@@ -82,6 +83,9 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     const gameFilesChanged = useGameFilePick().changed;
     useSyncExternalStore(subscribeRunningApp, runningAppSnapshot);
     const titleRef = useRef<HTMLDivElement | null>(null);
+
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const floor = useModalFloor(frameRef, !context);
 
     const loaded = useRef<{ choices?: PlayChoices; installs?: PlayInstallRow[]; backups?: SaveBackupsInfo; dolphin?: DolphinGameMappings }>({});
     useEffect(() => {
@@ -430,10 +434,11 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             <SnapshotHotkey language={language} />
             {context && <RoomCloser role={context.role} close={close} />}
             <Focusable
+                ref={frameRef}
                 flow-children="column"
                 onButtonDown={context ? undefined : handleTabButtons}
                 actionDescriptionMap={context ? undefined : tabLegend}
-                style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}
+                style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: floor }}
             >
                 <HeadingStop focusKey="pgs:title" autoFocus={Boolean(context)} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {t(language, context ? "Controls" : "Per-Game Settings")}
@@ -454,7 +459,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         ))}
                     </Focusable>
                 )}
-                <Focusable key={tab} flow-children="column" style={{ display: "flex", flexDirection: "column", minWidth: 0, marginTop: "4px" }}>
+                <Focusable key={tab} flow-children="column" style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, marginTop: "4px" }}>
                     {body}
                 </Focusable>
                 <Focusable flow-children="row" style={{ display: "flex", marginTop: "6px" }}>
