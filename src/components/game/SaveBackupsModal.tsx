@@ -185,7 +185,7 @@ export function SaveBackupsBody(props: {
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
             {info?.systemId ? (
                 <ToggleRow
-                    label={t(language, "Don't Back Up This Console")}
+                    label={t(language, "Don't Back Up Saves for This Console")}
                     value={consoleOff}
                     onChange={toggleConsole}
                     controlled
@@ -197,7 +197,7 @@ export function SaveBackupsBody(props: {
                 />
             ) : null}
             <ToggleRow
-                label={t(language, "Don't Back Up This Game")}
+                label={t(language, "Don't Back Up Saves for This Game")}
                 value={gameOff}
                 onChange={(next) => saveGame(null, next)}
                 disabled={!info || consoleOff}
@@ -205,7 +205,7 @@ export function SaveBackupsBody(props: {
                 bottomSeparator="none"
                 focusKey="savebackups:toggle:off"
                 help={consoleOff
-                    ? t(language, "Turned off by Don't Back Up This Console.")
+                    ? t(language, "Turned off by Don't Back Up Saves for This Console.")
                     : t(language, "No backups before, during or after this game's sessions. Backups already taken stay and can still be restored.")}
                 modalHelp
             />
