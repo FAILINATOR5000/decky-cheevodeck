@@ -105,7 +105,30 @@ export function resolveCandidates(
     if (onlyOne || exactAndAlone) {
         return { match: best.r, candidates, ambiguous: false, guidelessOnly: false };
     }
-    return { match: null, candidates, ambiguous: true, guidelessOnly: false };
+    return { match: null, candidates: rankForPicker(results, slug, wantKey), ambiguous: true, guidelessOnly: false };
+}
+
+function rankForPicker(
+    results: GuideSearchResult[],
+    slug: string | null,
+    wantKey: string
+): GuideSearchResult[] {
+    const rows = results.map((r, order) => ({ r, order, score: scoreCandidate(r, wantKey) }));
+    rows.sort((a, b) => {
+        if (a.score !== b.score) {
+            return b.score - a.score;
+        }
+        if (a.r.hasGuides !== b.r.hasGuides) {
+            return a.r.hasGuides ? -1 : 1;
+        }
+        const aHere = slug !== null && a.r.platformSlug === slug;
+        const bHere = slug !== null && b.r.platformSlug === slug;
+        if (aHere !== bHere) {
+            return aHere ? -1 : 1;
+        }
+        return a.order - b.order;
+    });
+    return rows.map((row) => row.r);
 }
 
 const EXACT_TITLE_SCORE = 100;
