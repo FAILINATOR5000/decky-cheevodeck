@@ -849,6 +849,13 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             return;
         }
         setAutoVerify(null);
+        const onScreen = autoVerify === "list"
+            ? subView === "list"
+            : autoVerify === "search" ? subView === "search" : subView === "reader";
+        if (!onScreen) {
+            logGuidesDebug("verify", String(gameId), `auto skipped for ${autoVerify}, on ${subView}`);
+            return;
+        }
         if (!mayOpenVerifyUnasked()) {
             logGuidesDebug("verify", String(gameId), `auto held for ${autoVerify}`);
             return;
