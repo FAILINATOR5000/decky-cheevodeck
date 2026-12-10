@@ -698,7 +698,7 @@ export function useGuidesController(args: UseGuidesControllerArgs) {
             + `anchor=${sectionAnchor(anchor) || "(none)"} total=${total} kind=${kind}`
         );
         return saveGuidePosition(gameId, openFaqId, page, sectionAnchor(anchor), scroll, total, kind)
-            .then(() => undefined)
+            .then(() => refreshRecord())
             .catch(() => undefined);
     };
 
