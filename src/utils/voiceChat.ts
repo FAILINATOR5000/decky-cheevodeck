@@ -1558,9 +1558,9 @@ const BLIP_NOTE_S = 0.07;
 const BLIP_GAP_S = 0.09;
 
 function blip(on: boolean) {
-    const audio = ctx;
+    const audio = context();
     const sink = output?.destination;
-    if (!audio || !sink) {
+    if (!sink) {
         return;
     }
     blipUntil = performance.now() + BLIP_HOLD_MS;
