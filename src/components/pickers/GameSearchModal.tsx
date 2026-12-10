@@ -10,6 +10,7 @@ import {
 import { useSearchGameActions, type SearchGameActions } from "../../hooks/useSearchGameActions";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { useModalBack } from "../../hooks/useModalBack";
+import { useModalFloor } from "../../hooks/useModalFloor";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { ErrorText } from "../ui/ErrorText";
 import { SubTabButton } from "../ui/SubTabButton";
@@ -106,6 +107,9 @@ export function GameSearchModal(props: GameSearchModalProps) {
     const bodyRef = useRef<HTMLDivElement | null>(null);
     const focusedTopForStepRef = useRef<Step | null>("console");
     const returnKeyRef = useRef<string | null>(null);
+
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const floor = useModalFloor(frameRef, true);
 
     useEffect(() => {
         loadGameCollections();
@@ -379,134 +383,136 @@ export function GameSearchModal(props: GameSearchModalProps) {
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {t(language, "Select a Game")}
-            </div>
+            <div ref={frameRef} style={{ display: "flex", flexDirection: "column", minHeight: floor }}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {t(language, "Select a Game")}
+                </div>
 
-            <Focusable
-                ref={tabsRef}
-                flow-children="row"
-                style={{ display: "flex", gap: "6px", marginBottom: "12px" }}
-                onOptionsButton={refreshSystems}
-                onOptionsActionDescription={refreshLabel}
-                onButtonDown={handleTabButtons}
-                actionDescriptionMap={tabLegend}
-            >
-                <SubTabButton
-                    label={t(language, "My Games")}
-                    active={tab === "mine"}
-                    onClick={() => handlePickTab("mine")}
-                    focusKey="mygames:tab:mine"
-                />
-                <SubTabButton
-                    label={t(language, "My Collections")}
-                    active={tab === "collections"}
-                    onClick={() => handlePickTab("collections")}
-                    focusKey="mygames:tab:collections"
-                />
-                <SubTabButton
-                    label={t(language, "All Games (RA)")}
-                    active={tab === "all"}
-                    onClick={() => handlePickTab("all")}
-                    focusKey="mygames:tab:all"
-                />
-            </Focusable>
+                <Focusable
+                    ref={tabsRef}
+                    flow-children="row"
+                    style={{ display: "flex", gap: "6px", marginBottom: "12px" }}
+                    onOptionsButton={refreshSystems}
+                    onOptionsActionDescription={refreshLabel}
+                    onButtonDown={handleTabButtons}
+                    actionDescriptionMap={tabLegend}
+                >
+                    <SubTabButton
+                        label={t(language, "My Games")}
+                        active={tab === "mine"}
+                        onClick={() => handlePickTab("mine")}
+                        focusKey="mygames:tab:mine"
+                    />
+                    <SubTabButton
+                        label={t(language, "My Collections")}
+                        active={tab === "collections"}
+                        onClick={() => handlePickTab("collections")}
+                        focusKey="mygames:tab:collections"
+                    />
+                    <SubTabButton
+                        label={t(language, "All Games (RA)")}
+                        active={tab === "all"}
+                        onClick={() => handlePickTab("all")}
+                        focusKey="mygames:tab:all"
+                    />
+                </Focusable>
 
-            <div ref={bodyRef}>
-                {tab === "mine" && (
-                    <Focusable
-                        key="gamesearch:tab:mine"
-                        onOptionsButton={refreshSystems}
-                        onOptionsActionDescription={refreshLabel}
-                        onButtonDown={handleTabButtons}
-                        actionDescriptionMap={tabLegend}
-                    >
-                        <MyGamesSearch
-                            language={language}
-                            showIcons={showIcons}
-                            canLoad={openSettled || !tabFromOpen}
-                            consoles={consoles}
-                            stepBackRef={myGamesStepBackRef}
-                            refreshRef={myGamesRefreshRef}
-                            onSystemsShown={setMineOnSystems}
-                            onPick={onPick}
-                            actions={actions}
-                            close={close}
-                        />
-                    </Focusable>
-                )}
-
-                {tab === "collections" && (
-                    <Focusable key="gamesearch:tab:collections" onButtonDown={handleTabButtons} actionDescriptionMap={tabLegend}>
-                        <MyCollectionsSearch
-                            language={language}
-                            showIcons={showIcons}
-                            stepBackRef={collectionsStepBackRef}
-                            onPick={onPick}
-                            actions={actions}
-                        />
-                    </Focusable>
-                )}
-
-                {tab === "all" && (
-                    <Focusable
-                        key="gamesearch:tab:all"
-                        onOptionsButton={refreshSystems}
-                        onOptionsActionDescription={refreshLabel}
-                        onButtonDown={handleTabButtons}
-                        actionDescriptionMap={tabLegend}
-                    >
-                        {step === "console" && (
-                            <ConsoleStep
+                <div ref={bodyRef} style={{ flex: 1 }}>
+                    {tab === "mine" && (
+                        <Focusable
+                            key="gamesearch:tab:mine"
+                            onOptionsButton={refreshSystems}
+                            onOptionsActionDescription={refreshLabel}
+                            onButtonDown={handleTabButtons}
+                            actionDescriptionMap={tabLegend}
+                        >
+                            <MyGamesSearch
+                                language={language}
+                                showIcons={showIcons}
+                                canLoad={openSettled || !tabFromOpen}
                                 consoles={consoles}
-                                loading={consolesLoading}
-                                error={consolesError}
-                                loadingConsoleId={gamesLoading ? selectedConsole?.id ?? null : null}
-                                recentConsoleId={recentConsoleId}
-                                language={language}
-                                showIcons={showIcons}
-                                onPick={handlePickConsole}
-                            />
-                        )}
-
-                        {step === "games" && selectedConsole && (
-                            <GameStep
-                                consoleName={selectedConsole.name}
-                                games={filteredGames}
-                                totalGames={games.length}
-                                loading={gamesLoading}
-                                error={gamesError}
-                                query={query}
-                                onQueryChange={setQuery}
-                                refreshState={refreshState}
-                                onRefresh={handleRefresh}
-                                language={language}
-                                showIcons={showIcons}
-                                onPickGame={handlePickGame}
+                                stepBackRef={myGamesStepBackRef}
+                                refreshRef={myGamesRefreshRef}
+                                onSystemsShown={setMineOnSystems}
+                                onPick={onPick}
                                 actions={actions}
-                                versions={versionsById}
-                                onBack={handleBackToConsoles}
+                                close={close}
                             />
-                        )}
-                    </Focusable>
-                )}
-            </div>
+                        </Focusable>
+                    )}
 
-            <Focusable
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-start",
-                    gap: "8px",
-                    marginTop: "16px"
-                }}
-                flow-children="row"
-                onButtonDown={handleTabButtons}
-                actionDescriptionMap={tabLegend}
-            >
-                <DialogButton onClick={close} focusable={listReady}>
-                    {t(language, "Cancel")}
-                </DialogButton>
-            </Focusable>
+                    {tab === "collections" && (
+                        <Focusable key="gamesearch:tab:collections" onButtonDown={handleTabButtons} actionDescriptionMap={tabLegend}>
+                            <MyCollectionsSearch
+                                language={language}
+                                showIcons={showIcons}
+                                stepBackRef={collectionsStepBackRef}
+                                onPick={onPick}
+                                actions={actions}
+                            />
+                        </Focusable>
+                    )}
+
+                    {tab === "all" && (
+                        <Focusable
+                            key="gamesearch:tab:all"
+                            onOptionsButton={refreshSystems}
+                            onOptionsActionDescription={refreshLabel}
+                            onButtonDown={handleTabButtons}
+                            actionDescriptionMap={tabLegend}
+                        >
+                            {step === "console" && (
+                                <ConsoleStep
+                                    consoles={consoles}
+                                    loading={consolesLoading}
+                                    error={consolesError}
+                                    loadingConsoleId={gamesLoading ? selectedConsole?.id ?? null : null}
+                                    recentConsoleId={recentConsoleId}
+                                    language={language}
+                                    showIcons={showIcons}
+                                    onPick={handlePickConsole}
+                                />
+                            )}
+
+                            {step === "games" && selectedConsole && (
+                                <GameStep
+                                    consoleName={selectedConsole.name}
+                                    games={filteredGames}
+                                    totalGames={games.length}
+                                    loading={gamesLoading}
+                                    error={gamesError}
+                                    query={query}
+                                    onQueryChange={setQuery}
+                                    refreshState={refreshState}
+                                    onRefresh={handleRefresh}
+                                    language={language}
+                                    showIcons={showIcons}
+                                    onPickGame={handlePickGame}
+                                    actions={actions}
+                                    versions={versionsById}
+                                    onBack={handleBackToConsoles}
+                                />
+                            )}
+                        </Focusable>
+                    )}
+                </div>
+
+                <Focusable
+                    style={{
+                        display: "flex",
+                        justifyContent: "flex-start",
+                        gap: "8px",
+                        marginTop: "16px"
+                    }}
+                    flow-children="row"
+                    onButtonDown={handleTabButtons}
+                    actionDescriptionMap={tabLegend}
+                >
+                    <DialogButton onClick={close} focusable={listReady}>
+                        {t(language, "Cancel")}
+                    </DialogButton>
+                </Focusable>
+            </div>
         </ModalRoot>
     );
 }
