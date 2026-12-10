@@ -1,167 +1,165 @@
 CheevoDeck {{VERSION}}
 
-This is just a smaller update with some fixes and improvements for the Play Together feature. Most notably, your friends list now syncs across devices.
+This update is packed full of new additions, bug fixes, and improvements to the Play Together feature. In addition, some very old critical bugs have been fixed. While there are new features, the primary goal of this update is stability across the board. CheevoDeck is also transitioning into its own front end, where not only do you get the great features it has, but you can also launch all of your RetroAchievements games from it, manage their cores, configure control overrides, configure effects, manage and restore save backups, and much more. This update is phase 1 of the transition.
 
-In case you've missed it, here are the 2.0 notes:
+Also, a critical issue has been solved: GameFAQs guides broke because the Cloudflare security check for the site now requires you to "verify you are human" and check the box. When there is a Cloudflare challenge now, you simply select Verify and then use the trackpad, screen tapping, or stick to check the box (R2 acts as click), and then you are good to go!
 
-Welcome to the Play Together update! (Plus MUCH more). You are now able to play your favorite games with your friends easily with the new Play Together feature, making retro game multiplayer easier than ever, unified all under this one feature. No matter where you and your friends are in the world, you are now able to host rooms, invite them and/or open it so anyone else can join. Once in the room, you can chat, voice chat (if enabled), chill in the lounge, and play your favorite games together. Itching to trade Pokémon or battle it out in Super Smash Bros.? Play Together has you covered! To get started, select the notification bell in the upper right corner to see the banner. This is just one feature, so please do read below to learn more about Play Together and the other features, bug fixes, and improvements.
+<b>New: Per-Game Settings</b>
 
-<b>New: Play Together</b>
+-All of the previous options under the Play button's chevron have been merged into Per-Game Settings, one unified dialog with different tabs: Controls, Save Backups, Emulator Config, and Effects.
 
--Host or join rooms (public, private, or friend-only) with up to 9 other players, locally, online, or via Offline Hotspot. The host picks the game and play mode, then everyone readies up, and the host then launches the game, which automatically starts for everyone.
+-Per-Game Emulator Config has been revamped. In addition to changing the core per game, you can also install cores from this dialog, as well as have it add an emulator to Steam as a non-Steam shortcut if it isn't there yet.
 
--Add friends to your Play Together friends list by their current RetroAchievements username. You will also be given friend suggestions too if both you and a mutual friend on RA are using the service. Friends can invite each other directly to rooms. Your friends' status shows if they are online or not and what game they are currently playing. You are able to hide your status under the Friends tab.
+<b>New: Per-Game Control Settings</b>
 
--In a room, there are three types of play modes the host can choose from: Link Play, Couch Play, and Stream Play.
+-Found in the new Per-Game Settings dialog, this allows you to save various control overrides per game. For RetroArch games, you can now configure control overrides such as making your stick act as a D-pad and swapping buttons. If the system supports a multitap to allow more than two players, you will find settings for it here as well. For Dolphin, you can set a Dolphin Mapper mapping to be used when the game launches. Finally, near the bottom for RetroArch games, you can configure the global (for all games) settings for the Quit Combo, as well as the Menu Combo.
 
--Link Play simulates connecting two devices together, like linking up two Game Boys like the good ol' days. This is excellent for games like Pokémon and Advance Wars, for example.
+-Oh yes, forgot to mention, you can set a separate Dolphin Mapper profile for Stream Play games here, and I've added some profiles for you already. When selecting, it filters to show you only the Stream Play profiles for your controller type. So if you use the Steam Controller as your primary controller, for example, set the Stream Play profile of your choice under your Steam Controller, and this will allow multiplayer to work well for you when HOSTING only. When you are joining a Stream Play game, you have nothing to worry about in terms of mappings.
 
--Couch Play simulates playing classic couch games like Mario Party, Secret of Mana, Super Smash Bros., etc. Back then, you would have to play together all on one TV. Now with this feature, it utilizes RetroArch's (and other standalone emulators') netplay, where everyone can play a game together remotely.
+<b>New: Per-Game Effects Settings</b>
 
--Finally, there is Stream Play, where only the host needs a copy of the game and streams the game to all of the guests, while the guests stream their inputs to the host and everyone plays together. Stream Play is powered by Sunshine on the host and Moonlight for the guests, both of which CheevoDeck sets up for you. Hosting Stream Play needs AMD graphics, which every Steam Deck and the Steam Machine have, but anyone can join as a guest.
+-For RetroArch games, you can now turn on shaders, mimicking LCD and CRT screens. You can also enable a per-game implementation of CeeJay's Fake HDR, which really makes the colors pop for your Dolphin games. Expect more effects to be added down the road for various emulators!
 
--To compare the play modes side by side, select the description under the play mode you picked and press A to View More.
+<b>New: My Collections</b>
 
--The comparison chart is also in the Play Together tutorial, under the ? button on the Play Together page.
+-Added a new tab in the game search, accessed via <b>Quick Menu > Search Game</b>. This new tab shows your personal list of collections and their games, which you can customize. Create a collection such as "Barbie Games", "Wish List", or whatever you want. There are endless possibilities! Then, when going through the game lists or visiting the info page for the game, you can add the game to the collection. It makes viewing your favorite games easier. And, of course, you can also configure and launch games here.
 
--Play Tic-tac-toe, Connect Four, Reversi, and Checkers in the room's lounge.
+-Added Add to Collection buttons on the main page, the Game Info page, and in Play Together rooms. If you see a cool game that a friend is Stream Playing, you can add it to your wish list, or whatever list you want.
 
-<b>New: Offline Hotspot</b>
+<b>New: Stop Button</b>
 
--Are you camping or have dodgy Wi-Fi? You are now able to directly connect Steam Decks (or other SteamOS devices) together wirelessly without any Wi-Fi to play your games.
+-When you launch a game through CheevoDeck, the Play button becomes the Stop button while the game is running. When you press Stop, it asks for confirmation, and if you press Yes, it will SAFELY close your game.
 
-<b>New: Play/Host/Play With.../Save Backups/Dolphin Mappings Button</b>
+<b>New: Multiple Game Version Support</b>
 
--Under each game there is now a Play button with a chevron (more on that later), where you can launch your games directly. To identify where your game files are, it's recommended to run a Cheevo Check scan on your entire game library. Pressing A on the Play button when it is grayed out will assist you with setup to get it working. In addition, you are able to quickly host your game from here (Host), select emulator overrides per game (Play With...), and view and restore game save backups (Save Backups) by selecting the chevron next to the Play button and selecting which per-game feature you want to explore. I almost forgot, if it's a Wii or GameCube game, you can set per-game Dolphin mappings as well.
+-Certain games on RetroAchievements have multiple supported versions. CheevoDeck now supports multiple versions, or a collection of games that are bunched under one game on RA. When browsing your games via search, it now shows you how many versions of the game you have.
 
-<b>New: Fix It Feature</b>
+-Under Per-Game Settings, you can manage your different versions in the Versions tab by selecting which one you'd like to use when the game is launched. You can also launch one directly from the list itself.
 
--Whenever a game needs setup, by either selecting a grayed-out button or "Requires Setup" next to the Play Together play mode selection, this feature is a one-click feature that gets you set up in no time. Whether you are missing an emulator or need to install a tool, Fix It has you covered, so there is no hassle. It tells you exactly what it will do for you, and you select the "Fix It" button.
+-When playing multiplayer via Play Together, whichever version of the game you chose is the one you will use when hosting. If a client joins for Couch Play and has that version, it is automatically chosen so there is a match, ensuring a smooth experience.
 
-<b>New: Save Backups And Versioning</b>
+<b>New: Looking For Players</b>
 
--By default, your cartridge games are backed up at regular intervals, at launch, and at the end of the session. This can be disabled per game or by system. If you ever mess up or the emulator corrupts your game, you are able to restore the save effortlessly.
+-You are now able to "subscribe" to activities that others choose to broadcast when using Play Together. For example, when creating an online room, if you enable Activity Broadcast in the room's options (off by default), every game you choose or change to gets sent to those subscribed to broadcasts. If I play Mega Bomberman, it would send a toast and notification: "FAILINATOR5000 wants to play Mega Bomberman". Then, if you press A on the notification, you can join the game.
 
-<b>New: Manage Emulators (Utilities)</b>
+-To subscribe, select the Find Room button on the Play Together banner in Notifications or in the Play Together lobby room. You can subscribe to anyone's broadcasts, your friends' only, or none. By default, it is off.
 
--Easily view your current emulators, add more, and update existing ones.
+<b>New: Request Player Help</b>
 
-<b>New: Data Transfer (Utilities)</b>
+-You can now send a broadcast asking for help if you are stuck in a game. While in a Couch Play or Stream Play game, whether solo or with others, open the Quick Access Menu to your room. There will be a Request Help button next to the game's images. Pressing it sends a broadcast to anyone subscribed to broadcasts (see Looking For Players above).
 
--Move tracked, notes, guides, events, milestones, or everything between your SteamOS devices.
+<b>New: Swapping/Giving Controls in Stream Play</b>
 
-<b>New: Activity Stats Table</b>
+-Hosts can now give other players control of their character in-game or swap controls. In single-player games, the host gives control to whoever they choose, while in multiplayer games, the controls are swapped. As a host, mid-game, simply select a player in the room's players table, then select Give My Controls. To reverse it, select Take Back My Controls.
 
--Days active, longest streak, points, best day, and top game.
+<b>New: Rich Presence on Main</b>
 
-<b>New Milestones (In-app achievements)</b>
+-You can now view your own RetroAchievements Rich Presence info for your current game on the main page. You can either expand it into a bubble or collapse it into a divider line. If you want a more compact main page, like the other controls, you can turn it off altogether in <b>Quick Menu > Options > Display & Notifications > Main Menu / Profile > Show Rich Presence</b>.
 
--Added tons of new milestones for the new features.
+<b>New: DOUBLED Back Button Mapping Slots</b>
 
-<b>New: My Games</b>
+-Long Press has been added for your back button Mapped Shortcuts. Every back button (L4, L5, R4 and R5 on the Steam Deck, or M1 and M2 on an ASUS ROG Ally) can now hold two shortcuts, one for a quick press and one for a long press, which doubles the number of mapping slots.
 
--The game search box that you access via the Quick Menu now has two tabs: My Games and All Games. All Games behaves how it did before, where you can browse all games that are on RA. My Games is more personalized, where it merges your local games found on your device via a Cheevo Check scan as well as what games you have progress in via RA.
+-You'll find a new <b>Long Press</b> setting under each back button in <b>Quick Menu > Options > System > Mapped Shortcuts</b>, or straight from <b>Quick Menu > Map Shortcuts</b>. Once a back button has a Long Press set, tap it and let go for its normal shortcut, or keep holding it and the Long Press kicks in after one second, with no need to let go.
 
-<b>Quality of Life / Improvements</b>
+-With the default settings, nothing changes until you set one up; it's basically how it was before this update. Back buttons without a Long Press configured still fire instantly when you press them, just like before.
 
--<b>The QAM opens faster and smoother:</b> long lists draw one screen first, hidden pages stop redrawing, and the notification dots no longer pulse forever (that pulse cost about a third of a CPU core).
+-If you want to tune the timing, under the same options section, <b>Short Press Time</b> is how long you have to hold before the normal shortcut counts (useful if you keep accidentally bumping your back paddles; really easy to do on the Steam Controller!), and <b>Long Press Time</b> is how much longer after that you hold for the Long Press (+1000 ms by default). So with both at 750 ms, a quick bump does nothing, holding for 0.75 seconds and letting go gives you the normal shortcut, and holding for 1.5 seconds gives you the Long Press. And again, to be clear, nothing has changed out of the box, as the default Short Press Time is instant and there are no Long Press slots filled yet.
 
--<b>File picker:</b> a new <b>Mounts/SD</b> list for SD cards, USB drives and network shares. A share that's offline shows as <b>Not Reachable</b>.
+<b>New: Removable Play Buttons</b>
 
--<b>Web Browser:</b> a Legacy Sites whitelist for old sites with broken HTTPS (like the classic starmen.net), and YouTube ad blocking on live streams.
+-Don't launch games from CheevoDeck? You can now hide the Play buttons on the main page and the Game Info page. Games can still be launched through the game search, accessed via <b>Quick Menu > Search Game</b>. Also useful if you prefer a more compact experience.
 
--<b>Darken Screen</b> can be mapped to a button and used as a Global Button.
+<b>Revamped: Wi-Fi Resilience</b>
 
--<b>Comment threads</b> stay on the card you were reading across a QAM close.
+-Let's be honest here; the Wi-Fi chip in the Steam Deck OLED sucks, lol. Trying to get a good stream in Moonlight is a nightmare, and it seems to be a widespread issue. To minimize this, the Steady Wi-Fi feature has been revamped, offering a larger toolset to combat network lag. In addition to temporarily disabling Wi-Fi network scans, which cause lag, it also increases the buffer size for Stream Play, offers Wi-Fi pinning, and much more.
 
--<b>Dolphin Mapper:</b> Reorder Controllers, PowerA wired Xbox controller support, and smoother long lists. Also added additional mappings for Dolphin Stream Play. Controllers from connected clients send their abstracted controls as an Xbox controller, so the mapping reflects this.
+-It's on by default. You can toggle it on or off in <b>Quick Menu > Options > Advanced > Steady Wi-Fi</b>. You can also toggle each individual protection it offers: Stop Network Scans, Turn Off Power Saving, Keep Wi-Fi Card Awake, Deck LCD Wi-Fi Fixes, Bigger Network Buffers, Stay on One Access Point, Prefer the Fastest Band, Fix Stalled Streams, Reapply After Sleep, and Longer Stream Timeout.
 
--<b>Mastery Goals:</b> a Keep Games Page Fresh option.
+<b>Revamped: Multitap</b>
 
--<b>Memories:</b> a controls hint on the clip share sheet, a wider share sheet for screenshots, and the full IP in the Memories Sent notification.
+-Added multitap support for PSX, PS2, and many other systems. There's also a comprehensive list of games that support a multitap, so CheevoDeck manages it for you! So if you play a game such as Mega Bomberman for Genesis, it automatically enables the multitap, allowing up to four players. You don't even need to worry about setup or anything!
 
-<b>Quality of Life: Game Pickers</b>
+<b>Improved: Dolphin Mapper</b>
 
--B steps back to the system list, and Refresh sits beside the search field.
+-Dolphin Mapper now works reliably! Well, it always technically has, as in it has always written the correct values for controls. It's just that Steam Input and Dolphin don't mix well sometimes. I've made improvements, so now it is 100% reliable in terms of the controls you have mapped working.
 
--Game lists refresh every 30 days and system lists every 60, and long system lists are smoother.
+-When editing or creating a Dolphin mapping, you can now add a Balance Board per mapping instead of the old global toggle under Advanced.
 
--Picking "All systems" remembers the system, and a system with no achievement games says so.
+-Phased out the Continuous Scanning option in the advanced Dolphin Mapper settings. It's now automatically set up for you when a mapping is applied, if the mapping has a real Wii Remote in it.
 
-<b>Quality of Life: Smaller Ones</b>
+-You can now configure Bluetooth Passthrough in Per-Game Settings for Wii games. When it's turned on, it sets everything up for you. Whenever any mapping is applied, per-game or manually, Bluetooth Passthrough is turned off again for you before the mapping is applied.
 
--Page titles stay one size at every Title Scale.
+-You initially only have to sync your devices with Dolphin once. To do this, while the game is running, go into Per-Game Settings and under the Controls tab you will see the Sync button. First, press the red sync button on your devices, and then press the Sync button in CheevoDeck and you are all good to go.
 
--The Achievement of the Week title is shortened to AOTW.
+<b>Improved: Game Search and Launching</b>
 
--Going back to the Guides list fades in.
+-Searching from <b>Quick Menu > Search Game</b> has been improved quite a bit. Think of it as your very own special place where you can view, launch, and manage your personal collection. The left tab, "My Games", contains all of your local RA-supported games on your device, along with all games RA recognizes you have. In addition to this, you are now able to launch games from here, view their info, or edit their Per-Game Settings. The tab on the right, "All Games (RA)", contains all of the games RA has. If a game in there is one you have locally, you can launch it as well. Also, a "Recent Games" category was added to My Games.
 
--Milestones category titles are bold.
+-The Search Game Mapped Shortcut now supports Global Buttons, so it can now be summoned from outside the QAM panel.
 
-<b>Fixes: Coming Back From Another QAM Tab</b>
+<b>Improved: Play Together</b>
 
--The cursor no longer lands on a row and then jumps to another one.
+-RMG now attempts a direct connection for Play Together multiplayer first before falling back to the relay server, which means less latency for you and fewer bandwidth constraints for me.
 
--In rare cases, deep in a long list, the panel no longer crashes into an error screen.
+-The game picker in Play Together rooms now has a "Recent Games" category.
 
--The cause was lists measuring themselves at zero size while hidden.
+-Play Together Friends messages now sync across your devices, along with your friends list.
 
-<b>Fixes: Milestones</b>
+-Couch Play now lets you know which specific patched game you need if there is a mismatch and you don't have the file when joining.
 
--Milestones earned by changing a setting unlock right away, and so does the Memories import milestone.
+<b>Improved: Stormbreaker</b>
 
--Global Button combos, and opening Notifications from a Global Button, count with the QAM closed.
+-Stormbreaker now catches and breaks up "storms" when the QAM is closing as well. With my testing, it seems Steam Client Vite has made closing storms more common. It's still an incredibly rare Steam client glitch. In order to reproduce it, I would have to create a script to spam QAM open and closed at unrealistic speeds, but it happens.
 
--Milestones shows progress right after boot.
+<b>Fixes: Guides</b>
 
-<b>Fixes: Getting Around</b>
+-Fixed the GameFAQs integration feature where the Cloudflare challenge would fail each time. GameFAQs now requires you to check the box to pass the challenge. When this happens, CheevoDeck lets you know and offers a "Verify" button. Press the button and then check the challenge, and then you can continue about your business!
 
--Coming back to a comment thread lands in the thread.
+-Cloudflare challenges now work in all languages.
 
--Reopening puts the cursor back on a friend's favorite star or a saved comment's trash button.
+-Fixed a regression in the GameFAQs QAM guides viewer where exiting the viewer with X caused the contents to disappear.
 
--The guide reader keeps your place after another QAM tab.
+-Fixed an issue where pressing B to go back while viewing a guide did not save your location within it.
 
--Closing the Quick Menu no longer drops the cursor on Social Hub or Mastery Goals.
+-When a guide search is done, it shows the max amount of results.
 
--The Quick Menu drawer no longer flashes, and Standby no longer shakes the panel.
+<b>Fixes: Play Together</b>
 
--The cursor stays put when a list refreshes.
+-Fixed a type error oopsie when using in-room chat.
 
--Cheevo Check lists no longer open scrolled to the bottom.
+-Setting a manual bitrate in a hosted room now works when selecting a value above the auto-calculated value.
 
--File Watcher findings no longer flash, and Back returns to the folder.
+-Various server fixes were made for Play Together.
 
-<b>Fixes: Looks</b>
+-Moonlight would sometimes fail to connect. Not anymore!
 
--Tracked stars and note dots no longer pop in.
+-When a Stream Play guest disconnects for whatever reason, they are now automatically reconnected to the game.
 
--Button icons sit centered in prompt text.
+-When launching an N64 game for a Couch Play session, the setup now correctly shows the game.
 
--Search fields stay readable with the cursor on them.
+-PSP in Couch Play was wrongly blaming a missing core, when in reality PSP isn't supported in Couch Play (it uses Link Play instead).
 
--The Tracked header follows your header style.
+-Fixed the Unmute and PTT tone not playing in an empty room.
 
-<b>Fixes: Cheevo Check</b>
+<b>Fixes: Everything Else</b>
 
--PS2 games from older EmuDeck versions are recognized, which also fixes their Steam library badge and Memories filing.
+-Fixed an ancient critical bug where opening the QAM while a different tab was open (such as Performance) would result in CheevoDeck mounting and stealing the focus.
 
--PS Vita folders are skipped.
+-Fixed an issue where it would tell you your RetroArch cores didn't exist, even though they did.
 
--Results keep up to 10,000 or 25,000 rows instead of 2,000.
+-Cheevo Check no longer pretends that a second file whose hash matches RA doesn't exist. It could be a translation patch, an alt, a reskin mod, etc. It now keeps the result for it, and all of the alternative versions are stored, so you can manage which version the Play button or the Play action in your games list will launch. Simply select the chevron next to the Play button, go to Per-Game Settings, and pick your default version to launch in the Versions tab.
 
--Reset stops a running scan.
+-Solved a problem where removing a tracked achievement would sometimes cause it to bounce rapidly before being removed.
 
-<b>Miscellaneous Fixes</b>
+-Fixed an issue where selecting a button layered on top of another component, then closing and reopening the QAM, would leave the component partially outside the viewport.
 
--Added compatibility for the upcoming Steam client Vite update.
+-The Unlock History page now uses one semaphore slot on a thread pool instead of blocking.
 
--<b>Games showing another game's picture:</b> event badges were being saved as game icons.
+-The footer would randomly flash "Exit". Not anymore!
 
--<b>Web Browser:</b> fullscreen video no longer gets stuck half-fullscreen, and YouTube ad blocking no longer switches itself off for good.
+-Fixed issues where if you came back from a dialog, you didn't land where you came from.
 
--<b>Other:</b> no toasts pop up in Desktop Mode, and the Do Not Disturb and Standby shortcuts play their sound.
+-Fixed situations where if you scrolled up or down through a list and stopped suddenly, the focused component was offscreen.
 
-<b>Heads Up</b>
-
--A lot of what's new runs off two things: a Cheevo Check scan of your retro game library, so CheevoDeck knows where your game files are, and your games or emulators added to Steam, so it can launch them. That covers the Play button, Play Together rooms, Save Backups, Play With… and per-game Dolphin mappings, and the scan is also what fills the My Games tab in the improved search. If you added your games to Steam with Steam ROM Manager (EmuDeck does this for you), you're already set, and if not, just having your emulators in Steam is enough, which the Fix It feature, as mentioned above, can do for you.
+That's the list, phew! Have a good holiday season and happy achievement hunting!
