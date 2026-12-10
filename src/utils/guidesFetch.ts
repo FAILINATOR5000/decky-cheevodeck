@@ -788,9 +788,10 @@ function parseSearchJson(text: string): GuideSearchResult[] {
 
 // Injected scrapers
 const CF_CHALLENGE_CHECK = `const cfStage =
-        document.querySelector("#challenge-form, #challenge-running, #challenge-stage") !== null;
+        typeof window._cf_chl_opt !== "undefined" ||
+        document.querySelector('#challenge-form, #challenge-running, #challenge-stage, [id^="cf-chl-widget"], script[src*="/cdn-cgi/challenge-platform/"]') !== null;
     const cfChallenge = cfStage ||
-        document.querySelector("#cf-wrapper") !== null ||
+        document.querySelector("#cf-wrapper, #cf-error-details") !== null ||
         /just a moment|attention required/i.test(document.title || "");
     // A definitive verdict only counts while standing on a real GameFAQs
     // document. The parked blank page does not qualify, and neither does
