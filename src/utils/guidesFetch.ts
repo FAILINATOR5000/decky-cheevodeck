@@ -564,7 +564,6 @@ export class GuidesBrowserSession {
             if (polls % 5 === 1) logGuidesDebug("poll", label, "not-ready " + logSnippet(value));
         }
 
-        announceCf(false);
         if (!ready && !terminal && failure === null) {
             logGuidesDebug("timeout", label, "gave up after " + elapsed() + "ms (" + polls + " polls)");
             if (reachable === false) {
@@ -592,6 +591,7 @@ export class GuidesBrowserSession {
                 catch {  }
             }
         }
+        announceCf(false);
         return { value: ready, failure: ready ? null : failure };
     }
 
