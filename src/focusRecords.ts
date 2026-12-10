@@ -4,6 +4,7 @@ import { isCovered, setCover, subscribeCovers } from "./covers";
 import { armKeyClaim, claimSpentWithin, disarmKeyClaim, disarmKeyClaims, heirClaimExpected, onKeyClaimSpent, withdrawKeyClaim } from "./focusClaims";
 import { initialNav, rehydrateNav, settleNav, type NavIntent, type NavState, type Route } from "./nav";
 import type { ViewKey } from "./types";
+import { BUTTON_STEAM_GUIDE, BUTTON_STEAM_QUICK_MENU } from "./utils/gamepadButtons";
 import { findScroller } from "./utils/guidesAnchors";
 import { LANDING_TIMING, PRESS_GUARD_CEILING_MS, type LandingTiming } from "./utils/landingTiming";
 import { consumeModalCloseArm, modalEchoPending } from "./utils/modalRegistry";
@@ -362,6 +363,9 @@ function endLanding(entryId: number, how: LandingOutcome["how"], why: string, he
 }
 
 function notePress(button: number) {
+    if (button === BUTTON_STEAM_GUIDE || button === BUTTON_STEAM_QUICK_MENU) {
+        return;
+    }
     const now = Date.now();
     if (pending) {
         const echo = pending.echo;

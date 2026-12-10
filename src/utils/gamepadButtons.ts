@@ -19,6 +19,8 @@ const BUTTON_REAR_LEFT_UPPER = 23;
 const BUTTON_REAR_LEFT_LOWER = 24;
 const BUTTON_REAR_RIGHT_UPPER = 25;
 const BUTTON_REAR_RIGHT_LOWER = 26;
+export const BUTTON_STEAM_GUIDE = 27;
+export const BUTTON_STEAM_QUICK_MENU = 28;
 
 export const SHORTCUT_BUTTON_BY_CODE: Record<number, ShortcutButton> = {
     [BUTTON_START]: "menu",
