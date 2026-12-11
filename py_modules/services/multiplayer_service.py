@@ -1822,7 +1822,7 @@ class MultiplayerService:
                 return None, "rom_mismatch", {"version": room["hash"], **({"versionName": name} if name else {})}
             on_disk = matching
         else:
-            on_disk = self._version_game(game_id, {**game, "paths": on_disk}, version)["paths"]
+            on_disk = self._default_disc_first(self._version_game(game_id, {**game, "paths": on_disk}, version))["paths"]
         saved = self._game_options.get(game_id)["pick"] if use_saved and room is None and mode == "couch" else None
         own_pick, vehicle, saved_core = None, None, ""
         if saved is not None:
@@ -2134,6 +2134,46 @@ class MultiplayerService:
 
     def _saved_disc(self, game_id: int, discs) -> str:
         return self._game_options.get(game_id)["disc"] if discs is not None else ""
+
+    def _default_disc_first(self, game: dict) -> dict:
+        if game["systemId"] not in disc_sets.SYSTEMS:
+            return game
+        discs = self._launch_discs(game, game["paths"])
+        if discs is None:
+            return game
+        own = self._own_playlist(discs)
+        if own is not None:
+            path = self._last_disc(game["systemId"], own)
+        else:
+            saved = self._game_options.get(game["gameId"])["disc"]
+            path = discs["paths"][discs["labels"].index(saved)] if saved in discs["labels"] else None
+        if path is None:
+            return game
+        real = os.path.realpath(path)
+        first = [entry for entry in game["paths"] if os.path.realpath(entry["path"]) == real]
+        if not first:
+            return game
+        return {**game, "paths": first + [entry for entry in game["paths"] if entry not in first]}
+
+    def _last_disc(self, system_id: int, playlist: str):
+        ra = self._retroarch()
+        if not ra.found:
+            return None
+        newest, when = None, 0
+        for core in self._compatible(ra, "", system_id):
+            path = ra.save_paths(core, Path(playlist))[0].with_suffix(".ldci")
+            try:
+                stamp = path.stat().st_mtime
+            except OSError:
+                continue
+            if stamp > when:
+                newest, when = path, stamp
+        found = load_json_file(newest, None) if newest is not None else None
+        index = found.get("image_index") if isinstance(found, dict) else None
+        entries = self._read_playlist(playlist)
+        if type(index) is not int or not 0 <= index < len(entries):
+            return None
+        return entries[index]
 
     def _disc_ordered(self, game: dict, versions: list) -> dict:
         if len(versions) != 1 or game["systemId"] not in disc_sets.SYSTEMS:
