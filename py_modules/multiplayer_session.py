@@ -224,6 +224,7 @@ MULTITAP = {
     "kronos": {"options": {"kronos_multitap_port1": "enabled"}},
     "yabause": {"options": {"yabause_multitap_port1": "enabled"}},
     "yabasanshiro": {"options": {"yabasanshiro_multitap_port1": "enabled"}},
+    "pcsx2": {"options": {"pcsx2_multitap": "port 1"}},
 }
 
 TEAM_PLAYER = {
@@ -237,6 +238,7 @@ PORT_TWO = {
     "mednafen_psx": {"options": {"beetle_psx_enable_multitap_port1": "disabled",
                                  "beetle_psx_enable_multitap_port2": "enabled"}},
     "swanstation": {"options": {"swanstation_ControllerPorts_MultitapMode": "Port2Only"}},
+    "pcsx2": {"options": {"pcsx2_multitap": "port 2"}},
 }
 def adapters_for(core: str) -> tuple:
     if core in TEAM_PLAYER:
