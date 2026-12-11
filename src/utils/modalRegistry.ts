@@ -43,6 +43,10 @@ export function forgetQuickAccessRequest(): void {
     SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.MenuStore?.ClearLastRequestedSideMenu?.();
 }
 
+export function oweQuickAccessReturn(): void {
+    qamReopenOwed = true;
+}
+
 function takeOverQuickAccessReopen(): boolean {
     if (mountedModals + pendingModals > 1) {
         return false;
@@ -51,16 +55,17 @@ function takeOverQuickAccessReopen(): boolean {
     const owed = qamReopenOwed;
     qamReopenOwed = false;
     try {
-        if (!owed && menus?.GetLastRequestedSideMenu?.() !== SIDE_MENU_QUICK_ACCESS) {
+        const remembered = menus?.GetLastRequestedSideMenu?.() === SIDE_MENU_QUICK_ACCESS;
+        if (!owed && !remembered) {
             return false;
         }
-        if (qamReopenDelayMs <= 0) {
+        if (qamReopenDelayMs <= 0 && remembered) {
             traceModalClose(0);
             return false;
         }
         traceModalClose(qamReopenDelayMs);
         menus.ClearLastRequestedSideMenu();
-        logFocusDebug("modal-close", "QAM held back", `reopen in ${qamReopenDelayMs}ms`);
+        logFocusDebug("modal-close", "QAM held back", `reopen in ${reopenDelay()}ms`);
         return true;
     }
     catch (e) {
@@ -77,6 +82,10 @@ function keepQuickAccessShut(opts?: { returnToQam?: boolean | (() => boolean) })
     cancelQuickAccessReturn();
     forgetQuickAccessRequest();
     return true;
+}
+
+function reopenDelay(): number {
+    return qamReopenDelayMs > 0 ? qamReopenDelayMs : MODAL_REAP_DELAY_MS;
 }
 
 function reopenQuickAccessSoon(): void {
@@ -100,7 +109,7 @@ function reopenQuickAccessSoon(): void {
         catch (e) {
             logError("modalRegistry: couldn't open the QAM again", e);
         }
-    }, qamReopenDelayMs);
+    }, reopenDelay());
 }
 
 let lastModalCloseAt = 0;

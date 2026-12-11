@@ -10,6 +10,7 @@ import { t, type LanguageCode } from "../locales";
 import type { PlayChoice, PlayInfo, PlayPick } from "../types";
 import { logError } from "./errors";
 import { noteGameFilesChanged } from "./gameFilePick";
+import { oweQuickAccessReturn } from "./modalRegistry";
 import { problemText } from "./multiplayerProblems";
 import { logMultiplayer } from "./multiplayerRoomState";
 import { anyGameRunning, launchInFlight, playGame } from "./multiplayerSession";
@@ -116,6 +117,10 @@ function launchGame(language: LanguageCode, gameId: number, appid: number, fallb
         .catch((e) => logError("play: the launch threw", e));
 }
 
+function versionAsked(info: PlayInfo | null): boolean {
+    return !!info?.versions && info.versions.count >= 2 && info.versions.how !== "chosen";
+}
+
 export async function chooseVersion(language: LanguageCode, gameId: number, info: PlayInfo | null,
     returnAfterPick = false): Promise<string | null | undefined> {
     const versions = info?.versions;
@@ -153,6 +158,7 @@ function pickChoice(pick: PlayPick | null | "saved", version = "", disc = ""): P
 }
 
 export async function playChosen(language: LanguageCode, gameId: number, info: PlayInfo, before?: () => void) {
+    const chose = versionAsked(info);
     const version = await chooseVersion(language, gameId, info);
     if (version === null) {
         return;
@@ -168,6 +174,9 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
             ? info
             : await multiplayerPlayInfo(gameId, choice);
         if (!picked.launchable) {
+            if (chose) {
+                oweQuickAccessReturn();
+            }
             showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
             return;
         }
