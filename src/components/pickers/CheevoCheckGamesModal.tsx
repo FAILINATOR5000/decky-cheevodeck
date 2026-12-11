@@ -118,9 +118,10 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
     const listing = props.recentGames ? myGames.listing : null;
     const recentIds = Array.isArray(listing?.recentGameIds) ? listing.recentGameIds : NO_IDS;
 
+    const [listingRead, setListingRead] = useState(!props.recentGames || myGames.listing !== null);
     useEffect(function readRecentGames() {
         if (props.recentGames) {
-            void readMyGames();
+            void readMyGames().finally(() => setListingRead(true));
         }
     }, [props.recentGames]);
 
@@ -260,7 +261,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
         focusedTopForStepRef.current = step;
         returnKeyRef.current = null;
         firstRow.focus();
-    }, [step, systemGroups, systemRows]);
+    }, [step, systemGroups, systemRows, listingRead]);
 
     function handlePickSystem(item: SystemGroup) {
         if (item.id !== ALL_CONSOLES_ID && item.id !== RECENT_ID) {
@@ -340,7 +341,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
                 </div>
 
                 <div ref={bodyRef}>
-                    {step === "console" && (
+                    {step === "console" && listingRead && (
                         <Focusable key="step:console">
                             <ConsoleStep
                                 systems={systemGroups}
