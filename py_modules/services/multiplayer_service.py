@@ -21,6 +21,7 @@ from pathlib import Path
 
 import cheevo_check_tools
 import decky
+import disc_sets
 import dolphin_hotkeys
 import dolphin_ini
 import pad_ini
@@ -2093,21 +2094,25 @@ class MultiplayerService:
         return bool(self._pass_config().get("playShortcutFallback", True))
 
     def _game_versions(self, game: dict) -> list:
+        return [(release["key"], release["entries"]) for release in self._releases(game)]
+
+    def _releases(self, game: dict) -> list:
         if len(game["paths"]) < 2:
             return []
+        on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
+        if game["systemId"] in disc_sets.SYSTEMS:
+            return disc_sets.releases(on_disk)
         groups = {}
-        for entry in game["paths"]:
-            if os.path.isfile(entry["path"]):
-                key = entry["hash"] or hashlib.md5(entry["path"].encode("utf-8", "surrogateescape")).hexdigest()
-                groups.setdefault(key, []).append(entry)
-        return list(groups.items())
+        for entry in on_disk:
+            groups.setdefault(disc_sets.file_key(entry), []).append(entry)
+        return [{"key": key, "name": "", "entries": entries, "discs": []} for key, entries in groups.items()]
 
     def _active_version(self, game_id: int, game: dict):
         versions = self._game_versions(game)
         if len(versions) < 2:
             return (versions[0][0] if versions else ""), "only", versions
-        saved = self._game_options.get(game_id)["version"]
-        if saved and any(key == saved for key, _entries in versions):
+        saved = _version_key(versions, self._game_options.get(game_id)["version"])
+        if saved is not None:
             return saved, "chosen", versions
         first = next((key for key, entries in versions if any(entry["shortcut"] for entry in entries)),
                      versions[0][0])
@@ -2116,10 +2121,18 @@ class MultiplayerService:
     def _version_game(self, game_id: int, game: dict, version=None) -> dict:
         key, _how, versions = self._active_version(game_id, game)
         if len(versions) < 2:
-            return game
-        if version is not None and any(each == version for each, _entries in versions):
-            key = version
+            return self._disc_ordered(game, versions)
+        key = _version_key(versions, version) or key
         return {**game, "paths": next(entries for each, entries in versions if each == key)}
+
+    def _disc_ordered(self, game: dict, versions: list) -> dict:
+        if len(versions) != 1 or game["systemId"] not in disc_sets.SYSTEMS:
+            return game
+        order = {id(entry): at for at, entry in enumerate(versions[0][1])}
+        paths = sorted(game["paths"], key=lambda entry: order.get(id(entry), len(order)))
+        if all(one is two for one, two in zip(paths, game["paths"], strict=True)):
+            return game
+        return {**game, "paths": paths}
 
     def _same_emulator(self, linked, foreign: dict, system_id: int, mode: str = "play", exact: bool = False):
         if linked is None:
@@ -2133,7 +2146,8 @@ class MultiplayerService:
 
     def set_game_version(self, game_id: int, version: str) -> dict:
         game = (self._library() or {}).get(game_id)
-        if game is None or not any(key == version for key, _entries in self._game_versions(game)):
+        version = _version_key(self._game_versions(game), version) if game is not None else None
+        if version is None:
             return {"ok": False}
         if not self._game_options.set(game_id, {"version": version}):
             return {"ok": False}
@@ -2207,9 +2221,11 @@ class MultiplayerService:
         version, choice = _split_choice(choice)
         key, how, versions = self._active_version(game_id, game)
         if len(versions) < 2:
-            return self._play_route_in(game_id, game, fallback_on, choice, game)
-        if version is not None and any(each == version for each, _entries in versions):
-            key, how = version, "chosen"
+            ordered = self._disc_ordered(game, versions)
+            return self._play_route_in(game_id, ordered, fallback_on, choice, ordered)
+        wanted = _version_key(versions, version)
+        if wanted is not None:
+            key, how = wanted, "chosen"
         order = [key] + ([each for each, _entries in versions if each != key] if how == "ask" else [])
         found = None
         for each in order:
@@ -2365,6 +2381,7 @@ class MultiplayerService:
         if full is None:
             return {"ok": False, "error": ERROR_NO_GAME}
         route, _gate, _detail = self._play_route(game_id, choice={})
+        full = self._disc_ordered(full, self._game_versions(full))
         game = self._version_game(game_id, full, route.get("version") if route is not None else None)
         system_id = game["systemId"]
         ra = self._retroarch()
@@ -9836,6 +9853,14 @@ def _runs_same(old: dict, new: dict) -> bool:
     if any(old.get(field) != new.get(field) for field in fields):
         return False
     return _route_args(old["route"]) == _route_args(new["route"]) if "route" in old and "route" in new else True
+
+
+def _version_key(versions: list, wanted):
+    if not wanted:
+        return None
+    if any(key == wanted for key, _entries in versions):
+        return wanted
+    return next((key for key, entries in versions if any(disc_sets.file_key(entry) == wanted for entry in entries)), None)
 
 
 def _split_choice(choice):
