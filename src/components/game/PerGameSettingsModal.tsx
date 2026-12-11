@@ -1,7 +1,10 @@
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow } from "../../api";
+import {
+    dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetDisc, multiplayerSetVersion, saveBackupsInfo,
+    type PlayInstallRow
+} from "../../api";
 import { useModalFloor } from "../../hooks/useModalFloor";
 import { t, type LanguageCode } from "../../locales";
 import type {
@@ -43,7 +46,7 @@ import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
-import { VersionsBody } from "./VersionsBody";
+import { hasDiscSet, VersionsBody } from "./VersionsBody";
 
 type SettingsTab = "controls" | "backups" | "emulator" | "effects" | "versions";
 
@@ -74,7 +77,7 @@ type PerGameSettingsProps = {
 function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => void; close: () => void }) {
     const { language, gameId, title, close, context } = props;
     const [info, setInfo] = useState(props.info);
-    const versions = info.versions && info.versions.count >= 2 ? info.versions : null;
+    const versions = info.versions && (info.versions.count >= 2 || hasDiscSet(info.versions)) ? info.versions : null;
     const tabs: SettingsTab[] = context ? ["controls"] : versions ? [...TABS, "versions"] : TABS;
     const [openTab, setTab] = useState<SettingsTab>("controls");
     const tab: SettingsTab = tabs.includes(openTab) ? openTab : "controls";
@@ -185,7 +188,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     }, [tab]);
 
     const asking = useRef(false);
-    async function launchTemporarily(pick: PlayPick | null | "saved", version = "") {
+    async function launchTemporarily(pick: PlayPick | null | "saved", version = "", disc = "") {
         if (anyGameRunning() || launchInFlight() || asking.current) {
             return;
         }
@@ -202,7 +205,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         props.launching();
         close();
         props.onLaunching?.();
-        void launchPick(language, gameId, pick, false, run);
+        void launchPick(language, gameId, pick, false, run, disc);
     }
 
     function makeVersionDefault(hash: string) {
@@ -220,10 +223,26 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             .catch((e) => logError("versions: couldn't make the version the default", e));
     }
 
+    function setDefaultDisc(disc: string) {
+        setInfo((was) => (was.versions ? { ...was, versions: { ...was.versions, disc } } : was));
+        multiplayerSetDisc(gameId, disc)
+            .then((saved) => {
+                if (!saved.ok) {
+                    logError("versions: the default disc wasn't saved", new Error(disc));
+                }
+                noteGameFilesChanged();
+            })
+            .catch((e) => logError("versions: couldn't save the default disc", e));
+    }
+
     function namedVersions(found: PlayInfo) {
         rememberPlayInfo(gameId, found);
         setInfo((was) => (was.versions && found.versions
-            ? { ...was, labelsNeeded: false, versions: { ...found.versions, how: was.versions.how, active: was.versions.active } }
+            ? {
+                ...was,
+                labelsNeeded: false,
+                versions: { ...found.versions, how: was.versions.how, active: was.versions.active, disc: was.versions.disc }
+            }
             : was));
     }
 
@@ -394,6 +413,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                 onTabButtons={handleTabButtons}
                 onChosen={makeVersionDefault}
                 onLaunchNow={(hash) => void launchTemporarily("saved", hash)}
+                onLaunchDisc={(disc) => void launchTemporarily("saved", versions.active, disc)}
+                onSetDisc={setDefaultDisc}
             />
         );
     }

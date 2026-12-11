@@ -1143,7 +1143,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const askingVersion = useRef(false);
     async function withChosenVersion(gameId: number, go: () => void, windowFollows = false) {
         const known = cachedPlayInfo(gameId);
-        if (known && !known.versions) {
+        if (known && (known.versions?.count ?? 0) < 2) {
             go();
             return;
         }

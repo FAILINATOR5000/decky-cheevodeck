@@ -3567,10 +3567,16 @@ export type GameVersions = {
     how: "only" | "chosen" | "ask";
     labelsKnown: boolean;
     anyLaunchable: boolean;
-    rows: { hash: string; name: string; file: string; patched: boolean; appids: number[]; launchable: boolean }[];
+    optical?: boolean;
+    disc?: string;
+    rows: {
+        hash: string; name: string; file: string; patched: boolean; appids: number[]; launchable: boolean;
+        discs?: { label: string; have: boolean }[]; starts?: string[]; playlist?: boolean;
+    }[];
 };
 
-export type PlayChoice = (PlayPick & { version?: string }) | { version: string } | Record<string, never> | null;
+export type PlayChoice = (PlayPick & { version?: string; disc?: string }) | { version: string; disc?: string }
+    | Record<string, never> | null;
 
 export type StickDpad = "" | "on" | "off";
 export type FakeHdr = "" | "on";

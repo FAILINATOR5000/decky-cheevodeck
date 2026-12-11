@@ -142,6 +142,16 @@ export async function chooseVersion(language: LanguageCode, gameId: number, info
     return hash;
 }
 
+function pickChoice(pick: PlayPick | null | "saved", version = "", disc = ""): PlayChoice {
+    if (!version) {
+        return pick === "saved" ? null : pick ?? {};
+    }
+    if (pick === "saved") {
+        return disc ? { version, disc } : { version };
+    }
+    return { ...(pick ?? { appid: 0, kind: "", core: "" }), version, ...(disc ? { disc } : {}) };
+}
+
 export async function playChosen(language: LanguageCode, gameId: number, info: PlayInfo, before?: () => void) {
     const version = await chooseVersion(language, gameId, info);
     if (version === null) {
@@ -170,21 +180,12 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
 }
 
 export async function launchPick(language: LanguageCode, gameId: number, pick: PlayPick | null | "saved", remember: boolean,
-    version = "") {
+    version = "", disc = "") {
     try {
         if (remember && pick !== "saved") {
             await multiplayerSavePlayPick(gameId, "play", pick);
         }
-        let choice: PlayChoice;
-        if (!version) {
-            choice = pick === "saved" ? null : pick ?? {};
-        }
-        else if (pick === "saved") {
-            choice = { version };
-        }
-        else {
-            choice = { ...(pick ?? { appid: 0, kind: "", core: "" }), version };
-        }
+        const choice = pickChoice(pick, version, disc);
         const picked = await multiplayerPlayInfo(gameId, choice);
         if (!picked.launchable) {
             showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));

@@ -36,7 +36,7 @@ import rtc_formats
 import steam_shortcuts
 import subprocess_util
 from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id
-from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore
+from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore, clean_option
 from multitap_games import FOUR_WAY_GAMES, MULTITAP_GAMES, SINGLE_TAP_GAMES
 from play_picks_store import PlayPicksStore, clean_pick
 from multiplayer_protocol import decode, frame, read_frame
@@ -2132,6 +2132,9 @@ class MultiplayerService:
         key = _version_key(versions, version) or key
         return {**game, "paths": next(entries for each, entries in versions if each == key)}
 
+    def _saved_disc(self, game_id: int, discs) -> str:
+        return self._game_options.get(game_id)["disc"] if discs is not None else ""
+
     def _disc_ordered(self, game: dict, versions: list) -> dict:
         if len(versions) != 1 or game["systemId"] not in disc_sets.SYSTEMS:
             return game
@@ -2157,6 +2160,14 @@ class MultiplayerService:
         if version is None:
             return {"ok": False}
         if not self._game_options.set(game_id, {"version": version}):
+            return {"ok": False}
+        self._version_gen += 1
+        return {"ok": True}
+
+    def set_game_disc(self, game_id: int, disc: str) -> dict:
+        if game_id not in (self._library() or {}) or clean_option("disc", disc) is None:
+            return {"ok": False}
+        if not self._game_options.set(game_id, {"disc": disc}):
             return {"ok": False}
         self._version_gen += 1
         return {"ok": True}
@@ -2194,27 +2205,65 @@ class MultiplayerService:
         if game is None or game.get("changed"):
             return {}
         key, how, versions = self._active_version(game_id, game)
-        if len(versions) < 2:
+        releases = self._releases(game) or self._lone_release(game)
+        disc_rows = [self._disc_rows(game, release) for release in releases]
+        if len(versions) < 2 and not any(disc_rows):
             return {}
+        key = key or releases[0]["key"]
         labels = self._labels.rows(game_id)
         rows = []
-        for each, entries in versions:
+        for release, discs in zip(releases, disc_rows, strict=True):
+            each, entries = release["key"], release["entries"]
             label = labels.get(each) if labels else None
             name = Path(entries[0]["path"]).name
+            own = route if route is not None and route.get("version", key) == each \
+                else self._play_route(game_id, choice={"version": each})[0]
+            playlist = own is not None and "content" in own
+            if not playlist and own is not None and not own["fallback"] and discs:
+                launched = self._launch_discs(game, entries)
+                found = self._own_playlist(launched) if launched is not None else None
+                shortcut = own["shortcut"]
+                playlist = found is not None \
+                    and os.path.basename(found) in f"{shortcut['exe']} {shortcut['launchOptions']}"
             rows.append({
                 "hash": each,
-                "name": label["name"] if label and label["name"] else name,
+                "name": release["name"] or (label["name"] if label and label["name"] else name),
                 "file": name,
-                "patched": bool(label and "rapatches" in label["labels"]),
+                "patched": any("rapatches" in (labels.get(entry["hash"]) or {}).get("labels", ())
+                               for entry in entries) if labels else False,
+                "discs": discs,
                 "appids": sorted({row["appid"] for entry in entries for row in entry["shortcuts"]}),
-                "launchable": (route is not None and route.get("version") == each)
-                or self._play_route(game_id, choice={"version": each})[0] is not None,
+                "launchable": own is not None,
+                "starts": own["discs"] if own is not None and own["fallback"] and "content" not in own
+                and len(own.get("discs", ())) >= 2 else [],
+                "playlist": playlist,
             })
         active = route.get("version", key) if route is not None else key
         launchable = any(row["launchable"] for row in rows)
         return {"labelsNeeded": self.version_labels_needed(game_id), "versions": {
             "count": len(rows), "active": active, "how": how, "labelsKnown": labels is not None,
-            "rows": rows, "anyLaunchable": launchable}}
+            "rows": rows, "anyLaunchable": launchable, "optical": game["systemId"] in disc_sets.OPTICAL_SYSTEMS,
+            "disc": self._game_options.get(game_id)["disc"]}}
+
+    def _lone_release(self, game: dict) -> list:
+        if len(game["paths"]) != 1 or game["systemId"] not in disc_sets.SYSTEMS:
+            return []
+        entry = game["paths"][0]
+        if disc_sets.parse(os.path.basename(entry["path"])) is None or not os.path.isfile(entry["path"]):
+            return []
+        return disc_sets.releases([entry])
+
+    def _disc_rows(self, game: dict, release: dict) -> list:
+        if not release["discs"]:
+            return []
+        have = {position: entry is not None for position, entry in release["discs"]}
+        launched = self._launch_discs(game, release["entries"])
+        for position in launched["positions"] if launched is not None else ():
+            have[position] = True
+        if len(have) < 2:
+            return []
+        return [{"label": disc_sets.position_label(position, release["lettered"]), "have": have[position]}
+                for position in sorted(have)]
 
     def _play_route(self, game_id: int, fallback_on=None, choice=None):
         library = self._library()
@@ -2225,11 +2274,12 @@ class MultiplayerService:
             return None, "not_in_results", {}
         if game.get("changed"):
             return None, "rom_missing", {"picked": "1"}
+        disc, choice = _split_disc(choice)
         version, choice = _split_choice(choice)
         key, how, versions = self._active_version(game_id, game)
         if len(versions) < 2:
             ordered = self._disc_ordered(game, versions)
-            return self._play_route_in(game_id, ordered, fallback_on, choice, ordered)
+            return self._play_route_in(game_id, ordered, fallback_on, choice, ordered, disc)
         wanted = _version_key(versions, version)
         if wanted is not None:
             key, how = wanted, "chosen"
@@ -2237,14 +2287,14 @@ class MultiplayerService:
         found = None
         for each in order:
             narrowed = {**game, "paths": next(entries for other, entries in versions if other == each)}
-            route, gate, detail = self._play_route_in(game_id, narrowed, fallback_on, choice, game)
+            route, gate, detail = self._play_route_in(game_id, narrowed, fallback_on, choice, game, disc)
             if route is not None:
                 route["version"] = each
                 return route, gate, detail
             found = found or (route, gate, detail)
         return found
 
-    def _play_route_in(self, game_id: int, game: dict, fallback_on, choice, full: dict):
+    def _play_route_in(self, game_id: int, game: dict, fallback_on, choice, full: dict, disc=None):
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
@@ -2261,7 +2311,8 @@ class MultiplayerService:
                     return None, "emulator_missing", gone
                 route["picked"] = picked
                 if route["fallback"]:
-                    self._disc_route(route, self._launch_discs(game, on_disk))
+                    discs = self._launch_discs(game, on_disk)
+                    self._disc_route(route, discs, disc, self._saved_disc(game_id, discs))
                 return route, None, {}
         linked = next((entry for entry in on_disk if entry["shortcut"]), None)
         if linked is not None:
@@ -2297,7 +2348,7 @@ class MultiplayerService:
                     continue
                 route["corePath"] = str(ra.core_path(core))
                 route["core"] = core
-            self._disc_route(route, discs)
+            self._disc_route(route, discs, disc, self._saved_disc(game_id, discs))
             return route, None, {}
         if missing is not None:
             return None, "emulator_missing", missing
@@ -2346,7 +2397,7 @@ class MultiplayerService:
         if len(discs) < 2:
             return None
         order = sorted(discs)
-        return {"paths": [discs[position] for position in order],
+        return {"paths": [discs[position] for position in order], "positions": order,
                 "labels": [disc_sets.position_label(position, release["lettered"]) for position in order],
                 "files": files}
 
@@ -2370,8 +2421,13 @@ class MultiplayerService:
         self._folder_cache[folder] = (stamp, names)
         return names
 
-    def _disc_route(self, route: dict, discs) -> None:
+    def _disc_route(self, route: dict, discs, disc=None, saved="") -> None:
         if discs is None:
+            return
+        route["discs"] = discs["labels"]
+        if disc in discs["labels"]:
+            route["rom"] = discs["paths"][discs["labels"].index(disc)]
+            route["disc"] = disc
             return
         route["rom"] = discs["paths"][0]
         kind = route["kind"]
@@ -2382,6 +2438,10 @@ class MultiplayerService:
         own = self._own_playlist(discs) if playlists else None
         if own is not None:
             route["content"] = own
+            return
+        start = saved if saved in discs["labels"] else discs["labels"][0]
+        route["rom"] = discs["paths"][discs["labels"].index(start)]
+        route["disc"] = start
 
     def _own_playlist(self, discs: dict):
         wanted = discs["files"]
@@ -9977,6 +10037,15 @@ def _runs_same(old: dict, new: dict) -> bool:
 
 def _content(route: dict) -> str:
     return route.get("content") or route["rom"]
+
+
+def _split_disc(choice):
+    if not isinstance(choice, dict) or "disc" not in choice:
+        return None, choice
+    raw = choice["disc"]
+    disc = raw if isinstance(raw, str) and 0 < len(raw) <= 4 and raw.isalnum() else None
+    rest = {key: value for key, value in choice.items() if key != "disc"}
+    return disc, rest or None
 
 
 def _version_key(versions: list, wanted):

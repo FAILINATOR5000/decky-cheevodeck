@@ -293,6 +293,13 @@ class MultiplayerMixin(PluginContext):
             await self.multiplayer_service.refresh_room_pick(game_id)
         return saved
 
+    async def multiplayer_set_disc(self, game_id: int = 0, disc: str = ""):
+        game_id = to_int(game_id, 0)
+        saved = await asyncio.to_thread(self.multiplayer_service.set_game_disc, game_id, str(disc or ""))
+        if saved.get("ok"):
+            await self.multiplayer_service.refresh_room_pick(game_id)
+        return saved
+
     async def multiplayer_version_labels(self, game_id: int = 0):
         game_id = to_int(game_id, 0)
         if game_id <= 0 or not await asyncio.to_thread(self.multiplayer_service.version_labels_needed, game_id):

@@ -44,6 +44,7 @@ DEFAULTS = {
     "retroarchShaderRecord": {},
     "retroarchOffBilinear": "",
     "version": "",
+    "disc": "",
 }
 
 
@@ -66,6 +67,8 @@ def clean_option(key: str, value):
         return value if value in ("", "on") else None
     if key == "version":
         return value if isinstance(value, str) and (value == "" or VERSION_HASH.fullmatch(value)) else None
+    if key == "disc":
+        return value if isinstance(value, str) and len(value) <= 4 and (value == "" or value.isalnum()) else None
     if key in ("retroarchShaders", "retroarchOffBilinear"):
         return value if value in SHADER_CHOICES else None
     if key == "retroarchShaderRecord":

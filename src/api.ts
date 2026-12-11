@@ -1324,6 +1324,7 @@ export const multiplayerInstallRows = callable<["play" | "couch", number], { ok:
     "multiplayer_install_rows"
 );
 export const multiplayerSetVersion = callable<[number, string], { ok: boolean }>("multiplayer_set_version");
+export const multiplayerSetDisc = callable<[number, string], { ok: boolean }>("multiplayer_set_disc");
 export const multiplayerVersionName = callable<[number, string], { ok: boolean; name: string }>("multiplayer_version_name");
 export const multiplayerVersionLabels = callable<[number], PlayInfo | { ok: false; needsSettings?: boolean }>(
     "multiplayer_version_labels"

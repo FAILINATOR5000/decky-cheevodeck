@@ -41,6 +41,7 @@ function VersionChooserModal(props: VersionChooserProps) {
                 gameId={gameId}
                 rows={versions.rows}
                 keyPrefix="versionpick"
+                optical={versions.optical ?? true}
                 chosen={null}
                 hints={[]}
                 onPress={(row) => {
