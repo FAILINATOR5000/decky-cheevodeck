@@ -203,6 +203,9 @@ HASH_RETRY_SECONDS = 60
 
 EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG")
 GAME_AUDIO_BINARIES = (*EMULATOR_NAMES, "moonlight")
+PLAYLIST_KINDS = frozenset(("duckstation", "dolphin"))
+DIR_CACHE_MAX = 64
+
 FALLBACK_NAMES = {"retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG",
                   "duckstation": "DuckStation", "pcsx2": "PCSX2", "melonds": "melonDS"}
 SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-qt": "pcsx2", "PPSSPPSDL": "ppsspp",
@@ -478,6 +481,8 @@ class MultiplayerService:
         self._game_mode = game_mode
         self._user_home = Path(user_home)
         self._session_dir = Path(runtime_dir) / SESSION_DIR
+        self._folder_cache = {}
+        self._playlists_read = {}
         self._shader_backups = Path(runtime_dir) / SHADER_BACKUPS_DIR
         if round_saves is not None:
             round_saves.set_running(lambda: _running_sessions(str(self._session_dir)))
@@ -1544,9 +1549,11 @@ class MultiplayerService:
             cores.append(core)
         return cores
 
-    def _core_with_save(self, ra, compatible: list, rom: Path, table_core: str) -> str:
+    def _core_with_save(self, ra, compatible: list, rom: Path, table_core: str, playlist=None) -> str:
+        contents = [rom] if playlist is None else [rom, playlist]
         for core in ([table_core] if table_core in compatible else []) + compatible:
-            if ra.sorts_saves_by_core(core, rom) and any(path.is_file() for path in ra.save_paths(core, rom)):
+            if ra.sorts_saves_by_core(core, rom) and any(path.is_file() for content in contents
+                                                          for path in ra.save_paths(core, content)):
                 return core
         return table_core
 
@@ -2253,6 +2260,8 @@ class MultiplayerService:
                 if gone is not None:
                     return None, "emulator_missing", gone
                 route["picked"] = picked
+                if route["fallback"]:
+                    self._disc_route(route, self._launch_discs(game, on_disk))
                 return route, None, {}
         linked = next((entry for entry in on_disk if entry["shortcut"]), None)
         if linked is not None:
@@ -2262,7 +2271,8 @@ class MultiplayerService:
             fallback_on = self._play_fallback_on()
         if not fallback_on:
             return None, "no_shortcut", {}
-        rom = on_disk[0]["path"]
+        discs = self._launch_discs(game, on_disk)
+        rom = discs["paths"][0] if discs is not None else on_disk[0]["path"]
         system_id = game["systemId"]
         kinds = self._play_kinds(system_id)
         coreless, first_run, missing = False, False, None
@@ -2280,12 +2290,14 @@ class MultiplayerService:
                 if not ra.found:
                     first_run = True
                     continue
-                core = self._play_core(ra, system_id, Path(rom))
+                playlist = self._own_playlist(discs) if discs is not None else None
+                core = self._play_core(ra, system_id, Path(rom), Path(playlist) if playlist else None)
                 if not core:
                     coreless = True
                     continue
                 route["corePath"] = str(ra.core_path(core))
                 route["core"] = core
+            self._disc_route(route, discs)
             return route, None, {}
         if missing is not None:
             return None, "emulator_missing", missing
@@ -2294,6 +2306,112 @@ class MultiplayerService:
         if coreless:
             return None, "no_play_core", {}
         return None, "no_emulator_shortcut", {"emulator": FALLBACK_NAMES[kinds[0]]}
+
+    def _launch_discs(self, game: dict, on_disk: list):
+        if game["systemId"] not in disc_sets.SYSTEMS or not on_disk:
+            return None
+        found = disc_sets.releases(on_disk)
+        release = next((each for each in found if each["discs"]), None)
+        if release is None:
+            return None
+        discs = {position: entry["path"] for position, entry in release["discs"] if entry is not None}
+        files = {}
+        for entry in release["entries"]:
+            position = next((at for at, each in release["discs"] if each is entry), None)
+            parsed = disc_sets.parse(os.path.basename(entry["path"])) if position is None else None
+            if parsed is not None:
+                position = parsed[2]
+            if position is not None:
+                files.setdefault(os.path.realpath(entry["path"]), position)
+        first = discs[min(discs)]
+        parsed = disc_sets.parse(os.path.basename(first))
+        if parsed is not None:
+            folder, suffix = os.path.dirname(first), os.path.splitext(first)[1].lower()
+            taken = None
+            candidates = []
+            for name in self._folder_names(folder):
+                other = disc_sets.parse(name) if os.path.splitext(name)[1].lower() == suffix else None
+                if other is not None and other[0] == parsed[0]:
+                    candidates.append((other[1] != parsed[1], name, other))
+            for _differs, name, other in sorted(candidates):
+                if other[2] in discs:
+                    continue
+                path = os.path.join(folder, name)
+                if taken is None:
+                    taken = self._library_files()
+                if os.path.realpath(path) in taken:
+                    continue
+                discs[other[2]] = path
+                files[os.path.realpath(path)] = other[2]
+        if len(discs) < 2:
+            return None
+        order = sorted(discs)
+        return {"paths": [discs[position] for position in order],
+                "labels": [disc_sets.position_label(position, release["lettered"]) for position in order],
+                "files": files}
+
+    def _library_files(self) -> set:
+        return {entry["real"] for game in (self._library() or {}).values() for entry in game["paths"]}
+
+    def _folder_names(self, folder: str) -> list:
+        try:
+            stamp = os.stat(folder).st_mtime_ns
+        except OSError:
+            return []
+        held = self._folder_cache.get(folder)
+        if held is not None and held[0] == stamp:
+            return held[1]
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            return []
+        if len(self._folder_cache) >= DIR_CACHE_MAX:
+            self._folder_cache.clear()
+        self._folder_cache[folder] = (stamp, names)
+        return names
+
+    def _disc_route(self, route: dict, discs) -> None:
+        if discs is None:
+            return
+        route["rom"] = discs["paths"][0]
+        kind = route["kind"]
+        playlists = kind in PLAYLIST_KINDS
+        if kind == "retroarch":
+            extensions = ((self._retroarch().info(route.get("core", "")) or {}).get("supported_extensions") or "")
+            playlists = "m3u" in extensions.split("|")
+        own = self._own_playlist(discs) if playlists else None
+        if own is not None:
+            route["content"] = own
+
+    def _own_playlist(self, discs: dict):
+        wanted = discs["files"]
+        count = len(discs["paths"])
+        first = discs["paths"][0]
+        for folder in dict.fromkeys((os.path.dirname(first), os.path.dirname(os.path.dirname(first)))):
+            for name in self._folder_names(folder):
+                if not name.lower().endswith(".m3u"):
+                    continue
+                path = os.path.join(folder, name)
+                entries = self._read_playlist(path)
+                if len(entries) == count and all(entry in wanted for entry in entries) \
+                        and len({wanted[entry] for entry in entries}) == count:
+                    return path
+        return None
+
+    def _read_playlist(self, path: str) -> list:
+        try:
+            found = os.stat(path)
+        except OSError:
+            return []
+        stamp = (found.st_mtime_ns, found.st_size)
+        held = self._playlists_read.get(path)
+        if held is not None and held[0] == stamp:
+            return held[1]
+        entries = [os.path.realpath(entry) for entry in steam_shortcuts.expand_playlist(path) if "\0" not in entry]
+        if len(self._playlists_read) >= DIR_CACHE_MAX * 8:
+            self._playlists_read.clear()
+        self._playlists_read[path] = (stamp, entries)
+        return entries
 
     def _choice_route(self, game: dict, pick: dict, full=None):
         system_id = game["systemId"]
@@ -2685,12 +2803,12 @@ class MultiplayerService:
             return "sunshine_running", {}
         return None
 
-    def _play_core(self, ra, system_id: int, rom: Path) -> str:
+    def _play_core(self, ra, system_id: int, rom: Path, playlist=None) -> str:
         if not ra.found:
             return ""
         compatible = self._compatible(ra, "", system_id)
         preferred = session.COUCH_CORES.get(system_id) or catalog.RECOMMENDED_CORES.get(system_id, "")
-        core = self._core_with_save(ra, compatible, rom, preferred)
+        core = self._core_with_save(ra, compatible, rom, preferred, playlist)
         if core in compatible:
             return core
         return compatible[0] if compatible else ""
@@ -2848,7 +2966,7 @@ class MultiplayerService:
         game = (self._library() or {}).get(game_id)
         if emulator != "retroarch" or not core or game is None:
             return None
-        return shaders.target(session.retroarch(self._user_home), core, route["rom"], game["systemId"],
+        return shaders.target(session.retroarch(self._user_home), core, _content(route), game["systemId"],
                               self._user_home, self._game_options.get(game_id)["retroarchOffBilinear"])
 
     def _shader_record(self, game_id: int):
@@ -3060,7 +3178,7 @@ class MultiplayerService:
         emulator, core = _route_emulator(route)
         ra = self._retroarch()
         return self._controls(game_id, game["systemId"], emulator, core, min(max(pads, 1), ra.max_users()), ra,
-                              Path(route["rom"]), tag)
+                              Path(_content(route)), tag)
 
     def play_mapping_target(self, game_id: int, choice=None):
         route, _gate, _detail = self._play_route(game_id, choice=choice)
@@ -3102,7 +3220,7 @@ class MultiplayerService:
         ra = self._retroarch()
         if not ra.found:
             return
-        rom = Path(route["rom"])
+        rom = Path(_content(route))
         owner, folder = self._launch_save(game, route, ra)
         path = folder / f"{rom.stem}.srm" if folder is not None else ra.save_paths(owner, rom)[0]
         self._fill_save(path, core, game["systemId"], game["title"])
@@ -3130,7 +3248,7 @@ class MultiplayerService:
         ra = self._retroarch()
         if not ra.found:
             return False
-        rom = Path(route["rom"])
+        rom = Path(_content(route))
         owner, folder = self._launch_save(game, route, ra)
         path = folder / f"{rom.stem}.rtc" if folder is not None else ra.save_paths(owner, rom)[1]
         if owner == core and route["fallback"]:
@@ -3147,7 +3265,7 @@ class MultiplayerService:
         emulator, core = _route_emulator(route)
         if emulator != "retroarch" or not core or not ra.found:
             return core, None
-        system_id, rom = game["systemId"], Path(route["rom"])
+        system_id, rom = game["systemId"], Path(_content(route))
         if route["fallback"]:
             partner = next((other for pair in session.SAVE_PAIRS for other in pair
                             if core in pair and other != core and session.shares_saves(core, other, system_id)), "")
@@ -3184,7 +3302,8 @@ class MultiplayerService:
         emulator, core = _route_emulator(route)
         owner = self._launch_save(game, route, self._retroarch())[0] if emulator == "retroarch" else ""
         return self._backup_target({"gameId": game_id, "systemId": game["systemId"], "emulator": emulator,
-                                    "core": core, "path": route["rom"], "route": route},
+                                    "core": core, "path": _content(route), "real": route["rom"],
+                                    "route": route},
                                    owner if owner != core else "")
 
     def _backup_target(self, local: dict, owner: str = ""):
@@ -3427,7 +3546,7 @@ class MultiplayerService:
             folder = self._launch_save(game, route, self._retroarch())[1] if game is not None else None
             retro_tap = tap is not None and emulator == "retroarch"
             ra = self._retroarch()
-            rom = Path(route["rom"])
+            rom = Path(_content(route))
             if retro_tap:
                 devices = session.multitap(core, tap[0]).get("devices", {})
                 if devices and session.remap_port_conflict(ra, core=core, rom=rom, devices=devices):
@@ -7993,6 +8112,7 @@ class MultiplayerService:
         try:
             ensure_dir(self._session_dir)
             chown_to_data_owner(self._session_dir)
+            local["path"] = _content(route)
             if _route_args(route):
                 parts.append(_route_args(route))
             room = self._room
@@ -8043,8 +8163,8 @@ class MultiplayerService:
             if local["emulator"] == "retroarch":
                 parts.insert(0, "--set-shader=")
                 decky.logger.info("stream: RetroArch starts with its shaders off for this session")
-            elif local["emulator"] == "dolphin" and self._fake_hdr(local["gameId"], self._route_install(route), rom,
-                                                                   "stream", "streamDolphinFakeHdr"):
+            elif local["emulator"] == "dolphin" and self._fake_hdr(local["gameId"], self._route_install(route),
+                                                                   local["real"], "stream", "streamDolphinFakeHdr"):
                 parts.append(f"-C {session.FAKE_HDR_KEY}")
             clock_held = self._check_launch_clock(local["gameId"], route, "together")
             backup = self._backup_target(local, owner if owner != local["core"] else "") \
@@ -9830,7 +9950,7 @@ def _status_title(title: str, name: str) -> str:
 
 
 def _fallback_args(route: dict) -> str:
-    rom = session.quote(route["rom"])
+    rom = session.quote(_content(route))
     if route["kind"] == "retroarch":
         return f"-L {session.quote(route['corePath'])} {rom}"
     if route["kind"] == "dolphin":
@@ -9853,6 +9973,10 @@ def _runs_same(old: dict, new: dict) -> bool:
     if any(old.get(field) != new.get(field) for field in fields):
         return False
     return _route_args(old["route"]) == _route_args(new["route"]) if "route" in old and "route" in new else True
+
+
+def _content(route: dict) -> str:
+    return route.get("content") or route["rom"]
 
 
 def _version_key(versions: list, wanted):
