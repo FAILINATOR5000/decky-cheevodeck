@@ -297,6 +297,7 @@ GB_SYSTEMS = session.GB_SYSTEMS
 PSP_SYSTEM = session.PSP_SYSTEM
 PS2_SYSTEM = 21
 DSI_SYSTEM = 78
+PLAY_DATABASES = {**session.DATABASES, PS2_SYSTEM: ("Sony - PlayStation 2",)}
 GCI_REGIONS = {"E": ("USA", "USA"), "J": ("JAP", "JPN"),
                **{letter: ("EUR", "EUR") for letter in "PDFSIHUXYZ"}}
 GCI_FOLDER_DEVICE = "8"
@@ -1535,10 +1536,10 @@ class MultiplayerService:
             return _RetroArchAfter(self._user_home, overlay.cores, listed)
         return session.retroarch(self._user_home)
 
-    def _compatible(self, ra, mode: str, system_id: int) -> list:
+    def _compatible(self, ra, mode: str, system_id: int, databases=session.DATABASES) -> list:
         cores = []
         for core in ra.installed_cores():
-            if not ra.runs_system(core, system_id):
+            if not ra.runs_system(core, system_id, databases):
                 continue
             if mode == "couch" and not ra.can_couch(core):
                 continue
@@ -2531,7 +2532,7 @@ class MultiplayerService:
                 if not core and detected and detected["emulator"] == "retroarch":
                     core = detected["core"]
         ra = self._retroarch() if core else None
-        if core and (not ra.found or not ra.installed(core) or not ra.runs_system(core, system_id)):
+        if core and (not ra.found or not ra.installed(core) or not ra.runs_system(core, system_id, PLAY_DATABASES)):
             return None
         if own is not None:
             route = {"appid": own["appid"], "fallback": False, "shortcut": own, "rom": linked["path"]}
@@ -2611,9 +2612,9 @@ class MultiplayerService:
         vehicle = next((row for row in own if self._shortcut_entry(row, ra)["kind"] == "retroarch"), None) \
             or self._emulator_shortcut("retroarch", None)
         cores, missing = [], []
-        if vehicle is not None and ra.found and system_id in session.DATABASES:
+        if vehicle is not None and ra.found and system_id in PLAY_DATABASES:
             cores = [{"appid": vehicle["appid"], "kind": "retroarch", "core": core, "label": ra.core_name(core)}
-                     for core in self._compatible(ra, "", system_id)]
+                     for core in self._compatible(ra, "", system_id, PLAY_DATABASES)]
             missing = self._missing_cores(system_id, False)
         saved = self._picks.get(game_id, "play")
         foreign = game is not full and saved is not None and saved["appid"] \
@@ -2632,7 +2633,7 @@ class MultiplayerService:
                 mapped = translated["shortcut"]
                 saved = None if mapped is default else {"appid": mapped["appid"],
                                                         "kind": self._shortcut_entry(mapped, ra)["kind"], "core": ""}
-        table = catalog.RECOMMENDED_CORES.get(system_id, "")
+        table = catalog.RECOMMENDED_CORES.get(system_id, "") if system_id in session.DATABASES else ""
         standalones = self._standalone_entries(self._play_kinds(system_id))
         if route is not None:
             emulator, core = _route_emulator(route)

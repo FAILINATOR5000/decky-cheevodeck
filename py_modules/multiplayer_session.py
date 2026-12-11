@@ -436,8 +436,8 @@ class RetroArch:
         version = (self.info(core) or {}).get("display_version") or ""
         return "" if version.lower() == "git" else version
 
-    def runs_system(self, core: str, system_id: int) -> bool:
-        wanted = DATABASES.get(system_id)
+    def runs_system(self, core: str, system_id: int, databases=DATABASES) -> bool:
+        wanted = databases.get(system_id)
         if not wanted:
             return False
         listed = {name.strip() for name in ((self.info(core) or {}).get("database") or "").split("|")}
