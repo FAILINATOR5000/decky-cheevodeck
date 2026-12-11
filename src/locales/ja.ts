@@ -3174,7 +3174,7 @@ const JA: LocaleTable = {
     "Couldn't start the N64 netplay server on this device": "この端末でN64ネットプレイサーバーを起動できませんでした",
     "Dolphin NetPlay": "Dolphin NetPlay",
     "Say Something": "メッセージを送る",
-    "DuckStation can't do Couch Play, and its saves won't carry over. {{core}} works, so this session uses it.": "DuckStationはCouch Playに対応しておらず、そのセーブデータは引き継がれません。{{core}}は対応しているので、このセッションではそれを使います。",
+    "DuckStation can't do Couch Play, so core has been switched to {{core}}. Your save won't transfer; better option is Stream Play for this.": "DuckStationはCouch Playに対応していないため、コアを{{core}}に切り替えました。セーブデータは引き継がれません。これにはStream Playのほうが向いています。",
     "Chat History": "チャット履歴",
     Chat: "チャット",
     "In-Game Chat Toasts": "ゲーム中のチャット通知",

@@ -3316,7 +3316,7 @@ export const EN: LocaleTable = {
     "Couldn't start the N64 netplay server on this device": "Couldn't start the N64 netplay server on this device",
     "Dolphin NetPlay": "Dolphin NetPlay",
     "Say Something": "Say Something",
-    "DuckStation can't do Couch Play, and its saves won't carry over. {{core}} works, so this session uses it.": "DuckStation can't do Couch Play, and its saves won't carry over. {{core}} works, so this session uses it.",
+    "DuckStation can't do Couch Play, so core has been switched to {{core}}. Your save won't transfer; better option is Stream Play for this.": "DuckStation can't do Couch Play, so core has been switched to {{core}}. Your save won't transfer; better option is Stream Play for this.",
     "Chat History": "Chat History",
     Chat: "Chat",
     "In-Game Chat Toasts": "In-Game Chat Toasts",

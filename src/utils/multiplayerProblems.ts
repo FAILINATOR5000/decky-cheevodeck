@@ -126,7 +126,7 @@ const WARNING_TEXT: Record<string, string> = {
     version_mismatch: "Your RetroArch or core version differs from the host's.",
     revision_differs: "Your copy is a different version of the game from the host's.",
     game_differs: "Your game is different from the host's. Different games only link if they were made to, like Pokémon versions.",
-    duckstation_switch: "DuckStation can't do Couch Play, and its saves won't carry over. {{core}} works, so this session uses it.",
+    duckstation_switch: "DuckStation can't do Couch Play, so core has been switched to {{core}}. Your save won't transfer; better option is Stream Play for this.",
     stream_player_two: "Player 2 in {{emulator}} isn't set to a controller, so your guests' controls won't reach the game. Set Player 2 to the second controller (SDL-1) in {{emulator}}'s controller settings.",
     stream_multitap_unbound: "Players 3 and up in {{emulator}} can't be set up, because Player 1 isn't set to a controller (SDL-0) to copy from. Set Player 1 to the first controller in {{emulator}}'s controller settings.",
     core_build_differs: "Your {{core}} build differs from the host's. Update cores on every device (Main Menu → Online Updater → Update Installed Cores)."
