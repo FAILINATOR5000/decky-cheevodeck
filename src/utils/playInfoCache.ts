@@ -11,6 +11,10 @@ export function rememberPlayInfo(gameId: number, info: PlayInfo) {
     playInfos.set(gameId, info);
 }
 
+export function forgetPlayInfos() {
+    playInfos.clear();
+}
+
 const naming = new Map<number, Promise<PlayInfo | null>>();
 
 const versionNames = new Map<string, string>();
@@ -58,6 +62,13 @@ export function rememberFakeHdr(gameId: number, key: DolphinOption, value: FakeH
     const field = key === "dolphinFakeHdr" ? "current" : "stream";
     if (cached?.fakeHdr) {
         playInfos.set(gameId, { ...cached, fakeHdr: { ...cached.fakeHdr, [field]: value } });
+    }
+}
+
+export function rememberSkipBootLogo(gameId: number, value: FakeHdr) {
+    const cached = playInfos.get(gameId);
+    if (cached && cached.skipBootLogo !== undefined) {
+        playInfos.set(gameId, { ...cached, skipBootLogo: value });
     }
 }
 

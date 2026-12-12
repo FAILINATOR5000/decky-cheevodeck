@@ -45,6 +45,7 @@ DEFAULTS = {
     "retroarchOffBilinear": "",
     "version": "",
     "disc": "",
+    "skipBootLogo": "",
 }
 
 
@@ -63,7 +64,7 @@ def clean_option(key: str, value):
         return value if value in STICK_CHOICES else None
     if key in ("faceSwap", "streamFaceSwap"):
         return value if value in SWAP_CHOICES else None
-    if key in ("dolphinFakeHdr", "streamDolphinFakeHdr"):
+    if key in ("dolphinFakeHdr", "streamDolphinFakeHdr", "skipBootLogo"):
         return value if value in ("", "on") else None
     if key == "version":
         return value if isinstance(value, str) and (value == "" or VERSION_HASH.fullmatch(value)) else None

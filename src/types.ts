@@ -3567,6 +3567,9 @@ export type PlayInfo = {
     streamStickDpad?: StickDpad;
     streamFaceSwap?: FaceSwap;
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
+    skipBootLogo?: FakeHdr;
+    bootLogoUsable?: boolean;
+    bootLogoCores?: string[];
     shaders?: ShadersInfo;
     labelsNeeded?: boolean;
     versions?: GameVersions;

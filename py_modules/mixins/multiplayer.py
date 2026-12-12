@@ -260,6 +260,9 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.set_dolphin_option, to_int(game_id, 0), str(key or ""),
                                        str(value or ""))
 
+    async def multiplayer_set_skip_boot_logo(self, game_id: int = 0, value: str = ""):
+        return await asyncio.to_thread(self.multiplayer_service.set_skip_boot_logo, to_int(game_id, 0), str(value or ""))
+
     async def multiplayer_set_retroarch_shaders(self, game_id: int = 0, value: str = ""):
         return await asyncio.to_thread(self.multiplayer_service.set_retroarch_shaders, to_int(game_id, 0),
                                        str(value or ""))

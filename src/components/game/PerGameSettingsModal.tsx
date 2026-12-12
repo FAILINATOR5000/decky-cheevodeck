@@ -2,8 +2,8 @@ import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import {
-    dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetDisc, multiplayerSetVersion, saveBackupsInfo,
-    type PlayInstallRow
+    dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetDisc, multiplayerSetSkipBootLogo,
+    multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow
 } from "../../api";
 import { useModalFloor } from "../../hooks/useModalFloor";
 import { t, type LanguageCode } from "../../locales";
@@ -30,7 +30,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
-import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders } from "../../utils/playInfoCache";
+import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
 import { chooseVersion, launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
 import { modalBodyStyle } from "../../utils/style";
@@ -41,6 +41,7 @@ import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
+import { ToggleRow } from "../ui/ToggleRow";
 import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
@@ -269,6 +270,18 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => (was.fakeHdr ? { ...was, fakeHdr: { ...was.fakeHdr, [field]: value } } : was));
     }
 
+    function setSkipBootLogo(on: boolean) {
+        const next: FakeHdr = on ? "on" : "";
+        multiplayerSetSkipBootLogo(gameId, next)
+            .then((saved) => {
+                if (saved.ok) {
+                    rememberSkipBootLogo(gameId, next);
+                    setInfo((was) => ({ ...was, skipBootLogo: next }));
+                }
+            })
+            .catch((e) => logError("per-game settings: couldn't save Skip Boot Screen", e));
+    }
+
     function savedShaders(shaders: ShadersInfo) {
         rememberShaders(gameId, shaders);
         setInfo((was) => ({ ...was, shaders }));
@@ -429,6 +442,19 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     else {
         body = (
             <>
+                {info.skipBootLogo !== undefined && (
+                    <ToggleRow
+                        label={t(language, "Skip Boot Screen")}
+                        value={info.skipBootLogo === "on"}
+                        onChange={setSkipBootLogo}
+                        disabled={!info.bootLogoUsable}
+                        controlled
+                        focusKey="pgs:toggle:skipBootLogo"
+                        focusFallback={["pgs:tab:emulator", "pgs:title"]}
+                        help={`${t(language, "help_skip_boot_screen")} ${t(language, "Works with these RetroArch cores: {{cores}}.", { cores: (info.bootLogoCores ?? []).join(", ") })}`}
+                        modalHelp
+                    />
+                )}
                 {versionLine}
                 <PlayWithBody
                     key={versions?.active ?? ""}

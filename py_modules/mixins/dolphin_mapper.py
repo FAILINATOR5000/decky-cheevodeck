@@ -270,7 +270,8 @@ class DolphinMapperMixin(PluginContext):
                                         choice if isinstance(choice, dict) else None, to_int(pads, 0))
         target = needs["target"]
         if target is None:
-            return {"ok": True, "applied": False, "prepare": bool(needs["tap"] or needs["controls"])}
+            return {"ok": True, "applied": False,
+                    "prepare": bool(needs["tap"] or needs["controls"] or needs["bootLogo"])}
         if await asyncio.to_thread(self.dolphin_launch_mappings.play_passthrough, game_id, target["systemId"],
                                    target["install"]):
             return {"ok": True, "applied": False, "prepare": True}

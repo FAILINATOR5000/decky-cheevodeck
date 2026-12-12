@@ -1346,6 +1346,9 @@ export const multiplayerSetControlsOption = callable<[number, ControlsOption, st
 export const multiplayerSetDolphinOption = callable<[number, DolphinOption, FakeHdr], { ok: boolean }>(
     "multiplayer_set_dolphin_option"
 );
+export const multiplayerSetSkipBootLogo = callable<[number, FakeHdr], { ok: boolean }>(
+    "multiplayer_set_skip_boot_logo"
+);
 export const multiplayerSetRetroarchShaders = callable<
     [number, ShaderChoice],
     { ok: boolean; error?: string; shaders?: ShadersInfo }

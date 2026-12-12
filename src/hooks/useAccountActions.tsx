@@ -47,6 +47,7 @@ import { getErrorMessage, logError } from "../utils/errors";
 import { showManagedModal } from "../utils/modalRegistry";
 import { forgetRichPresence } from "../utils/richPresence";
 import { forgetMainSet } from "../utils/mainViewedSet";
+import { forgetPlayInfos } from "../utils/playInfoCache";
 import { removeMoonlightShortcut } from "../utils/streamPlay";
 import type { ScalePreset } from "../types";
 import type { MainUiPreset } from "../utils/options";
@@ -456,6 +457,7 @@ export function useAccountActions({
                 return;
             }
             forgetMainSet();
+            forgetPlayInfos();
             if (!mountedRef.current) {
                 return;
             }
@@ -543,6 +545,7 @@ export function useAccountActions({
                 rebuildTrailFresh("account-switch", result.activeUlid);
                 forgetRichPresence();
                 forgetMainSet();
+                forgetPlayInfos();
 
                 if (!mountedRef.current) {
                     checkCurrentGameOnNextMount();

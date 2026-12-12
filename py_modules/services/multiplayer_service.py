@@ -297,6 +297,7 @@ GB_SYSTEMS = session.GB_SYSTEMS
 PSP_SYSTEM = session.PSP_SYSTEM
 PS2_SYSTEM = 21
 DSI_SYSTEM = 78
+MASTER_SYSTEM = 11
 PLAY_DATABASES = {**session.DATABASES, PS2_SYSTEM: ("Sony - PlayStation 2",)}
 GCI_REGIONS = {"E": ("USA", "USA"), "J": ("JAP", "JPN"),
                **{letter: ("EUR", "EUR") for letter in "PDFSIHUXYZ"}}
@@ -313,6 +314,27 @@ TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap
              "port2": "the multitap on port 2", "on": "its multitap"}
 CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap")
 DOLPHIN_OPTION_KEYS = ("dolphinFakeHdr", "streamDolphinFakeHdr")
+BOOT_LOGO_OFF = {
+    session.GAMBATTE: {"gambatte_gb_bootloader": "disabled"},
+    "gearboy": {"gearboy_bootrom_dmg": "Disabled", "gearboy_bootrom_gbc": "Disabled"},
+    "mgba": {"mgba_skip_bios": "ON"},
+    "vbam": {"vbam_usebios": "disabled"},
+    "vba_next": {"vbanext_bios": "disabled"},
+    "gpsp": {"gpsp_boot_mode": "game"},
+    "skyemu": {"system_gb_bios_enable": "OFF", "system_gba_bios_enable": "OFF", "system_nds_bios_enable": "OFF"},
+    "melonds": {"melonds_boot_directly": "enabled"},
+    "melondsds": {"melonds_boot_mode": "direct"},
+    "desmume": {"desmume_boot_into_bios": "disabled"},
+    "noods": {"noods_directBoot": "enabled"},
+    "gearsystem": {"gearsystem_bios_sms": "Disabled"},
+    "genesis_plus_gx": {"genesis_plus_gx_bios": "disabled"},
+    "genesis_plus_gx_wide": {"genesis_plus_gx_wide_bios": "disabled"},
+    "smsplus": {"smsplus_sms_bios": "disabled"},
+    session.SAMEBOY: {},
+}
+BOOT_ROM_CORES = frozenset({session.SAMEBOY})
+BOOT_ROM_SUFFIX = "_boot.bin"
+BOOT_LOGO_SYSTEMS = (*session.GB_SYSTEMS, session.GBA_SYSTEM, session.DS_SYSTEM, MASTER_SYSTEM)
 STREAM_EMULATOR_NAMES = {
     "retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG", "duckstation": "DuckStation",
     "pcsx2": "PCSX2", "melonds": "melonDS",
@@ -2958,7 +2980,8 @@ class MultiplayerService:
                     "state": "ready", "plan": {"outcome": "ready", "stages": [], "steps": [], "blocker": None},
                     "backups": backups, "dolphinMappings": self._mapping_target(game_id, route) is not None,
                     **self._play_taps(game_id, route), **self._play_controls(game_id, route),
-                    **self._play_fake_hdr(game_id, route), **self._play_shaders(game_id, route)}
+                    **self._play_fake_hdr(game_id, route), **self._play_shaders(game_id, route),
+                    **self._play_boot_logo(game_id, route)}
         if mode in proto.MODES:
             info.update(self._room_controls(game_id, mode))
         else:
@@ -2996,9 +3019,10 @@ class MultiplayerService:
     def play_needs_prepare(self, game_id: int, choice=None, pads: int = 0) -> dict:
         route, _gate, _detail = self._play_route(game_id, choice=choice)
         if route is None:
-            return {"target": None, "tap": "", "controls": False}
+            return {"target": None, "tap": "", "controls": False, "bootLogo": False}
         return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads) is not None,
-                "controls": self._route_controls(game_id, route, pads, "") is not None}
+                "controls": self._route_controls(game_id, route, pads, "") is not None,
+                "bootLogo": self._boot_logo_options(game_id, *_route_emulator(route)) is not None}
 
     def _play_tap(self, game_id: int, route: dict, pads: int):
         emulator, core = _route_emulator(route)
@@ -3048,6 +3072,38 @@ class MultiplayerService:
         own = bool(disc) and session.dolphin_sets_shader(session.dolphin_game_settings(self._user_home, install), disc)
         chosen = self._game_options.get(game_id)
         return {"fakeHdr": {"current": chosen["dolphinFakeHdr"], "stream": chosen["streamDolphinFakeHdr"], "own": own}}
+
+    def _boot_logo_core(self, game_id: int, emulator: str, core: str):
+        game = (self._library() or {}).get(game_id) or {}
+        if emulator != "retroarch" or core not in BOOT_LOGO_OFF or game.get("systemId") not in BOOT_LOGO_SYSTEMS:
+            return None
+        return core
+
+    def _play_boot_logo(self, game_id: int, route: dict) -> dict:
+        system_id = ((self._library() or {}).get(game_id) or {}).get("systemId")
+        ra = self._retroarch()
+        if system_id not in BOOT_LOGO_SYSTEMS or not ra.found:
+            return {}
+        cores = [ra.core_name(core) for core in self._compatible(ra, "", system_id, PLAY_DATABASES)
+                 if core in BOOT_LOGO_OFF]
+        if not cores:
+            return {}
+        return {"skipBootLogo": self._game_options.get(game_id)["skipBootLogo"],
+                "bootLogoUsable": self._boot_logo_core(game_id, *_route_emulator(route)) is not None,
+                "bootLogoCores": cores}
+
+    def _boot_logo_options(self, game_id: int, emulator: str, core: str, on=None):
+        core = self._boot_logo_core(game_id, emulator, core)
+        if on is None:
+            on = self._game_options.get(game_id)["skipBootLogo"] == "on"
+        if core is None or not on:
+            return None
+        return dict(BOOT_LOGO_OFF[core])
+
+    def set_skip_boot_logo(self, game_id: int, value: str) -> dict:
+        if value not in ("", "on"):
+            return {"ok": False, "error": ERROR_NOT_READY}
+        return {"ok": self._game_options.set(game_id, {"skipBootLogo": value})}
 
     def _play_shaders(self, game_id: int, route: dict) -> dict:
         found = self._shader_target(game_id, route)
@@ -3631,7 +3687,8 @@ class MultiplayerService:
         target = self._mapping_target(game_id, route)
         tap = self._play_tap(game_id, route, pads)
         controls = self._route_controls(game_id, route, pads, "play")
-        if not args and target is None and tap is None and controls is None:
+        boot_logo = self._boot_logo_options(game_id, *_route_emulator(route))
+        if not args and target is None and tap is None and controls is None and boot_logo is None:
             return {"ok": False, "error": ERROR_NOT_READY}
         emulator, core = _route_emulator(route)
         game = (self._library() or {}).get(game_id)
@@ -3660,15 +3717,17 @@ class MultiplayerService:
                         decky.logger.info("play: RetroArch's %s keeps a session remap from loading, no multiplayer "
                                           "adapter for %s", blocker, core)
                         retro_tap = False
-            if retro_tap or controls is not None:
+            if retro_tap or controls is not None or boot_logo is not None:
                 cfg_path = self._session_dir / f"session-{sid}.cfg"
                 opt_path = self._session_dir / f"session-{sid}.opt"
                 remap_dir = self._session_dir / f"session-{sid}.remaps"
+                system_dir = self._boot_rom_folder(sid, ra, core, rom) if boot_logo is not None else None
                 cfg_text, opt_text, remap = session.stream_host_session(ra, core=core, rom=rom, opt_path=opt_path,
                                                                         remap_dir=remap_dir,
                                                                         adapter=tap[0] if retro_tap else "",
                                                                         taps=retro_tap, save_dir=folder,
-                                                                        controls=controls)
+                                                                        controls=controls, core_options=boot_logo,
+                                                                        system_dir=system_dir)
                 files = [cfg_path]
                 if opt_text is not None:
                     self._write(opt_path, opt_text)
@@ -3684,6 +3743,8 @@ class MultiplayerService:
                                       f" ({TAP_NAMES[tap[0]]})" if tap[0] else "")
                 if controls is not None:
                     _log_controls("play", core, controls)
+                if boot_logo is not None:
+                    decky.logger.info("play: %s starts without its boot screen (session only)", core)
                 if folder is not None:
                     decky.logger.info("play: %s plays its own shortcut core's save from %s", game["title"], folder)
             elif folder is not None:
@@ -6588,6 +6649,7 @@ class MultiplayerService:
             "players": self._tap_players(room, room["players"]) if room["state"] != "lobby"
             else self._players(room["mode"], room),
             "adapter": _wire_tap(self._room_tap(room)),
+            "skipBoot": room.get("skipBoot", False),
             "seats": [
                 {"ready": False, "can": True, "launched": False, "playing": False, "title": "",
                  "seatState": room["hostState"] if position == 0 else ""}
@@ -6739,6 +6801,7 @@ class MultiplayerService:
             room["ports"] = {index: position + 1 for position, index in enumerate(room["roster"])}
             room["players"] = 1 + len(room["roster"])
         room["round"] += 1
+        room["skipBoot"] = self._game_options.get(room["gameId"])["skipBootLogo"] == "on"
         room["state"] = "launching"
         room["padLog"] = stream_room.PadLog() if self._swap_live(room) else None
         room["startedAt"] = time.monotonic()
@@ -8012,15 +8075,25 @@ class MultiplayerService:
                 guest_dir = self._guest_save_folder(sid, local, ra, rom) if guest else None
                 controls = self._controls(local["gameId"], local["systemId"], "retroarch", local["core"], 1, ra, rom,
                                           "multiplayer")
+                boot_logo = None
+                if mode == "link":
+                    boot_logo = self._boot_logo_options(local["gameId"], "retroarch", local["core"])
+                elif local["core"] in BOOT_ROM_CORES:
+                    skip = status.get("skipBoot") is True if role == "guest" else room.get("skipBoot", False)
+                    boot_logo = self._boot_logo_options(local["gameId"], "retroarch", local["core"], skip)
+                if boot_logo is not None and system_dir is None:
+                    system_dir = self._boot_rom_folder(sid, ra, local["core"], rom)
                 cfg_text, opt_text, remap = session.retroarch_session(
                     ra, core=local["core"], rom=rom, mode=mode, role=role, hardcore=hardcore, opt_path=opt_path,
                     guests=players - 1, seat=seat, host_ip=host_ip, players=tap_players, game_code=local["gameCode"],
                     system_dir=system_dir, share_controls=share, watch_only=watch, remap_dir=remap_dir,
                     adapter=adapter, command_port=save_port, check_frames=check_frames, save_dir=save_dir or guest_dir,
-                    controls=controls,
+                    controls=controls, core_options=boot_logo,
                 )
                 if controls is not None:
                     _log_controls("multiplayer", local["core"], controls)
+                if boot_logo is not None:
+                    decky.logger.info("multiplayer: %s starts without its boot screen (session only)", local["core"])
                 if adapter and mode == "couch" and tap_players > 2 and not watch:
                     decky.logger.info("multiplayer: %s plugs in %s for %s players", local["core"],
                                       TAP_NAMES[adapter], players)
@@ -8225,7 +8298,8 @@ class MultiplayerService:
             controls = self._controls(local["gameId"], local["systemId"], local["emulator"], local["core"],
                                       min(room["max"], ra.max_users()), ra, rom, "stream", stream=True) \
                 if room is not None else None
-            if taps or folder is not None or controls is not None:
+            boot_logo = self._boot_logo_options(local["gameId"], local["emulator"], local["core"])
+            if taps or folder is not None or controls is not None or boot_logo is not None:
                 adapter = self._room_tap(room) if taps else ""
                 devices = session.multitap(local["core"], adapter).get("devices", {}) if taps else {}
                 if devices and session.remap_port_conflict(ra, core=local["core"], rom=rom, devices=devices):
@@ -8238,14 +8312,17 @@ class MultiplayerService:
                         decky.logger.info("stream: RetroArch's %s keeps a session remap from loading, no multiplayer "
                                           "adapter for %s", blocker, local["core"])
                         taps = False
-                if taps or folder is not None or controls is not None:
+                if taps or folder is not None or controls is not None or boot_logo is not None:
                     cfg_path = self._session_dir / f"session-{sid}.cfg"
                     opt_path = self._session_dir / f"session-{sid}.opt"
                     remap_dir = self._session_dir / f"session-{sid}.remaps"
+                    system_dir = self._boot_rom_folder(sid, ra, local["core"], rom) if boot_logo is not None else None
                     cfg_text, opt_text, remap = session.stream_host_session(ra, core=local["core"], rom=rom,
                                                                             opt_path=opt_path, remap_dir=remap_dir,
                                                                             adapter=adapter, taps=taps,
-                                                                            save_dir=folder, controls=controls)
+                                                                            save_dir=folder, controls=controls,
+                                                                            core_options=boot_logo,
+                                                                            system_dir=system_dir)
                     files = [cfg_path]
                     if opt_text is not None:
                         self._write(opt_path, opt_text)
@@ -8261,6 +8338,8 @@ class MultiplayerService:
                                           room["max"], f" ({TAP_NAMES[adapter]})" if adapter else "")
                     if controls is not None:
                         _log_controls("stream", local["core"], controls)
+                    if boot_logo is not None:
+                        decky.logger.info("stream: %s starts without its boot screen (session only)", local["core"])
             if local["emulator"] == "retroarch":
                 parts.insert(0, "--set-shader=")
                 decky.logger.info("stream: RetroArch starts with its shaders off for this session")
@@ -8608,6 +8687,22 @@ class MultiplayerService:
         chown_to_data_owner(folder)
         if ra.system_dir.is_dir():
             self._fill_system_folder(ra.system_dir, folder, copies, nested=False)
+
+    def _boot_rom_folder(self, sid: str, ra, core: str, rom: Path):
+        if core not in BOOT_ROM_CORES:
+            return None
+        if ra.overriding_key(core, rom, ("system_directory",)):
+            decky.logger.info("multiplayer: an override sets %s's system folder, so it keeps its boot ROM", core)
+        folder = self._session_dir / f"session-{sid}.system"
+        ensure_dir(folder)
+        chown_to_data_owner(folder)
+        if ra.system_dir.is_dir():
+            for entry in ra.system_dir.iterdir():
+                if entry.name.lower().endswith(BOOT_ROM_SUFFIX):
+                    continue
+                os.symlink(entry, folder / entry.name)
+                chown_to_data_owner(folder / entry.name)
+        return folder
 
     def _fill_system_folder(self, source: Path, folder: Path, copies: set, *, nested: bool) -> None:
         for entry in source.iterdir():

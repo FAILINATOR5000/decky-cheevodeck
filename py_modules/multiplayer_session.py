@@ -1260,7 +1260,7 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
                       guests: int, seat: int, host_ip: str, players: int, game_code: str = "", system_dir=None,
                       share_controls: bool = False, watch_only: bool = False, remap_dir=None, adapter: str = "",
                       command_port: int = 0, check_frames: int = DEFAULT_CHECK_FRAMES, save_dir=None,
-                      controls=None):
+                      controls=None, core_options=None):
     watch_only = watch_only and mode == "couch"
     cfg = [
         ("config_save_on_exit", "false"),
@@ -1302,6 +1302,7 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
         remap = session_remap(ra, core=core, rom=rom, devices=taps.get("devices", {}), controls=controls)
 
     options = dict(ra.effective_options(core, rom))
+    options.update(core_options or {})
     if mode == "link" and core == GAMBATTE:
         options["gambatte_gb_link_mode"] = "Network Server" if role == "host" else "Network Client"
         options["gambatte_gb_link_network_port"] = "56400"
@@ -1325,14 +1326,16 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
 
 
 def stream_host_session(ra, *, core: str, rom: Path, opt_path: Path, remap_dir: Path, adapter: str = "",
-                        taps: bool = True, save_dir=None, controls=None):
+                        taps: bool = True, save_dir=None, controls=None, core_options=None, system_dir=None):
     taps = multitap(core, adapter) if taps else {}
-    if not taps and save_dir is None and controls is None:
+    if not taps and save_dir is None and controls is None and not core_options and system_dir is None:
         return None
     cfg = [
         ("config_save_on_exit", "false"),
         ("remap_save_on_exit", "false"),
     ]
+    if system_dir is not None:
+        cfg.append(("system_directory", str(system_dir)))
     cfg += save_folder_lines(save_dir)
     controls = with_tap_binds(ra, core, rom, controls, taps.get("devices", {}))
     cfg += face_bind_lines(controls)
@@ -1340,7 +1343,8 @@ def stream_host_session(ra, *, core: str, rom: Path, opt_path: Path, remap_dir: 
     if taps.get("devices") or controls is not None:
         cfg += remap_lines(remap_dir)
         remap = session_remap(ra, core=core, rom=rom, devices=taps.get("devices", {}), controls=controls)
-    if not taps.get("options"):
+    changes = {**taps.get("options", {}), **(core_options or {})}
+    if not changes:
         return write_cfg(cfg), None, remap
     cfg += [
         ("game_specific_options", "false"),
@@ -1348,7 +1352,7 @@ def stream_host_session(ra, *, core: str, rom: Path, opt_path: Path, remap_dir: 
         ("core_options_path", str(opt_path)),
     ]
     options = dict(ra.effective_options(core, rom))
-    options.update(taps["options"])
+    options.update(changes)
     return write_cfg(cfg), write_cfg(options.items()), remap
 
 

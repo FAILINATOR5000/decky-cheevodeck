@@ -709,6 +709,7 @@ def read_status_reply(key: bytes, message, nonce: str):
         "port": message["port"],
         "players": message["players"],
         "adapter": message.get("adapter") if message.get("adapter") in _ADAPTERS else "",
+        "skipBoot": message.get("skipBoot") is True,
         "seats": [{"ready": seat["ready"], "can": seat["can"], "launched": seat["launched"],
                    "playing": seat["playing"], "title": _clean(seat["title"], _TITLE_MAX),
                    "seatState": seat["seatState"],
