@@ -50,6 +50,7 @@ from events_cache_store import EventsCacheStore
 from comment_baselines_store import CommentBaselinesStore
 from resolved_avatar_store import ResolvedAvatarStore
 from cheevo_check_store import CheevoCheckStore
+from game_sets import GameSets
 from calculator_store import CalculatorStore
 from browser_store import BrowserStore
 from video_filter_store import VideoFilterStore
@@ -113,6 +114,7 @@ class PluginContext:
     leaderboards_service: LeaderboardsService
     new_sets_service: NewSetsService
     news_service: NewsService
+    set_index: GameSets
     notes_reminder_service: NotesReminderService
     players_near_you_service: PlayersNearYouService
     smb_mount_service: SmbMountService

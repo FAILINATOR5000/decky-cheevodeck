@@ -346,6 +346,13 @@ class CheevoCheckStore:
             return None
         return raw
 
+    def ra_data_stamp(self):
+        try:
+            stat = self._ra_data_path().stat()
+        except OSError:
+            return None
+        return (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+
     def ra_data_summary(self) -> dict:
         """What the page needs to know without loading megabytes of hashes.
 

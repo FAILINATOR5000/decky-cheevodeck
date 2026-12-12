@@ -445,6 +445,13 @@ class CacheStore:
             self._award_icon_locks, self._award_icon_locks_mutex,
         )
 
+    def sets_list_stamp(self):
+        try:
+            st = self._sets_list_cache_file.stat()
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+
     def load_sets_list(self) -> dict:
         path = self._sets_list_cache_file
         try:

@@ -94,6 +94,7 @@ from resolved_avatar_store import ResolvedAvatarStore
 from developer_message_store import DeveloperMessageStore
 from video_filter_store import VideoFilterStore
 from cheevo_check_store import CheevoCheckStore
+from game_sets import GameSets
 from calculator_store import CalculatorStore
 from browser_store import DEFAULT_PAGE_ZOOM, DOWNLOADS_FILENAME, STEAM_MACHINE_PAGE_ZOOM, BrowserStore
 from file_watcher_store import FileWatcherStore
@@ -703,6 +704,14 @@ class Plugin(
             ra=self.ra,
             cache_store=self.cache_store,
             icon_service=self.icon_service,
+        )
+        subsets_dir = self.plugin_dir / "subsets"
+        if not subsets_dir.exists():
+            subsets_dir = self.plugin_dir / "defaults" / "subsets"
+        self.set_index = GameSets(
+            cheevo_check_store=self.cheevo_check_store,
+            cache_store=self.cache_store,
+            whitelist_path=subsets_dir / "bases.json",
         )
         self.game_comments_service = GameCommentsService(
             ra=self.ra,
