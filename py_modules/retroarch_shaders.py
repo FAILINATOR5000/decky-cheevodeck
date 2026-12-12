@@ -246,12 +246,17 @@ class Target(Config):
     def loads_overrides(self) -> bool:
         return self.ra.loads_overrides()
 
-    def effective(self, key: str, game=None):
+    def effective(self, key: str, game=None, folder=None):
         value = _cfg_values(self.ra.cfg_path).get(key)
         if not self.loads_overrides():
             return value
         for path in self.override_files():
-            values = game if game is not None and path == self.game_cfg else _cfg_values(path)
+            if game is not None and path == self.game_cfg:
+                values = game
+            elif folder is not None and path == self.folder_cfg:
+                values = folder
+            else:
+                values = _cfg_values(path)
             if key in values:
                 value = values[key]
         return value
@@ -555,13 +560,14 @@ def _reverted(t: Target, entry, data):
     return after if after != text else None
 
 
-def _finds_preset(t: Target, planned) -> bool:
+def _finds_preset(t: Target, planned, game=True) -> bool:
     shader_dir = t.expand(t.ra.cfg.get("video_shader_dir", ""))
     dirs = [t.config_dir, t.ra.base]
     if shader_dir is not None:
         dirs.append(shader_dir / "presets")
+    stems = (t.rom.stem, t.rom.parent.name, t.core_name) if game else (t.rom.parent.name, t.core_name)
     for folder in dirs:
-        for stem in (t.rom.stem, t.rom.parent.name, t.core_name):
+        for stem in stems:
             candidate = folder / t.core_name / f"{stem}.slangp"
             if candidate.is_file() or candidate in planned:
                 return True
@@ -680,6 +686,49 @@ def choose(t: Target, choice: str, load, save, home, taken=frozenset()) -> dict:
             decky.logger.warning("shaders: the game's choice wasn't changed (%s)", exc.code)
             return {"ok": False, "error": exc.code}
     return {"ok": True}
+
+
+def sets_own_shader(t: Target) -> bool:
+    files = t.override_files()[:1] if t.folder_group else t.override_files()[:2]
+    return any(SHADER in _cfg_values(path) for path in files)
+
+
+def shows_look(t: Target, look: str) -> bool:
+    folder = None
+    planned = set()
+    try:
+        if t.folder_group and _read(t.folder_cfg)[1] is None:
+            made = {key: t.value_for(value) for key, value in FOLDER_DEFAULTS[t.folder_group]}
+            if None not in made.values():
+                folder = made
+                if _read(t.folder_preset)[1] is None and t.presets[t.folder_group] is not None:
+                    planned.add(t.folder_preset)
+        desired = _desired(t, look)
+    except ShaderError:
+        return False
+    for key, value in desired:
+        held = t.effective(key, game={}, folder=folder)
+        if not t.same(key, RETROARCH_DEFAULTS[key] if held is None else held, value):
+            return False
+    return look != "on" or _finds_preset(t, planned, game=False)
+
+
+def forget_carried(t: Target, load, save, home) -> None:
+    if running("retroarch"):
+        return
+    with LOCK:
+        try:
+            choice, record = load()
+            if choice or not isinstance(record, dict):
+                return
+            paths = (str(_read(t.game_cfg)[0]), str(_read(t.game_preset)[0]))
+            carried = {path: entry for path, entry in record.items() if path in paths}
+            if not carried:
+                return
+            rest = {path: entry for path, entry in record.items() if path not in paths}
+            _commit(_plan_revert(t, carried), home, lambda: save(_checked(rest)), lambda: save(record))
+        except ShaderError as exc:
+            decky.logger.warning("shaders: the lines carried into %s weren't put back (%s)", t.game_cfg.name, exc.code)
 
 
 def _plan_revert(t, record: dict) -> Plan:

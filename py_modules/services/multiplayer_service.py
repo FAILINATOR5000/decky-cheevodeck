@@ -3192,7 +3192,41 @@ class MultiplayerService:
     def _shaders_before_launch(self, game_id: int, found) -> None:
         if found is None:
             return
+        if not self._game_options.get(game_id)["retroarchShaders"]:
+            shaders.forget_carried(found, lambda: self._shader_record(game_id),
+                                   lambda record: self._game_options.set(game_id, {"retroarchShaderRecord": record}),
+                                   self._user_home)
         shaders.launch_check(found, lambda: self._shader_record(game_id),
+                             lambda record: self._game_options.set(game_id, {"retroarchShaderRecord": record}),
+                             self._user_home, self._game_options.shader_paths(game_id))
+
+    def _room_shaders(self, game_id: int, core: str, rom: Path, system_id: int, carry: bool) -> None:
+        chosen = self._game_options.get(game_id)
+        found = shaders.target(session.retroarch(self._user_home), core, rom, system_id, self._user_home,
+                               chosen["retroarchOffBilinear"])
+        if found is None:
+            return
+        play = self._shader_target(game_id, self._play_route(game_id)[0])
+        if not carry or chosen["retroarchShaders"] or play is None or play.core == found.core \
+                or shaders.sets_own_shader(found):
+            self._shaders_before_launch(game_id, found)
+            return
+        if play.same(shaders.SHADER, play.effective(shaders.SHADER) or "false", "true"):
+            look = "on"
+        elif found.group in ("lcd", "crt2d") and play.effective(shaders.FILTER):
+            look = "off"
+            if not found.bilinear:
+                found.bilinear = "on" if play.same(shaders.SMOOTH, play.effective(shaders.SMOOTH) or "false",
+                                                   "true") else "off"
+        else:
+            self._shaders_before_launch(game_id, found)
+            return
+        if shaders.shows_look(found, look):
+            self._shaders_before_launch(game_id, found)
+            return
+        decky.logger.info("shaders: %s has no choice of its own, %s takes %s's look (%s)", game_id,
+                          found.core_name, play.core_name, look)
+        shaders.launch_check(found, lambda: (look, self._shader_record(game_id)[1]),
                              lambda record: self._game_options.set(game_id, {"retroarchShaderRecord": record}),
                              self._user_home, self._game_options.shader_paths(game_id))
 
@@ -8174,9 +8208,7 @@ class MultiplayerService:
 
         self._apply_mapping(local, "play")
         if local["emulator"] == "retroarch" and local.get("core"):
-            self._shaders_before_launch(local["gameId"], shaders.target(
-                session.retroarch(self._user_home), local["core"], rom, local["systemId"], self._user_home,
-                self._game_options.get(local["gameId"])["retroarchOffBilinear"]))
+            self._room_shaders(local["gameId"], local["core"], rom, local["systemId"], mode == "couch")
         hidden = self._hide_local_pads(sid, local, steam_input)
         self._session = {
             "id": sid,
