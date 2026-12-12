@@ -59,13 +59,10 @@ class CheevoCheckStore:
         list that looks complete.
 
     ``ra_data.json``
-        Every hash RetroAchievements knows, for the consoles the last Scan
-            touched.
-        One file rather than one per console, because the all-or-nothing
-            property is
-        what Offline Scan's availability rests on: presence means complete, and
-            a
-        single atomic replace is the only way that is true rather than assumed.
+        Every hash RetroAchievements knows, for every console fetched so far:
+        by a Scan, by Download RA Game Data, or when a subset needed its
+        console. Each console carries its own fetchedAt and is replaced whole
+        when it is fetched again, so the file need not hold every console.
 
     ``hashes.json``
         The hashes computed for the user's own files, behind the Cache Local
@@ -363,38 +360,47 @@ class CheevoCheckStore:
             st = self._ra_data_path().stat()
         except OSError:
             return {"available": False, "builtAt": 0, "consoles": 0}
-        stamp = (st.st_mtime_ns, st.st_size)
+        stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
         cached = self._summary_cache
         if cached[0] != stamp:
             data = self.load_ra_data()
             if data is None:
                 return {"available": False, "builtAt": 0, "consoles": 0}
+            built_at = to_int(data.get("builtAt", 0), 0)
+            consoles = data.get("consoles") or {}
             summary = {
                 "available": True,
-                "builtAt": to_int(data.get("builtAt", 0), 0),
-                "consoles": len(data.get("consoles") or {}),
+                "builtAt": min((to_int(console.get("fetchedAt", built_at), built_at) for console in consoles.values()
+                                if isinstance(console, dict)), default=built_at),
+                "consoles": len(consoles),
             }
             cached = self._summary_cache = (stamp, summary)
         return dict(cached[1])
 
     def save_ra_data(self, consoles: dict) -> None:
-        """Replace the whole database with what this fetch produced.
+        """Merge freshly fetched consoles into the database.
 
-        Blank slate, every time. Nothing merges with what was there, so a
-        console's entry can never be part old and part new, and there is one
-        build date for the lot instead of a patchwork. save_json_file writes
-        through a sibling .tmp and renames, which is what makes the replacement
-        atomic: an interrupted Scan leaves the previous database intact rather
-        than a half-built one that would pass the presence check and classify
-        against missing consoles.
+        Each console in ``consoles`` replaces its old entry whole and is stamped
+        with fetchedAt. Every other console is kept. Written through a sibling
+        .tmp and a rename, so an interrupted save leaves the previous file
+        intact.
         """
+        now = int(time.time())
+        current = self.load_ra_data() or {}
+        old_built = to_int(current.get("builtAt", 0), 0)
+        merged = {}
+        for key, entry in (current.get("consoles") or {}).items():
+            if isinstance(entry, dict):
+                merged[key] = entry if "fetchedAt" in entry else {**entry, "fetchedAt": old_built}
+        for key, entry in consoles.items():
+            merged[key] = {**entry, "fetchedAt": now}
         ensure_dir(self._dir())
         save_json_file(
             self._ra_data_path(),
             {
                 "schemaVersion": CURRENT_SCHEMA_VERSION,
-                "builtAt": int(time.time()),
-                "consoles": consoles,
+                "builtAt": now,
+                "consoles": merged,
             },
             compact=True,
         )

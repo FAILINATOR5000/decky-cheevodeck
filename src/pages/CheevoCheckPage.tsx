@@ -67,6 +67,7 @@ type FoldableSection = "scan" | "results" | "verify" | "options";
 const SECTION_BY_KEY: Record<string, FoldableSection> = {
     "cheevocheck:scan": "scan",
     "cheevocheck:offline-scan": "scan",
+    "cheevocheck:download": "scan",
     "cheevocheck:save-report": "scan",
     "cheevocheck:supported": "results",
     "cheevocheck:unsupported": "results",
@@ -129,6 +130,7 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
         cancelling,
         savingReport,
         startScan,
+        startDownload,
         cancelScan,
         saveReport,
         clearHashCache,
@@ -185,6 +187,7 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
     const results = cheevo?.results ?? null;
     const progress = cheevo?.progress ?? null;
     const busy = running || starting;
+    const downloading = progress?.phase === "download";
     const unsupportedRows = results?.unsupported ?? [];
     const noAchievementRows = results?.noAchievements ?? [];
     const failedRows = results?.failed ?? [];
@@ -289,9 +292,11 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
             {busy && (
                 <PanelSectionRow>
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "12px" }}>
-                        <InlineSpinner label={t(language, "Checking your library...")} bold />
+                        <InlineSpinner label={t(language, downloading ? "Downloading RA game data..." : "Checking your library...")} bold />
                         <div style={bodyTextStyle()}>
-                            {t(language, "This can take a while on a big library. You can leave this page or close the panel, and you'll get a notification when it's done.")}
+                            {downloading
+                                ? t(language, "This takes a few minutes. You can leave this page or close the panel while it runs.")
+                                : t(language, "This can take a while on a big library. You can leave this page or close the panel, and you'll get a notification when it's done.")}
                         </div>
                         <ProgressBar fraction={scanFraction(progress)} />
                         {progress && <div style={bodyTextStyle()}>{phaseLine(progress, language)}</div>}
@@ -322,7 +327,7 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
                         onClick={cancelScan}
                         bottomSeparator="none"
                     >
-                        {t(language, cancelling ? "Stopping..." : "Cancel Scan")}
+                        {t(language, cancelling ? "Stopping..." : downloading ? "Cancel Download" : "Cancel Scan")}
                     </FocusableItem>
                 </PanelSectionRow>
             )}
@@ -450,6 +455,34 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
                             {t(language, "Offline Scan")}
                         </FocusableItem>
                     </PanelSectionRow>
+                    <PanelSectionRow>
+                        <FocusableItem
+                            focusKey="cheevocheck:download"
+                            focusFallback={SCAN_FALLBACK}
+                            outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
+                            onClick={() => {
+                                void startDownload();
+                            }}
+                            bottomSeparator="standard"
+                            help={t(language, "help_cheevo_check_download")}
+                        >
+                            {t(language, "Download RA Game Data")}
+                        </FocusableItem>
+                    </PanelSectionRow>
+                    {(cheevo?.dataConsoles ?? 0) > 0 && (
+                        <PanelSectionRow>
+                            <InfoText>
+                                {t(language, "Systems with saved RA game data: {{count}}", { count: cheevo?.dataConsoles ?? 0 })}
+                            </InfoText>
+                        </PanelSectionRow>
+                    )}
+                    {cheevo?.error === "download_failed" && (
+                        <PanelSectionRow>
+                            <div style={{ ...bodyTextStyle(), color: errorRed, opacity: 1 }}>
+                                {t(language, "Couldn't download all of RA's game data. Try again later.")}
+                            </div>
+                        </PanelSectionRow>
+                    )}
                     {results && results.scanned > 0 && (
                         <>
                             <PanelSectionRow>
@@ -1035,6 +1068,11 @@ function scanFraction(progress: CheevoCheckScanProgress | null): number | null {
 }
 
 function phaseLine(progress: CheevoCheckScanProgress, language: LanguageCode): string {
+    if (progress.phase === "download") {
+        return progress.total > 0
+            ? t(language, "{{done}} of {{total}} systems", { done: progress.done, total: progress.total })
+            : t(language, "Getting the list of systems...");
+    }
     if (progress.phase === "fetch") {
         return t(language, "Downloading achievement data...");
     }

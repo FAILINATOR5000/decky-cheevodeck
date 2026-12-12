@@ -6,6 +6,7 @@ import {
     getCheevoCheckScanStatus,
     getCheevoCheckState,
     saveCheevoCheckReport,
+    startCheevoCheckDownload,
     startCheevoCheckScan
 } from "../api";
 import { t, type LanguageCode } from "../locales";
@@ -64,6 +65,9 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
         try {
             const status = await getCheevoCheckScanStatus();
             if (!status.running && status.scheduled) {
+                if (stateRef.current?.running) {
+                    await reload();
+                }
                 return;
             }
             if (!status.running) {
@@ -162,6 +166,25 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
         }
     }, [language, reload, state?.startDir, state?.startDirKnown, state?.dolphinInstalled]);
 
+    const startDownload = useCallback(async () => {
+        try {
+            const started = await startCheevoCheckDownload();
+            if (started.ok) {
+                setState((current) => current && {
+                    ...current,
+                    running: true,
+                    error: null,
+                    progress: { phase: "download", done: 0, total: 0 }
+                });
+                landOnTop("cheevoCheck", "cheevocheck:cancel");
+            }
+        }
+        catch (e) {
+            logError("startCheevoCheckDownload", e);
+        }
+        await reload();
+    }, [reload]);
+
     const saveReport = useCallback(async (report: string) => {
         let folder: string | undefined;
         try {
@@ -225,6 +248,7 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
         cancelling,
         savingReport,
         startScan,
+        startDownload,
         cancelScan,
         saveReport,
         clearHashCache,

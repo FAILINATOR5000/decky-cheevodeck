@@ -158,6 +158,7 @@ ABORT_NO_HASHER = "no_hasher"
 ABORT_HASHER_BROKEN = "hasher_broken"
 ABORT_FAILED = "failed"
 ABORT_CANCELLED = "cancelled"
+DOWNLOAD_FAILED = "download_failed"
 
 _ABORT_BODIES = {
     ABORT_ROOT_GONE: "The scan stopped: that folder went away. Check the drive or share is still connected.",
@@ -353,6 +354,94 @@ class CheevoCheckService:
         decky.logger.info("cheevocheck: cancel requested (running=%s)", running)
         return {"ok": True, "running": running}
 
+    def start_download(self, *, web_api_key: str) -> dict:
+        if not web_api_key:
+            return {"ok": False, "error": "no_credentials"}
+        with self._lock:
+            if self._running:
+                return {"ok": False, "error": "already_running"}
+            self._running = True
+            self._last_error = None
+            self._cancel.clear()
+            self._progress = {"phase": "download", "done": 0, "total": 0}
+        thread = threading.Thread(
+            target=self._run_download,
+            args=(str(web_api_key),),
+            name="cheevo-check-download",
+            daemon=True,
+        )
+        thread.start()
+        return {"ok": True}
+
+    def downloading(self) -> bool:
+        with self._lock:
+            return self._running and (self._progress or {}).get("phase") == "download"
+
+    def _run_download(self, web_api_key: str) -> None:
+        started = time.monotonic()
+        fetched = {}
+        error = None
+        try:
+            consoles = self._game_systems(web_api_key)
+            if consoles is None and not self._cancel.is_set():
+                error = DOWNLOAD_FAILED
+            for index, (console_id, name) in enumerate(consoles or []):
+                if self._cancel.is_set():
+                    break
+                self._set_progress("download", index, len(consoles))
+                rows = self._fetch_console(console_id, web_api_key)
+                if rows is None:
+                    if not self._cancel.is_set():
+                        error = DOWNLOAD_FAILED
+                    break
+                if rows:
+                    fetched[str(console_id)] = self._console_entry(console_id, rows, name)
+                if index < len(consoles) - 1:
+                    self._cancel.wait(FETCH_GAP_SECONDS)
+            if fetched:
+                self._store.save_ra_data(fetched)
+        except Exception as exc:
+            decky.logger.exception("cheevocheck: the RA data download failed (%s)", type(exc).__name__)
+            error = DOWNLOAD_FAILED
+        finally:
+            with self._lock:
+                self._running = False
+                self._last_error = error
+                self._progress = None
+        decky.logger.info(
+            "cheevocheck: RA data download %s in %.1fs (%d console(s), error=%s)",
+            "cancelled" if self._cancel.is_set() else "finished",
+            time.monotonic() - started, len(fetched), error,
+        )
+
+    def _game_systems(self, web_api_key: str):
+        rows = None
+        for attempt in range(FETCH_ATTEMPTS):
+            try:
+                rows = self._ra.get_console_ids(web_api_key)
+                break
+            except Exception as exc:
+                if attempt == FETCH_ATTEMPTS - 1:
+                    decky.logger.error(
+                        "cheevocheck: couldn't get RA's system list (%s: %s)", type(exc).__name__, exc
+                    )
+                    return None
+                wait = FETCH_NETWORK_BACKOFF_SECONDS[attempt]
+                decky.logger.warning(
+                    "cheevocheck: RA's system list failed (%s), trying again in %.0fs",
+                    type(exc).__name__, wait,
+                )
+                if self._cancel.wait(wait):
+                    return None
+        consoles = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or not row.get("IsGameSystem", True):
+                continue
+            console_id = to_int(row.get("ID"), 0)
+            if console_id > 0:
+                consoles.append((console_id, str(row.get("Name") or "")))
+        return sorted(consoles) or None
+
     def quiesce(self, timeout_seconds: float = 30.0) -> bool:
         self.cancel()
         self.cancel_preview()
@@ -426,11 +515,17 @@ class CheevoCheckService:
             data = self._store.load_ra_data()
             if data is None:
                 return ABORT_NO_DATA
-            stored = data["consoles"]
+            stored = {key: entry for key, entry in data["consoles"].items() if to_int(key, 0) in wanted}
             missing = sorted(cid for cid in asked_for if str(cid) not in stored)
             candidates = self._drop_unknown_consoles(candidates, stored)
             if not candidates:
                 return ABORT_NO_DATA
+            used = {str(system.console_id) for candidate in candidates for system in candidate["systems"]}
+            built_at = to_int(data.get("builtAt", 0), 0)
+            data_built_at = min(
+                (to_int(stored[key].get("fetchedAt", built_at), built_at) for key in used if key in stored),
+                default=built_at,
+            )
         else:
             fetch_started = time.monotonic()
             fetched = self._fetch(sorted(wanted), web_api_key)
@@ -443,8 +538,8 @@ class CheevoCheckService:
             if fetched is None:
                 return ABORT_FETCH_FAILED
             self._store.save_ra_data(fetched)
-            data = self._store.load_ra_data()
-            stored = data["consoles"] if data else fetched
+            data_built_at = int(time.time())
+            stored = fetched
             missing = []
 
         candidates = self._add_console_fallbacks(candidates, stored)
@@ -474,7 +569,7 @@ class CheevoCheckService:
             "root": str(root),
             "offline": bool(offline),
             "completedAt": int(time.time()),
-            "dataBuiltAt": to_int((data or {}).get("builtAt", 0), 0),
+            "dataBuiltAt": data_built_at,
             "missingConsoles": [
                 system.name
                 for system in (systems.by_console_id(cid) for cid in missing)
@@ -977,39 +1072,36 @@ class CheevoCheckService:
             if self._cancel.is_set():
                 return None
             self._set_progress("fetch", index, len(console_ids))
-            system = systems.by_console_id(console_id)
             rows = self._fetch_console(console_id, web_api_key)
             if rows is None:
                 return None
-            games = {}
-            hashes = {}
-            for row in rows:
-                if not isinstance(row, dict):
-                    continue
-                game_id = to_int(row.get("ID"), 0)
-                if game_id <= 0:
-                    continue
-                games[str(game_id)] = {
-                    "title": str(row.get("Title") or ""),
-                    "achievements": to_int(row.get("NumAchievements"), 0),
-                    "imageIcon": str(row.get("ImageIcon") or ""),
-                }
-                for raw in row.get("Hashes") or []:
-                    digest = str(raw or "").strip().lower()
-                    if digest:
-                        hashes[digest] = game_id
-            consoles[str(console_id)] = {
-                "name": system.name if system else str(console_id),
-                "games": games,
-                "hashes": hashes,
-            }
-            decky.logger.info(
-                "cheevocheck: %s — %d games, %d hashes",
-                system.name if system else console_id, len(games), len(hashes),
-            )
+            consoles[str(console_id)] = self._console_entry(console_id, rows)
             if index < len(console_ids) - 1:
                 self._cancel.wait(FETCH_GAP_SECONDS)
         return consoles
+
+    def _console_entry(self, console_id: int, rows: list, name: str = "") -> dict:
+        system = systems.by_console_id(console_id)
+        games = {}
+        hashes = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            game_id = to_int(row.get("ID"), 0)
+            if game_id <= 0:
+                continue
+            games[str(game_id)] = {
+                "title": str(row.get("Title") or ""),
+                "achievements": to_int(row.get("NumAchievements"), 0),
+                "imageIcon": str(row.get("ImageIcon") or ""),
+            }
+            for raw in row.get("Hashes") or []:
+                digest = str(raw or "").strip().lower()
+                if digest:
+                    hashes[digest] = game_id
+        label = system.name if system else (name or str(console_id))
+        decky.logger.info("cheevocheck: %s — %d games, %d hashes", label, len(games), len(hashes))
+        return {"name": label, "games": games, "hashes": hashes}
 
     def _fetch_console(self, console_id: int, web_api_key: str):
         """One console's game list, with the rate limit handled here.

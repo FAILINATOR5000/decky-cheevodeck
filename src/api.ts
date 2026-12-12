@@ -640,6 +640,9 @@ export const startCheevoCheckScan = callable<
     [string, boolean],
     { ok: boolean; error?: string }
 >("start_cheevo_check_scan");
+export const startCheevoCheckDownload = callable<[], { ok: boolean; error?: string }>(
+    "start_cheevo_check_download"
+);
 export const scheduleCheevoCheckScan = callable<[string, number], { ok: boolean }>(
     "schedule_cheevo_check_scan"
 );

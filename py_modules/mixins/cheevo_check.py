@@ -18,6 +18,7 @@ from utils import atomic_file, ensure_dir, to_int, write_user_file
 
 REFERENCE_DATA_BASE = "https://raw.githubusercontent.com/libretro/libretro-database/master"
 REFERENCE_FETCH_TIMEOUT = 120
+SCHEDULE_DOWNLOAD_WAIT_SECONDS = 5
 
 _DAT_GAME_RE = re.compile(r"^game\s*\(", re.MULTILINE)
 _DAT_NAME_RE = re.compile(r'^\s*name\s+"([^"]*)"', re.MULTILINE)
@@ -83,6 +84,7 @@ class CheevoCheckMixin(PluginContext):
             "verifyResults": self.cheevo_check_store.load_verify_results(),
             "dataAvailable": summary["available"],
             "dataBuiltAt": summary["builtAt"],
+            "dataConsoles": summary["consoles"],
             "hasLocalHashCache": self.cheevo_check_store.has_hash_cache(),
             "startDir": start,
             "startDirKnown": start != str(self.user_home),
@@ -131,6 +133,16 @@ class CheevoCheckMixin(PluginContext):
             )
         return started
 
+    async def start_cheevo_check_download(self):
+        cfg = self.settings_store.load_config()
+        started = await asyncio.to_thread(
+            self.cheevo_check_service.start_download,
+            web_api_key=str(cfg.get("webApiKey", "")).strip(),
+        )
+        if started.get("ok"):
+            decky.logger.info("cheevocheck: RA data download started")
+        return started
+
     async def schedule_cheevo_check_scan(self, root, delay_seconds=120):
         pending = self._cheevo_check_schedule
         if pending is not None:
@@ -148,6 +160,8 @@ class CheevoCheckMixin(PluginContext):
 
     async def _run_scheduled_cheevo_check(self, root: str, made_at: float, ulid: str, delay: int):
         await asyncio.sleep(delay)
+        while self.cheevo_check_service.downloading():
+            await asyncio.sleep(SCHEDULE_DOWNLOAD_WAIT_SECONDS)
         try:
             await asyncio.to_thread(self._start_scheduled_cheevo_check, root, made_at, ulid)
         finally:

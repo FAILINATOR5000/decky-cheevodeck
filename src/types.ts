@@ -219,7 +219,7 @@ export type CheevoCheckResults = {
 };
 
 export type CheevoCheckScanProgress = {
-    phase: "walk" | "fetch" | "hash" | "verify";
+    phase: "walk" | "fetch" | "hash" | "verify" | "download";
     done: number;
     total: number;
 };
@@ -234,6 +234,7 @@ export type CheevoCheckState = {
     verifyResults: CheevoCheckVerifyResults | null;
     dataAvailable: boolean;
     dataBuiltAt: number;
+    dataConsoles: number;
     hasLocalHashCache: boolean;
     startDir: string;
     startDirKnown: boolean;
