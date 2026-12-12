@@ -824,6 +824,7 @@ const JA: LocaleTable = {
     "Comments": "コメント",
     "Jr. Dev": "ジュニア開発者",
     "Subset: {{name}}": "サブセット: {{name}}",
+    "Base Set": "ベースセット",
     "No news available right now.": "今はニュースがありません。",
     "Couldn't load news.": "ニュースを読み込めませんでした。",
     "RetroAchievements Magazine": "RetroAchievements マガジン",

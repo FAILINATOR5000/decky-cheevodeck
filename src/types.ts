@@ -1261,6 +1261,15 @@ export type AchievementRow = {
     numAwardedHardcore: number;
 };
 
+export type GameSetRow = {
+    gameId: number;
+    title: string;
+    label: string | null;
+    imageIcon: string;
+    achievements: number;
+    isCore: boolean;
+};
+
 export type Payload = {
     gameId: number | null;
     title: string | null;

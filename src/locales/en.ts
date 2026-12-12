@@ -827,6 +827,7 @@ export const EN: LocaleTable = {
     "Comments": "Comments",
     "Jr. Dev": "Jr. Dev",
     "Subset: {{name}}": "Subset: {{name}}",
+    "Base Set": "Base Set",
     "No news available right now.": "No news available right now.",
     "Couldn't load news.": "Couldn't load news.",
     "RetroAchievements Magazine": "RetroAchievements Magazine",

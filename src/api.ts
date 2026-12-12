@@ -111,6 +111,7 @@ import type {
     AckGameNoteRemindersResponse,
     ClearNoteFiredDotResponse,
     GamePayloadResponse,
+    GameSetRow,
     GamesListCacheResult,
     AwardsListCacheResult,
     WantToPlayCacheResult,
@@ -2084,6 +2085,7 @@ export const resolveFriendAvatar = callable<[string, string], { ok: boolean }>("
 export const checkCurrentGame = callable<[], CheckCurrentGameResponse>("check_current_game");
 export const clearCurrentGame = callable<[], GamePayloadResponse>("clear_current_game");
 export const getGamePayload = callable<[number | null | undefined, boolean?], GamePayloadResponse>("get_game_payload");
+export const getGameSets = callable<[number, number | null], { ok: boolean; sets: GameSetRow[] }>("get_game_sets");
 export const getUserGamePayload = callable<[string, number | null | undefined, boolean?], GamePayloadResponse>(
     "get_user_game_payload"
 );

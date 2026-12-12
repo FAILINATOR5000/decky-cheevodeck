@@ -824,6 +824,7 @@ const DE: LocaleTable = {
     "Comments": "Kommentare",
     "Jr. Dev": "Jr. Dev",
     "Subset: {{name}}": "Subset: {{name}}",
+    "Base Set": "Basis-Set",
     "No news available right now.": "Momentan keine Neuigkeiten verfügbar.",
     "Couldn't load news.": "Neuigkeiten konnten nicht geladen werden.",
     "RetroAchievements Magazine": "RetroAchievements Magazine",

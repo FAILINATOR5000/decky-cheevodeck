@@ -26,6 +26,7 @@ import type {
     ButtonSpacing,
     GameComment,
     GameOverviewSubView,
+    GameSetRow,
     MainAchievementFilter,
     Payload,
     UiSize
@@ -52,8 +53,10 @@ import { formatReleaseDate } from "../utils/format";
 import { logError } from "../utils/errors";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../utils/gamepadButtons";
 import { playOkSound } from "../utils/navSound";
-import { pendingLandingKey, usePageLanding } from "../focusRecords";
+import { overrideRecord, pendingLandingKey, topEntryId, usePageLanding } from "../focusRecords";
 import { PlaySplitButton } from "../components/game/PlaySplitButton";
+import { SetStrip } from "../components/achievements/SetStrip";
+import { useGameSets } from "../hooks/useGameSets";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { useGamePlayController } from "../hooks/useGamePlayController";
 
@@ -200,6 +203,8 @@ function VideoIcon({ size = 64 }: { size?: number }) {
 
 const NAV_ENTER_PREFERRED_CHILD = 4;
 
+const ONE_LINE: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+
 type GameOverviewPageProps = {
     view: string;
     language: LanguageCode;
@@ -267,6 +272,8 @@ type GameOverviewPageProps = {
 
     onOpenMultiplayer: () => void;
 
+    onViewSet: (gameId: number) => void;
+
     dynamicComments: boolean;
     dynamicCommentsSentinelRootMargin: number;
 
@@ -329,10 +336,22 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         dynamicComments,
         dynamicCommentsSentinelRootMargin,
         onHome,
+        onViewSet,
     } = props;
     const [landingOpenKey, setLandingOpenKey] = useState<string | null>(null);
     const [, setLandingOpenHeld] = useState(0);
     const payloadHere = loadedPayload?.gameId === gameId;
+    const { sets, ready: setsReady } = useGameSets(gameId, view === "gameOverview");
+    const stripShown = sets.length > 1;
+    const inStrip = sets.some((set) => set.gameId === gameId);
+    const heldPayloadRef = useRef<Payload | null>(null);
+    const heldGameId = heldPayloadRef.current?.gameId ?? null;
+    const switchingSet = !payloadHere && inStrip && sets.some((set) => set.gameId === heldGameId);
+    const shownPayload = switchingSet ? heldPayloadRef.current : loadedPayload;
+    const setFailed = switchingSet && payloadError !== null;
+    if (payloadHere) {
+        heldPayloadRef.current = loadedPayload;
+    }
     const collectGame = payloadHere && gameId != null && loadedPayload?.title ? {
         gameId,
         title: loadedPayload.title,
@@ -357,11 +376,11 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         subject: gameId,
         tabPath: [subView],
         defaultKey: "gameoverview:back",
-        ready: needsSettings || (subView === "comments"
+        ready: (setsReady || gameId == null) && (needsSettings || (subView === "comments"
             ? commentsLoaded || commentsError !== null
             : subView === "hashes"
                 ? hashesLoaded || hashesError !== null
-                : payloadHere || payloadError !== null || (!payloadLoading && gameId == null)),
+                : payloadHere || payloadError !== null || (!payloadLoading && gameId == null))),
         restoreTabPath: (tabs) => {
             const tab = SUB_TABS.find((entry) => entry.value === tabs[0]);
             if (!tab || tab.value === subView) {
@@ -372,7 +391,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         },
         holds: (key) => subView === "achievements"
             && key.startsWith("achievement:")
-            && Boolean(loadedPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key)),
+            && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key)),
         open: (key) => setLandingOpenKey(key),
         ownLanding: { pending: restorePending, settled: restoreSettled }
     });
@@ -455,7 +474,9 @@ function GameOverviewPage(props: GameOverviewPageProps) {
 
         const cachedBoxArt = getCachedGameImageDataUri(gameId, "boxart");
         coldSlidesRef.current.boxart = cachedBoxArt === null;
-        setBoxArtDataUri(cachedBoxArt);
+        if (cachedBoxArt !== null || !inStrip) {
+            setBoxArtDataUri(cachedBoxArt);
+        }
 
         let cancelled = false;
         void (async () => {
@@ -489,8 +510,12 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         const cachedIcon = getCachedGameImageDataUri(gameId, "icon");
         coldSlidesRef.current.ingame = cachedIngame === null;
         coldSlidesRef.current.icon = cachedIcon === null;
-        setIngameDataUri(cachedIngame);
-        setIconDataUri(cachedIcon);
+        if (cachedIngame !== null || !inStrip) {
+            setIngameDataUri(cachedIngame);
+        }
+        if (cachedIcon !== null || !inStrip) {
+            setIconDataUri(cachedIcon);
+        }
 
         let cancelled = false;
         void (async () => {
@@ -541,7 +566,9 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     }, [boxArtDataUri, ingameDataUri, iconDataUri]);
 
     useEffect(() => {
-        setImageIndex(1);
+        if (!inStrip) {
+            setImageIndex(1);
+        }
     }, [gameId]);
 
     if (view !== "gameOverview") {
@@ -588,8 +615,16 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         }
     }
 
+    function viewSet(set: GameSetRow) {
+        if (set.gameId === gameId) {
+            return;
+        }
+        overrideRecord(topEntryId(), { focusKey: `gameoverview:set:${set.gameId}`, subject: String(set.gameId) });
+        onViewSet(set.gameId);
+    }
+
     function openVideoSearch() {
-        const title = (loadedPayload?.title ?? "").trim();
+        const title = (stripShown ? sets[0].title : loadedPayload?.title ?? "").trim();
         if (!title) {
             return;
         }
@@ -650,15 +685,15 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         );
     }
 
-    const releasedLabel = loadedPayload
-        ? formatReleaseDate(loadedPayload.released, loadedPayload.releasedAtGranularity)
+    const releasedLabel = shownPayload
+        ? formatReleaseDate(shownPayload.released, shownPayload.releasedAtGranularity)
         : "";
     const hasGameInfo = !!(
-        loadedPayload &&
-        (loadedPayload.developer || loadedPayload.publisher || loadedPayload.genre || releasedLabel)
+        shownPayload &&
+        (shownPayload.developer || shownPayload.publisher || shownPayload.genre || releasedLabel)
     );
 
-    const headerStripPageable = showIcons && !!(loadedPayload?.imageBoxArt || boxArtDataUri);
+    const headerStripPageable = showIcons && !!(shownPayload?.imageBoxArt || boxArtDataUri);
 
     return (
         <Focusable
@@ -686,13 +721,13 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                     language={language}
                 />
 
-                {payloadError && (
+                {payloadError && !setFailed && (
                     <PanelSectionRow>
                         <ErrorText>{localizeRuntimeText(language, payloadError)}</ErrorText>
                     </PanelSectionRow>
                 )}
 
-                {(loadedPayload || boxArtDataUri) && (
+                {(shownPayload || boxArtDataUri) && (
                     <PanelSectionRow>
                         <div
                             style={{
@@ -704,7 +739,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 marginTop: "10px"
                             }}
                         >
-                            {(loadedPayload?.imageBoxArt || boxArtDataUri) ? (
+                            {(shownPayload?.imageBoxArt || boxArtDataUri) ? (
                                 showIcons ? (
                                     <Focusable
                                         flow-children="row"
@@ -846,7 +881,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     </FocusableItem>
                                 )
                             ) : null}
-                            {loadedPayload && (
+                            {shownPayload && (
                                 <>
                                     <div
                                         style={{
@@ -858,23 +893,42 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                             wordBreak: "break-word"
                                         }}
                                     >
-                                        {loadedPayload.title ?? t(language, "No game found")}
+                                        {stripShown ? sets[0].title : shownPayload.title ?? t(language, "No game found")}
                                     </div>
-                                    <AwardStatusBadge
-                                        language={language}
-                                        kind={loadedPayload.highestAwardKind}
-                                        style={{ marginTop: "4px" }}
-                                    />
-                                    <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
-                                        {loadedPayload.consoleName ? consoleInlineName(loadedPayload.consoleName) : ""}
-                                        {loadedPayload.consoleName && loadedPayload.userCompletion ? " • " : ""}
-                                        {loadedPayload.userCompletion
-                                            ? t(language, "Completion: {{value}}", { value: loadedPayload.userCompletion })
+                                    {!stripShown && (
+                                        <AwardStatusBadge
+                                            language={language}
+                                            kind={shownPayload.highestAwardKind}
+                                            style={{ marginTop: "4px" }}
+                                        />
+                                    )}
+                                    <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
+                                        {shownPayload.consoleName ? consoleInlineName(shownPayload.consoleName) : ""}
+                                        {shownPayload.consoleName && shownPayload.userCompletion && !setFailed ? " • " : ""}
+                                        {shownPayload.userCompletion && !setFailed
+                                            ? t(language, "Completion: {{value}}", { value: shownPayload.userCompletion })
                                             : ""}
                                     </div>
-                                    <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
-                                        {payloadAchievementSummaryLabel(loadedPayload, language)}
-                                    </div>
+                                    {setFailed ? (
+                                        <div style={{ ...bodyTextStyle(), ...ONE_LINE, textAlign: "left", color: "#ff8080", opacity: 1 }}>
+                                            {localizeRuntimeText(language, payloadError ?? "")}
+                                        </div>
+                                    ) : (
+                                        <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
+                                            {payloadAchievementSummaryLabel(shownPayload, language)}
+                                        </div>
+                                    )}
+                                    {stripShown && (
+                                        <SetStrip
+                                            sets={sets}
+                                            viewedId={gameId}
+                                            keyPrefix="gameoverview"
+                                            fallbackKey="gameoverview:header"
+                                            language={language}
+                                            onView={viewSet}
+                                            badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload.highestAwardKind} />}
+                                        />
+                                    )}
                                 </>
                             )}
                             {showPlayButton && gameId != null && (
@@ -903,15 +957,15 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 >
                                     <InfoRow
                                         label={t(language, "Developer")}
-                                        value={loadedPayload?.developer ?? ""}
+                                        value={shownPayload?.developer ?? ""}
                                     />
                                     <InfoRow
                                         label={t(language, "Publisher")}
-                                        value={loadedPayload?.publisher ?? ""}
+                                        value={shownPayload?.publisher ?? ""}
                                     />
                                     <InfoRow
                                         label={t(language, "Genre")}
-                                        value={loadedPayload?.genre ?? ""}
+                                        value={shownPayload?.genre ?? ""}
                                     />
                                     <InfoRow
                                         label={t(language, "Released")}
@@ -923,7 +977,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                     </PanelSectionRow>
                 )}
 
-                {payloadLoading && !loadedPayload && (
+                {payloadLoading && !shownPayload && (
                     <PanelSectionRow>
                         <InlineSpinner label={t(language, "Loading...")} />
                     </PanelSectionRow>
@@ -1069,10 +1123,10 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                             value={mainAchievementFilterLabel(achievementFilter, language)}
                         />
                     </PanelSection>
-                    {loadedPayload && (
+                    {shownPayload && !setFailed && (
                         <AchievementList
-                            key={`gameoverview:achievements:${gameId ?? "none"}`}
-                            payload={loadedPayload}
+                            key={`gameoverview:achievements:${shownPayload.gameId ?? "none"}`}
+                            payload={shownPayload}
                             language={language}
                             showIcons={showIcons}
                             achievementStyle={achievementStyle}
@@ -1081,7 +1135,9 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                             blockPadding={blockPadding}
                             showAll={true}
                             mode="overview"
-                            windowId="gameoverview:achievements"
+                            windowId={stripShown && shownPayload.gameId !== sets[0].gameId
+                                ? `gameoverview:achievements:${shownPayload.gameId}`
+                                : "gameoverview:achievements"}
                             trackedIds={[]}
                             mainFilter={achievementFilter}
                             mainSort={achievementSort}

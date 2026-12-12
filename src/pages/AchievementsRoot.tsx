@@ -6128,6 +6128,7 @@ function AchievementsRoot() {
                                         onChangeCommentsSort={goActions.setCommentsSort}
                                         onLoadMoreComments={goActions.loadMoreComments}
                                         onDownloadHashPatch={goActions.downloadHashPatch}
+                                        onViewSet={setGameOverviewGameId}
                                         onCommentClick={(comment) => {
                                             const gid = gameOverviewGameIdRef.current ?? gameOverviewGameId;
                                             const url = gid != null

@@ -828,6 +828,7 @@ const RU: LocaleTable = {
     "Comments": "Комментарии",
     "Jr. Dev": "Мл. разработчик",
     "Subset: {{name}}": "Подмножество: {{name}}",
+    "Base Set": "Базовый набор",
     "No news available right now.": "Сейчас новостей нет.",
     "Couldn't load news.": "Не удалось загрузить новости.",
     "RetroAchievements Magazine": "Журнал RetroAchievements",

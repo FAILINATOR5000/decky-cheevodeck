@@ -1,3 +1,5 @@
+import asyncio
+
 from utils import frontend_error, norm_game_id
 
 from mixins._context import PluginContext
@@ -201,6 +203,13 @@ class GamesAchievementsMixin(PluginContext):
             }
 
         return self.friends_service.get_user_game_payload(web_api_key, username, game_id, force)
+
+    async def get_game_sets(self, game_id=None, base_id=None):
+        rows = await asyncio.to_thread(self.set_index.sets_for, game_id, base_id)
+        return {
+            "ok": True,
+            "sets": [{**row, "imageIcon": self.icon_service.game_icon_url(row["imageIcon"]) or ""} for row in rows],
+        }
 
     async def clear_current_game(self):
         return self.current_game_service.clear_current_game()
