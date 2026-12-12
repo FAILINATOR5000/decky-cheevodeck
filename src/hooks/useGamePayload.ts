@@ -41,6 +41,7 @@ export function useGamePayload(options: UseGamePayloadOptions) {
 
     const runIdRef = useRef(0);
     const inFlightRef = useRef<LoadTarget | null>(null);
+    const failedKeyRef = useRef<string | null>(null);
 
     const targetRef = useRef<LoadTarget | null>(null);
     targetRef.current = gameId == null ? null : { gameId, viewedUsername, viewedUserRef: viewedUserRef ?? null };
@@ -53,6 +54,8 @@ export function useGamePayload(options: UseGamePayloadOptions) {
         const runId = runIdRef.current + 1;
         runIdRef.current = runId;
         inFlightRef.current = target;
+        const failedKey = `${target.gameId}:${target.viewedUsername ?? ""}`;
+        failedKeyRef.current = null;
         setLoading(true);
         setError(null);
         setNeedsSettings(false);
@@ -70,6 +73,7 @@ export function useGamePayload(options: UseGamePayloadOptions) {
                     return;
                 }
                 if (result.error && !result.payload) {
+                    failedKeyRef.current = failedKey;
                     setError(result.error);
                     setLoading(false);
                     inFlightRef.current = null;
@@ -100,6 +104,7 @@ export function useGamePayload(options: UseGamePayloadOptions) {
             }
             const innerPayload = result.payload ?? null;
             if (result.error && !innerPayload) {
+                failedKeyRef.current = failedKey;
                 setError(result.error);
                 setLoading(false);
                 inFlightRef.current = null;
@@ -120,6 +125,7 @@ export function useGamePayload(options: UseGamePayloadOptions) {
             if (runIdRef.current !== runId) {
                 return;
             }
+            failedKeyRef.current = failedKey;
             setError(String(e?.message || e || "Couldn't load this game."));
             setLoading(false);
             inFlightRef.current = null;
@@ -128,6 +134,7 @@ export function useGamePayload(options: UseGamePayloadOptions) {
 
     useEffect(() => {
         if (!isActive) {
+            failedKeyRef.current = null;
             return;
         }
         if (gameId == null) {
@@ -157,6 +164,10 @@ export function useGamePayload(options: UseGamePayloadOptions) {
                 revalidatedKeyRef.current = seedKey;
                 void doLoad(Boolean(seedIsProvisional));
             }
+            return;
+        }
+
+        if (error && failedKeyRef.current === `${gameId}:${viewedUsername ?? ""}`) {
             return;
         }
 

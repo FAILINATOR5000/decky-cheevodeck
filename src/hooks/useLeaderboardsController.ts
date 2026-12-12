@@ -23,6 +23,7 @@ import type {
 } from "../types";
 import { logError } from "../utils/errors";
 import { openExternalUrl, raUserUrl } from "../utils/navigation";
+import { mainViewedSetFor } from "../utils/mainViewedSet";
 
 const MAX_LEADERBOARD_RESULTS = 500;
 
@@ -151,7 +152,9 @@ export function useLeaderboardsController({
                 setPendingFocusKey("leaderboards:back");
             }
 
-            const gameId = gameIdOverride ?? payloadRef.current?.gameId ?? null;
+            const runningId = payloadRef.current?.gameId ?? null;
+            const viewedSet = sourceView === "achievements" ? mainViewedSetFor(runningId)?.gameId : null;
+            const gameId = gameIdOverride ?? viewedSet ?? runningId;
             setLeaderboardsSourceView(sourceView);
             if (gameId !== (leaderboardsPayloadRef.current?.gameId ?? null)) {
                 leaderboardsPayloadRef.current = null;

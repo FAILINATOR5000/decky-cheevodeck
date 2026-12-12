@@ -576,6 +576,7 @@ export type NowPlayingSubView = "activity" | "comments" | "compare";
 
 export type NowPlayingProps = {
     currentPayload: Payload | null;
+    runningGameId?: number | null;
     showIcons: boolean;
     blockPadding: number;
     compareFriendUsername: string | null;

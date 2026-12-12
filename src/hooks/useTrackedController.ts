@@ -34,6 +34,7 @@ import type { LanguageCode } from "../locales";
 import { logError } from "../utils/errors";
 import { useTagMarking } from "./useTagMarking";
 import { landOn, liveOrder, orderAfterGroupMove, stepTo } from "../utils/reorderOrder";
+import { mainViewedSetFor } from "../utils/mainViewedSet";
 
 const ORDER_WRITE_SETTLE_MS = 250;
 import { openExternalUrl, raAchievementUrl } from "../utils/navigation";
@@ -357,9 +358,11 @@ export function useTrackedController({
         setRecentGamesExpanded(false);
         setReorderTargetId(null);
         setReorderViaSwap(false);
-        setLastTrackedTab("thisGame");
-        setTrackedSelectedGameId(null);
-        void saveLastTrackedTab("thisGame").catch(() => {
+        const otherSet = mainViewedSetFor(payload.gameId)?.gameId ?? null;
+        const tab: TrackedTab = otherSet == null ? "thisGame" : "otherGames";
+        setLastTrackedTab(tab);
+        setTrackedSelectedGameId(otherSet);
+        void saveLastTrackedTab(tab).catch(() => {
         });
         setView("tracked");
         setPendingFocusKey("tracked:back");

@@ -245,6 +245,14 @@ export function useAchievementsController({
         ]
     );
 
+    const onViewSetAchievement = (achievement: AchievementRow, gameId: number) => {
+        if (legacyAchievementLinks) {
+            void openExternalUrl(raAchievementUrl(achievement.id));
+            return;
+        }
+        goToAchievementOverviewRef.current?.(achievement, gameId, "main", null, null);
+    };
+
     const controllerState = {
         showAllAchievements,
         mainAchievementFilter,
@@ -264,7 +272,8 @@ export function useAchievementsController({
         onMainAchievementSortChange,
         onMainAchievementActionChange,
         onAchievementClick,
-        onAchievementTrackToggle
+        onAchievementTrackToggle,
+        onViewSetAchievement
     };
 
     return {

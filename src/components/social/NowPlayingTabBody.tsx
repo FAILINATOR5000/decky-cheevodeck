@@ -76,6 +76,7 @@ export type NowPlayingTabBodyProps = {
     activityEvents: SocialActivityEvent[];
     friendsByUsername: Map<string, FriendRow>;
     currentPayload: Payload | null;
+    runningGameId?: number | null;
     showIcons: boolean;
     blockPadding: number;
     dynamicActivityFeed: boolean;
@@ -195,6 +196,7 @@ export function NowPlayingTabBody(props: NowPlayingTabBodyProps) {
         activityEvents,
         friendsByUsername,
         currentPayload,
+        runningGameId,
         showIcons,
         blockPadding,
         dynamicActivityFeed,
@@ -261,6 +263,7 @@ export function NowPlayingTabBody(props: NowPlayingTabBodyProps) {
     const dynamicSentinelRootMarginPx = Math.max(0, props.dynamicSentinelRootMargin ?? 600);
 
     const currentGameId = currentPayload?.gameId ?? null;
+    const activityGameId = runningGameId ?? currentGameId;
 
     const { isSubscribed, subscribeError, onToggleSubscribe } = useThreadSubscription({
         language,
@@ -421,18 +424,18 @@ export function NowPlayingTabBody(props: NowPlayingTabBodyProps) {
     const historyFetchRunIdRef = useRef(0);
 
     useEffect(() => {
-        if (currentGameId == null) {
+        if (activityGameId == null) {
             setHistoryEvents([]);
             setHistoryEventsForGameId(null);
             setHistoryCheckedGameId(null);
         }
-    }, [currentGameId]);
+    }, [activityGameId]);
 
     useEffect(() => {
-        if (subView !== "activity" || currentGameId == null) {
+        if (subView !== "activity" || activityGameId == null) {
             return;
         }
-        if (historyEventsForGameId === currentGameId) {
+        if (historyEventsForGameId === activityGameId) {
             return;
         }
 
@@ -440,28 +443,28 @@ export function NowPlayingTabBody(props: NowPlayingTabBodyProps) {
 
         void (async () => {
             try {
-                const result = await getNowPlayingActivity(currentGameId);
+                const result = await getNowPlayingActivity(activityGameId);
                 if (!isCurrentRun()) {
                     return;
                 }
                 if (result?.ok) {
                     setHistoryEvents(result.events ?? []);
-                    setHistoryEventsForGameId(currentGameId);
+                    setHistoryEventsForGameId(activityGameId);
                 }
-                setHistoryCheckedGameId(currentGameId);
+                setHistoryCheckedGameId(activityGameId);
             } catch (e) {
                 if (isCurrentRun()) {
                     logError("getNowPlayingActivity", e);
-                    setHistoryCheckedGameId(currentGameId);
+                    setHistoryCheckedGameId(activityGameId);
                 }
             }
         })();
 
         return cleanup;
-    }, [subView, currentGameId, historyEventsForGameId]);
+    }, [subView, activityGameId, historyEventsForGameId]);
 
-    const activitySettled = historyCheckedGameId === currentGameId
-        && (!playersNearYouEnabled || playersNearYouCheckedGameId === currentGameId);
+    const activitySettled = historyCheckedGameId === activityGameId
+        && (!playersNearYouEnabled || playersNearYouCheckedGameId === activityGameId);
 
     const playersNearYouShowRows = playersNearYouMode !== "off" && playersNearYouItems.length > 0;
 
@@ -477,22 +480,22 @@ export function NowPlayingTabBody(props: NowPlayingTabBodyProps) {
     }, [contentSettled, subView]);
 
     const activityEventsForGame = useMemo(() => {
-        if (currentGameId == null) {
+        if (activityGameId == null) {
             return [];
         }
-        if (historyEventsForGameId === currentGameId) {
+        if (historyEventsForGameId === activityGameId) {
             if (historyEvents.length > ACTIVITY_MAX_ROWS) {
                 return historyEvents.slice(0, ACTIVITY_MAX_ROWS);
             }
             return historyEvents;
         }
 
-        const filtered = activityEvents.filter((event) => event.gameId === currentGameId);
+        const filtered = activityEvents.filter((event) => event.gameId === activityGameId);
         if (filtered.length > ACTIVITY_MAX_ROWS) {
             return filtered.slice(0, ACTIVITY_MAX_ROWS);
         }
         return filtered;
-    }, [activityEvents, currentGameId, historyEvents, historyEventsForGameId]);
+    }, [activityEvents, activityGameId, historyEvents, historyEventsForGameId]);
 
     const activityListShown = subView === "activity" && activitySettled && activityEventsForGame.length > 0;
     const activityWindow = useSlidingWindow({
@@ -506,7 +509,7 @@ export function NowPlayingTabBody(props: NowPlayingTabBodyProps) {
         rowStep: dynamicRowStep,
         prefetchDistance: dynamicPrefetchDistance,
         sentinelRootMarginPx: dynamicSentinelRootMarginPx,
-        resetKey: `${currentGameId}:${activityListShown}`,
+        resetKey: `${activityGameId}:${activityListShown}`,
         debugLabel: "nowplaying:activity"
     });
     const visibleActivityEvents = activityWindow.mountedItems;

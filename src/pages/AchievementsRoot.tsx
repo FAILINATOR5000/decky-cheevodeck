@@ -124,6 +124,7 @@ import { useGameDataController } from "../hooks/useGameDataController";
 import { useGuidesController, type GuidesResumeTarget } from "../hooks/useGuidesController";
 import { useGameNotesController } from "../hooks/useGameNotesController";
 import { useGameOverviewController } from "../hooks/useGameOverviewController";
+import { useMainSetController } from "../hooks/useMainSetController";
 import { useGameCommentsController } from "../hooks/useGameCommentsController";
 import { useAchievementOverviewController } from "../hooks/useAchievementOverviewController";
 import { useLeaderboardsController } from "../hooks/useLeaderboardsController";
@@ -991,15 +992,17 @@ function AchievementsRoot() {
 
     const nowPlayingCommentsOpen = view === "achievements" && mainTab === "comments";
 
+    const { viewedPayload: viewedSetPayload, viewedError: viewedSetError, mainPayload, mainGameId } = useMainSetController(payload, view);
+
     // Now Playing
     const nowPlayingRestoreArmedRef = useRef(false);
     const nowPlayingSnapshotArmedRef = useRef(false);
     const nowPlayingWasOpenRef = useRef(false);
-    if (payload?.gameId != null && hasCommentsSnapshotFor("comments:nowplaying", payload.gameId)) {
+    if (mainGameId != null && hasCommentsSnapshotFor("comments:nowplaying", mainGameId)) {
         nowPlayingRestoreArmedRef.current = true;
         nowPlayingSnapshotArmedRef.current = true;
     }
-    if (payload?.gameId != null && hasCommentsPostReturnFor("comments:nowplaying", payload.gameId)) {
+    if (mainGameId != null && hasCommentsPostReturnFor("comments:nowplaying", mainGameId)) {
         nowPlayingRestoreArmedRef.current = true;
     }
     if (nowPlayingWasOpenRef.current && !nowPlayingCommentsOpen) {
@@ -1009,7 +1012,7 @@ function AchievementsRoot() {
     nowPlayingWasOpenRef.current = nowPlayingCommentsOpen;
 
     const nowPlayingController = useNowPlayingController({
-        currentGameId: payload?.gameId ?? null,
+        currentGameId: mainGameId,
         friendsRows,
         isActive: view === "achievements" && mainTab !== "achievements",
         commentsActive: nowPlayingCommentsOpen,
@@ -1033,9 +1036,9 @@ function AchievementsRoot() {
         || (nowPlayingController.state.commentsPostClaim?.token ?? 0) > 0) {
         nowPlayingCommentsClaimedRef.current = true;
     }
-    if (payload?.gameId != null
-        && (hasCommentsSnapshotFor("comments:nowplaying", payload.gameId)
-            || hasCommentsPostReturnFor("comments:nowplaying", payload.gameId))) {
+    if (mainGameId != null
+        && (hasCommentsSnapshotFor("comments:nowplaying", mainGameId)
+            || hasCommentsPostReturnFor("comments:nowplaying", mainGameId))) {
         nowPlayingCommentsClaimedRef.current = true;
     }
 
@@ -2375,7 +2378,7 @@ function AchievementsRoot() {
     const isFriendUnlockHistory = unlockHistorySource === "friendGame";
     const unlockHistoryPayload = isFriendUnlockHistory
         ? friendGamePayload?.payload ?? null
-        : payload;
+        : mainPayload;
     const unlockHistoryFriendUsername = isFriendUnlockHistory
         ? selectedFriend?.username ?? friendGamePayload?.friendUsername ?? null
         : null;
@@ -3762,9 +3765,9 @@ function AchievementsRoot() {
         backToAchievements();
     }
 
-    function goToGameNotes(focusKeyAfter?: string) {
+    function goToGameNotes(focusKeyAfter?: string, gameId?: number | null) {
         friendGameSessionRefreshKeysRef.current = new Set();
-        setGameNotesGameId(null);
+        setGameNotesGameId(gameId ?? null);
         gameNotesActions.clearReorderSelection();
         setView("gameNotes");
         setPendingFocusKey(focusKeyAfter ?? "gn:back");
@@ -4442,7 +4445,8 @@ function AchievementsRoot() {
     }
 
     const nowPlayingSlice: NowPlayingProps = {
-        currentPayload: payload,
+        currentPayload: mainPayload,
+        runningGameId: payload?.gameId ?? null,
         showIcons,
         blockPadding,
         compareFriendUsername,
@@ -4462,7 +4466,7 @@ function AchievementsRoot() {
             }
             goToAchievementOverview(
                 achievement,
-                payload?.gameId ?? null,
+                mainGameId,
                 "mainNowPlaying",
                 null,
                 null
@@ -4484,7 +4488,7 @@ function AchievementsRoot() {
         onChangeCommentsSort: setNowPlayingCommentsSort,
         onLoadMoreComments: loadMoreNowPlayingComments,
         onCommentClick: (comment) => {
-            const gid = payload?.gameId ?? null;
+            const gid = mainGameId;
             const url = gid != null
                 ? raGameCommentsUrl(gid)
                 : null;
@@ -4514,10 +4518,10 @@ function AchievementsRoot() {
                 );
                 clearCommentsSnapshot();
             }
-            openCommentModal(comment, url, gameCommentSource(gid, payload?.title, payload?.imageIcon, payload?.consoleName));
+            openCommentModal(comment, url, gameCommentSource(gid, mainPayload?.title, mainPayload?.imageIcon, mainPayload?.consoleName));
         },
         onPostComment: async () => {
-            const gid = payload?.gameId ?? null;
+            const gid = mainGameId;
             if (gid == null) {
                 return;
             }
@@ -4951,6 +4955,8 @@ function AchievementsRoot() {
                                         loading,
                                         checkingGame,
                                         payload,
+                                        viewedSetPayload,
+                                        viewedSetError,
                                         trackedIds,
                                         notesByAchievementId,
                                         notesColorByAchievementId,
@@ -5060,7 +5066,7 @@ function AchievementsRoot() {
                                         onOpenMilestones: () => goToMilestones("push"),
                                         onSpendMainStripClaim: spendMainStripClaim,
                                         onViewGameOverview: () => {
-                                            const gid = payload?.gameId;
+                                            const gid = mainGameId;
                                             if (gid != null) {
                                                 recordMilestoneEvent("game_info_chevron");
                                                 goToGameOverview(gid, "main", null, null);

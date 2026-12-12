@@ -1,6 +1,6 @@
 import { DialogButton, Focusable, PanelSectionRow } from "@decky/ui";
 import { PanelSection } from "../components/ui/PanelSection";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 // Font Awesome Free icons, CC BY 4.0. See ATTRIBUTIONS.md.
 import { FaBolt, FaCalculator, FaClipboardCheck, FaClock, FaCompressArrowsAlt, FaExchangeAlt, FaExpandAlt, FaFileAlt, FaGamepad, FaGlobe, FaHistory, FaImage, FaNetworkWired, FaSyncAlt, FaThumbtack, FaTrophy, FaUsers } from "react-icons/fa";
 import { AchievementList } from "../components/achievements/AchievementList";
@@ -29,7 +29,9 @@ import {
     clearSocialHubTickerEvent,
     getSocialHubTickerEvent,
     getPendingGameNoteReminders,
-    ackGameNoteReminders
+    ackGameNoteReminders,
+    getCachedGameImageDataUri,
+    getGameImageCached
 } from "../api";
 import type { LanguageCode } from "../locales";
 import type {
@@ -41,6 +43,7 @@ import type {
     ButtonSpacing,
     FriendsPayload,
     GameNoteReminderFiring,
+    GameSetRow,
     GameTickerEvent,
     MainAchievementAction,
     MainAchievementFilter,
@@ -87,6 +90,11 @@ import { RichPresenceLine } from "../components/game/RichPresenceLine";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { QuickMenuScanStatus, readScanStatus, type ScanSnapshot } from "../components/quickMenu/QuickMenuScanStatus";
 import { useGamePlayController } from "../hooks/useGamePlayController";
+import { logError } from "../utils/errors";
+import { SetStrip } from "../components/achievements/SetStrip";
+import { useGameSets } from "../hooks/useGameSets";
+import { useResilientGameIcon } from "../hooks/useResilientGameIcon";
+import { useMainViewedSet, viewMainSet } from "../utils/mainViewedSet";
 
 // Layout constants
 const GAME_TICKER_FRESHNESS_MS = 60 * 60 * 1000;
@@ -94,6 +102,9 @@ const GAME_TICKER_FRESHNESS_MS = 60 * 60 * 1000;
 const FIRST_FOCUSABLE_SCROLL_MARGIN_PX = 24;
 
 const NAV_ENTER_PREFERRED_CHILD = 4;
+
+const ONE_LINE: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+const NO_TRACKED: number[] = [];
 
 const TAB_UNDER_QUICK_ACTION: Record<QuickActionId, MainAchievementsTab> = {
     tracked: "achievements",
@@ -572,6 +583,8 @@ type MainAchievementsPageProps = {
         loading: boolean;
         checkingGame: boolean;
         payload: Payload | null;
+        viewedSetPayload: Payload | null;
+        viewedSetError: string | null;
         trackedIds: number[];
         notesByAchievementId: TrackedNotes;
         notesColorByAchievementId: TrackedNotesColor;
@@ -658,7 +671,7 @@ type MainAchievementsPageProps = {
         openMemories: () => void | Promise<void>;
         openRaSite: () => void | Promise<void>;
         onApplyMainUiPreset: (preset: MainUiPreset) => void | Promise<void>;
-        goToGameNotes: (focusKeyAfter?: string) => void | Promise<void>;
+        goToGameNotes: (focusKeyAfter?: string, gameId?: number | null) => void | Promise<void>;
         onViewGameOverview: () => void | Promise<void>;
         onOpenNotifications: () => void;
         onManualRefresh: () => void | Promise<void>;
@@ -678,6 +691,7 @@ type MainAchievementsPageProps = {
         onOpenGameSearch: () => void;
         onOpenMilestones: () => void;
         onSpendMainStripClaim: () => void;
+        onViewSetAchievement: (achievement: AchievementRow, gameId: number) => void;
     };
 };
 
@@ -891,6 +905,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             loading,
             checkingGame,
             payload,
+            viewedSetPayload,
+            viewedSetError,
             trackedIds,
             notesByAchievementId,
             notesColorByAchievementId,
@@ -999,7 +1015,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             onToggleBackButtonsGlobal,
             onOpenGameSearch,
             onOpenMilestones,
-            onSpendMainStripClaim
+            onSpendMainStripClaim,
+            onViewSetAchievement
         }
     } = props;
     const [landingAtMount] = useState(() => pendingLandingKey("achievements"));
@@ -1011,7 +1028,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     }
 
     function handleGoToGameNotes() {
-        void goToGameNotes();
+        void goToGameNotes(undefined, limited ? viewedId : undefined);
     }
 
     function handleManualRefresh() {
@@ -1107,10 +1124,85 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     const bodyWindowsRef = useRef<LandingWindows | null>(null);
     const hamburgerDisabled = saving || loading;
     const mainDefaultKey = hamburgerDisabled ? `main:tab:${mainTab}` : "action:quickmenu";
+
+    // Set strip
+    const runningId = payload?.gameId ?? null;
+    const { sets, ready: setsReady } = useGameSets(runningId, view === "achievements");
+    const stripShown = sets.length > 1;
+    const mainViewed = useMainViewedSet(runningId);
+    const limited = mainViewed != null && sets.some((set) => set.gameId === mainViewed.gameId);
+    const viewedId = limited ? mainViewed.gameId : runningId;
+    const heldSetPayloadRef = useRef<Payload | null>(null);
+    const viewedReady = limited ? (viewedSetPayload?.gameId === viewedId ? viewedSetPayload : null) : payload;
+    const heldSetPayload = heldSetPayloadRef.current;
+    const shownPayload = viewedReady
+        ?? (heldSetPayload && sets.some((set) => set.gameId === heldSetPayload.gameId) ? heldSetPayload : payload);
+    if (viewedReady) {
+        heldSetPayloadRef.current = viewedReady;
+    }
+
+    useEffect(() => {
+        if (setsReady && mainViewed != null && !sets.some((set) => set.gameId === mainViewed.gameId)) {
+            viewMainSet(null);
+        }
+    }, [setsReady, mainViewed, sets]);
+
+    const { iconDataUri: setIconDataUri, cold: setIconCold } = useResilientGameIcon(
+        limited ? viewedId : null,
+        limited ? sets.find((set) => set.gameId === viewedId)?.imageIcon ?? null : null,
+        "main set icon"
+    );
+    const [setIngameDataUri, setSetIngameDataUri] = useState<string | null>(null);
+    const viewedLoaded = viewedReady != null;
+    const viewedIngame = viewedReady?.imageIngame;
+    const heldSetIconRef = useRef<string | null>(null);
+    if (setIconDataUri) {
+        heldSetIconRef.current = setIconDataUri;
+    }
+    useEffect(() => {
+        if (!limited || viewedId == null || !showIcons) {
+            return;
+        }
+        const cached = getCachedGameImageDataUri(viewedId, "ingame");
+        if (cached) {
+            setSetIngameDataUri(cached);
+        }
+        if (!viewedLoaded) {
+            return;
+        }
+        let canceled = false;
+        void (async () => {
+            try {
+                const result = await getGameImageCached(viewedId, "ingame", viewedIngame ?? null);
+                if (!canceled) {
+                    setSetIngameDataUri(result?.dataUri ?? null);
+                }
+            }
+            catch (e) {
+                logError(`main set ingame ${viewedId}`, e);
+            }
+        })();
+        return () => {
+            canceled = true;
+        };
+    }, [limited, viewedId, showIcons, viewedLoaded, viewedIngame]);
+    const artIconDataUri = limited ? setIconDataUri ?? heldSetIconRef.current ?? gameIconDataUri : gameIconDataUri;
+    const artIngameDataUri = limited ? setIngameDataUri ?? gameIngameDataUri : gameIngameDataUri;
+    const listPayload = shownPayload ?? payload;
+    const setFailed = limited && viewedReady == null && viewedSetError != null;
+
+    function viewSet(set: GameSetRow) {
+        if (runningId == null) {
+            return;
+        }
+        viewMainSet(set.gameId === runningId ? null : { runningId, gameId: set.gameId });
+    }
+
+
     const play = useGamePlayController({
-        gameId: payload?.gameId ?? null,
-        title: payload?.title ?? "",
-        consoleName: payload?.consoleName ?? null,
+        gameId: viewedId,
+        title: shownPayload?.title ?? "",
+        consoleName: shownPayload?.consoleName ?? null,
         isActive: view === "achievements" && showPlayButton,
         language,
         openMultiplayer
@@ -1121,7 +1213,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         subject: payload?.gameId,
         tabPath: [mainTab],
         defaultKey: mainDefaultKey,
-        ready: (payload != null || !loading)
+        ready: (payload != null || !loading) && (setsReady || runningId == null) && (!limited || viewedReady != null || setFailed)
             && (mainTab === "achievements" ? listMounted && !waitingForResumePaint : bodySettledFor === mainTab),
         restoreTabPath: (tabs) => {
             const tab = MAIN_TABS.find((entry) => entry.value === tabs[0]);
@@ -1132,7 +1224,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             return true;
         },
         holds: (key) => (mainTab === "achievements"
-            ? key.startsWith("achievement:") && Boolean(payload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key))
+            ? key.startsWith("achievement:") && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key))
             : Boolean(bodyWindowsRef.current?.holds(key))),
         open: (key) => {
             if (mainTab === "achievements") {
@@ -1973,8 +2065,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
 
     const tickerVisible = showReminderInTicker || Boolean(socialHubTickerEvent);
 
-    const showGameArtRow = Boolean(gameIconDataUri || gameIngameDataUri)
-        || (showIcons && Boolean(payload?.imageIcon || payload?.imageIngame));
+    const showGameArtRow = Boolean(artIconDataUri || artIngameDataUri)
+        || (showIcons && Boolean(shownPayload?.imageIcon || shownPayload?.imageIngame));
 
     // Header buttons
     const profileButton = (
@@ -2511,10 +2603,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                         minHeight: "64px"
                                     }}
                                 >
-                                    {gameIconDataUri && (
+                                    {artIconDataUri && (
                                         <FadeImage
-                                            src={gameIconDataUri}
-                                            fadeOnLoad={gameIconCold}
+                                            src={artIconDataUri}
+                                            fadeOnLoad={limited ? setIconCold : gameIconCold}
                                             style={{
                                                 width: "64px",
                                                 height: "64px",
@@ -2525,7 +2617,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                             }}
                                         />
                                     )}
-                                    {gameIconDataUri && gameIngameDataUri && (
+                                    {artIconDataUri && artIngameDataUri && (
                                         <div
                                             style={{
                                                 width: "1px",
@@ -2535,10 +2627,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                             }}
                                         />
                                     )}
-                                    {gameIngameDataUri && (
+                                    {artIngameDataUri && (
                                         <FadeImage
-                                            src={gameIngameDataUri}
-                                            fadeOnLoad={gameIngameCold}
+                                            src={artIngameDataUri}
+                                            fadeOnLoad={limited ? false : gameIngameCold}
                                             style={{
                                                 height: "64px",
                                                 width: "auto",
@@ -2586,23 +2678,42 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     wordBreak: "break-word"
                                 }}
                             >
-                                {payload.title ?? t(language, "No game found")}
+                                {stripShown ? sets[0].title : payload.title ?? t(language, "No game found")}
                             </div>
-                            <AwardStatusBadge
-                                language={language}
-                                kind={payload.highestAwardKind}
-                                style={{ marginTop: "4px" }}
-                            />
-                            <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
-                                {payload.consoleName ? consoleInlineName(payload.consoleName) : ""}
-                                {payload.consoleName && payload.userCompletion ? " • " : ""}
-                                {payload.userCompletion
-                                    ? t(language, "Completion: {{value}}", { value: payload.userCompletion })
+                            {!stripShown && (
+                                <AwardStatusBadge
+                                    language={language}
+                                    kind={payload.highestAwardKind}
+                                    style={{ marginTop: "4px" }}
+                                />
+                            )}
+                            <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
+                                {shownPayload?.consoleName ? consoleInlineName(shownPayload.consoleName) : ""}
+                                {shownPayload?.consoleName && shownPayload.userCompletion && !setFailed ? " • " : ""}
+                                {shownPayload?.userCompletion && !setFailed
+                                    ? t(language, "Completion: {{value}}", { value: shownPayload.userCompletion })
                                     : ""}
                             </div>
-                            <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
-                                {payloadAchievementSummaryLabel(payload, language)}
-                            </div>
+                            {setFailed ? (
+                                <div style={{ ...bodyTextStyle(), ...ONE_LINE, textAlign: "left", color: "#ff8080", opacity: 1 }}>
+                                    {localizeRuntimeText(language, viewedSetError ?? "")}
+                                </div>
+                            ) : (
+                                <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
+                                    {payloadAchievementSummaryLabel(shownPayload ?? payload, language)}
+                                </div>
+                            )}
+                            {stripShown && (
+                                <SetStrip
+                                    sets={sets}
+                                    viewedId={viewedId}
+                                    keyPrefix="main"
+                                    fallbackKey="main:currentgame:overview"
+                                    language={language}
+                                    onView={viewSet}
+                                    badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload?.highestAwardKind} />}
+                                />
+                            )}
                             {tickerEvent && (
                                 <div
                                     style={{
@@ -2705,7 +2816,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                                             <Icon size={18} />
                                                         </span>
                                                     </DialogButton>
-                                                    {action.id === "notes" && notesPendingReminderBadge && showNotesDot && (
+                                                    {action.id === "notes" && notesPendingReminderBadge && showNotesDot && !limited && (
                                                         <div
                                                             className="da-notes-dot"
                                                             style={{
@@ -2811,7 +2922,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                 ref={tabBodyRef}
                 style={{ minHeight: heldBodyHeight === null ? undefined : `${heldBodyHeight}px` }}
             >
-                {payload && mainTab === "achievements" && (
+                {listPayload && mainTab === "achievements" && (
                     <>
                         <PanelSection title={t(language, "View Options")}>
                             {mouseKeyboardMode && showAButtonMode && (
@@ -2861,7 +2972,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     />
                                 </PanelSectionRow>
                             )}
-                            {showAllToggleMain && !showAllAchievements && mainFilteredAchievementCount > 50 && (
+                            {showAllToggleMain && !showAllAchievements && mainFilteredAchievementCount > 50 && !limited && (
                                 <PanelSectionRow>
                                     <div style={bodyTextStyle()}>
                                         {t(language, "Showing first 50 of {{count}} achievements.", {
@@ -2871,10 +2982,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 </PanelSectionRow>
                             )}
                         </PanelSection>
-                        {listMounted && !waitingForResumePaint && (
+                        {listMounted && !waitingForResumePaint && !setFailed && (
                             <AchievementList
-                                key={`achievements:${payload.gameId ?? "none"}`}
-                                payload={payload}
+                                key={`achievements:${listPayload.gameId ?? "none"}`}
+                                payload={listPayload}
                                 language={language}
                                 showIcons={showIcons}
                                 achievementStyle={achievementStyle}
@@ -2882,12 +2993,13 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 uiSize={uiSize}
                                 topPadding={topPadding}
                                 blockPadding={blockPadding}
-                                showAll={showAllToggleMain ? showAllAchievements : true}
-                                mode="main"
+                                showAll={limited || !showAllToggleMain ? true : showAllAchievements}
+                                mode={limited ? "overview" : "main"}
+                                windowId={limited ? `achievements:set:${listPayload.gameId}` : undefined}
                                 rowFocusFallback={MAIN_ROW_FALLBACK}
-                                trackedIds={trackedIds}
-                                notesByAchievementId={notesByAchievementId}
-                                notesColorByAchievementId={notesColorByAchievementId}
+                                trackedIds={limited ? NO_TRACKED : trackedIds}
+                                notesByAchievementId={limited ? undefined : notesByAchievementId}
+                                notesColorByAchievementId={limited ? undefined : notesColorByAchievementId}
                                 showTrackedNotesMain={showTrackedNotesMain}
                                 showRetroPoints={showRetroPoints}
                                 mainFilter={mainAchievementFilter}
@@ -2897,12 +3009,18 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 dynamicRowStep={dynamicRowStep}
                                 dynamicPrefetchDistance={dynamicPrefetchDistance}
                                 dynamicSentinelRootMargin={dynamicSentinelRootMargin}
-                                onAchievementClick={onAchievementClick}
-                                onAchievementTrackToggle={mouseKeyboardMode ? undefined : onAchievementTrackToggle}
+                                onAchievementClick={limited
+                                    ? (achievement) => {
+                                        if (listPayload.gameId != null) {
+                                            onViewSetAchievement(achievement, listPayload.gameId);
+                                        }
+                                    }
+                                    : onAchievementClick}
+                                onAchievementTrackToggle={mouseKeyboardMode || limited ? undefined : onAchievementTrackToggle}
                                 openFirstKey={landingAtMount ?? undefined}
                                 openAtKey={landingOpenKey ?? undefined}
                                 onOpenAtHeld={() => setLandingOpenHeld((count) => count + 1)}
-                                preRows={!mouseKeyboardMode && (
+                                preRows={!mouseKeyboardMode && !limited && (
                                     <PanelSectionRow>
                                         <ButtonHints
                                             style={controllerGlyphStyle}
