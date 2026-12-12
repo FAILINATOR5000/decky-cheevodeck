@@ -416,6 +416,12 @@ class MemoriesMixin(PluginContext):
         from, so the destination game gets a name and an icon even when it had
         no memories before this one.
         """
+        destination = norm_game_id(destination_game_id)
+        base = await asyncio.to_thread(self._memories_game, destination) if destination is not None else {}
+        if "title" in base:
+            destination_game_id = base["gameId"]
+            game_title = base["title"]
+            image_icon = self.icon_service.game_icon_url(base["imageIcon"]) or ""
         return await asyncio.to_thread(
             self.memories_store.move_memory,
             game_id,
@@ -1064,7 +1070,7 @@ class MemoriesMixin(PluginContext):
         }
         if current is None or current <= 0 or not waiting:
             return
-        named = await asyncio.to_thread(self._shortcut_game_ids, {app_id for _, app_id in waiting.values()})
+        named = await asyncio.to_thread(self._shortcut_game_ids, {app_id for _, app_id in waiting.values()}, current)
         if named and current not in named:
             decky.logger.info(
                 "memories: RA reports game %s but the running shortcut is game %s, so the capture stays where it was",
@@ -1103,7 +1109,7 @@ class MemoriesMixin(PluginContext):
         )
         await self.resolve_pending_memories(current)
 
-    def _shortcut_game_ids(self, app_ids) -> set:
+    def _shortcut_game_ids(self, app_ids, current=None) -> set:
         found = set()
         for app_id in app_ids:
             if not app_id:
@@ -1117,8 +1123,14 @@ class MemoriesMixin(PluginContext):
                 continue
             game_id = norm_game_id((identity or {}).get("gameId"))
             if game_id is not None:
-                found.add(game_id)
+                found.add(self._memories_game(game_id, current)["gameId"])
         return found
+
+    def _memories_game(self, game_id: int, base_id=None) -> dict:
+        strip = self.set_index.sets_for(game_id, base_id)
+        if not strip or strip[0]["gameId"] == game_id:
+            return {"gameId": game_id}
+        return strip[0]
 
     async def resolve_pending_memories(self, game_id=None):
         """Fill in progress and bound achievements for one game's memories.
@@ -1147,6 +1159,7 @@ class MemoriesMixin(PluginContext):
             return {"ok": True, "updated": 0}
 
         achievements = payload.get("achievements") or []
+        others = self._other_sets_achievements(wanted)
         now = int(time.time())
         resolved = {
             memory["id"]: memories_resolver.resolve(
@@ -1155,6 +1168,7 @@ class MemoriesMixin(PluginContext):
                 now=now,
                 back=self._memory_back_window(memory),
                 forward=self._memory_forward_window(memory),
+                others=others,
             )
             for memory in pending
         }
@@ -1174,6 +1188,20 @@ class MemoriesMixin(PluginContext):
             if result.get("ok") and crossed:
                 self.milestones_service.record_event(kind, count=crossed)
         return result
+
+    def _other_sets_achievements(self, game_id: int) -> list:
+        found = []
+        try:
+            user = self._active_ra_user(self.settings_store.load_config())
+            for row in self.set_index.sets_for(game_id):
+                if row["gameId"] == game_id:
+                    continue
+                payload = self.friends_service.cached_game_payload(user, row["gameId"]) or {}
+                found.extend(achievement for achievement in payload.get("achievements") or []
+                             if isinstance(achievement, dict))
+        except Exception as e:
+            decky.logger.warning("memories: couldn't read %s's other sets (%s)", game_id, type(e).__name__)
+        return found
 
     def _memory_forward_window(self, memory) -> int:
         """How far past its own moment a memory still binds an unlock.

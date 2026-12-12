@@ -449,6 +449,9 @@ class FriendsService:
             return None
         return entry
 
+    def cached_game_payload(self, ref, game_id):
+        return (self._resolve_friend_game_payload(ref, norm_game_id(game_id)) or {}).get("payload")
+
     def _save_friend_game_payload(self, ref, game_id, payload):
         entry = {
             "gameId": game_id,

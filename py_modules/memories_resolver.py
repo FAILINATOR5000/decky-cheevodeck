@@ -124,7 +124,7 @@ def unlocks_near(achievements, captured_at, *, back=BACK_SECONDS, forward=FORWAR
     return [_card(achievement, stamp) for stamp, achievement in in_window]
 
 
-def resolve(achievements, captured_at, *, now, back=BACK_SECONDS, forward=FORWARD_SKEW_SECONDS) -> dict:
+def resolve(achievements, captured_at, *, now, back=BACK_SECONDS, forward=FORWARD_SKEW_SECONDS, others=()) -> dict:
     """Everything the resolver knows about one memory.
 
     ``contextState`` only reaches "resolved" once the forward window has closed
@@ -132,7 +132,7 @@ def resolve(achievements, captured_at, *, now, back=BACK_SECONDS, forward=FORWAR
     so a later unlock is still picked up. Running this twice over the same inputs
     produces the same answer.
     """
-    cards = unlocks_near(achievements, captured_at, back=back, forward=forward)
+    cards = unlocks_near([*(achievements or []), *others], captured_at, back=back, forward=forward)
     settled = now >= captured_at + forward + SETTLE_SLACK_SECONDS
     return {
         "progress": progress_at(achievements, captured_at),
