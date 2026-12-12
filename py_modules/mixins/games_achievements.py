@@ -1,5 +1,7 @@
 import asyncio
 
+import decky
+
 from utils import frontend_error, norm_game_id
 
 from mixins._context import PluginContext
@@ -116,6 +118,8 @@ class GamesAchievementsMixin(PluginContext):
 
         await self.resolve_pending_memories(result.get("currentGameId"))
         await self._feed_own_games_list(ulid, result)
+        for payload in result.pop("updatedPayloads", []):
+            await self._feed_own_games_list(ulid, {"payload": payload})
         await self._feed_own_rich_presence(ulid, result)
         await self._feed_recent_games(ulid, result)
         return result
@@ -139,14 +143,33 @@ class GamesAchievementsMixin(PluginContext):
                 "cachedGameId": None,
             }
 
-        return self.current_game_service.check_current_game(
+        account_key = self._user_dir_key(cfg)
+        tracked_dir = self._user_scope_base(account_key) / "tracked"
+        result = self.current_game_service.check_current_game(
             username,
             web_api_key,
             unlock_lookback_minutes,
             auto_refresh,
-            account_key=self._user_dir_key(cfg),
-            tracked_dir=self._user_scope_base(self._user_dir_key(cfg)) / "tracked",
+            account_key=account_key,
+            tracked_dir=tracked_dir,
+            sets_of=self.set_index.sets_for,
         )
+        updated = []
+        updated_payloads = []
+        for set_id, marker, items in result.pop("movedSets", []):
+            try:
+                payload = self.friends_service.get_user_game_payload(web_api_key, username, set_id, True).get("payload")
+                if payload and self.current_game_service.note_set_refreshed(account_key, tracked_dir, set_id,
+                                                                            marker, payload, items):
+                    updated.append(set_id)
+                    updated_payloads.append(payload)
+            except Exception as e:
+                decky.logger.warning("live sets: couldn't refresh %s (%s)", set_id, type(e).__name__)
+        if updated:
+            decky.logger.info("live sets: refreshed %s after an unlock", updated)
+        result["updatedSets"] = updated
+        result["updatedPayloads"] = updated_payloads
+        return result
 
     async def refresh_current_game(self, force: bool = False):
         ulid = self._active_ulid()

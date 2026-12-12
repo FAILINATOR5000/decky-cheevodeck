@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getGamePayload, getUserGamePayload } from "../api";
 import type { Payload } from "../types";
+import { useSetUpdates } from "../utils/liveSets";
 
 export type UseGamePayloadOptions = {
     isActive: boolean;
@@ -202,6 +203,22 @@ export function useGamePayload(options: UseGamePayloadOptions) {
         error,
         doLoad
     ]);
+
+    const setUpdates = useSetUpdates(viewedUsername == null ? gameId : null);
+    const seenUpdatesRef = useRef({ gameId, setUpdates });
+    useEffect(() => {
+        const seen = seenUpdatesRef.current;
+        if (seen.gameId !== gameId) {
+            seenUpdatesRef.current = { gameId, setUpdates };
+            return;
+        }
+        if (!isActive || viewedUsername != null || setUpdates === seen.setUpdates || !payload || loadedGameId !== gameId) {
+            return;
+        }
+        seenUpdatesRef.current = { gameId, setUpdates };
+        revalidatedKeyRef.current = `${gameId}:`;
+        void doLoad(false);
+    }, [isActive, viewedUsername, gameId, setUpdates, payload, loadedGameId, doLoad]);
 
     const reload = useCallback(async () => {
         await doLoad(true);

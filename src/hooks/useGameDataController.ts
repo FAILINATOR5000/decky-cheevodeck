@@ -11,6 +11,7 @@ import { rootMountReason } from "../focusRecords";
 import type { LanguageCode } from "../locales";
 import type { Payload, ResumeState, ViewKey } from "../types";
 import { noteCurrentGameMoved, takeCheckOnNextMount } from "../utils/currentGameCheck";
+import { noteUpdatedSets } from "../utils/liveSets";
 import { noteRichPresence } from "../utils/richPresence";
 import { logError } from "../utils/errors"
 import { t } from "../locales"
@@ -182,6 +183,7 @@ export function useGameDataController({
                 noteCurrentGameMoved();
             }
             noteRichPresence(result.currentGameId, result.richPresence);
+            noteUpdatedSets(result.updatedSets);
             if (!mountedRef.current) {
                 return;
             }

@@ -28,6 +28,8 @@ class CurrentGameService:
 
         self._milestones_service = None
 
+        self._set_markers = {}
+
     def set_milestones_service(self, service):
         self._milestones_service = service
 
@@ -342,6 +344,31 @@ class CurrentGameService:
             return value.strip().lower() in {"1", "true", "yes"}
         return bool(value)
 
+    def _moved_sets(self, account_key, current_game_id, recent, sets_of) -> list:
+        moved = []
+        for row in sets_of(current_game_id):
+            set_id = row["gameId"]
+            if set_id == current_game_id:
+                continue
+            marker = self._marker_from_item(self._find_latest_unlock_for_game(recent, set_id))
+            key = (account_key, set_id)
+            if marker is None:
+                self._set_markers.setdefault(key, None)
+            elif self._set_markers.get(key) != marker:
+                moved.append((set_id, marker, self._recent_items_for_game(recent, set_id)))
+        return moved
+
+    def note_set_refreshed(self, account_key, tracked_dir, set_id, marker, payload, items) -> bool:
+        with self._cache_store.payload_lock():
+            if self._account_moved(account_key):
+                return False
+            cleanup = self._settings_store.cleanup_tracked_against_payload(payload, tracked_dir=tracked_dir)
+        self._set_markers[(account_key, set_id)] = marker
+        self._emit_tracked_unlock_notifications(payload, cleanup.get("removedIds"))
+        self._nudge_tracked_sets_monitor(set_id, payload, account_key, int(time.time()), "full")
+        self._nudge_milestones(cleanup.get("removedIds"), payload, account_key, items)
+        return True
+
     def _marker_from_item(self, item):
         if not item:
             return None
@@ -513,7 +540,7 @@ class CurrentGameService:
         return str(self._settings_store.load_config().get("activeUlid") or "") != account_key
 
     def check_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, auto_refresh: bool,
-                           *, account_key: str, tracked_dir: Path) -> dict:
+                           *, account_key: str, tracked_dir: Path, sets_of) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
@@ -539,9 +566,14 @@ class CurrentGameService:
                     "richPresence": rich_presence,
                 }
 
+            moved_sets = []
             if same_game and auto_refresh:
                 data_at = int(time.time())
                 recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)
+                try:
+                    moved_sets = self._moved_sets(account_key, current_game_id, recent, sets_of)
+                except Exception as e:
+                    decky.logger.warning("live sets: couldn't read the sets of %s (%s)", current_game_id, e)
                 recent_same_game = self._recent_items_for_game(recent, current_game_id)
                 latest_recent_same_game = self._find_latest_unlock_for_game(recent_same_game, current_game_id)
                 current_recent_marker = self._marker_from_item(latest_recent_same_game)
@@ -578,6 +610,7 @@ class CurrentGameService:
                 "currentGameId": current_game_id,
                 "cachedGameId": cached_game_id,
                 "richPresence": rich_presence,
+                "movedSets": moved_sets,
             }
         except Exception as e:
             return {

@@ -2613,6 +2613,7 @@ export type CheckCurrentGameResponse = {
     currentGameId?: number | null;
     cachedGameId?: number | null;
     richPresence?: string | null;
+    updatedSets?: number[];
 };
 
 export type GamePayloadResponse = {
