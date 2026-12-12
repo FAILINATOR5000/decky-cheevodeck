@@ -997,6 +997,7 @@ class Plugin(
         self._memories_last_resolve_at = 0.0
         self._memories_deferred_resolve = None
         self._memories_switch_pending = {}
+        self._learns_failed = set()
 
     @contextlib.asynccontextmanager
     async def _ra_slot(self, wait_for_game_check=True):

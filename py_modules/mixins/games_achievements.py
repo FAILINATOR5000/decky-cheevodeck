@@ -204,7 +204,26 @@ class GamesAchievementsMixin(PluginContext):
             force=force,
             account_key=self._user_dir_key(cfg),
             tracked_dir=self._user_scope_base(self._user_dir_key(cfg)) / "tracked",
+            sets_of=self.set_index.sets_for,
+            learn_console=lambda console_id, game_id: self._learn_console_games(console_id, game_id, web_api_key),
         )
+
+    def _learn_console_games(self, console_id: int, game_id: int, web_api_key: str) -> bool:
+        if console_id <= 0 or game_id in self._learns_failed:
+            return False
+        saved = ((self.cheevo_check_store.load_ra_data() or {}).get("consoles") or {}).get(str(console_id))
+        if isinstance(saved, dict) and str(game_id) in (saved.get("games") or {}):
+            return False
+        try:
+            learned = self.cheevo_check_service.learn_console(console_id, web_api_key)
+        except Exception as e:
+            decky.logger.warning("live sets: couldn't learn console %s's games (%s)", console_id, type(e).__name__)
+            learned = False
+        if learned is False:
+            self._learns_failed.add(game_id)
+        elif learned:
+            decky.logger.info("live sets: learned console %s for subset %s", console_id, game_id)
+        return bool(learned)
 
     async def get_game_payload(self, game_id=None, force: bool = False):
         ulid = self._active_ulid()

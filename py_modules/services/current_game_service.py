@@ -4,6 +4,7 @@ import time
 
 import decky
 
+from game_sets import split_title
 from utils import format_completion_percent, frontend_error, norm_game_id, to_int
 from notifications import emit_notification, is_type_enabled
 from services.friends_service import _parse_ra_utc_timestamp
@@ -344,6 +345,16 @@ class CurrentGameService:
             return value.strip().lower() in {"1", "true", "yes"}
         return bool(value)
 
+    def _base_set(self, reported, cached_id, sets_of):
+        if reported is None:
+            return None
+        try:
+            strip = sets_of(reported, cached_id)
+        except Exception as e:
+            decky.logger.warning("live sets: couldn't read the sets of %s (%s)", reported, e)
+            return reported
+        return strip[0]["gameId"] if strip else reported
+
     def _moved_sets(self, account_key, current_game_id, recent, sets_of) -> list:
         moved = []
         for row in sets_of(current_game_id):
@@ -548,7 +559,8 @@ class CurrentGameService:
 
         try:
             profile = self._ra.get_user_profile(username, web_api_key)
-            current_game_id = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
+            current_game_id = self._base_set(norm_game_id(profile.get("LastGameID", profile.get("lastGameId"))),
+                                             cached_game_id, sets_of)
             rich_presence = self._rich_presence(profile)
 
             same_game = bool(cached) and (current_game_id == cached_game_id)
@@ -624,16 +636,29 @@ class CurrentGameService:
             }
 
     def refresh_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, force: bool = False,
-                             *, account_key: str, tracked_dir: Path) -> dict:
+                             *, account_key: str, tracked_dir: Path, sets_of, learn_console) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
 
         try:
             profile = self._ra.get_user_profile(username, web_api_key)
-            current_game_id = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
-            rich_presence = self._rich_presence(profile)
             cached_game_id = norm_game_id(cached_meta.get("gameId"))
+            current_game_id = self._base_set(norm_game_id(profile.get("LastGameID", profile.get("lastGameId"))),
+                                             cached_game_id, sets_of)
+            rich_presence = self._rich_presence(profile)
+
+            game = None
+            if current_game_id and current_game_id != cached_game_id:
+                data_at = int(time.time())
+                game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
+                if split_title((game or {}).get("Title"))[1] is not None \
+                        and learn_console(to_int((game or {}).get("ConsoleID"), 0), current_game_id):
+                    base = self._base_set(current_game_id, cached_game_id, sets_of)
+                    if base != current_game_id:
+                        decky.logger.info("live sets: %s is a subset of %s", current_game_id, base)
+                        current_game_id = base
+                        game = None
 
             if not force and cached and current_game_id is not None and current_game_id == cached_game_id:
                 data_at = int(time.time())
@@ -678,8 +703,9 @@ class CurrentGameService:
                     self._cache_store.save_payload(payload, self._build_meta(None, None))
                 return {"payload": payload, "changed": True}
 
-            data_at = int(time.time())
-            game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
+            if game is None:
+                data_at = int(time.time())
+                game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
             payload = self.normalize_game_payload(game, fallback_game_id=current_game_id)
 
             if recent is None:

@@ -142,6 +142,7 @@ class PluginContext:
     _memories_last_resolve_at: float
     _memories_deferred_resolve: asyncio.Task | None
     _memories_switch_pending: dict[str, tuple[int | None, int]]
+    _learns_failed: set[int]
     _cheevo_check_schedule: asyncio.Task | None
     _cheevo_check_due: float
     _cheevo_check_made: float

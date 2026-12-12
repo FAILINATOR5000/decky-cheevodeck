@@ -1080,6 +1080,20 @@ class CheevoCheckService:
                 self._cancel.wait(FETCH_GAP_SECONDS)
         return consoles
 
+    def learn_console(self, console_id: int, web_api_key: str):
+        with self._lock:
+            if self._running:
+                return None
+        rows = self._ra.get_game_list_with_hashes(console_id, web_api_key)
+        if not isinstance(rows, list) or not rows:
+            return False
+        entry = self._console_entry(console_id, rows)
+        with self._lock:
+            if self._running:
+                return None
+            self._store.save_ra_data({str(console_id): entry})
+        return True
+
     def _console_entry(self, console_id: int, rows: list, name: str = "") -> dict:
         system = systems.by_console_id(console_id)
         games = {}
