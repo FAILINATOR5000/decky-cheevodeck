@@ -551,14 +551,14 @@ class CurrentGameService:
         return str(self._settings_store.load_config().get("activeUlid") or "") != account_key
 
     def check_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, auto_refresh: bool,
-                           *, account_key: str, tracked_dir: Path, sets_of) -> dict:
+                           *, account_key: str, tracked_dir: Path, sets_of, profile_of) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
         cached_game_id = norm_game_id(cached_meta.get("gameId"))
 
         try:
-            profile = self._ra.get_user_profile(username, web_api_key)
+            profile = profile_of(username, web_api_key)
             current_game_id = self._base_set(norm_game_id(profile.get("LastGameID", profile.get("lastGameId"))),
                                              cached_game_id, sets_of)
             rich_presence = self._rich_presence(profile)
@@ -636,13 +636,13 @@ class CurrentGameService:
             }
 
     def refresh_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, force: bool = False,
-                             *, account_key: str, tracked_dir: Path, sets_of, learn_console) -> dict:
+                             *, account_key: str, tracked_dir: Path, sets_of, learn_console, profile_of) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
 
         try:
-            profile = self._ra.get_user_profile(username, web_api_key)
+            profile = profile_of(username, web_api_key)
             cached_game_id = norm_game_id(cached_meta.get("gameId"))
             current_game_id = self._base_set(norm_game_id(profile.get("LastGameID", profile.get("lastGameId"))),
                                              cached_game_id, sets_of)

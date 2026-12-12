@@ -47,6 +47,7 @@ import { noteUpdatedSets } from "./liveSets";
 import { START_SOUND_MS, playStart } from "./lobbySounds";
 import { multiplayerChoices } from "./multiplayerChoices";
 import { logMultiplayer, multiplayerRoomMarker, pressMultiplayerReady, subscribeMultiplayerRoom } from "./multiplayerRoomState";
+import { noteSetPresence } from "./richPresence";
 
 const SESSION_EVENT = "multiplayer_session";
 const OPTIONS_WAIT_MS = 5000;
@@ -731,8 +732,10 @@ function followCurrentGame() {
             return;
         }
         try {
+            const appid = running.appid;
             const checked = await checkCurrentGame();
             noteUpdatedSets(checked?.updatedSets);
+            noteSetPresence(checked?.currentGameId, checked?.liveSets, checked?.setPresence, appid);
             if (checked?.changed) {
                 await refreshCurrentGame(true);
             }
@@ -763,8 +766,10 @@ function followPlayedGame(follow: PlayFollow) {
             return;
         }
         try {
+            const appid = running.appid;
             const checked = await checkCurrentGame();
             noteUpdatedSets(checked?.updatedSets);
+            noteSetPresence(checked?.currentGameId, checked?.liveSets, checked?.setPresence, appid);
             const moved = checked?.currentGameId != null && checked.currentGameId !== checked.cachedGameId;
             if (playFollow === follow && checked?.changed) {
                 if (moved) {

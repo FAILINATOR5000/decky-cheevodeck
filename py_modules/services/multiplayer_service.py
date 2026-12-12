@@ -8840,6 +8840,13 @@ class MultiplayerService:
         self._fresh_shortcuts()
         self._library()
 
+    def file_owners(self) -> dict:
+        owners = {}
+        for game_id, entry in (self._library() or {}).items():
+            for row in entry["paths"]:
+                owners[row["real"]] = game_id
+        return owners
+
     def clear_restore(self, sid: str) -> dict:
         path = self._session_dir / RESTORE_RECORD
         raw = load_json_file(path, None)

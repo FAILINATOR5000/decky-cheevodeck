@@ -456,6 +456,7 @@ export function useAccountActions({
                 });
                 return;
             }
+            forgetRichPresence();
             forgetMainSet();
             forgetPlayInfos();
             if (!mountedRef.current) {

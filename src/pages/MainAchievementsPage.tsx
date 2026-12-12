@@ -1,6 +1,6 @@
 import { DialogButton, Focusable, PanelSectionRow } from "@decky/ui";
 import { PanelSection } from "../components/ui/PanelSection";
-import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react";
 // Font Awesome Free icons, CC BY 4.0. See ATTRIBUTIONS.md.
 import { FaBolt, FaCalculator, FaClipboardCheck, FaClock, FaCompressArrowsAlt, FaExchangeAlt, FaExpandAlt, FaFileAlt, FaGamepad, FaGlobe, FaHistory, FaImage, FaNetworkWired, FaSyncAlt, FaThumbtack, FaTrophy, FaUsers } from "react-icons/fa";
 import { AchievementList } from "../components/achievements/AchievementList";
@@ -95,6 +95,7 @@ import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
 import { useResilientGameIcon } from "../hooks/useResilientGameIcon";
 import { useMainViewedSet, viewMainSet } from "../utils/mainViewedSet";
+import { setPresenceSnapshot, subscribeRichPresence } from "../utils/richPresence";
 
 // Layout constants
 const GAME_TICKER_FRESHNESS_MS = 60 * 60 * 1000;
@@ -1198,9 +1199,12 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         viewMainSet(set.gameId === runningId ? null : { runningId, gameId: set.gameId });
     }
 
+    const setPresence = useSyncExternalStore(subscribeRichPresence, setPresenceSnapshot);
+    const ownSets = stripShown && setPresence?.baseId === runningId ? setPresence : null;
 
     const play = useGamePlayController({
         gameId: viewedId,
+        live: ownSets,
         title: shownPayload?.title ?? "",
         consoleName: shownPayload?.consoleName ?? null,
         isActive: view === "achievements" && showPlayButton,
@@ -2730,7 +2734,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                             {showRichPresence && payload?.gameId != null && (
                                 <RichPresenceLine
                                     language={language}
-                                    gameId={payload.gameId}
+                                    gameId={stripShown && viewedId != null ? viewedId : payload.gameId}
+                                    bySet={stripShown ? ownSets?.bySet ?? {} : undefined}
                                     gameTitle={payload.title ?? null}
                                     expanded={richPresenceExpanded}
                                     selfRow={friendsPayload?.friends.find((row) => row.isSelf) ?? null}

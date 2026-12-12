@@ -87,6 +87,7 @@ from subscriptions_store import SubscriptionsStore
 from saved_comments_store import SavedCommentsStore
 from game_collections_store import GameCollectionsStore
 from recent_games_store import RecentGamesStore
+from rich_presence_store import RichPresenceStore
 from events_store import EventsStore
 from events_cache_store import EventsCacheStore
 from comment_baselines_store import CommentBaselinesStore
@@ -446,6 +447,9 @@ class Plugin(
             base_dir=self.runtime_dir,
         )
         self.recent_games_store = RecentGamesStore(
+            base_dir=self.runtime_dir,
+        )
+        self.rich_presence_store = RichPresenceStore(
             base_dir=self.runtime_dir,
         )
         self.events_store = EventsStore(
@@ -998,6 +1002,7 @@ class Plugin(
         self._memories_deferred_resolve = None
         self._memories_switch_pending = {}
         self._learns_failed = set()
+        self._file_games = {}
 
     @contextlib.asynccontextmanager
     async def _ra_slot(self, wait_for_game_check=True):

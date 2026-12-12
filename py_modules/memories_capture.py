@@ -127,12 +127,19 @@ def running_rom_path():
     Returns None when nothing matches, or when more than one distinct ROM is
     running and there is no way to tell which one the picture is of.
     """
-    found = set()
+    found = running_roms()
+    if len(found) == 1:
+        return next(iter(found))
+    return None
+
+
+def running_roms(playlists: bool = False) -> dict:
+    found = {}
     proc = Path("/proc")
     try:
         entries = list(proc.iterdir())
     except OSError:
-        return None
+        return found
 
     for entry in entries:
         if not entry.name.isdigit():
@@ -143,21 +150,38 @@ def running_rom_path():
             continue
         if len(raw) > _MAX_PROC_ROM_SCAN:
             raw = raw[:_MAX_PROC_ROM_SCAN]
+        started = None
         for token in raw.split(b"\x00"):
             if not token:
                 continue
             argument = token.decode("utf-8", "ignore")
-            if Path(argument).suffix.lower() not in _ROM_SUFFIXES:
+            suffix = Path(argument).suffix.lower()
+            if suffix not in _ROM_SUFFIXES and not (playlists and suffix == ".m3u"):
                 continue
             try:
-                if os.path.isfile(argument):
-                    found.add(argument)
+                if not os.path.isfile(argument):
+                    continue
             except OSError:
                 continue
+            if started is None:
+                started = _process_started(entry)
+            if argument not in found:
+                found[argument] = started
+            elif started is not None and (found[argument] is None or started < found[argument]):
+                found[argument] = started
 
-    if len(found) == 1:
-        return found.pop()
-    return None
+    return found
+
+
+def _process_started(entry: Path):
+    try:
+        fields = entry.joinpath("stat").read_bytes().rsplit(b")", 1)[1].split()
+        ticks = int(fields[19])
+        with open("/proc/stat", "rb") as handle:
+            boot = next(int(line.split()[1]) for line in handle if line.startswith(b"btime "))
+    except (OSError, IndexError, ValueError, StopIteration):
+        return None
+    return boot + ticks / os.sysconf("SC_CLK_TCK")
 
 
 def _localconfig_for(source: Path):

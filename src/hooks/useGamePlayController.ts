@@ -25,6 +25,7 @@ type HostCheck = { gameId: number; gate: string | null };
 
 export function useGamePlayController(props: {
     gameId: number | null;
+    live?: { live: number[]; appid: number } | null;
     title: string;
     consoleName: string | null;
     isActive: boolean;
@@ -115,6 +116,7 @@ export function useGamePlayController(props: {
     const ownAppid = info?.launchable && !info.fallback ? info.appid : 0;
     const playing = (ownAppid !== 0 && running.appid === ownAppid)
         || (gameId != null && running.playedGameId === gameId)
+        || (gameId != null && running.appid !== 0 && props.live?.appid === running.appid && props.live.live.includes(gameId))
         || (running.appid !== 0 && Boolean(info?.versions?.rows.some((row) => row.appids.includes(running.appid))));
     const gameRunning = anyGameRunning();
 

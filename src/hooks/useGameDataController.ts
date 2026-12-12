@@ -12,7 +12,8 @@ import type { LanguageCode } from "../locales";
 import type { Payload, ResumeState, ViewKey } from "../types";
 import { noteCurrentGameMoved, takeCheckOnNextMount } from "../utils/currentGameCheck";
 import { noteUpdatedSets } from "../utils/liveSets";
-import { noteRichPresence } from "../utils/richPresence";
+import { runningAppSnapshot } from "../utils/multiplayerSession";
+import { noteRichPresence, noteSetPresence } from "../utils/richPresence";
 import { logError } from "../utils/errors"
 import { t } from "../locales"
 
@@ -108,6 +109,7 @@ export function useGameDataController({
             setError(null);
 
             try {
+                const appid = runningAppSnapshot().appid;
                 const result = await refreshCurrentGame(force);
                 if (!mountedRef.current) {
                     return;
@@ -122,6 +124,7 @@ export function useGameDataController({
                 }
                 else {
                     noteRichPresence(result.payload?.gameId, result.richPresence);
+                    noteSetPresence(result.payload?.gameId, result.liveSets, result.setPresence, appid);
                     setSettingsMode(false);
                     setError(result.error ?? null);
                     setPayload(result.payload);
@@ -178,11 +181,13 @@ export function useGameDataController({
             setTrackedValidating(true);
         }
         try {
+            const appid = runningAppSnapshot().appid;
             const result = await checkCurrentGame();
             if (result.changed && !result.sameGame) {
                 noteCurrentGameMoved();
             }
             noteRichPresence(result.currentGameId, result.richPresence);
+            noteSetPresence(result.currentGameId, result.liveSets, result.setPresence, appid);
             noteUpdatedSets(result.updatedSets);
             if (!mountedRef.current) {
                 return;
