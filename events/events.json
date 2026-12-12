@@ -3793,6 +3793,123 @@
      "gameTitle": "Final Fantasy XI",
      "obfuscated": false,
      "points": 10
+    },
+    "394762": {
+     "achievementId": 390768,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28275,
+     "gameTitle": "Final Fantasy XI",
+     "obfuscated": false,
+     "points": 25
+    },
+    "653784": {
+     "achievementId": 390778,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28275,
+     "gameTitle": "Final Fantasy XI",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653785": {
+     "achievementId": 390779,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28275,
+     "gameTitle": "Final Fantasy XI",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653786": {
+     "achievementId": 390780,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28275,
+     "gameTitle": "Final Fantasy XI",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653787": {
+     "achievementId": 390781,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28275,
+     "gameTitle": "Final Fantasy XI",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653788": {
+     "achievementId": 390782,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28275,
+     "gameTitle": "Final Fantasy XI",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653789": {
+     "achievementId": 392196,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28317,
+     "gameTitle": "Final Fantasy XI: Rise of the Zilart",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653790": {
+     "achievementId": 392197,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28317,
+     "gameTitle": "Final Fantasy XI: Rise of the Zilart",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653791": {
+     "achievementId": 392198,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28317,
+     "gameTitle": "Final Fantasy XI: Rise of the Zilart",
+     "obfuscated": false,
+     "points": 10
+    },
+    "653792": {
+     "achievementId": 392199,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 28317,
+     "gameTitle": "Final Fantasy XI: Rise of the Zilart",
+     "obfuscated": false,
+     "points": 25
+    },
+    "653793": {
+     "achievementId": 633077,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 41186,
+     "gameTitle": "Final Fantasy XI: Treasures of Aht Urhgan",
+     "obfuscated": false,
+     "points": 5
+    },
+    "653794": {
+     "achievementId": 633078,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 41186,
+     "gameTitle": "Final Fantasy XI: Treasures of Aht Urhgan",
+     "obfuscated": false,
+     "points": 5
+    },
+    "653795": {
+     "achievementId": 633079,
+     "consoleId": 102,
+     "consoleName": "Standalone",
+     "gameId": 41186,
+     "gameTitle": "Final Fantasy XI: Treasures of Aht Urhgan",
+     "obfuscated": false,
+     "points": 5
     }
    },
    "state": "evergreen",
@@ -8076,7 +8193,7 @@
      "consoleId": 6,
      "consoleName": "Game Boy Color",
      "gameId": 5105,
-     "gameTitle": "Dragon Quest Monsters 2",
+     "gameTitle": "Dragon Quest Monsters 2: Cobi's Journey",
      "obfuscated": false,
      "points": 5
     },
@@ -8632,7 +8749,7 @@
      "consoleId": 18,
      "consoleName": "Nintendo DS",
      "gameId": 22862,
-     "gameTitle": "Pok\u00e9mon HeartGold Version [Subset - Professor Oak Challenge]",
+     "gameTitle": "Pok\u00e9mon HeartGold Version [Subset - Professor Oak Challenge (HeartGold)]",
      "obfuscated": false,
      "points": 1
     },
@@ -8902,7 +9019,7 @@
      "consoleId": 18,
      "consoleName": "Nintendo DS",
      "gameId": 7212,
-     "gameTitle": "Pok\u00e9mon HeartGold Version | Pok\u00e9mon SoulSilver Version",
+     "gameTitle": "Pok\u00e9mon HeartGold Version",
      "obfuscated": false,
      "points": 5
     },
@@ -11024,7 +11141,7 @@
      "consoleId": 18,
      "consoleName": "Nintendo DS",
      "gameId": 7212,
-     "gameTitle": "Pok\u00e9mon HeartGold Version | Pok\u00e9mon SoulSilver Version",
+     "gameTitle": "Pok\u00e9mon HeartGold Version",
      "obfuscated": false,
      "points": 1
     },
@@ -18446,7 +18563,7 @@
      "gameId": 20846,
      "gameTitle": "Enter the Matrix",
      "obfuscated": false,
-     "points": 3
+     "points": 5
     },
     "571380": {
      "achievementId": 342718,
@@ -29081,7 +29198,7 @@
      "consoleId": 1,
      "consoleName": "Genesis/Mega Drive",
      "gameId": 650,
-     "gameTitle": "PulseMan",
+     "gameTitle": "Pulseman",
      "obfuscated": false,
      "points": 25
     },
@@ -29111,6 +29228,60 @@
      "gameTitle": "Pok\u00e9mon Mystery Dungeon: Red Rescue Team",
      "obfuscated": false,
      "points": 10
+    },
+    "652980": {
+     "achievementId": 13170,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 2353,
+     "gameTitle": "Castlevania: Harmony of Dissonance",
+     "obfuscated": false,
+     "points": 10
+    },
+    "657272": {
+     "achievementId": 13572,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 34,
+     "gameTitle": "Rocket Knight Adventures",
+     "obfuscated": false,
+     "points": 10
+    },
+    "657273": {
+     "achievementId": 12613,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 2221,
+     "gameTitle": "Castlevania III: Dracula's Curse",
+     "obfuscated": false,
+     "points": 25
+    },
+    "657274": {
+     "achievementId": 12950,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 986,
+     "gameTitle": "Kirby's Dream Course",
+     "obfuscated": false,
+     "points": 10
+    },
+    "657275": {
+     "achievementId": 13444,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5004,
+     "gameTitle": "Yu-Gi-Oh! The Eternal Duelist Soul",
+     "obfuscated": false,
+     "points": 10
+    },
+    "657276": {
+     "achievementId": 13414,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1471,
+     "gameTitle": "Dragon Quest",
+     "obfuscated": false,
+     "points": 25
     }
    },
    "state": "evergreen",
@@ -29151,7 +29322,7 @@
      "gameId": 44031,
      "gameTitle": "Ragnarok Online",
      "obfuscated": false,
-     "points": 0
+     "points": null
     }
    },
    "state": "concluded",
@@ -35453,7 +35624,7 @@
   "10533": {
    "consoleId": 41,
    "consoleName": "PlayStation Portable",
-   "imageIcon": "/Images/103151.png",
+   "imageIcon": "/Images/174385.png",
    "title": "Metal Gear Solid: Peace Walker"
   },
   "10546": {
@@ -35585,7 +35756,7 @@
   "1103": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/165876.png",
+   "imageIcon": "/Images/175252.png",
    "title": "Pocky & Rocky"
   },
   "1105": {
@@ -37295,7 +37466,7 @@
   "1408": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/048330.png",
+   "imageIcon": "/Images/172230.png",
    "title": "Front Mission: Gun Hazard"
   },
   "14086": {
@@ -37500,7 +37671,7 @@
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
    "imageIcon": "/Images/043555.png",
-   "title": "Super Bomberman 5: Gold Cartridge"
+   "title": "Super Bomberman 5"
   },
   "1446": {
    "consoleId": 7,
@@ -37741,6 +37912,12 @@
    "consoleName": "Pokemon Mini",
    "imageIcon": "/Images/114699.png",
    "title": "Pok\u00e9mon Puzzle Collection"
+  },
+  "1471": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/026797.png",
+   "title": "Dragon Quest"
   },
   "14716": {
    "consoleId": 24,
@@ -38495,7 +38672,7 @@
   "16382": {
    "consoleId": 18,
    "consoleName": "Nintendo DS",
-   "imageIcon": "/Images/047553.png",
+   "imageIcon": "/Images/174968.png",
    "title": "Crash of the Titans"
   },
   "16383": {
@@ -40805,7 +40982,7 @@
   "207": {
    "consoleId": 1,
    "consoleName": "Genesis/Mega Drive",
-   "imageIcon": "/Images/009270.png",
+   "imageIcon": "/Images/174070.png",
    "title": "Light Crusader"
   },
   "2070": {
@@ -41628,7 +41805,7 @@
    "consoleId": 18,
    "consoleName": "Nintendo DS",
    "imageIcon": "/Images/149664.png",
-   "title": "Pok\u00e9mon SoulSilver Version [Subset - Professor Oak Challenge (SoulSilver)]"
+   "title": "Pok\u00e9mon SoulSilver Version [Subset - Professor Oak Challenge]"
   },
   "2274": {
    "consoleId": 8,
@@ -42233,7 +42410,7 @@
   "25435": {
    "consoleId": 16,
    "consoleName": "GameCube",
-   "imageIcon": "/Images/131060.png",
+   "imageIcon": "/Images/173384.png",
    "title": "Dance Dance Revolution: Mario Mix"
   },
   "25437": {
@@ -42497,7 +42674,7 @@
   "261": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/046740.png",
+   "imageIcon": "/Images/173665.png",
    "title": "Speedy Gonzales: Los Gatos Bandidos"
   },
   "2610": {
@@ -42521,7 +42698,7 @@
   "262": {
    "consoleId": 1,
    "consoleName": "Genesis/Mega Drive",
-   "imageIcon": "/Images/055398.png",
+   "imageIcon": "/Images/172885.png",
    "title": "Wonder Boy III: Monster Lair"
   },
   "2620": {
@@ -42743,7 +42920,7 @@
   "2731": {
    "consoleId": 16,
    "consoleName": "GameCube",
-   "imageIcon": "/Images/088928.png",
+   "imageIcon": "/Images/169957.png",
    "title": "Ikaruga"
   },
   "2738": {
@@ -42961,6 +43138,12 @@
    "consoleName": "PlayStation 2",
    "imageIcon": "/Images/085626.png",
    "title": "Metal Gear Solid 3: Subsistence"
+  },
+  "28317": {
+   "consoleId": 102,
+   "consoleName": "Standalone",
+   "imageIcon": "/Images/088543.png",
+   "title": "Final Fantasy XI: Rise of the Zilart"
   },
   "28325": {
    "consoleId": 12,
@@ -44219,7 +44402,7 @@
   "33298": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
-   "imageIcon": "/Images/155093.png",
+   "imageIcon": "/Images/173945.png",
    "title": "~Hack~ Pok\u00e9mon Elysium"
   },
   "333": {
@@ -44309,19 +44492,19 @@
   "3364": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/024813.png",
+   "imageIcon": "/Images/172680.png",
    "title": "Picross NP Vol. 3"
   },
   "3366": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/024815.png",
+   "imageIcon": "/Images/172682.png",
    "title": "Picross NP Vol. 5"
   },
   "3367": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/024816.png",
+   "imageIcon": "/Images/172684.png",
    "title": "Picross NP Vol. 6"
   },
   "337": {
@@ -44537,7 +44720,7 @@
   "34581": {
    "consoleId": 19,
    "consoleName": "Wii",
-   "imageIcon": "/Images/163506.png",
+   "imageIcon": "/Images/172949.png",
    "title": "Kirby's Dream Collection: Special Edition"
   },
   "34583": {
@@ -45221,7 +45404,7 @@
   "34904": {
    "consoleId": 19,
    "consoleName": "Wii",
-   "imageIcon": "/Images/155562.png",
+   "imageIcon": "/Images/173929.png",
    "title": "~Hack~ Newer Super Mario Bros. Wii"
   },
   "34907": {
@@ -46556,6 +46739,12 @@
    "imageIcon": "/Images/119553.png",
    "title": "Lost in Shadow"
   },
+  "41186": {
+   "consoleId": 102,
+   "consoleName": "Standalone",
+   "imageIcon": "/Images/154456.png",
+   "title": "Final Fantasy XI: Treasures of Aht Urhgan"
+  },
   "4121": {
    "consoleId": 19,
    "consoleName": "Wii",
@@ -47167,6 +47356,12 @@
    "consoleName": "SNES/Super Famicom",
    "imageIcon": "/Images/043552.png",
    "title": "Super Bomberman 2"
+  },
+  "5004": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/056423.png",
+   "title": "Yu-Gi-Oh! The Eternal Duelist Soul"
   },
   "5008": {
    "consoleId": 5,
@@ -47999,7 +48194,7 @@
   "629": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
-   "imageIcon": "/Images/023582.png",
+   "imageIcon": "/Images/173383.png",
    "title": "Mega Man X2"
   },
   "63": {
@@ -48162,7 +48357,7 @@
    "consoleId": 1,
    "consoleName": "Genesis/Mega Drive",
    "imageIcon": "/Images/076395.png",
-   "title": "PulseMan"
+   "title": "Pulseman"
   },
   "6500": {
    "consoleId": 4,
@@ -48653,8 +48848,8 @@
   "7212": {
    "consoleId": 18,
    "consoleName": "Nintendo DS",
-   "imageIcon": "/Images/063592.png",
-   "title": "Pok\u00e9mon HeartGold Version | Pok\u00e9mon SoulSilver Version"
+   "imageIcon": "/Images/173938.png",
+   "title": "Pok\u00e9mon HeartGold Version"
   },
   "7213": {
    "consoleId": 12,
@@ -48785,7 +48980,7 @@
   "743": {
    "consoleId": 4,
    "consoleName": "Game Boy",
-   "imageIcon": "/Images/155670.png",
+   "imageIcon": "/Images/171179.png",
    "title": "Yoshi"
   },
   "7439": {
@@ -50103,6 +50298,6 @@
    "title": "Phantasy Star"
   }
  },
- "generatedAt": "2026-12-12T18:02:19Z",
+ "generatedAt": "2026-12-12T19:24:05Z",
  "schemaVersion": 1
 }
