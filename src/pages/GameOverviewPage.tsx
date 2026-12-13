@@ -264,7 +264,7 @@ type GameOverviewPageProps = {
     onCommentClick: (comment: AotwComment | GameComment) => void | Promise<void>;
     onAchievementClick: (achievement: AchievementRow) => void | Promise<void>;
     onPostComment: () => void | Promise<void>;
-    onGameClick: () => void | Promise<void>;
+    onGameClick: (coreGameId: number | null) => void | Promise<void>;
 
     onOpenGameSearch: () => void;
 
@@ -344,6 +344,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     const { sets, ready: setsReady } = useGameSets(gameId, view === "gameOverview");
     const stripShown = sets.length > 1;
     const inStrip = sets.some((set) => set.gameId === gameId);
+    const coreGameId = stripShown ? sets[0].gameId : null;
     const heldPayloadRef = useRef<Payload | null>(null);
     const heldGameId = heldPayloadRef.current?.gameId ?? null;
     const switchingSet = !payloadHere && inStrip && sets.some((set) => set.gameId === heldGameId);
@@ -780,7 +781,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                                         openVideoSearch();
                                                         return;
                                                     }
-                                                    void onGameClick();
+                                                    void onGameClick(coreGameId);
                                                 }}
                                                 style={{
                                                     minWidth: 0,
@@ -844,7 +845,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 ) : (
                                     <FocusableItem
                                         focusKey="gameoverview:header"
-                                        onClick={() => { void onGameClick(); }}
+                                        onClick={() => { void onGameClick(coreGameId); }}
                                         outerStyle={{ width: "100%" }}
                                     >
                                         <div

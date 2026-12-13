@@ -267,7 +267,7 @@ import { currentQuickGuideVisible, setQuickGuide } from "../utils/quickGuide";
 import { lastOpenedGuide } from "../utils/guidesResolve";
 import { requestPanelEntry, takePanelEntry, takeRoute, type PanelEntry, type PanelRoute } from "../utils/pendingPanelEntry";
 import { showToggleToast } from "../utils/toggleToast";
-import { openExternalUrl, raAchievementUrl, raAchievementCommentsUrl, raGameUrl, raGameCommentsUrl, raHomeUrl, raLookupSearchUrl, raUserUrl, raUserCommentsUrl } from "../utils/navigation";
+import { openExternalUrl, openRaGamePage, raAchievementUrl, raAchievementCommentsUrl, raGameCommentsUrl, raHomeUrl, raLookupSearchUrl, raUserUrl, raUserCommentsUrl } from "../utils/navigation";
 import { userRefFor } from "../utils/friends";
 import { loadCachedImage } from "../utils/loadCachedImage";
 import { beginGuardedRun } from "../utils/runGuard";
@@ -5546,7 +5546,7 @@ function AchievementsRoot() {
                                         onOpenAotw: () => goToEventViewer("aotw", "events"),
                                         onOpenNewSetGame: async (gameId: number) => {
                                             if (legacyGameLinks) {
-                                                await openExternalUrl(raGameUrl(gameId));
+                                                await openRaGamePage(gameId);
                                                 return;
                                             }
                                             goToGameOverview(gameId, "newsEvents", null, null);
@@ -5840,7 +5840,7 @@ function AchievementsRoot() {
                                         const viewedSelf = Boolean(selectedFriend?.isSelf);
                                         const friendUsername = viewedSelf ? null : (selectedFriend?.username ?? null);
                                         if (legacyGameLinks) {
-                                            await openExternalUrl(raGameUrl(gameId));
+                                            await openRaGamePage(gameId);
                                             return;
                                         }
                                         goToGameOverview(gameId, "badges", friendUsername, viewedSelf ? null : (selectedFriend ? userRefFor(selectedFriend) : null));
@@ -5990,7 +5990,7 @@ function AchievementsRoot() {
                                             }
                                             setFriendGameError(null);
                                             if (legacyGameLinks) {
-                                                await openExternalUrl(raGameUrl(gameId));
+                                                await openRaGamePage(gameId);
                                                 return;
                                             }
                                             friendEntrySourceRef.current = "profile";
@@ -6186,12 +6186,12 @@ function AchievementsRoot() {
                                             }
                                             goToAchievementOverview(achievement, gid, "gameOverview", gameOverviewViewedUsernameRef.current, gameOverviewViewedUserRefRef.current);
                                         }}
-                                        onGameClick={async () => {
+                                        onGameClick={async (coreGameId) => {
                                             const gid = gameOverviewGameIdRef.current ?? gameOverviewGameId;
                                             if (gid == null) {
                                                 return;
                                             }
-                                            await openExternalUrl(raGameUrl(gid));
+                                            await openRaGamePage(gid, coreGameId);
                                         }}
                                         onOpenGameSearch={() => openGameSearch(gameOverviewSourceRef.current ?? "main")}
                                         onOpenLeaderboards={() => goToLeaderboards(gameOverviewGameIdRef.current ?? gameOverviewGameId, "gameOverview")}
@@ -6267,7 +6267,7 @@ function AchievementsRoot() {
                                             },
                                             onOpenGame: (row) => {
                                                 if (legacyGameLinks) {
-                                                    void openExternalUrl(raGameUrl(row.gameId));
+                                                    void openRaGamePage(row.gameId);
                                                     return;
                                                 }
                                                 const friend = activitySubject.ulid === activeUlid ? null : activitySubject;
@@ -6353,7 +6353,7 @@ function AchievementsRoot() {
                                             },
                                             onOpenGameOverview: async (gameId: number) => {
                                                 if (legacyGameLinks) {
-                                                    await openExternalUrl(raGameUrl(gameId));
+                                                    await openRaGamePage(gameId);
                                                     return;
                                                 }
                                                 goToGameOverview(gameId, "eventViewer", null, null);
@@ -6367,7 +6367,7 @@ function AchievementsRoot() {
                                                 goToAchievementOverview(achievement, parentGameId, "eventViewer", null, null),
                                             onOpenGame: (gameId) => {
                                                 if (legacyGameLinks) {
-                                                    void openExternalUrl(raGameUrl(gameId));
+                                                    void openRaGamePage(gameId);
                                                     return;
                                                 }
                                                 goToGameOverview(gameId, "eventViewer", null, null);

@@ -5,7 +5,7 @@ import { logError } from "../utils/errors";
 import { clearCommentsRestoreForSurface } from "../utils/commentsSnapshot";
 import { isEventConsole } from "../utils/events";
 import { findFriendRow } from "../utils/friends";
-import { openExternalUrl, raAchievementUrl, raGameUrl } from "../utils/navigation";
+import { openExternalUrl, openRaGamePage, raAchievementUrl } from "../utils/navigation";
 import type {
     AchievementRow,
     ActivityCardAction,
@@ -182,8 +182,7 @@ export function useSocialIntents({
 
         if (event.gameId) {
             if (legacyGameLinks) {
-                const url = raGameUrl(event.gameId);
-                await openExternalUrl(url);
+                await openRaGamePage(event.gameId);
                 return;
             }
             if (event.kind === "achievementUnlocked") {
@@ -220,8 +219,7 @@ export function useSocialIntents({
                 return;
             }
             if (legacyGameLinks) {
-                const url = raGameUrl(item.gameId);
-                await openExternalUrl(url);
+                await openRaGamePage(item.gameId);
                 return;
             }
             goToGameOverview(item.gameId, "mainNowPlaying", viewedUsername, viewedUserRef);

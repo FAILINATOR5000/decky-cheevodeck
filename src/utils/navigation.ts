@@ -1,5 +1,7 @@
+import { getGameSets } from "../api";
 import { openBrowserModal } from "../components/browser/BrowserModal";
 import { getCurrentLanguage } from "../locales";
+import { logError } from "./errors";
 import { openInSteamBrowser } from "./steamBrowser";
 
 const RA_BASE = "https://retroachievements.org";
@@ -16,8 +18,24 @@ export function raAchievementCommentsUrl(id: number) {
     return `${RA_BASE}/achievement/${id}/comments`;
 }
 
-export function raGameUrl(id: number) {
+function raGameUrl(id: number) {
     return `${RA_BASE}/game/${id}`;
+}
+
+export async function openRaGamePage(gameId: number, coreGameId: number | null = null) {
+    let pageId = coreGameId ?? gameId;
+    if (coreGameId == null) {
+        try {
+            const sets = (await getGameSets(gameId, null))?.sets ?? [];
+            if (sets.length > 0 && sets.some((set) => set.gameId === gameId)) {
+                pageId = sets[0].gameId;
+            }
+        }
+        catch (e) {
+            logError(`links: couldn't find the core game of ${gameId}`, e);
+        }
+    }
+    return openExternalUrl(raGameUrl(pageId));
 }
 
 export function raGameCommentsUrl(id: number) {
