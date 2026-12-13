@@ -38,7 +38,8 @@ export function useCoreGameInfo(coreId: number | null, shown: Payload | null, fe
         let alive = true;
         let ask = asking.get(coreId);
         if (!ask) {
-            ask = getGamePayload(coreId, false)
+            ask = getGamePayload(coreId, false, true)
+                .then((cached) => (cached?.payload ? cached : getGamePayload(coreId, false)))
                 .then((result) => {
                     if (result?.payload) {
                         infoByCore.set(coreId, infoOf(result.payload));

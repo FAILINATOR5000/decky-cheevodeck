@@ -162,35 +162,66 @@ class GamesAchievementsMixin(PluginContext):
             knows=self.set_index.knows,
         )
         result["setsLearned"] = bool(learned)
-        updated = []
-        updated_payloads = []
-        for set_id, marker, items in result.pop("movedSets", []):
-            try:
-                payload = self.friends_service.get_user_game_payload(web_api_key, username, set_id, True).get("payload")
-                if payload and self.current_game_service.note_set_refreshed(account_key, tracked_dir, set_id,
-                                                                            marker, payload, items):
-                    updated.append(set_id)
-                    updated_payloads.append(payload)
-            except Exception as e:
-                decky.logger.warning("live sets: couldn't refresh %s (%s)", set_id, type(e).__name__)
-        if updated:
-            decky.logger.info("live sets: refreshed %s after an unlock", updated)
+        updated, updated_payloads = self._place_moved_sets(username, account_key, tracked_dir,
+                                                           result.pop("movedSets", []))
+        others, other_payloads = self._place_other_games(username, account_key, result.pop("otherGameRows", []))
+        updated.extend(others)
+        updated_payloads.extend(other_payloads)
         result["updatedSets"] = updated
         result["updatedPayloads"] = updated_payloads
         return result
 
-    async def refresh_current_game(self, force: bool = False):
+    def _place_moved_sets(self, username, account_key, tracked_dir, moved):
+        updated = []
+        payloads = []
+        from_rows = []
+        for set_id, marker, items in moved:
+            try:
+                payload, before, _wrote, current = self.friends_service.place_unlocks_in_cache(username, set_id, items)
+                if self.current_game_service.note_set_refreshed(account_key, tracked_dir, set_id,
+                                                                marker, payload, items, before):
+                    updated.append(set_id)
+                    if current:
+                        payloads.append(payload)
+                    if before is None:
+                        from_rows.append(set_id)
+            except Exception as e:
+                decky.logger.warning("live sets: couldn't place the unlocks of %s (%s)", set_id, type(e).__name__)
+        if updated:
+            decky.logger.info("live sets: placed unlocks in %s with no fetch (rows only: %s)", updated, from_rows)
+        return updated, payloads
+
+    def _place_other_games(self, username, account_key, rows):
+        others = []
+        payloads = []
+        for game_id, marker, items in rows:
+            try:
+                payload, before, wrote, current = self.friends_service.place_unlocks_in_cache(username, game_id, items)
+                self.current_game_service.note_other_game_placed(account_key, game_id, marker, before, items)
+                if wrote:
+                    others.append(game_id)
+                    if current:
+                        payloads.append(payload)
+            except Exception as e:
+                decky.logger.warning("live sets: couldn't place the unlocks of %s (%s)", game_id, type(e).__name__)
+        if others:
+            decky.logger.info("live sets: updated other games' saved copies %s from their unlocks", others)
+        return others, payloads
+
+    async def refresh_current_game(self, force: bool = False, mark_sets: bool = True):
         ulid = self._active_ulid()
         async with self._game_check_slot():
-            result = await self.run_ra(self._refresh_current_game_sync, bool(force))
+            result = await self.run_ra(self._refresh_current_game_sync, bool(force), bool(mark_sets))
         if self._memories_switch_pending:
             game_id = norm_game_id(((result or {}).get("payload") or {}).get("gameId"))
             await self._follow_game_switch({"currentGameId": game_id, "cachedGameId": game_id})
         await self._feed_own_games_list(ulid, result)
+        for payload in result.pop("updatedPayloads", []):
+            await self._feed_own_games_list(ulid, {"payload": payload})
         await self._feed_own_rich_presence(ulid, result)
         return result
 
-    def _refresh_current_game_sync(self, force):
+    def _refresh_current_game_sync(self, force, mark_sets=True):
         cfg = self.settings_store.load_config()
         username = self._active_ra_user(cfg)
         web_api_key = str(cfg.get("webApiKey", "")).strip()
@@ -220,7 +251,31 @@ class GamesAchievementsMixin(PluginContext):
             knows=self.set_index.knows,
         )
         result["setsLearned"] = bool(learned)
+        full = result.pop("fullRefresh", False)
+        game_changed = result.pop("gameChanged", False)
+        marked = self._mark_sets_stale(username, result.get("payload")) if full and (mark_sets or game_changed) else []
+        tracked_dir = self._user_scope_base(account_key) / "tracked"
+        left, left_payloads = self._place_moved_sets(username, account_key, tracked_dir, result.pop("movedSets", []))
+        others, other_payloads = self._place_other_games(username, account_key, result.pop("otherGameRows", []))
+        result["updatedPayloads"] = left_payloads + other_payloads
+        if marked or left or others:
+            result["staleSets"] = list(dict.fromkeys(marked + left + others))
         return result
+
+    def _mark_sets_stale(self, username, payload) -> list:
+        core = norm_game_id((payload or {}).get("gameId"))
+        if core is None:
+            return []
+        marked = []
+        try:
+            for row in self.set_index.sets_for(core):
+                if row["gameId"] != core and self.friends_service.mark_game_payload_stale(username, row["gameId"]):
+                    marked.append(row["gameId"])
+        except Exception as e:
+            decky.logger.warning("live sets: couldn't mark the sets of %s stale (%s)", core, type(e).__name__)
+        if marked:
+            decky.logger.info("live sets: full refresh of %s marked %s stale", core, marked)
+        return marked
 
     def _learn_console_games(self, console_id: int, game_id, web_api_key: str, why: str, learned: list) -> bool:
         if console_id <= 0:
@@ -274,12 +329,23 @@ class GamesAchievementsMixin(PluginContext):
             decky.logger.warning("live sets: couldn't tell whether a console list is due (%s)", type(e).__name__)
             return {"ok": True, "due": False}
 
-    async def get_game_payload(self, game_id=None, force: bool = False):
+    async def get_game_payload(self, game_id=None, force: bool = False, cache_only: bool = False):
         ulid = self._active_ulid()
-        async with self._ra_slot():
-            result = await self.run_ra(self._get_game_payload_sync, game_id, bool(force))
+        if cache_only and not force:
+            result = await asyncio.to_thread(self._cached_game_payload_sync, game_id)
+        else:
+            async with self._ra_slot():
+                result = await self.run_ra(self._get_game_payload_sync, game_id, bool(force))
         await self._feed_own_games_list(ulid, result)
         return result
+
+    def _cached_game_payload_sync(self, game_id):
+        cfg = self.settings_store.load_config()
+        username = self._active_ra_user(cfg)
+        web_api_key = str(cfg.get("webApiKey", "")).strip()
+        selected = norm_game_id(game_id)
+        payload = self.friends_service.fresh_game_payload(username, selected) if username and web_api_key and selected else None
+        return {"payload": payload} if payload else {"payload": None, "miss": True}
 
     def _get_game_payload_sync(self, game_id, force=False):
         cfg = self.settings_store.load_config()
@@ -293,7 +359,17 @@ class GamesAchievementsMixin(PluginContext):
                 "payload": None,
             }
 
-        return self.friends_service.get_user_game_payload(web_api_key, username, game_id, force)
+        selected = norm_game_id(game_id)
+        if not force and selected:
+            cached = self.friends_service.fresh_game_payload(username, selected)
+            if cached:
+                return {"payload": cached}
+        data_at = int(time.time())
+        result = self.friends_service.get_user_game_payload(web_api_key, username, game_id, True)
+        payload = result.get("payload")
+        if selected and isinstance(payload, dict):
+            self.current_game_service.note_set_fetched(self._user_dir_key(cfg), selected, payload, data_at)
+        return result
 
     async def get_game_sets(self, game_id=None, base_id=None):
         rows = await asyncio.to_thread(self.set_index.sets_for, game_id, base_id)

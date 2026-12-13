@@ -736,8 +736,9 @@ function followCurrentGame() {
             noteUpdatedSets(checked?.updatedSets);
             noteSetsLearned(checked);
             if (checked?.changed) {
-                const refreshed = await refreshCurrentGame(true);
+                const refreshed = await refreshCurrentGame(true, false);
                 noteSetsLearned(refreshed);
+                noteUpdatedSets(refreshed.needsSettings ? undefined : refreshed.staleSets);
                 noteCurrentGameRefreshed(refreshed);
             }
         }
@@ -775,8 +776,9 @@ function followPlayedGame(follow: PlayFollow) {
                 if (moved) {
                     playFollow = null;
                 }
-                const refreshed = await refreshCurrentGame(true);
+                const refreshed = await refreshCurrentGame(true, false);
                 noteSetsLearned(refreshed);
+                noteUpdatedSets(refreshed.needsSettings ? undefined : refreshed.staleSets);
                 noteCurrentGameRefreshed(refreshed);
                 if (moved) {
                     return;

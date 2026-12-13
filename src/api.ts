@@ -2071,7 +2071,7 @@ export const getGameHashes = callable<
 >("get_game_hashes");
 
 // Game and friend data
-export const refreshCurrentGame = callable<[boolean?], RefreshResponse>("refresh_current_game");
+export const refreshCurrentGame = callable<[boolean?, boolean?], RefreshResponse>("refresh_current_game");
 export const refreshFriends = callable<[boolean?], FriendsRefreshResponse>("refresh_friends");
 export const manualRefreshFriends = callable<[], FriendsRefreshResponse>("manual_refresh_friends");
 export const deepRefreshFriends = callable<[], FriendsRefreshResponse & { verdicts?: number }>(
@@ -2087,7 +2087,7 @@ export const refreshFriendRow = callable<[string], FriendRowRefreshResponse>("re
 export const resolveFriendAvatar = callable<[string, string], { ok: boolean }>("resolve_friend_avatar");
 export const checkCurrentGame = callable<[], CheckCurrentGameResponse>("check_current_game");
 export const clearCurrentGame = callable<[], GamePayloadResponse>("clear_current_game");
-export const getGamePayload = callable<[number | null | undefined, boolean?], GamePayloadResponse>("get_game_payload");
+export const getGamePayload = callable<[number | null | undefined, boolean?, boolean?], GamePayloadResponse>("get_game_payload");
 export const getGameSets = callable<[number, number | null], { ok: boolean; sets: GameSetRow[] }>("get_game_sets");
 export const systemListDue = callable<[], { ok: boolean; due: boolean }>("system_list_due");
 export const getUserGamePayload = callable<[string, number | null | undefined, boolean?], GamePayloadResponse>(

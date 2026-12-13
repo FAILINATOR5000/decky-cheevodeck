@@ -97,6 +97,19 @@ def _latest_unlock_at(payload):
     return latest
 
 
+def _fetched_before_unlock(cached, items, refreshed_at):
+    if not refreshed_at:
+        return False
+    known = {str(ach.get("id")) for ach in cached.get("achievements") or [] if isinstance(ach, dict)}
+    for item in items:
+        if str(item.get("AchievementID", item.get("achievementId"))) in known:
+            continue
+        unlocked_at = _parse_ra_utc_timestamp(item.get("Date", item.get("date")))
+        if unlocked_at is None or unlocked_at > refreshed_at:
+            return True
+    return False
+
+
 class FriendsService:
     """Fetches, normalises, and caches friends list and friend-game data."""
 
@@ -465,6 +478,84 @@ class FriendsService:
         except Exception as e:
             decky.logger.warning("gopayload: cache write failed for %s: %s", key, type(e).__name__)
 
+    def _rewrite_game_payload_entry(self, key, entry) -> bool:
+        try:
+            self._cache_store.save_friend_game_payload(key, entry)
+        except Exception as e:
+            decky.logger.warning("gopayload: cache write failed for %s: %s", key, type(e).__name__)
+            return False
+        return True
+
+    def place_unlocks_in_cache(self, ref, game_id, items):
+        game_id = norm_game_id(game_id)
+        wrote = False
+        wrapper_key = self._profile_key_holding(ref, game_id)
+        if wrapper_key is not None:
+            with self._cache_store.friend_game_lock(wrapper_key):
+                wrapper = self._cache_store.load_friend_game(wrapper_key)
+                shown = wrapper.get("payload")
+                if norm_game_id(wrapper.get("selectedGameId")) == game_id and isinstance(shown, dict):
+                    patched, _effects, revised = self._current_game_service.place_set_unlocks(shown, game_id, items)
+                    stale = revised and _fetched_before_unlock(shown, items, to_int(wrapper.get("refreshedAt"), 0))
+                    changed = None
+                    if patched is not shown or stale:
+                        changed = {**wrapper, "payload": patched, **({"refreshedAt": 0} if stale else {})}
+                    if changed is not None:
+                        if not self._rewrite_profile_entry(wrapper_key, changed):
+                            raise OSError(f"couldn't save the placed unlocks of {game_id}")
+                        wrote = True
+        key = self._friend_game_payload_key(ref, game_id)
+        with self._cache_store.friend_game_payload_lock(key):
+            entry = self._cache_store.load_friend_game_payload(key)
+            cached = entry.get("payload") if norm_game_id(entry.get("gameId")) == game_id else None
+            if not isinstance(cached, dict):
+                cached = None
+            patched, effects, revised = self._current_game_service.place_set_unlocks(cached, game_id, items)
+            stamp = to_int(entry.get("refreshedAt"), 0)
+            stale = revised and _fetched_before_unlock(cached, items, stamp)
+            current = patched is not None and not stale and bool(stamp)
+            if current and time.time() - stamp >= self._friend_game_cache_max_age_seconds:
+                effects = {**effects, "highestAwardKind": None}
+            changed = None
+            if patched is not None and (patched is not cached or stale):
+                changed = {**entry, "payload": patched, **({"refreshedAt": 0} if stale else {})}
+            if changed is not None:
+                if not self._rewrite_game_payload_entry(key, changed):
+                    raise OSError(f"couldn't save the placed unlocks of {game_id}")
+                wrote = True
+        return effects, cached, wrote, current
+
+    def mark_game_payload_stale(self, ref, game_id) -> bool:
+        game_id = norm_game_id(game_id)
+        key = self._friend_game_payload_key(ref, game_id)
+        with self._cache_store.friend_game_payload_lock(key):
+            entry = self._cache_store.load_friend_game_payload(key)
+            if norm_game_id(entry.get("gameId")) != game_id:
+                if self._profile_key_holding(ref, game_id) is None:
+                    return False
+                return self._rewrite_game_payload_entry(key, {"gameId": game_id, "payload": None, "refreshedAt": 0})
+            if not to_int(entry.get("refreshedAt"), 0):
+                return False
+            return self._rewrite_game_payload_entry(key, {**entry, "refreshedAt": 0})
+
+    def _profile_key_holding(self, ref, game_id):
+        ref = str(ref or "").strip().lower()
+        if not ref:
+            return None
+        for key in ("ulid:" + ref, "name:" + ref):
+            entry = self._cache_store.load_friend_game(key)
+            if entry:
+                return key if norm_game_id(entry.get("selectedGameId")) == game_id else None
+        return None
+
+    def _rewrite_profile_entry(self, key, entry) -> bool:
+        try:
+            self._cache_store.save_friend_game(key, entry)
+        except Exception as e:
+            decky.logger.warning("friend game: cache write failed for %s: %s", key, type(e).__name__)
+            return False
+        return True
+
     def _fetch_recent_games_preview(self, username, web_api_key):
         try:
             return self._ra.get_user_recently_played_games(
@@ -822,40 +913,50 @@ class FriendsService:
 
         return {"ok": True}
 
+    def fresh_game_payload(self, user, selected_game_id):
+        pair_entry = self._resolve_friend_game_payload(user, selected_game_id) or {}
+        pair_payload = pair_entry.get("payload")
+        pair_refreshed_at = to_int(pair_entry.get("refreshedAt"), 0)
+        pair_age = int(time.time()) - pair_refreshed_at if pair_refreshed_at else None
+        if pair_payload and pair_age is not None and pair_age < self._friend_game_cache_max_age_seconds:
+            if self._debug_logging_on():
+                decky.logger.info("gopayload: hit store=pair ref=%s game=%s age=%ss", user, selected_game_id, pair_age)
+            return pair_payload
+        if pair_entry and not pair_refreshed_at:
+            if self._debug_logging_on():
+                decky.logger.info("gopayload: miss ref=%s game=%s why=marked stale", user, selected_game_id)
+            return None
+
+        friend_cache = self._resolve_friend_game_entry(user) or {}
+        cached_selected_id = norm_game_id(friend_cache.get("selectedGameId"))
+        cached_refreshed_at = to_int(friend_cache.get("refreshedAt"), 0)
+        cached_payload = friend_cache.get("payload")
+        age = int(time.time()) - cached_refreshed_at if cached_refreshed_at else None
+        if cached_payload and cached_selected_id == selected_game_id and age is not None and age < self._friend_game_cache_max_age_seconds:
+            if self._debug_logging_on():
+                decky.logger.info("gopayload: hit store=wrapper ref=%s game=%s age=%ss", user, selected_game_id, age)
+            return cached_payload
+        if self._debug_logging_on():
+            if not friend_cache:
+                why = "nokey"
+            elif not cached_payload:
+                why = "nopayload"
+            elif cached_selected_id != selected_game_id:
+                why = f"wronggame cached={cached_selected_id}"
+            else:
+                why = f"stale age={age}s"
+            decky.logger.info("gopayload: miss ref=%s game=%s why=%s pair=%s", user, selected_game_id, why, "stale" if pair_entry else "nokey")
+        return None
+
     def get_user_game_payload(self, web_api_key: str, user: str, game_id=None, force: bool = False) -> dict:
         selected_game_id = norm_game_id(game_id)
         if not selected_game_id:
             return {"payload": None, "error": "Missing game id."}
 
         if not force:
-            pair_entry = self._resolve_friend_game_payload(user, selected_game_id) or {}
-            pair_payload = pair_entry.get("payload")
-            pair_refreshed_at = to_int(pair_entry.get("refreshedAt"), 0)
-            pair_age = int(time.time()) - pair_refreshed_at if pair_refreshed_at else None
-            if pair_payload and pair_age is not None and pair_age < self._friend_game_cache_max_age_seconds:
-                if self._debug_logging_on():
-                    decky.logger.info("gopayload: hit store=pair ref=%s game=%s age=%ss", user, selected_game_id, pair_age)
-                return {"payload": pair_payload}
-
-            friend_cache = self._resolve_friend_game_entry(user) or {}
-            cached_selected_id = norm_game_id(friend_cache.get("selectedGameId"))
-            cached_refreshed_at = to_int(friend_cache.get("refreshedAt"), 0)
-            cached_payload = friend_cache.get("payload")
-            age = int(time.time()) - cached_refreshed_at if cached_refreshed_at else None
-            if cached_payload and cached_selected_id == selected_game_id and age is not None and age < self._friend_game_cache_max_age_seconds:
-                if self._debug_logging_on():
-                    decky.logger.info("gopayload: hit store=wrapper ref=%s game=%s age=%ss", user, selected_game_id, age)
-                return {"payload": cached_payload}
-            if self._debug_logging_on():
-                if not friend_cache:
-                    why = "nokey"
-                elif not cached_payload:
-                    why = "nopayload"
-                elif cached_selected_id != selected_game_id:
-                    why = f"wronggame cached={cached_selected_id}"
-                else:
-                    why = f"stale age={age}s"
-                decky.logger.info("gopayload: miss ref=%s game=%s why=%s pair=%s", user, selected_game_id, why, "stale" if pair_entry else "nokey")
+            cached = self.fresh_game_payload(user, selected_game_id)
+            if cached:
+                return {"payload": cached}
 
         try:
             game = self._ra.get_game_info_and_user_progress(user, selected_game_id, web_api_key)

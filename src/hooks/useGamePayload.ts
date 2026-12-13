@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getGamePayload, getUserGamePayload } from "../api";
-import type { Payload } from "../types";
+import type { GamePayloadResponse, Payload } from "../types";
 import { useSetUpdates } from "../utils/liveSets";
 
 export type UseGamePayloadOptions = {
@@ -63,7 +63,17 @@ export function useGamePayload(options: UseGamePayloadOptions) {
 
         try {
             if (target.viewedUsername == null) {
-                const result = await getGamePayload(target.gameId, force);
+                let result: GamePayloadResponse | null = null;
+                if (!force) {
+                    const cached = await getGamePayload(target.gameId, false, true);
+                    if (runIdRef.current !== runId) {
+                        return;
+                    }
+                    if (cached.payload) {
+                        result = cached;
+                    }
+                }
+                result ??= await getGamePayload(target.gameId, force);
                 if (runIdRef.current !== runId) {
                     return;
                 }

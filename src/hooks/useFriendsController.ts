@@ -11,6 +11,7 @@ import {
 import {
     fetchFriendAllGamesFull,
     getFriendGameProgress,
+    getGamePayload,
     getUserAwards,
     getUserWantToPlay,
     loadFriendsCache,
@@ -44,6 +45,7 @@ import type {
 import type { NavIntent } from "../nav";
 import { landingOwnsTop, topEntryId } from "../focusRecords";
 import { logError } from "../utils/errors";
+import { useSetUpdates } from "../utils/liveSets";
 import { quickAccessIsHidden, quickAccessWindow } from "../utils/quickAccess";
 import { findFriendRowIndex, sortFriendRowsForDisplay, userRefFor } from "../utils/friends";
 import {
@@ -177,6 +179,34 @@ export function useFriendsController({
     const selectedFriendRef = useLatestRef(selectedFriend);
     const friendsPayloadRef = useLatestRef(friendsPayload);
     const friendGamePayloadRef = useLatestRef(friendGamePayload);
+
+    const selfGameId = selectedFriend?.isSelf ? friendGamePayload?.payload?.gameId ?? null : null;
+    const selfSetUpdates = useSetUpdates(selfGameId);
+    const seenSelfUpdatesRef = useRef({ gameId: selfGameId, setUpdates: selfSetUpdates });
+    useEffect(() => {
+        const seen = seenSelfUpdatesRef.current;
+        if (seen.gameId !== selfGameId) {
+            seenSelfUpdatesRef.current = { gameId: selfGameId, setUpdates: selfSetUpdates };
+            return;
+        }
+        if (selfGameId === null || view !== "friendGame" || selfSetUpdates === seen.setUpdates) {
+            return;
+        }
+        seenSelfUpdatesRef.current = { gameId: selfGameId, setUpdates: selfSetUpdates };
+        const gameId = selfGameId;
+        void getGamePayload(gameId)
+            .then((result) => {
+                const next = result?.payload;
+                if (!next || !mountedRef.current) {
+                    return;
+                }
+                if (!selectedFriendRef.current?.isSelf) {
+                    return;
+                }
+                setFriendGamePayload((current) => (current?.payload?.gameId === gameId ? { ...current, payload: next } : current));
+            })
+            .catch((e) => logError(`self profile: re-reading game ${gameId} after its set update`, e));
+    }, [selfGameId, selfSetUpdates, view, mountedRef]);
     const friendAllGamesPayloadRef = useLatestRef(friendAllGamesPayload);
     const friendGameSourceRef = useLatestRef(friendGameSource);
     const friendGameSelectionModeRef = useLatestRef(friendGameSelectionMode);

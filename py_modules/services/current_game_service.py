@@ -30,6 +30,7 @@ class CurrentGameService:
         self._milestones_service = None
 
         self._set_markers = {}
+        self._other_markers = {}
 
     def set_milestones_service(self, service):
         self._milestones_service = service
@@ -386,14 +387,74 @@ class CurrentGameService:
                 moved.append((set_id, marker, self._recent_items_for_game(recent, set_id)))
         return moved
 
-    def note_set_refreshed(self, account_key, tracked_dir, set_id, marker, payload, items) -> bool:
+    def _rows_off_strip(self, account_key, current_game_id, recent, sets_of) -> list:
+        strip = {row["gameId"] for row in sets_of(current_game_id)} | {current_game_id}
+        by_game = {}
+        for item in recent or []:
+            game_id = norm_game_id(item.get("GameID", item.get("gameId")))
+            if game_id is not None and game_id not in strip:
+                by_game.setdefault(game_id, []).append(item)
+        moved = []
+        for game_id, items in by_game.items():
+            marker = self._marker_from_item(self._find_latest_unlock_for_game(items, game_id))
+            if marker is not None and self._other_markers.get((account_key, game_id)) != marker:
+                moved.append((game_id, marker, items))
+        return moved
+
+    def note_set_fetched(self, account_key, game_id, payload, data_at):
+        newest = 0
+        for achievement in payload.get("achievements") or []:
+            if not isinstance(achievement, dict):
+                continue
+            for field in ("dateEarned", "dateEarnedHardcore"):
+                earned = _parse_ra_utc_timestamp(achievement.get(field))
+                if earned is not None and earned > newest:
+                    newest = earned
+        stamp = max(data_at, min(newest, int(time.time())))
+        self._nudge_tracked_sets_monitor(game_id, payload, account_key, stamp, "full")
+
+    def note_other_game_placed(self, account_key, game_id, marker, before, items):
+        self._other_markers[(account_key, game_id)] = marker
+        self._nudge_tracked_sets_monitor(game_id, before or {"gameId": game_id, "achievements": []}, account_key,
+                                         int(time.time()), "unlock", items)
+
+    def place_set_unlocks(self, cached, set_id, items):
+        known = {str(ach.get("id")) for ach in (cached or {}).get("achievements") or [] if isinstance(ach, dict)}
+        unknown = [item for item in items if str(item.get("AchievementID", item.get("achievementId"))) not in known]
+        if not cached:
+            rows = self._rows_payload(set_id, items)
+            return None, rows, False
+        patched = self._patch_recent_unlocks_into_payload(cached, items)
+        if not unknown:
+            return patched, patched, False
+        extra = self._rows_payload(set_id, unknown)["achievements"]
+        return patched, {**patched, "achievements": [*(patched.get("achievements") or []), *extra]}, True
+
+    def _rows_payload(self, set_id, items):
+        rows = {}
+        for item in items:
+            ach_id = to_int(item.get("AchievementID", item.get("achievementId")), 0)
+            if ach_id > 0:
+                rows.setdefault(ach_id, {"id": ach_id, "title": str(item.get("Title", item.get("title")) or "")})
+        first = items[0] if items else {}
+        payload = {
+            "gameId": set_id,
+            "title": str(first.get("GameTitle", first.get("gameTitle")) or ""),
+            "imageIcon": first.get("GameIcon", first.get("gameIcon")),
+            "numAchievements": 0,
+            "achievements": list(rows.values()),
+        }
+        return self._patch_recent_unlocks_into_payload(payload, items)
+
+    def note_set_refreshed(self, account_key, tracked_dir, set_id, marker, payload, items, before) -> bool:
         with self._cache_store.payload_lock():
             if self._account_moved(account_key):
                 return False
             cleanup = self._settings_store.cleanup_tracked_against_payload(payload, tracked_dir=tracked_dir)
         self._set_markers[(account_key, set_id)] = marker
         self._emit_tracked_unlock_notifications(payload, cleanup.get("removedIds"))
-        self._nudge_tracked_sets_monitor(set_id, payload, account_key, int(time.time()), "full")
+        self._nudge_tracked_sets_monitor(set_id, before or {"gameId": set_id, "achievements": []}, account_key,
+                                         int(time.time()), "unlock", items)
         self._nudge_milestones(cleanup.get("removedIds"), payload, account_key, items)
         return True
 
@@ -433,14 +494,18 @@ class CurrentGameService:
         if not payload or not recent_items:
             return payload
 
-        recent_by_id = {}
+        dates_by_id = {}
         for item in recent_items:
             ach_id = item.get("AchievementID", item.get("achievementId"))
-            if ach_id is None:
+            unlock_date = item.get("Date", item.get("date"))
+            if ach_id is None or not unlock_date:
                 continue
-            recent_by_id[str(ach_id)] = item
+            mode = "hardcore" if self._recent_item_hardcore(item) else "softcore"
+            dates = dates_by_id.setdefault(str(ach_id), {})
+            if mode not in dates or str(unlock_date) < str(dates[mode]):
+                dates[mode] = unlock_date
 
-        if not recent_by_id:
+        if not dates_by_id:
             return payload
 
         changed = False
@@ -448,21 +513,16 @@ class CurrentGameService:
 
         for ach in payload.get("achievements", []):
             new_ach = dict(ach)
-            item = recent_by_id.get(str(new_ach.get("id")))
-            if item is not None:
-                unlock_date = item.get("Date", item.get("date"))
-                hardcore = self._recent_item_hardcore(item)
-                if hardcore:
-                    if not new_ach.get("dateEarnedHardcore"):
-                        new_ach["dateEarnedHardcore"] = unlock_date
-                        changed = True
-                    if not new_ach.get("dateEarned"):
-                        new_ach["dateEarned"] = unlock_date
-                        changed = True
-                else:
-                    if not new_ach.get("dateEarned"):
-                        new_ach["dateEarned"] = unlock_date
-                        changed = True
+            dates = dates_by_id.get(str(new_ach.get("id")))
+            if dates is not None:
+                hardcore_date = dates.get("hardcore")
+                first_date = min(dates.values(), key=str)
+                if hardcore_date and not new_ach.get("dateEarnedHardcore"):
+                    new_ach["dateEarnedHardcore"] = hardcore_date
+                    changed = True
+                if not new_ach.get("dateEarned"):
+                    new_ach["dateEarned"] = first_date
+                    changed = True
             new_achievements.append(new_ach)
 
         if not changed:
@@ -600,12 +660,14 @@ class CurrentGameService:
                 }
 
             moved_sets = []
+            other_rows = []
             if same_game and auto_refresh:
                 data_at = int(time.time())
                 recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)
                 self._learn_unknown_sets(recent, cached, learn_console, knows)
                 try:
                     moved_sets = self._moved_sets(account_key, current_game_id, recent, sets_of)
+                    other_rows = self._rows_off_strip(account_key, current_game_id, recent, sets_of)
                 except Exception as e:
                     decky.logger.warning("live sets: couldn't read the sets of %s (%s)", current_game_id, e)
                 recent_same_game = self._recent_items_for_game(recent, current_game_id)
@@ -645,6 +707,7 @@ class CurrentGameService:
                 "cachedGameId": cached_game_id,
                 "richPresence": rich_presence,
                 "movedSets": moved_sets,
+                "otherGameRows": other_rows,
             }
         except Exception as e:
             return {
@@ -751,7 +814,23 @@ class CurrentGameService:
                 self._milestones_service.record_event("game_loaded")
             self._nudge_milestones(cleanup.get("removedIds"), payload, account_key, recent)
 
-            return {"payload": payload, "changed": True, "richPresence": rich_presence}
+            other_rows = []
+            left_sets = []
+            try:
+                if cached_game_id is not None and cached_game_id != current_game_id:
+                    left_sets = self._moved_sets(account_key, cached_game_id, recent, sets_of)
+                placing = {set_id for set_id, _marker, _items in left_sets}
+                for moved in self._moved_sets(account_key, current_game_id, recent, sets_of):
+                    if moved[0] not in placing:
+                        left_sets.append(moved)
+                left = {set_id for set_id, _marker, _items in left_sets}
+                other_rows = [row for row in self._rows_off_strip(account_key, current_game_id, recent, sets_of)
+                              if row[0] not in left]
+            except Exception as e:
+                decky.logger.warning("live sets: couldn't read the sets of %s (%s)", current_game_id, e)
+            return {"payload": payload, "changed": True, "richPresence": rich_presence, "fullRefresh": True,
+                    "gameChanged": current_game_id != cached_game_id, "movedSets": left_sets,
+                    "otherGameRows": other_rows}
         except Exception as e:
             return {
                 "needsSettings": False,

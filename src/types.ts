@@ -1564,6 +1564,7 @@ export type RefreshResponse =
           changed: boolean;
           richPresence?: string | null;
           setsLearned?: boolean;
+          staleSets?: number[];
       };
 
 export type FriendsRefreshResponse = RaPayloadResponse<FriendsPayload>;
@@ -2623,6 +2624,7 @@ export type GamePayloadResponse = {
     needsSettings?: boolean;
     error?: string;
     payload?: Payload | null;
+    miss?: boolean;
 };
 
 export type TrackedDrillInState = {

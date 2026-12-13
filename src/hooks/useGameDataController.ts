@@ -149,6 +149,7 @@ export function useGameDataController({
                 else {
                     noteRichPresence(result.payload?.gameId, result.richPresence);
                     noteSetsLearned(result);
+                    noteUpdatedSets(result.staleSets);
                     setSettingsMode(false);
                     setError(result.error ?? null);
                     setPayload(result.payload);

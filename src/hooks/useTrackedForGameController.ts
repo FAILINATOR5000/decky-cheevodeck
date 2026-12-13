@@ -39,6 +39,7 @@ import type {
 import type { LanguageCode } from "../locales";
 import { earned, metricSortComparator } from "../utils/achievements";
 import { logError } from "../utils/errors";
+import { useSetUpdates } from "../utils/liveSets";
 import { useTagMarking } from "./useTagMarking";
 import { landOn, liveOrder, orderAfterGroupMove, stepTo } from "../utils/reorderOrder";
 
@@ -308,6 +309,38 @@ export function useTrackedForGameController({
             }
         })();
     }, [isActive, mountedRef, selectedGameId]);
+
+    const setUpdates = useSetUpdates(selectedGameId);
+    const seenSetUpdatesRef = useRef({ gameId: selectedGameId, setUpdates });
+    const reReadRunRef = useRef(0);
+    useEffect(() => {
+        const seen = seenSetUpdatesRef.current;
+        if (seen.gameId !== selectedGameId) {
+            seenSetUpdatesRef.current = { gameId: selectedGameId, setUpdates };
+            return;
+        }
+        if (!isActive || selectedGameId === null || payloadLoading || setUpdates === seen.setUpdates
+            || payloadForGameRef.current !== selectedGameId) {
+            return;
+        }
+        seenSetUpdatesRef.current = { gameId: selectedGameId, setUpdates };
+        const gameId = selectedGameId;
+        const runId = reReadRunRef.current + 1;
+        reReadRunRef.current = runId;
+        const loadRun = payloadRunIdRef.current;
+        void (async () => {
+            try {
+                const result = await getGamePayload(gameId);
+                if (reReadRunRef.current === runId && payloadRunIdRef.current === loadRun
+                    && payloadForGameRef.current === gameId && mountedRef.current && result?.payload) {
+                    setPayload(result.payload);
+                }
+            }
+            catch (e) {
+                logError(`tracked drill-in: re-reading set ${gameId} after its update`, e);
+            }
+        })();
+    }, [isActive, mountedRef, selectedGameId, setUpdates, payloadLoading]);
 
     const achievementMap = useMemo(() => {
         const map = new Map<number, AchievementRow>();
