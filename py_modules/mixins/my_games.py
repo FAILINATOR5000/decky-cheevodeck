@@ -3,6 +3,7 @@ import time
 
 import decky
 from mixins._context import PluginContext
+from services.friends_service import _parse_ra_utc_timestamp
 from utils import norm_game_id, to_int
 
 
@@ -120,18 +121,30 @@ class MyGamesMixin(PluginContext):
     def _active_ulid(self) -> str:
         return str(self.settings_store.load_config().get("activeUlid") or "").strip()
 
-    async def _feed_own_games_list(self, ulid: str, result) -> None:
+    async def _feed_own_games_list(self, ulid: str, result, *, exact=False) -> None:
         payload = result.get("payload") if isinstance(result, dict) else None
         if not ulid or not isinstance(payload, dict):
             return
+        if exact and self.current_game_service.full_counts_from_payload(payload, payload.get("gameId")) is None:
+            exact = False
         try:
-            await asyncio.to_thread(self._patch_own_games_list, ulid, payload)
+            await asyncio.to_thread(self._patch_own_games_list, ulid, payload, exact)
         except Exception as e:
             decky.logger.warning("my games: couldn't patch the games list: %s", type(e).__name__)
 
-    def _patch_own_games_list(self, ulid: str, payload: dict) -> None:
+    def _patch_own_games_list(self, ulid: str, payload: dict, exact: bool = False) -> None:
         if self._active_ulid() != ulid:
             return
+        earned = None
+        if not exact:
+            earned = []
+            for achievement in payload.get("achievements") or []:
+                if not isinstance(achievement, dict):
+                    continue
+                soft = _parse_ra_utc_timestamp(achievement.get("dateEarned"))
+                hard = _parse_ra_utc_timestamp(achievement.get("dateEarnedHardcore"))
+                dated = [stamp for stamp in (soft, hard) if stamp is not None]
+                earned.append((min(dated) if dated else None, hard))
         wrote = self.games_list_cache_store.patch(ulid, payload.get("gameId"), {
             "numAwarded": payload.get("numAwardedToUser"),
             "numAwardedHardcore": payload.get("numAwardedToUserHardcore"),
@@ -140,9 +153,10 @@ class MyGamesMixin(PluginContext):
             "title": payload.get("title"),
             "consoleName": payload.get("consoleName"),
             "imageIcon": payload.get("imageIcon"),
-        })
+        }, exact=exact, earned=earned)
         if wrote and self._debug_logging:
-            decky.logger.info("my games: patched game %s into the games list", payload.get("gameId"))
+            decky.logger.info("my games: patched game %s into the games list (%s)", payload.get("gameId"),
+                              "exact" if exact else "raised")
 
 
 def _progress(row) -> dict | None:

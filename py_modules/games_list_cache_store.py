@@ -35,6 +35,26 @@ def _raise_row(row: dict, entry: dict) -> None:
         row["highestAwardDate"] = entry.get("highestAwardDate")
 
 
+def _is_exact(entry: dict) -> bool:
+    return isinstance(entry.get("exact"), dict)
+
+
+def _set_row(row: dict, entry: dict) -> None:
+    row["numAwarded"] = to_int(entry.get("numAwarded"), 0)
+    row["numAwardedHardcore"] = to_int(entry.get("numAwardedHardcore"), 0)
+    max_possible = to_int(entry.get("maxPossible"), 0)
+    if max_possible > 0:
+        row["maxPossible"] = max_possible
+    kind = entry.get("highestAwardKind")
+    if _award_rank(kind) >= _AWARD_RANK["completed"]:
+        if row.get("highestAwardKind") != kind:
+            row["highestAwardKind"] = kind
+            row["highestAwardDate"] = None
+    elif _award_rank(row.get("highestAwardKind")) >= _AWARD_RANK["completed"]:
+        row["highestAwardKind"] = None
+        row["highestAwardDate"] = None
+
+
 LOADED_KEPT = 4
 
 
@@ -173,8 +193,12 @@ class GamesListCacheStore:
         added = 0
         for gid, entry in patches.items():
             row = rows.get(gid)
+            exact = _is_exact(entry)
             if row is None:
                 if to_int(gid, 0) <= 0:
+                    continue
+                if exact and to_int(entry.get("numAwarded"), 0) <= 0 \
+                        and to_int(entry.get("numAwardedHardcore"), 0) <= 0:
                     continue
                 row = {"gameId": to_int(gid, 0), "title": entry.get("title") or "Unknown Game"}
                 for field in _PATCH_DETAILS[1:]:
@@ -184,6 +208,9 @@ class GamesListCacheStore:
                 _raise_row(row, entry)
                 payload["results"].append(row)
                 added += 1
+                continue
+            if exact:
+                _set_row(row, entry)
                 continue
             if _covers(row, entry):
                 covered.append(gid)
@@ -198,15 +225,16 @@ class GamesListCacheStore:
                 patches.pop(gid, None)
             self._save_patches(key, patches)
 
-    def patch(self, ulid, game_id, fields: dict) -> bool:
+    def patch(self, ulid, game_id, fields: dict, *, exact=False, earned=None) -> bool:
         key = self._key(ulid)
         gid = to_int(game_id, 0)
         if not key or gid <= 0:
             return False
-        if to_int(fields.get("numAwarded"), 0) <= 0 and to_int(fields.get("numAwardedHardcore"), 0) <= 0:
+        if not exact and to_int(fields.get("numAwarded"), 0) <= 0 and to_int(fields.get("numAwardedHardcore"), 0) <= 0:
             return False
         counts = tuple(to_int(fields.get(field), 0) for field in _PATCH_COUNTS) + (
             _award_rank(fields.get("highestAwardKind")),
+            bool(exact),
         )
         with self._master_lock:
             if self._last_patched.get((key, gid)) == counts:
@@ -220,20 +248,78 @@ class GamesListCacheStore:
             for field in _PATCH_DETAILS:
                 if fields.get(field) not in (None, "", 0):
                     entry[field] = fields[field]
-            before = {field: entry.get(field) for field in _PATCH_COUNTS + ("highestAwardKind",)}
-            _raise_row(entry, fields)
-            changed = old is None or any(entry.get(field) != value for field, value in before.items())
+            if not exact and earned is not None:
+                fields = self._capped(key, gid, fields, old, earned)
+            if not exact and old is None and to_int(fields.get("numAwarded"), 0) <= 0 \
+                    and to_int(fields.get("numAwardedHardcore"), 0) <= 0:
+                changed = False
+            elif exact:
+                for field in _PATCH_COUNTS:
+                    entry[field] = to_int(fields.get(field), 0)
+                kind = fields.get("highestAwardKind")
+                if _award_rank(kind) >= _AWARD_RANK["completed"]:
+                    entry["highestAwardKind"] = kind
+                else:
+                    entry.pop("highestAwardKind", None)
+                entry.pop("highestAwardDate", None)
+                entry["exact"] = {
+                    "numAwarded": entry["numAwarded"],
+                    "numAwardedHardcore": entry["numAwardedHardcore"],
+                }
+                changed = old is None or {k: v for k, v in entry.items() if k != "at"} != {
+                    k: v for k, v in old.items() if k != "at"
+                }
+            else:
+                before = {field: entry.get(field) for field in _PATCH_COUNTS + ("highestAwardKind",)}
+                _raise_row(entry, fields)
+                changed = old is None or any(entry.get(field) != value for field, value in before.items())
             if changed:
-                entry["at"] = int(time.time())
+                if exact or old is None or not _is_exact(old):
+                    entry["at"] = int(time.time())
                 patches[str(gid)] = entry
+                evicted = []
                 if len(patches) > _PATCH_CAP:
                     oldest = sorted(patches, key=lambda g: to_int(patches[g].get("at"), 0))
-                    for drop in oldest[: len(patches) - _PATCH_CAP]:
+                    evicted = oldest[: len(patches) - _PATCH_CAP]
+                    for drop in evicted:
                         patches.pop(drop, None)
                 self._save_patches(key, patches)
+                if evicted:
+                    with self._master_lock:
+                        for drop in evicted:
+                            self._last_patched.pop((key, to_int(drop, 0)), None)
         with self._master_lock:
             self._last_patched[(key, gid)] = counts
         return changed
+
+    def _capped(self, key: str, gid: int, fields: dict, old, earned) -> dict:
+        if old is not None and _is_exact(old):
+            base_n = to_int(old["exact"].get("numAwarded"), 0)
+            base_h = to_int(old["exact"].get("numAwardedHardcore"), 0)
+            base_at = to_int(old.get("at"), 0)
+        else:
+            data = load_json_file(self._path_for_key(key), {})
+            listed = data.get("payload") if isinstance(data, dict) else None
+            base_at = to_int(listed.get("refreshedAt"), 0) if isinstance(listed, dict) else 0
+            if not base_at:
+                return fields
+            base_n = base_h = 0
+            for row in listed.get("results") or []:
+                if isinstance(row, dict) and to_int(row.get("gameId"), 0) == gid:
+                    base_n = to_int(row.get("numAwarded"), 0)
+                    base_h = to_int(row.get("numAwardedHardcore"), 0)
+                    break
+        after = sum(1 for first, _ in earned if first is not None and first > base_at)
+        hardcore_after = sum(1 for _, hard in earned if hard is not None and hard > base_at)
+        hardcore = min(to_int(fields.get("numAwardedHardcore"), 0), base_h + hardcore_after)
+        total = max(min(to_int(fields.get("numAwarded"), 0), base_n + after), hardcore)
+        max_possible = to_int(fields.get("maxPossible"), 0)
+        kind = fields.get("highestAwardKind")
+        if _award_rank(kind) >= _AWARD_RANK["mastered"] and not (max_possible > 0 and hardcore >= max_possible):
+            kind = "completed"
+        if _award_rank(kind) >= _AWARD_RANK["completed"] and not (max_possible > 0 and total >= max_possible):
+            kind = None
+        return {**fields, "numAwarded": total, "numAwardedHardcore": hardcore, "highestAwardKind": kind}
 
     def save(self, ulid, payload, expected_generation=None) -> None:
         key = self._key(ulid)
@@ -258,7 +344,7 @@ class GamesListCacheStore:
         keep = {
             gid: entry for gid, entry in patches.items()
             if (not started or to_int(entry.get("at"), 0) >= started)
-            and (gid not in rows or not _covers(rows[gid], entry))
+            and (_is_exact(entry) or gid not in rows or not _covers(rows[gid], entry))
         }
         if len(keep) != len(patches):
             self._save_patches(key, keep)

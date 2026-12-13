@@ -661,6 +661,7 @@ class CurrentGameService:
 
             moved_sets = []
             other_rows = []
+            unlocks_placed = False
             if same_game and auto_refresh:
                 data_at = int(time.time())
                 recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)
@@ -690,6 +691,7 @@ class CurrentGameService:
                                 "cachedGameId": cached_game_id,
                             }
                         payload = self._patch_recent_unlocks_into_payload(fresh_cached, recent_same_game)
+                        unlocks_placed = payload is not fresh_cached
                         cleanup = self._settings_store.cleanup_tracked_against_payload(payload, tracked_dir=tracked_dir)
                         self._cache_store.save_payload(payload, self._build_meta(current_game_id, current_recent_marker))
                     self._emit_tracked_unlock_notifications(payload, cleanup.get("removedIds"))
@@ -708,6 +710,7 @@ class CurrentGameService:
                 "richPresence": rich_presence,
                 "movedSets": moved_sets,
                 "otherGameRows": other_rows,
+                "unlocksPlaced": unlocks_placed,
             }
         except Exception as e:
             return {
@@ -770,7 +773,8 @@ class CurrentGameService:
                     current_game_id, fresh_cached, account_key, data_at, "unlock", recent_same_game,
                 )
                 self._nudge_milestones(cleanup.get("removedIds"), patched_payload, account_key, recent)
-                return {"payload": patched_payload, "changed": True, "richPresence": rich_presence}
+                return {"payload": patched_payload, "changed": True, "richPresence": rich_presence,
+                        "unlocksPlaced": patched_payload is not fresh_cached}
 
             recent = None
             if cached_game_id is not None and cached_game_id != current_game_id:

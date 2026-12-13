@@ -118,9 +118,11 @@ class GamesAchievementsMixin(PluginContext):
         ulid = self._active_ulid()
         async with self._game_check_slot():
             result = await self.run_ra(self._check_current_game_sync)
+        feed = result.pop("myGamesFeed", None)
 
         await self.resolve_pending_memories(result.get("currentGameId"))
-        await self._feed_own_games_list(ulid, result)
+        if feed:
+            await self._feed_own_games_list(ulid, result)
         for payload in result.pop("updatedPayloads", []):
             await self._feed_own_games_list(ulid, {"payload": payload})
         await self._feed_own_rich_presence(ulid, result)
@@ -162,6 +164,8 @@ class GamesAchievementsMixin(PluginContext):
             knows=self.set_index.knows,
         )
         result["setsLearned"] = bool(learned)
+        if result.pop("unlocksPlaced", False):
+            result["myGamesFeed"] = "raise"
         updated, updated_payloads = self._place_moved_sets(username, account_key, tracked_dir,
                                                            result.pop("movedSets", []))
         others, other_payloads = self._place_other_games(username, account_key, result.pop("otherGameRows", []))
@@ -212,10 +216,12 @@ class GamesAchievementsMixin(PluginContext):
         ulid = self._active_ulid()
         async with self._game_check_slot():
             result = await self.run_ra(self._refresh_current_game_sync, bool(force), bool(mark_sets))
+        feed = result.pop("myGamesFeed", None)
         if self._memories_switch_pending:
             game_id = norm_game_id(((result or {}).get("payload") or {}).get("gameId"))
             await self._follow_game_switch({"currentGameId": game_id, "cachedGameId": game_id})
-        await self._feed_own_games_list(ulid, result)
+        if feed:
+            await self._feed_own_games_list(ulid, result, exact=feed == "exact")
         for payload in result.pop("updatedPayloads", []):
             await self._feed_own_games_list(ulid, {"payload": payload})
         await self._feed_own_rich_presence(ulid, result)
@@ -253,6 +259,11 @@ class GamesAchievementsMixin(PluginContext):
         result["setsLearned"] = bool(learned)
         full = result.pop("fullRefresh", False)
         game_changed = result.pop("gameChanged", False)
+        placed = result.pop("unlocksPlaced", False)
+        if full:
+            result["myGamesFeed"] = "exact"
+        elif placed:
+            result["myGamesFeed"] = "raise"
         marked = self._mark_sets_stale(username, result.get("payload")) if full and (mark_sets or game_changed) else []
         tracked_dir = self._user_scope_base(account_key) / "tracked"
         left, left_payloads = self._place_moved_sets(username, account_key, tracked_dir, result.pop("movedSets", []))
@@ -336,7 +347,9 @@ class GamesAchievementsMixin(PluginContext):
         else:
             async with self._ra_slot():
                 result = await self.run_ra(self._get_game_payload_sync, game_id, bool(force))
-        await self._feed_own_games_list(ulid, result)
+        feed = result.pop("myGamesFeed", None)
+        if feed:
+            await self._feed_own_games_list(ulid, result, exact=feed == "exact")
         return result
 
     def _cached_game_payload_sync(self, game_id):
@@ -345,7 +358,9 @@ class GamesAchievementsMixin(PluginContext):
         web_api_key = str(cfg.get("webApiKey", "")).strip()
         selected = norm_game_id(game_id)
         payload = self.friends_service.fresh_game_payload(username, selected) if username and web_api_key and selected else None
-        return {"payload": payload} if payload else {"payload": None, "miss": True}
+        if not payload:
+            return {"payload": None, "miss": True}
+        return {"payload": payload, "myGamesFeed": "raise"}
 
     def _get_game_payload_sync(self, game_id, force=False):
         cfg = self.settings_store.load_config()
@@ -363,12 +378,14 @@ class GamesAchievementsMixin(PluginContext):
         if not force and selected:
             cached = self.friends_service.fresh_game_payload(username, selected)
             if cached:
-                return {"payload": cached}
+                return {"payload": cached, "myGamesFeed": "raise"}
         data_at = int(time.time())
         result = self.friends_service.get_user_game_payload(web_api_key, username, game_id, True)
         payload = result.get("payload")
         if selected and isinstance(payload, dict):
             self.current_game_service.note_set_fetched(self._user_dir_key(cfg), selected, payload, data_at)
+        if isinstance(payload, dict):
+            result["myGamesFeed"] = "exact"
         return result
 
     async def get_game_sets(self, game_id=None, base_id=None):
