@@ -48,6 +48,7 @@ import { logError } from "../utils/errors";
 import { noteSetsLearned, useSetUpdates } from "../utils/liveSets";
 import { consumeFreshFriendEntry, friendSetSubject, viewFriendSet } from "../utils/friendViewedSet";
 import { cachedGameSets, primeGameSets } from "./useGameSets";
+import { readPlayTogetherFriends } from "../utils/playTogetherFriends";
 import { useFriendSetController } from "./useFriendSetController";
 import type { UnlockHistorySource } from "../pages/UnlockHistoryPage";
 import { quickAccessIsHidden, quickAccessWindow } from "../utils/quickAccess";
@@ -802,11 +803,13 @@ export function useFriendsController({
                     }
 
                     noteSetsLearned(result);
-                    if (normalizedPayload?.selectedGameId != null) {
-                        await primeGameSets(normalizedPayload.selectedGameId);
-                        if (!mountedRef.current) {
-                            return;
-                        }
+                    const selectedId = normalizedPayload?.selectedGameId ?? null;
+                    await Promise.all([
+                        selectedId != null ? primeGameSets(selectedId) : null,
+                        readPlayTogetherFriends()
+                    ]);
+                    if (!mountedRef.current) {
+                        return;
                     }
                     if (forward && normalizedPayload) {
                         const subject = friendSetSubject(

@@ -10,8 +10,7 @@ import {
     getGameIconCached,
     getGameImageCached,
     prefetchGameIcons,
-    logSortDebug,
-    multiplayerFriends
+    logSortDebug
 } from "../api";
 import type { LanguageCode } from "../locales";
 import { AchievementList } from "../components/achievements/AchievementList";
@@ -53,6 +52,7 @@ import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
 import type { FriendSet } from "../hooks/useFriendSetController";
 import { friendSetSubject, useFriendViewedSet, viewFriendSet } from "../utils/friendViewedSet";
+import { playTogetherFriendFor, readPlayTogetherFriends } from "../utils/playTogetherFriends";
 import type { CommentsSort } from "../hooks/useGameCommentsController";
 import type { RestoredCommentsWindow } from "../hooks/useCommentsWindow";
 
@@ -72,7 +72,6 @@ import { formatRatio, formatInteger, formatMemberSince } from "../utils/format";
 import { loadCachedImage } from "../utils/loadCachedImage";
 import { pendingLandingKey, usePageLanding } from "../focusRecords";
 import { skipWhileHidden } from "../components/panel/skipWhileHidden";
-import { logError } from "../utils/errors";
 import { rankName } from "../components/milestones/RankTableModal";
 import { useMilestonesSummary } from "../hooks/useMilestonesSummary";
 
@@ -339,21 +338,18 @@ type FriendProfilePageProps = {
 const FRIENDS_EVENT = "cheevodeck_multiplayer_friends";
 
 function usePlayTogetherFriend(ulid: string, active: boolean): MultiplayerFriend | null {
-    const [friend, setFriend] = useState<MultiplayerFriend | null>(null);
+    const [, setReads] = useState(0);
     useEffect(() => {
         if (!active || !ulid) {
-            setFriend(null);
             return;
         }
         let alive = true;
         const load = () => {
-            multiplayerFriends()
-                .then((friends) => {
-                    if (alive) {
-                        setFriend((friends.ok && friends.friends?.find((row) => row.ulid === ulid)) || null);
-                    }
-                })
-                .catch((e) => logError("friend profile: Play Together presence", e));
+            void readPlayTogetherFriends().then(() => {
+                if (alive) {
+                    setReads((count) => count + 1);
+                }
+            });
         };
         load();
         addEventListener(FRIENDS_EVENT, load);
@@ -362,14 +358,16 @@ function usePlayTogetherFriend(ulid: string, active: boolean): MultiplayerFriend
             removeEventListener(FRIENDS_EVENT, load);
         };
     }, [ulid, active]);
-    return friend;
+    return active ? playTogetherFriendFor(ulid) : null;
 }
+
+const STAT_VALUE_STYLE: CSSProperties = { fontWeight: 700, justifySelf: "end", textAlign: "right" };
 
 function RankCells(props: { language: LanguageCode; rank: MilestoneRankBadge }) {
     return (
         <>
             <div style={bodyTextStyle()}>{t(props.language, "Milestone Rank")}</div>
-            <div style={{ ...bodyTextStyle(), fontWeight: 700 }}>{rankName(props.language, props.rank)}</div>
+            <div style={{ ...bodyTextStyle(), ...STAT_VALUE_STYLE }}>{rankName(props.language, props.rank)}</div>
         </>
     );
 }
@@ -900,19 +898,19 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                             }}
                         >
                             <div style={bodyTextStyle()}>{t(language, "Hardcore points")}</div>
-                            <div style={{ ...bodyTextStyle(), fontWeight: 700 }}>
+                            <div style={{ ...bodyTextStyle(), ...STAT_VALUE_STYLE }}>
                                 {formatInteger(selectedFriendPoints)}
                             </div>
                             <div style={bodyTextStyle()}>{t(language, "RetroPoints")}</div>
-                            <div style={{ ...bodyTextStyle(), fontWeight: 700 }}>
+                            <div style={{ ...bodyTextStyle(), ...STAT_VALUE_STYLE }}>
                                 {formatInteger(selectedFriendTruePoints)}
                             </div>
                             <div style={bodyTextStyle()}>{t(language, "RetroRatio")}</div>
-                            <div style={{ ...bodyTextStyle(), fontWeight: 700 }}>
+                            <div style={{ ...bodyTextStyle(), ...STAT_VALUE_STYLE }}>
                                 {formatRatio(selectedFriendTruePoints, selectedFriendPoints)}
                             </div>
                             <div style={bodyTextStyle()}>{t(language, "Softcore points")}</div>
-                            <div style={{ ...bodyTextStyle(), fontWeight: 700 }}>
+                            <div style={{ ...bodyTextStyle(), ...STAT_VALUE_STYLE }}>
                                 {formatInteger(selectedFriendSoftcorePoints)}
                             </div>
                             {selectedFriend.isSelf
