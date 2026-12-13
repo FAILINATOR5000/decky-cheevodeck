@@ -36,6 +36,7 @@ import { regularButtonSpacingStyle } from "../../utils/style";
 type OtherGamesDrillInBodyProps = {
     language: LanguageCode;
     buttonSpacing: ButtonSpacing;
+    showTitle: boolean;
     mouseKeyboardMode: boolean;
     controllerGlyphStyle: ControllerGlyphStyle;
     payload: Payload | null;
@@ -88,6 +89,7 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
     const {
         language,
         buttonSpacing,
+        showTitle,
         mouseKeyboardMode,
         controllerGlyphStyle,
         payload,
@@ -138,7 +140,7 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
 
     const collapsedSet = useMemo(() => new Set(collapsedTags), [collapsedTags]);
     const sectionTitle = t(language, "Tracked ({{count}})", { count: trackedAchievements.length });
-    const gameTitle = payload?.title?.trim() || "";
+    const gameTitle = showTitle ? payload?.title?.trim() || "" : "";
 
     const reorderableSize = largestTrackedGroupSize(trackedAchievements, notesByAchievementId);
     const reorderAvailable = sort === "manual" && reorderableSize >= 2;

@@ -24,6 +24,7 @@ import {
 } from "../components/tracked/TrackedListBody";
 import { FocusTarget } from "../components/ui/FocusTarget";
 import type { FocusClaimController } from "../hooks/useFocusClaim";
+import { useGameSets } from "../hooks/useGameSets";
 import type { LanguageCode } from "../locales";
 import type {
     AchievementRow,
@@ -962,6 +963,9 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
         onSelectGame
     } = props;
 
+    const { sets, ready: setsReady } = useGameSets(currentGameId, selectedGameId !== null);
+    const ownSet = setsReady && sets.some((row) => row.gameId === selectedGameId);
+
     function handleSelectGame(gameId: number) {
         onSelectGame(gameId);
     }
@@ -988,6 +992,7 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
         <OtherGamesDrillInBody
             language={language}
             buttonSpacing={buttonSpacing}
+            showTitle={!ownSet}
             mouseKeyboardMode={mouseKeyboardMode}
             controllerGlyphStyle={controllerGlyphStyle}
             payload={drillIn.payload}
