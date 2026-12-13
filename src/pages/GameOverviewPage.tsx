@@ -353,12 +353,19 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     if (payloadHere) {
         heldPayloadRef.current = loadedPayload;
     }
+    const switchRow = switchingSet ? sets.find((set) => set.gameId === gameId) : undefined;
     const collectGame = payloadHere && gameId != null && loadedPayload?.title ? {
         gameId,
         title: loadedPayload.title,
         imageIcon: loadedPayload.imageIcon ?? "",
         consoleName: loadedPayload.consoleName ?? "",
         maxPossible: loadedPayload.numAchievements
+    } : switchRow && switchRow.title ? {
+        gameId: switchRow.gameId,
+        title: switchRow.title,
+        imageIcon: switchRow.imageIcon,
+        consoleName: heldPayloadRef.current?.consoleName ?? "",
+        maxPossible: switchRow.achievements
     } : null;
     const restoreClaim = commentsCardClaim ?? commentsPostClaim;
     const restoreSettled = !holdCommentsBody
