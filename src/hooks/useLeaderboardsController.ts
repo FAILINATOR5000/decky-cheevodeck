@@ -136,8 +136,10 @@ export function useLeaderboardsController({
                         friendGamePayloadRef.current?.friendUsername ||
                         null,
                     gameId:
-                        gameIdOverride ??
+                        friendGamePayloadRef.current?.selectedSetId ??
                         friendGamePayloadRef.current?.selectedGameId ??
+                        friendGameReturnGameIdRef.current ??
+                        gameIdOverride ??
                         friendGamePayloadRef.current?.payload?.gameId ??
                         null,
                     source: friendGameSourceRef.current
@@ -194,6 +196,7 @@ export function useLeaderboardsController({
         },
         [
             friendGamePayloadRef,
+            friendGameReturnGameIdRef,
             friendGameSourceRef,
             mountedRef,
             onBeforeEnterLeaderboards,
@@ -304,6 +307,7 @@ export function useLeaderboardsController({
             if (friendUsername) {
                 const friendGameId =
                     leaderboardReturnFriendRef.current.gameId ??
+                    friendGamePayloadRef.current?.selectedSetId ??
                     friendGamePayloadRef.current?.selectedGameId ??
                     friendGameReturnGameIdRef.current ??
                     friendGamePayloadRef.current?.payload?.gameId ??

@@ -45,7 +45,11 @@ import type {
 import type { NavIntent } from "../nav";
 import { landingOwnsTop, topEntryId } from "../focusRecords";
 import { logError } from "../utils/errors";
-import { useSetUpdates } from "../utils/liveSets";
+import { noteSetsLearned, useSetUpdates } from "../utils/liveSets";
+import { consumeFreshFriendEntry, friendSetSubject, viewFriendSet } from "../utils/friendViewedSet";
+import { cachedGameSets, primeGameSets } from "./useGameSets";
+import { useFriendSetController } from "./useFriendSetController";
+import type { UnlockHistorySource } from "../pages/UnlockHistoryPage";
 import { quickAccessIsHidden, quickAccessWindow } from "../utils/quickAccess";
 import { findFriendRowIndex, sortFriendRowsForDisplay, userRefFor } from "../utils/friends";
 import {
@@ -74,6 +78,7 @@ type UseFriendsControllerArgs = {
     setSettingsMode: Dispatch<SetStateAction<boolean>>;
     setView: (next: ViewKey, intent?: NavIntent) => void;
     setPendingFocusKey: Dispatch<SetStateAction<string | null>>;
+    unlockHistorySource: UnlockHistorySource;
 };
 
 type FriendRowRefreshItem = {
@@ -131,7 +136,8 @@ export function useFriendsController({
     rootRef,
     setSettingsMode,
     setView,
-    setPendingFocusKey
+    setPendingFocusKey,
+    unlockHistorySource
 }: UseFriendsControllerArgs) {
     const [friendsPayload, setFriendsPayload] = useState<FriendsPayload | null>(null);
     const [friendsLoaded, setFriendsLoaded] = useState(false);
@@ -207,6 +213,7 @@ export function useFriendsController({
             })
             .catch((e) => logError(`self profile: re-reading game ${gameId} after its set update`, e));
     }, [selfGameId, selfSetUpdates, view, mountedRef]);
+    const friendSet = useFriendSetController(friendGamePayload, selectedFriend, view, unlockHistorySource);
     const friendAllGamesPayloadRef = useLatestRef(friendAllGamesPayload);
     const friendGameSourceRef = useLatestRef(friendGameSource);
     const friendGameSelectionModeRef = useLatestRef(friendGameSelectionMode);
@@ -681,6 +688,7 @@ export function useFriendsController({
             if (friendGameBusyRef.current || !friend?.username) {
                 return;
             }
+            const forward = consumeFreshFriendEntry(gameId ?? null) || !force;
             const startedFor = topEntryId();
             const latestFriend =
                 (friendsPayload?.friends ?? []).find((row: FriendRow) => row.username === friend.username) || friend;
@@ -694,6 +702,32 @@ export function useFriendsController({
                 selectedFriendRef.current?.username?.toLowerCase() === normalizedUsername &&
                 friendGamePayloadRef.current != null &&
                 loadedSessionKey === requestedSessionKey;
+
+            const loadedFriend = friendGamePayloadRef.current;
+            if (
+                !force &&
+                effectiveGameId != null &&
+                loadedFriend != null &&
+                viewRef.current === "friendGame" &&
+                selectedFriendRef.current?.username?.toLowerCase() === normalizedUsername &&
+                (cachedGameSets(loadedSelectedGameId) ?? []).some((row) => row.gameId === effectiveGameId)
+            ) {
+                const subject = friendSetSubject(loadedFriend.ulid || latestFriend.ulid, latestFriend.username, loadedSelectedGameId);
+                viewFriendSet(subject && effectiveGameId !== loadedSelectedGameId ? { subject, gameId: effectiveGameId } : null);
+                setFriendGamePayload((current) => (current == null ? current : {
+                    ...current,
+                    selectedSetId: effectiveGameId === loadedSelectedGameId ? null : effectiveGameId
+                }));
+                setRecentGamesExpanded(false);
+                setSelectedFriend(latestFriend);
+                if (!suppressViewChange) {
+                    setView("friendGame", navIntent);
+                    if (!landingOwnsTop()) {
+                        setPendingFocusKey(focusTarget || "friendgame:back");
+                    }
+                }
+                return;
+            }
 
             if (!force && sameLoadedProfile) {
                 setSelectedFriend(latestFriend);
@@ -767,6 +801,22 @@ export function useFriendsController({
                         };
                     }
 
+                    noteSetsLearned(result);
+                    if (normalizedPayload?.selectedGameId != null) {
+                        await primeGameSets(normalizedPayload.selectedGameId);
+                        if (!mountedRef.current) {
+                            return;
+                        }
+                    }
+                    if (forward && normalizedPayload) {
+                        const subject = friendSetSubject(
+                            normalizedPayload.ulid || latestFriend.ulid,
+                            latestFriend.username,
+                            normalizedPayload.selectedGameId
+                        );
+                        const setId = normalizedPayload.selectedSetId ?? null;
+                        viewFriendSet(subject && setId != null ? { subject, gameId: setId } : null);
+                    }
                     setFriendGamePayload(normalizedPayload);
 
                     if (normalizedPayload) {
@@ -777,14 +827,24 @@ export function useFriendsController({
                                 ? currentSelected
                                 : latestFriend;
                         const payloadKnowsCurrentGame = effectiveGameId == null;
+                        const reportedSetId = normalizedPayload.selectedSetId ?? null;
+                        let reportedSetTitle: string | null = null;
+                        if (reportedSetId != null) {
+                            reportedSetTitle =
+                                normalizedPayload.recentGames?.find((game) => game.gameId === reportedSetId)?.title ??
+                                (baseRow.lastGameId === reportedSetId ? baseRow.lastGameTitle : null) ??
+                                null;
+                        }
                         const nextLastGameTitle = payloadKnowsCurrentGame
-                            ? normalizedPayload?.payload?.title ??
+                            ? reportedSetTitle ??
+                              normalizedPayload?.payload?.title ??
                               normalizedPayload?.selectedGameTitle ??
                               freshestRecentGame?.title ??
                               baseRow.lastGameTitle
                             : baseRow.lastGameTitle;
                         const nextLastGameId = payloadKnowsCurrentGame
-                            ? normalizedPayload?.payload?.gameId ??
+                            ? reportedSetId ??
+                              normalizedPayload?.payload?.gameId ??
                               normalizedPayload?.selectedGameId ??
                               freshestRecentGame?.gameId ??
                               baseRow.lastGameId
@@ -824,6 +884,11 @@ export function useFriendsController({
                     }
                     else {
                         friendGameSessionRefreshKeysRef.current.add(requestedSessionKey);
+                    }
+                    if (normalizedPayload?.selectedSetId != null) {
+                        friendGameSessionRefreshKeysRef.current.add(
+                            `${latestFriend.username.toLowerCase()}:${normalizedPayload.selectedSetId}`
+                        );
                     }
                     if (result.error) {
                         setFriendGameError(result.error);
@@ -1214,6 +1279,7 @@ export function useFriendsController({
             liveRefreshingFriendUsernames,
             selectedFriend,
             friendGamePayload,
+            friendSet,
             friendGameLoading,
             friendProfileOverlayText,
             friendGameError,

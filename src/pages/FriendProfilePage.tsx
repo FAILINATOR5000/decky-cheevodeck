@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import React, { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
 import { DialogButton, Focusable, PanelSectionRow } from "@decky/ui";
 import { PanelSection } from "../components/ui/PanelSection";
@@ -42,11 +42,17 @@ import type {
     FriendRecentGame,
     FriendRow,
     GameComment,
+    GameSetRow,
     MilestoneRankBadge,
     MultiplayerFriend,
+    Payload,
     UiSize,
     ViewKey
 } from "../types";
+import { SetStrip } from "../components/achievements/SetStrip";
+import { useGameSets } from "../hooks/useGameSets";
+import type { FriendSet } from "../hooks/useFriendSetController";
+import { friendSetSubject, useFriendViewedSet, viewFriendSet } from "../utils/friendViewedSet";
 import type { CommentsSort } from "../hooks/useGameCommentsController";
 import type { RestoredCommentsWindow } from "../hooks/useCommentsWindow";
 
@@ -244,12 +250,14 @@ const FRIEND_PROFILE_SUB_TABS: { value: FriendProfileSubView; focusKey: string; 
 
 const FRIEND_ROW_FALLBACK = ["friend:filter", "friend:sort", "friendprofile:subtab:game"];
 const RECENT_PICK_FALLBACK = ["friendgame:selected"];
+const ONE_LINE: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
 type FriendProfilePageProps = {
     state: {
         view: ViewKey;
         language: LanguageCode;
         friendGamePayload: FriendGamePayload | null;
+        friendSet: FriendSet;
         selectedFriend: FriendRow | null;
         buttonSpacing: ButtonSpacing;
         recentGamesExpanded: boolean;
@@ -378,6 +386,7 @@ function FriendProfilePage(props: FriendProfilePageProps) {
         view,
         language,
         friendGamePayload,
+        friendSet,
         selectedFriend,
         buttonSpacing,
         recentGamesExpanded,
@@ -421,6 +430,49 @@ function FriendProfilePage(props: FriendProfilePageProps) {
         dynamicCommentsSentinelRootMargin,
     } = state;
     const profileSettled = selectedFriend !== null && !friendGameLoading;
+    const entryId = friendGamePayload?.selectedGameId ?? null;
+    const entryPayload = friendGamePayload?.payload ?? null;
+    const { sets, ready: setsReady } = useGameSets(entryId, view === "friendGame");
+    const stripShown = sets.length > 1;
+    const setSubject = friendSetSubject(
+        friendGamePayload?.ulid || selectedFriend?.ulid,
+        selectedFriend?.username ?? friendGamePayload?.friendUsername,
+        entryId
+    );
+    const viewedSet = useFriendViewedSet(setSubject);
+    const chipRow = viewedSet != null && viewedSet.gameId !== entryId
+        ? sets.find((set) => set.gameId === viewedSet.gameId)
+        : undefined;
+    const tileId = chipRow?.gameId ?? entryId;
+    const pickedSetId = friendGamePayload?.selectedSetId ?? null;
+    const pickedRow = pickedSetId != null ? sets.find((set) => set.gameId === pickedSetId) : undefined;
+    let loadedTile = entryPayload;
+    if (chipRow) {
+        loadedTile = friendSet.game?.selectedGameId === chipRow.gameId ? friendSet.game.payload : null;
+    }
+    const heldTileRef = useRef<{ subject: string | null; payload: Payload } | null>(null);
+    const held = heldTileRef.current;
+    let heldTile: Payload | null = null;
+    if (chipRow && held != null && held.subject === setSubject && sets.some((set) => set.gameId === held.payload.gameId)) {
+        heldTile = held.payload;
+    }
+    const shownPayload = loadedTile ?? heldTile ?? entryPayload;
+    if (loadedTile) {
+        heldTileRef.current = { subject: setSubject, payload: loadedTile };
+    }
+    const tileLoading = chipRow != null && loadedTile == null;
+    const setFailed = chipRow != null && loadedTile == null && friendSet.error != null;
+    const listGameId = shownPayload === entryPayload ? entryId : shownPayload?.gameId ?? null;
+    useEffect(() => {
+        if (viewedSet != null && setsReady && sets.length > 0 && !sets.some((set) => set.gameId === viewedSet.gameId)) {
+            viewFriendSet(null);
+        }
+    }, [viewedSet, setsReady, sets]);
+    function viewSet(set: GameSetRow) {
+        if (setSubject != null) {
+            viewFriendSet(set.gameId === entryId ? null : { subject: setSubject, gameId: set.gameId });
+        }
+    }
     const [landingOpenKey, setLandingOpenKey] = useState<string | null>(null);
     const [, setLandingOpenHeld] = useState(0);
     const wallRestoreClaim = wallCommentsCardClaim ?? wallCommentsPostClaim;
@@ -435,6 +487,8 @@ function FriendProfilePage(props: FriendProfilePageProps) {
         tabPath: [subView],
         defaultKey: "friendgame:back",
         ready: profileSettled
+            && (setsReady || entryId == null)
+            && (chipRow == null || loadedTile != null || friendSet.error != null)
             && (subView !== "wall" || wallCommentsLoaded || wallCommentsError !== null || wallRestricted),
         restoreTabPath: (tabs) => {
             const tab = FRIEND_PROFILE_SUB_TABS.find((entry) => entry.value === tabs[0]);
@@ -452,7 +506,7 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                 return showIcons && friendGameId !== null && !friendGameIconDataUri && !friendGameIngameDataUri;
             }
             return key.startsWith("achievement:")
-                && Boolean(friendGamePayload?.payload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key));
+                && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key));
         },
         open: (key) => {
             if (key.startsWith("achievement:")) {
@@ -503,6 +557,9 @@ function FriendProfilePage(props: FriendProfilePageProps) {
     const [hoveredQuickAction, setHoveredQuickAction] = useState<FriendQuickActionId | null>(null);
 
     function handleQuickActionClick(id: FriendQuickActionId) {
+        if (friendSet.loading) {
+            return;
+        }
         if (id === "history") {
             void actions.onOpenUnlockHistory();
             return;
@@ -627,11 +684,20 @@ function FriendProfilePage(props: FriendProfilePageProps) {
         return pickGamesForMosaic(recentGames);
     }, [showIcons, selectedFriend?.username, recentGamesKey]);
 
-    const recentSelectedGameId = friendGamePayload?.selectedGameId ?? friendGamePayload?.payload?.gameId ?? null;
-    const recentSelectedGameIcon =
-        friendGamePayload?.payload?.imageIcon ??
-        recentGames.find((game) => game.gameId === recentSelectedGameId)?.imageIcon ??
-        null;
+    const recentSelectedGameId = pickedRow?.gameId ?? friendGamePayload?.selectedGameId ?? friendGamePayload?.payload?.gameId ?? null;
+    let recentSelectedGameIcon: string | null;
+    if (pickedRow) {
+        recentSelectedGameIcon =
+            pickedRow.imageIcon ||
+            recentGames.find((game) => game.gameId === pickedRow.gameId)?.imageIcon ||
+            null;
+    }
+    else {
+        recentSelectedGameIcon =
+            friendGamePayload?.payload?.imageIcon ??
+            recentGames.find((game) => game.gameId === recentSelectedGameId)?.imageIcon ??
+            null;
+    }
     const recentGameEntries = useMemo<SetMosaicEntry[]>(() => {
         if (!showIcons || recentSelectedGameId == null) {
             return [];
@@ -660,9 +726,11 @@ function FriendProfilePage(props: FriendProfilePageProps) {
         void prefetchGameIcons(entries);
     }, [view, gamesMosaicEntries, recentGameEntries, recentRowEntries, recentGamesExpanded]);
 
-    const friendGameId = friendGamePayload?.payload?.gameId ?? null;
-    const friendImageIcon = friendGamePayload?.payload?.imageIcon ?? null;
-    const friendImageIngame = friendGamePayload?.payload?.imageIngame ?? null;
+    const friendGameId = shownPayload?.gameId ?? null;
+    const friendImageIcon = shownPayload?.imageIcon ?? null;
+    const friendImageIngame = shownPayload?.imageIngame ?? null;
+    const holdArtRef = useRef(false);
+    holdArtRef.current = stripShown && sets.some((set) => set.gameId === friendGameId);
     const [friendGameIconDataUri, setFriendGameIconDataUri] = useState<string | null>(null);
     const [friendGameIngameDataUri, setFriendGameIngameDataUri] = useState<string | null>(null);
     const friendGameIconColdRef = useRef(false);
@@ -688,6 +756,9 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                 if (!fromFetch) {
                     friendGameIconColdRef.current = dataUri === null;
                 }
+                if (!fromFetch && dataUri === null && holdArtRef.current) {
+                    return;
+                }
                 setFriendGameIconDataUri(dataUri);
             },
             null
@@ -708,6 +779,9 @@ function FriendProfilePage(props: FriendProfilePageProps) {
             (dataUri, fromFetch) => {
                 if (!fromFetch) {
                     friendGameIngameColdRef.current = dataUri === null;
+                }
+                if (!fromFetch && dataUri === null && holdArtRef.current) {
+                    return;
                 }
                 setFriendGameIngameDataUri(dataUri);
             },
@@ -970,14 +1044,14 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                         <SetMosaicBanner entries={recentGameEntries} mosaicSize={44}>
                             <span style={{ fontWeight: 800 }}>{t(language, "Recent Games")}</span>
                             <span style={bodyTextStyle()}>
-                                {friendGamePayload?.selectedGameTitle || t(language, "Choose")}
+                                {pickedRow?.title || friendGamePayload?.selectedGameTitle || t(language, "Choose")}
                             </span>
                         </SetMosaicBanner>
                     </FocusableItem>
                 </PanelSectionRow>
                 {recentGamesExpanded &&
                     (friendGamePayload?.recentGames ?? [])
-                        .filter((game) => game.gameId !== friendGamePayload?.selectedGameId)
+                        .filter((game) => game.gameId !== (pickedRow?.gameId ?? friendGamePayload?.selectedGameId))
                         .map((game) => {
                         function handlePickRecentGame() {
                             void actions.onPickRecentGame(game.gameId);
@@ -1036,7 +1110,7 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                     ))}
                 </Focusable>
             </PanelSection>
-            {subView === "game" && friendGamePayload?.payload && (
+            {subView === "game" && shownPayload && (
                 <PanelSection
                     title={t(language, "Game Progress")}
                 >
@@ -1139,31 +1213,52 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                                     marginTop: "6px"
                                 }}
                             >
-                                {friendGamePayload.payload.title ??
-                                    friendGamePayload.selectedGameTitle ??
-                                    t(language, "No game found")}
+                                {stripShown
+                                    ? sets[0].title
+                                    : shownPayload.title ??
+                                        friendGamePayload?.selectedGameTitle ??
+                                        t(language, "No game found")}
                             </div>
-                            <AwardStatusBadge
-                                language={language}
-                                kind={friendGamePayload.payload.highestAwardKind}
-                                style={{ marginTop: "4px" }}
-                            />
-                            <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
-                                {friendGamePayload.payload.consoleName
-                                    ? consoleInlineName(friendGamePayload.payload.consoleName)
+                            {!stripShown && (
+                                <AwardStatusBadge
+                                    language={language}
+                                    kind={shownPayload.highestAwardKind}
+                                    style={{ marginTop: "4px" }}
+                                />
+                            )}
+                            <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
+                                {shownPayload.consoleName
+                                    ? consoleInlineName(shownPayload.consoleName)
                                     : ""}
-                                {friendGamePayload.payload.consoleName && friendGamePayload.payload.userCompletion
+                                {shownPayload.consoleName && shownPayload.userCompletion && !setFailed
                                     ? " • "
                                     : ""}
-                                {friendGamePayload.payload.userCompletion
+                                {shownPayload.userCompletion && !setFailed
                                     ? t(language, "Completion: {{value}}", {
-                                        value: friendGamePayload.payload.userCompletion
+                                        value: shownPayload.userCompletion
                                     })
                                     : ""}
                             </div>
-                            <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
-                                {payloadAchievementSummaryLabel(friendGamePayload.payload, language)}
-                            </div>
+                            {setFailed ? (
+                                <div style={{ ...bodyTextStyle(), ...ONE_LINE, textAlign: "left", color: "#ff8080", opacity: 1 }}>
+                                    {localizeRuntimeText(language, friendSet.error ?? "")}
+                                </div>
+                            ) : (
+                                <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
+                                    {payloadAchievementSummaryLabel(shownPayload, language)}
+                                </div>
+                            )}
+                            {stripShown && (
+                                <SetStrip
+                                    sets={sets}
+                                    viewedId={tileId}
+                                    keyPrefix="friendgame"
+                                    fallbackKey="friendprofile:subtab:game"
+                                    language={language}
+                                    onView={viewSet}
+                                    badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload.highestAwardKind} />}
+                                />
+                            )}
                             {friendGamePayload?.selectedGameId ? (
                                 <div
                                     style={{
@@ -1187,7 +1282,8 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                                             }
 
                                             const previewed = (hoveredQuickAction ?? focusedQuickAction) === action.id;
-                                            const buttonDisabled = friendGameLoading;
+                                            const buttonDisabled = friendGameLoading
+                                                || (setFailed && action.id !== "leaderboards");
                                             const Icon = action.Icon;
 
                                             return (
@@ -1246,7 +1342,7 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                     </PanelSectionRow>
                 </PanelSection>
             )}
-            {subView === "game" && (friendGamePayload?.payload ? (
+            {subView === "game" && (shownPayload ? (
                 <>
                     <PanelSection title={t(language, "View Options")}>
                         <LabeledRow
@@ -1281,35 +1377,37 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                             </PanelSectionRow>
                         )}
                     </PanelSection>
-                    <AchievementList
-                        key={`friend:${selectedFriend?.username ?? "friend"}:${friendGamePayload?.selectedGameId ?? "none"}`}
-                        payload={friendGamePayload.payload}
-                        language={language}
-                        showIcons={showIcons}
-                        achievementStyle={achievementStyle}
-                        uiSize={uiSize}
-                        topPadding={topPadding}
-                        blockPadding={blockPadding}
-                        buttonSpacing={buttonSpacing}
-                        showAll={showAllToggleFriend ? friendShowAllAchievements : true}
-                        mode="friend"
-                        windowId="friend:achievements"
-                        heightScope={selectedFriend?.ulid || selectedFriend?.username || ""}
-                        rowFocusFallback={FRIEND_ROW_FALLBACK}
-                        filterScopeKey={`${selectedFriend?.username ?? "friend"}:${friendGamePayload?.selectedGameId ?? "none"}`}
-                        friendFilter={friendAchievementFilter}
-                        friendSort={friendAchievementSort}
-                        showRetroPoints={showRetroPoints}
-                        dynamicLoading={dynamicLoading}
-                        dynamicInitialRows={dynamicInitialRows}
-                        dynamicRowStep={dynamicRowStep}
-                        dynamicPrefetchDistance={dynamicPrefetchDistance}
-                        dynamicSentinelRootMargin={dynamicSentinelRootMargin}
-                        onAchievementClick={actions.onOpenAchievement}
-                        openFirstKey={pendingLandingKey("friendGame") ?? undefined}
-                        openAtKey={landingOpenKey ?? undefined}
-                        onOpenAtHeld={() => setLandingOpenHeld((count) => count + 1)}
-                    />
+                    {!setFailed && (
+                        <AchievementList
+                            key={`friend:${selectedFriend?.username ?? "friend"}:${listGameId ?? "none"}`}
+                            payload={shownPayload}
+                            language={language}
+                            showIcons={showIcons}
+                            achievementStyle={achievementStyle}
+                            uiSize={uiSize}
+                            topPadding={topPadding}
+                            blockPadding={blockPadding}
+                            buttonSpacing={buttonSpacing}
+                            showAll={showAllToggleFriend ? friendShowAllAchievements : true}
+                            mode="friend"
+                            windowId={listGameId === entryId ? "friend:achievements" : `friend:achievements:set:${listGameId}`}
+                            heightScope={selectedFriend?.ulid || selectedFriend?.username || ""}
+                            rowFocusFallback={FRIEND_ROW_FALLBACK}
+                            filterScopeKey={`${selectedFriend?.username ?? "friend"}:${listGameId ?? "none"}`}
+                            friendFilter={friendAchievementFilter}
+                            friendSort={friendAchievementSort}
+                            showRetroPoints={showRetroPoints}
+                            dynamicLoading={dynamicLoading}
+                            dynamicInitialRows={dynamicInitialRows}
+                            dynamicRowStep={dynamicRowStep}
+                            dynamicPrefetchDistance={dynamicPrefetchDistance}
+                            dynamicSentinelRootMargin={dynamicSentinelRootMargin}
+                            onAchievementClick={tileLoading ? undefined : actions.onOpenAchievement}
+                            openFirstKey={pendingLandingKey("friendGame") ?? undefined}
+                            openAtKey={landingOpenKey ?? undefined}
+                            onOpenAtHeld={() => setLandingOpenHeld((count) => count + 1)}
+                        />
+                    )}
                 </>
             ) : (
                 <PanelSection title={t(language, "Friend Progress")}>

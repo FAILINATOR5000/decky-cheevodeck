@@ -1424,6 +1424,7 @@ export type FriendGamePayload = {
     lastUnlockAt?: number | null;
     payload: Payload | null;
     refreshedAt?: number | null;
+    selectedSetId?: number | null;
 };
 
 type UnlockHistoryRow = {

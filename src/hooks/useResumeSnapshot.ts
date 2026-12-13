@@ -242,7 +242,10 @@ export function useResumeSnapshot(args: ResumeSnapshotArgs) {
             primaryGameId: payloadRef.current?.gameId ?? null,
             selectedFriendUsername: selectedFriendRef.current?.username ?? null,
             selectedFriendUlid: selectedFriendRef.current?.ulid ?? null,
-            friendGameId: friendGamePayloadRef.current?.selectedGameId ?? friendGameReturnGameIdRef.current ?? null,
+            friendGameId: friendGamePayloadRef.current?.selectedSetId ??
+                friendGamePayloadRef.current?.selectedGameId ??
+                friendGameReturnGameIdRef.current ??
+                null,
             friendAllGamesCount: currentView === "friendAllGames" ? null : (friendAllGamesPayloadRef.current?.results?.length ?? null),
             friendGameSource: friendGameSourceRef.current,
             friendGameSelectionMode: friendGameSelectionModeRef.current,
@@ -352,6 +355,7 @@ export function useResumeSnapshot(args: ResumeSnapshotArgs) {
         payload?.gameId,
         selectedFriend?.username,
         friendGamePayload?.selectedGameId,
+        friendGamePayload?.selectedSetId,
         friendAllGamesPayload?.results?.length,
         friendGameSource,
         friendGameSelectionMode,

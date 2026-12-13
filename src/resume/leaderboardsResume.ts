@@ -7,6 +7,8 @@ import {
 } from "./friendsResume";
 import { getSavedGameOverviewSource } from "./gameOverviewResume";
 import type { RestoreContext } from "./restoreContext";
+import { friendSetSubject, friendViewedSetFor } from "../utils/friendViewedSet";
+import { cachedGameSets } from "../hooks/useGameSets";
 
 function getSavedLeaderboardAudience(savedState: ResumeState): LeaderboardAudience {
     return savedState.leaderboardAudience === "friends" ? "friends" : "all";
@@ -30,7 +32,7 @@ export async function restoreLeaderboards(savedState: ResumeState, savedView: Vi
         const savedFriendGameSource = getSavedFriendGameSource(savedState);
         const savedFriendGameSelectionMode = getSavedFriendGameSelectionMode(savedState);
         ctx.friendGameReturnGameIdRef.current = savedState.friendGameId ?? null;
-        const leaderboardGameId =
+        let leaderboardGameId =
             savedSourceView === "friendGame"
                 ? (savedState.friendGameId ?? null)
                 : savedSourceView === "gameOverview"
@@ -48,6 +50,12 @@ export async function restoreLeaderboards(savedState: ResumeState, savedView: Vi
                 ctx.setSelectedFriend(cachedFriend);
                 ctx.setFriendGameSource(savedFriendGameSource);
                 ctx.setFriendGameSelectionMode(savedFriendGameSelectionMode);
+                const savedGameId = savedState.friendGameId ?? null;
+                const coreId = savedGameId != null ? cachedGameSets(savedGameId)?.[0]?.gameId ?? savedGameId : null;
+                const tile = friendViewedSetFor(
+                    friendSetSubject(cachedFriend.ulid || savedState.selectedFriendUlid, cachedFriend.username, coreId)
+                );
+                leaderboardGameId = tile?.gameId ?? coreId;
                 ctx.leaderboardReturnFriendRef.current = {
                     username: friendUsername,
                     gameId: savedState.friendGameId ?? null,

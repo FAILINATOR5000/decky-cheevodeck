@@ -239,6 +239,8 @@ export function useGamePayload(options: UseGamePayloadOptions) {
         loading,
         error,
         needsSettings,
+        loadedGameId,
+        loadedViewedUsername,
         reload
     };
 }

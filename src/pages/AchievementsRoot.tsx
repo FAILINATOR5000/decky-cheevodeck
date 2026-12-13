@@ -269,6 +269,7 @@ import { requestPanelEntry, takePanelEntry, takeRoute, type PanelEntry, type Pan
 import { showToggleToast } from "../utils/toggleToast";
 import { openExternalUrl, openRaGamePage, raAchievementUrl, raAchievementCommentsUrl, raGameCommentsUrl, raHomeUrl, raLookupSearchUrl, raUserUrl, raUserCommentsUrl } from "../utils/navigation";
 import { userRefFor } from "../utils/friends";
+import { markFreshFriendEntry } from "../utils/friendViewedSet";
 import { loadCachedImage } from "../utils/loadCachedImage";
 import { beginGuardedRun } from "../utils/runGuard";
 import { quickAccessWindow } from "../utils/quickAccess";
@@ -335,6 +336,7 @@ function consumePendingRouteOverrides(resumeState: ResumeState | null): { resume
     pendingFriendGameSearch = null;
     let routeLand: string | null = null;
     if (tappedFriendGameSearch != null) {
+        markFreshFriendEntry(tappedFriendGameSearch.gameId);
         nextResumeState = {
             ...(nextResumeState ?? ({} as ResumeState)),
             view: "friendGame",
@@ -820,7 +822,8 @@ function AchievementsRoot() {
         rootRef,
         setSettingsMode,
         setView,
-        setPendingFocusKey
+        setPendingFocusKey,
+        unlockHistorySource
     });
 
     const {
@@ -832,6 +835,7 @@ function AchievementsRoot() {
             liveRefreshingFriendUsernames,
             selectedFriend,
             friendGamePayload,
+            friendSet,
             friendGameLoading,
             friendProfileOverlayText,
             friendGameError,
@@ -2377,7 +2381,7 @@ function AchievementsRoot() {
     // Unlock history and guides
     const isFriendUnlockHistory = unlockHistorySource === "friendGame";
     const unlockHistoryPayload = isFriendUnlockHistory
-        ? friendGamePayload?.payload ?? null
+        ? friendSet.game?.payload ?? null
         : mainPayload;
     const unlockHistoryFriendUsername = isFriendUnlockHistory
         ? selectedFriend?.username ?? friendGamePayload?.friendUsername ?? null
@@ -2417,7 +2421,7 @@ function AchievementsRoot() {
         dynamicSentinelRootMargin,
         source: unlockHistorySource,
         friendUsername: unlockHistoryFriendUsername,
-        friendLoading: isFriendUnlockHistory && friendGameLoading,
+        friendLoading: isFriendUnlockHistory && (friendGameLoading || friendSet.loading),
         showRetroPoints,
         onBack: backFromUnlockHistory,
         onAchievementClick: async (achievement) => {
@@ -3414,6 +3418,7 @@ function AchievementsRoot() {
         unlockHistoryReturnFriendRef.current = {
             username: friendUsernameFromRefs() || null,
             gameId:
+                friendGamePayloadRef.current?.selectedSetId ??
                 friendGamePayloadRef.current?.selectedGameId ??
                 friendGamePayloadRef.current?.payload?.gameId ??
                 friendGameReturnGameIdRef.current ??
@@ -3430,6 +3435,7 @@ function AchievementsRoot() {
         friendCompareReturnFriendRef.current = {
             username: friendUsernameFromRefs() || null,
             gameId:
+                friendGamePayloadRef.current?.selectedSetId ??
                 friendGamePayloadRef.current?.selectedGameId ??
                 friendGamePayloadRef.current?.payload?.gameId ??
                 friendGameReturnGameIdRef.current ??
@@ -3463,6 +3469,7 @@ function AchievementsRoot() {
         if (friendUsername) {
             const friendGameId =
                 returnTo?.gameId ??
+                friendGamePayloadRef.current?.selectedSetId ??
                 friendGamePayloadRef.current?.selectedGameId ??
                 friendGameReturnGameIdRef.current ??
                 friendGamePayloadRef.current?.payload?.gameId ??
@@ -3524,7 +3531,10 @@ function AchievementsRoot() {
         }
         setFriendGameSource("allGames");
         const returnGameId =
-            friendGamePayloadRef.current?.selectedGameId ?? friendGameReturnGameIdRef.current ?? null;
+            friendGamePayloadRef.current?.selectedSetId ??
+            friendGamePayloadRef.current?.selectedGameId ??
+            friendGameReturnGameIdRef.current ??
+            null;
         setFriendGameSelectionMode(returnGameId != null ? "explicit" : "auto");
         return loadFriendGame(selectedFriend, returnGameId, true, "friendgame:games", false, "back");
     }
@@ -5854,6 +5864,7 @@ function AchievementsRoot() {
                                         view,
                                         language,
                                         friendGamePayload,
+                                        friendSet,
                                         selectedFriend,
                                         buttonSpacing,
                                         recentGamesExpanded,
@@ -5903,7 +5914,7 @@ function AchievementsRoot() {
                                         onFriendShowAllAchievementsChange,
                                         onBack: backFromFriendProfile,
                                         onHome: goToAchievements,
-                                        onOpenLeaderboards: () => goToLeaderboards(friendGamePayload?.selectedGameId ?? null, "friendGame"),
+                                        onOpenLeaderboards: () => goToLeaderboards(friendSet.game?.selectedGameId ?? null, "friendGame"),
                                         onOpenUnlockHistory: () => goToFriendUnlockHistory(),
                                         onOpenCompare: () => goToFriendCompare(),
                                         onOpenExternalProfile: async () => {
@@ -5919,7 +5930,10 @@ function AchievementsRoot() {
                                                 return;
                                             }
                                             friendGameReturnGameIdRef.current =
-                                                friendGamePayloadRef.current?.selectedGameId ?? friendGameReturnGameIdRef.current ?? null;
+                                                friendGamePayloadRef.current?.selectedSetId ??
+                                                friendGamePayloadRef.current?.selectedGameId ??
+                                                friendGameReturnGameIdRef.current ??
+                                                null;
                                             setAllGamesLetterRange("a-f");
                                             void loadFriendAllGames(selectedFriend, 0, 500);
                                         },
@@ -5973,7 +5987,7 @@ function AchievementsRoot() {
                                                 return;
                                             }
                                             friendEntrySourceRef.current = "profile";
-                                            const parentGameId = friendGamePayload?.payload?.gameId ?? null;
+                                            const parentGameId = friendSet.game?.payload?.gameId ?? null;
                                             const viewedSelf = Boolean(selectedFriend?.isSelf);
                                             goToAchievementOverview(
                                                 achievement,
@@ -5984,7 +5998,7 @@ function AchievementsRoot() {
                                             );
                                         },
                                         onOpenGameOnRetroAchievements: async () => {
-                                            const gameId = friendGamePayload?.payload?.gameId ?? null;
+                                            const gameId = friendSet.game?.payload?.gameId ?? friendSet.game?.selectedGameId ?? null;
                                             if (!gameId) {
                                                 return;
                                             }
@@ -6068,8 +6082,8 @@ function AchievementsRoot() {
                                         language,
                                         buttonSpacing,
                                         selectedFriend,
-                                        friendGamePayload,
-                                        friendGameLoading,
+                                        friendGamePayload: friendSet.game,
+                                        friendGameLoading: friendGameLoading || friendSet.loading,
                                         showIcons,
                                         achievementStyle,
                                         uiSize,
@@ -6091,7 +6105,7 @@ function AchievementsRoot() {
                                                 return;
                                             }
                                             friendEntrySourceRef.current = "compareGame";
-                                            const parentGameId = friendGamePayload?.payload?.gameId ?? null;
+                                            const parentGameId = friendSet.game?.payload?.gameId ?? null;
                                             goToAchievementOverview(
                                                 achievement,
                                                 parentGameId,

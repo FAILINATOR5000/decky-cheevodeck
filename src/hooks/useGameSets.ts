@@ -8,6 +8,29 @@ import { useSetsLearned } from "../utils/liveSets";
 const setsByGame = new Map<number, GameSetRow[]>();
 let learnedSeen = 0;
 
+export function cachedGameSets(gameId: number | null): GameSetRow[] | undefined {
+    return gameId != null ? setsByGame.get(gameId) : undefined;
+}
+
+function rememberSets(gameId: number, rows: GameSetRow[]) {
+    setsByGame.set(gameId, rows);
+    for (const row of rows) {
+        if (!setsByGame.has(row.gameId)) {
+            setsByGame.set(row.gameId, rows);
+        }
+    }
+}
+
+export async function primeGameSets(gameId: number): Promise<void> {
+    try {
+        const result = await getGameSets(gameId, null);
+        rememberSets(gameId, Array.isArray(result?.sets) ? result.sets : []);
+    }
+    catch (e) {
+        logError(`getGameSets ${gameId}`, e);
+    }
+}
+
 function sameSets(a: GameSetRow[], b: GameSetRow[]): boolean {
     return a.length === b.length && a.every((row, index) => (
         row.gameId === b[index].gameId
@@ -63,12 +86,7 @@ export function useGameSets(gameId: number | null, isActive: boolean) {
             if (canceled) {
                 return;
             }
-            setsByGame.set(gameId, rows);
-            for (const row of rows) {
-                if (!setsByGame.has(row.gameId)) {
-                    setsByGame.set(row.gameId, rows);
-                }
-            }
+            rememberSets(gameId, rows);
             setSets((shown) => (sameSets(shown, rows) ? shown : rows));
             setReadyFor(gameId);
         })();
