@@ -399,7 +399,8 @@ class CheevoCheckService:
                 if index < len(consoles) - 1:
                     self._cancel.wait(FETCH_GAP_SECONDS)
             if fetched:
-                self._store.save_ra_data(fetched)
+                every = error is None and not self._cancel.is_set() and consoles is not None
+                self._store.save_ra_data(fetched, complete=every)
         except Exception as exc:
             decky.logger.exception("cheevocheck: the RA data download failed (%s)", type(exc).__name__)
             error = DOWNLOAD_FAILED
@@ -513,7 +514,7 @@ class CheevoCheckService:
 
         if offline:
             data = self._store.load_ra_data()
-            if data is None:
+            if data is None or data.get("partial"):
                 return ABORT_NO_DATA
             stored = {key: entry for key, entry in data["consoles"].items() if to_int(key, 0) in wanted}
             missing = sorted(cid for cid in asked_for if str(cid) not in stored)
@@ -537,7 +538,7 @@ class CheevoCheckService:
                 return ABORT_CANCELLED
             if fetched is None:
                 return ABORT_FETCH_FAILED
-            self._store.save_ra_data(fetched)
+            self._store.save_ra_data(fetched, complete=True)
             data_built_at = int(time.time())
             stored = fetched
             missing = []

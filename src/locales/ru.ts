@@ -1182,6 +1182,7 @@ const RU: LocaleTable = {
     "← Back to Leaderboards": "← Назад к рейтингам",
     Cancel: "Отмена",
     "Refreshing Achievements...": "Обновление достижений...",
+    "Loading System Info...": "Загрузка сведений о системе...",
     "Just a paws...": "Минутку, мур-мур...",
     "Hold tight... still connecting! Trying to reach RA servers... could be your connection or their servers are slow.": "Секунду... подключение продолжается! Идёт попытка связаться с серверами RA... возможно, дело в вашем соединении или их серверы работают медленно.",
     "Herding cats...": "Пасём котов...",

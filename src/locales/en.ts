@@ -1181,6 +1181,7 @@ export const EN: LocaleTable = {
     "← Back to Leaderboards": "← Back to Leaderboards",
     Cancel: "Cancel",
     "Refreshing Achievements...": "Refreshing Achievements...",
+    "Loading System Info...": "Loading System Info...",
     "Just a paws...": "Just a paws...",
     "Hold tight... still connecting! Trying to reach RA servers... could be your connection or their servers are slow.": "Hold tight... still connecting! Trying to reach RA servers... could be your connection or their servers are slow.",
     "Herding cats...": "Herding cats...",

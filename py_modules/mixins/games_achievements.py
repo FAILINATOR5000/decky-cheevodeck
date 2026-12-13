@@ -1,10 +1,13 @@
 import asyncio
+import time
 
 import decky
 
-from utils import frontend_error, norm_game_id
+from utils import frontend_error, norm_game_id, to_int
 
 from mixins._context import PluginContext
+
+LIST_STALE_SECONDS = 30 * 24 * 60 * 60
 
 
 class GamesAchievementsMixin(PluginContext):
@@ -145,6 +148,7 @@ class GamesAchievementsMixin(PluginContext):
 
         account_key = self._user_dir_key(cfg)
         tracked_dir = self._user_scope_base(account_key) / "tracked"
+        learned = []
         result = self.current_game_service.check_current_game(
             username,
             web_api_key,
@@ -153,7 +157,11 @@ class GamesAchievementsMixin(PluginContext):
             account_key=account_key,
             tracked_dir=tracked_dir,
             sets_of=self.set_index.sets_for,
+            learn_console=lambda console_id, game_id, why: self._learn_console_games(console_id, game_id, web_api_key,
+                                                                                     why, learned),
+            knows=self.set_index.knows,
         )
+        result["setsLearned"] = bool(learned)
         updated = []
         updated_payloads = []
         for set_id, marker, items in result.pop("movedSets", []):
@@ -197,33 +205,74 @@ class GamesAchievementsMixin(PluginContext):
                 "changed": False,
             }
 
-        return self.current_game_service.refresh_current_game(
+        account_key = self._user_dir_key(cfg)
+        learned = []
+        result = self.current_game_service.refresh_current_game(
             username,
             web_api_key,
             unlock_lookback_minutes,
             force=force,
-            account_key=self._user_dir_key(cfg),
-            tracked_dir=self._user_scope_base(self._user_dir_key(cfg)) / "tracked",
+            account_key=account_key,
+            tracked_dir=self._user_scope_base(account_key) / "tracked",
             sets_of=self.set_index.sets_for,
-            learn_console=lambda console_id, game_id: self._learn_console_games(console_id, game_id, web_api_key),
+            learn_console=lambda console_id, game_id, why: self._learn_console_games(console_id, game_id, web_api_key,
+                                                                                     why, learned),
+            knows=self.set_index.knows,
         )
+        result["setsLearned"] = bool(learned)
+        return result
 
-    def _learn_console_games(self, console_id: int, game_id: int, web_api_key: str) -> bool:
-        if console_id <= 0 or game_id in self._learns_failed:
+    def _learn_console_games(self, console_id: int, game_id, web_api_key: str, why: str, learned: list) -> bool:
+        if console_id <= 0:
             return False
-        saved = ((self.cheevo_check_store.load_ra_data() or {}).get("consoles") or {}).get(str(console_id))
-        if isinstance(saved, dict) and str(game_id) in (saved.get("games") or {}):
-            return False
+        started = time.monotonic()
         try:
-            learned = self.cheevo_check_service.learn_console(console_id, web_api_key)
+            if why == "subset":
+                if game_id in self._learns_failed or self.set_index.knows(game_id):
+                    return False
+            elif why == "list":
+                if console_id in self._list_learns_failed or not self._list_due(console_id):
+                    return False
+            elif console_id in self._unknown_learns or console_id in learned:
+                return False
+            answer = self.cheevo_check_service.learn_console(console_id, web_api_key)
         except Exception as e:
             decky.logger.warning("live sets: couldn't learn console %s's games (%s)", console_id, type(e).__name__)
-            learned = False
-        if learned is False:
-            self._learns_failed.add(game_id)
-        elif learned:
-            decky.logger.info("live sets: learned console %s for subset %s", console_id, game_id)
-        return bool(learned)
+            answer = False
+        if answer is None:
+            return False
+        if why == "unknown":
+            self._unknown_learns.add(console_id)
+        if answer is False:
+            if why == "subset":
+                self._learns_failed.add(game_id)
+            elif why == "list":
+                self._list_learns_failed.add(console_id)
+            return False
+        decky.logger.info("live sets: learned console %s in %.1fs (%s, game %s)", console_id,
+                          time.monotonic() - started, why, game_id)
+        learned.append(console_id)
+        return True
+
+    def _list_due(self, console_id: int) -> bool:
+        fetched = self.set_index.list_fetched_at(console_id)
+        return fetched is None or time.time() - fetched > LIST_STALE_SECONDS
+
+    async def system_list_due(self):
+        def due():
+            payload = self.cache_store.load_payload().get("payload") or {}
+            console_id = to_int(payload.get("consoleId"), 0)
+            if console_id <= 0 or console_id in self._list_learns_failed or console_id in self._list_covered:
+                return False
+            if self.cheevo_check_service.status().get("running") or not self._list_due(console_id):
+                return False
+            self._list_covered.add(console_id)
+            return True
+        try:
+            return {"ok": True, "due": await asyncio.to_thread(due)}
+        except Exception as e:
+            decky.logger.warning("live sets: couldn't tell whether a console list is due (%s)", type(e).__name__)
+            return {"ok": True, "due": False}
 
     async def get_game_payload(self, game_id=None, force: bool = False):
         ulid = self._active_ulid()

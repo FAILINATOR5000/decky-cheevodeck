@@ -43,7 +43,7 @@ import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { currentGameMovedSince } from "./currentGameCheck";
 import { LAUNCH_SOURCE } from "./emulatorShortcuts";
 import { logError } from "./errors";
-import { noteUpdatedSets } from "./liveSets";
+import { noteSetsLearned, noteUpdatedSets } from "./liveSets";
 import { START_SOUND_MS, playStart } from "./lobbySounds";
 import { multiplayerChoices } from "./multiplayerChoices";
 import { logMultiplayer, multiplayerRoomMarker, pressMultiplayerReady, subscribeMultiplayerRoom } from "./multiplayerRoomState";
@@ -734,8 +734,9 @@ function followCurrentGame() {
         try {
             const checked = await checkCurrentGame();
             noteUpdatedSets(checked?.updatedSets);
+            noteSetsLearned(checked);
             if (checked?.changed) {
-                await refreshCurrentGame(true);
+                noteSetsLearned(await refreshCurrentGame(true));
             }
         }
         catch (e) {
@@ -766,12 +767,13 @@ function followPlayedGame(follow: PlayFollow) {
         try {
             const checked = await checkCurrentGame();
             noteUpdatedSets(checked?.updatedSets);
+            noteSetsLearned(checked);
             const moved = checked?.currentGameId != null && checked.currentGameId !== checked.cachedGameId;
             if (playFollow === follow && checked?.changed) {
                 if (moved) {
                     playFollow = null;
                 }
-                await refreshCurrentGame(true);
+                noteSetsLearned(await refreshCurrentGame(true));
                 if (moved) {
                     return;
                 }

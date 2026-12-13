@@ -1183,6 +1183,7 @@ const ES: LocaleTable = {
     "← Back to Leaderboards": "← Volver a tablas de clasificación",
     Cancel: "Cancelar",
     "Refreshing Achievements...": "Actualizando logros...",
+    "Loading System Info...": "Cargando información del sistema...",
     "Just a paws...": "Solo una patita...",
     "Hold tight... still connecting! Trying to reach RA servers... could be your connection or their servers are slow.": "Un momento... ¡todavía conectando! Intentando llegar a los servidores de RA... puede ser tu conexión o que sus servidores vayan lentos.",
     "Herding cats...": "Arreando gatos...",

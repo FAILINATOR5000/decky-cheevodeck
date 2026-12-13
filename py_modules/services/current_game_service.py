@@ -318,6 +318,7 @@ class CurrentGameService:
             "gameId": norm_game_id(game.get("ID", game.get("id", fallback_game_id))),
             "title": game.get("Title", game.get("title")),
             "consoleName": game.get("ConsoleName", game.get("consoleName")),
+            "consoleId": to_int(game.get("ConsoleID", game.get("consoleId")), 0) or None,
             "developer": game.get("Developer", game.get("developer")),
             "publisher": game.get("Publisher", game.get("publisher")),
             "genre": game.get("Genre", game.get("genre")),
@@ -354,6 +355,22 @@ class CurrentGameService:
             decky.logger.warning("live sets: couldn't read the sets of %s (%s)", reported, e)
             return reported
         return strip[0]["gameId"] if strip else reported
+
+    def _learn_unknown_sets(self, recent, payload, learn_console, knows) -> None:
+        console_name = str((payload or {}).get("consoleName") or "")
+        console_id = to_int((payload or {}).get("consoleId"), 0)
+        if not console_name or console_id <= 0:
+            return
+        try:
+            for item in recent or []:
+                if str(item.get("ConsoleName", item.get("consoleName")) or "") != console_name:
+                    continue
+                game_id = norm_game_id(item.get("GameID", item.get("gameId")))
+                if game_id is not None and not knows(game_id):
+                    learn_console(console_id, game_id, "unknown")
+                    return
+        except Exception as e:
+            decky.logger.warning("live sets: couldn't look for unknown sets on %s (%s)", console_name, e)
 
     def _moved_sets(self, account_key, current_game_id, recent, sets_of) -> list:
         moved = []
@@ -470,6 +487,7 @@ class CurrentGameService:
             "gameId": None,
             "title": None,
             "consoleName": None,
+            "consoleId": None,
             "status": "No current or last-played game was returned.",
             "numAchievements": 0,
             "numAwardedToUser": 0,
@@ -551,7 +569,7 @@ class CurrentGameService:
         return str(self._settings_store.load_config().get("activeUlid") or "") != account_key
 
     def check_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, auto_refresh: bool,
-                           *, account_key: str, tracked_dir: Path, sets_of) -> dict:
+                           *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
@@ -566,6 +584,9 @@ class CurrentGameService:
             same_game = bool(cached) and (current_game_id == cached_game_id)
             changed = not same_game
             payload = cached
+
+            if same_game:
+                learn_console(to_int(cached.get("consoleId"), 0), current_game_id, "list")
 
             if same_game and self._cache_store.is_payload_stale_for_full_refresh(cached_meta):
                 return {
@@ -582,6 +603,7 @@ class CurrentGameService:
             if same_game and auto_refresh:
                 data_at = int(time.time())
                 recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)
+                self._learn_unknown_sets(recent, cached, learn_console, knows)
                 try:
                     moved_sets = self._moved_sets(account_key, current_game_id, recent, sets_of)
                 except Exception as e:
@@ -636,7 +658,7 @@ class CurrentGameService:
             }
 
     def refresh_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, force: bool = False,
-                             *, account_key: str, tracked_dir: Path, sets_of, learn_console) -> dict:
+                             *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
@@ -652,8 +674,8 @@ class CurrentGameService:
             if current_game_id and current_game_id != cached_game_id:
                 data_at = int(time.time())
                 game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
-                if split_title((game or {}).get("Title"))[1] is not None \
-                        and learn_console(to_int((game or {}).get("ConsoleID"), 0), current_game_id):
+                why = "subset" if split_title((game or {}).get("Title"))[1] is not None else "list"
+                if learn_console(to_int((game or {}).get("ConsoleID"), 0), current_game_id, why):
                     base = self._base_set(current_game_id, cached_game_id, sets_of)
                     if base != current_game_id:
                         decky.logger.info("live sets: %s is a subset of %s", current_game_id, base)
@@ -667,6 +689,7 @@ class CurrentGameService:
                 latest_recent_same_game = self._find_latest_unlock_for_game(recent_same_game, current_game_id)
                 current_recent_marker = self._marker_from_item(latest_recent_same_game)
                 cached_recent_marker = cached_meta.get("recentUnlockMarker")
+                self._learn_unknown_sets(recent, cached, learn_console, knows)
 
                 if current_recent_marker == cached_recent_marker:
                     return {"payload": cached, "changed": False, "richPresence": rich_presence}
@@ -710,6 +733,7 @@ class CurrentGameService:
 
             if recent is None:
                 recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)
+            self._learn_unknown_sets(recent, payload, learn_console, knows)
             latest_recent_same_game = self._find_latest_unlock_for_game(recent, current_game_id)
             current_recent_marker = self._marker_from_item(latest_recent_same_game)
 

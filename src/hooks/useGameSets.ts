@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { getGameSets } from "../api";
 import type { GameSetRow } from "../types";
 import { logError } from "../utils/errors";
+import { useSetsLearned } from "../utils/liveSets";
 
 const setsByGame = new Map<number, GameSetRow[]>();
+let learnedSeen = 0;
 
 function sameSets(a: GameSetRow[], b: GameSetRow[]): boolean {
     return a.length === b.length && a.every((row, index) => (
@@ -23,10 +25,19 @@ export function useGameSets(gameId: number | null, isActive: boolean) {
     setsRef.current = sets;
 
     const inStrip = gameId != null && sets.some((row) => row.gameId === gameId);
+    const learned = useSetsLearned();
 
     useEffect(() => {
         if (!isActive || gameId == null) {
             return;
+        }
+        if (learned !== learnedSeen) {
+            learnedSeen = learned;
+            for (const [id, rows] of setsByGame) {
+                if (rows.length === 0) {
+                    setsByGame.delete(id);
+                }
+            }
         }
         const current = setsRef.current;
         const known = current.some((row) => row.gameId === gameId) ? current : setsByGame.get(gameId);
@@ -64,7 +75,7 @@ export function useGameSets(gameId: number | null, isActive: boolean) {
         return () => {
             canceled = true;
         };
-    }, [gameId, isActive]);
+    }, [gameId, isActive, learned]);
 
     const cached = gameId != null && !inStrip && readyFor !== gameId ? setsByGame.get(gameId) : undefined;
     return {

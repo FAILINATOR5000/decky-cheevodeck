@@ -364,7 +364,7 @@ class CheevoCheckStore:
         cached = self._summary_cache
         if cached[0] != stamp:
             data = self.load_ra_data()
-            if data is None:
+            if data is None or data.get("partial"):
                 return {"available": False, "builtAt": 0, "consoles": 0}
             built_at = to_int(data.get("builtAt", 0), 0)
             consoles = data.get("consoles") or {}
@@ -377,7 +377,7 @@ class CheevoCheckStore:
             cached = self._summary_cache = (stamp, summary)
         return dict(cached[1])
 
-    def save_ra_data(self, consoles: dict) -> None:
+    def save_ra_data(self, consoles: dict, complete: bool = False) -> None:
         """Merge freshly fetched consoles into the database.
 
         Each console in ``consoles`` replaces its old entry whole and is stamped
@@ -386,7 +386,9 @@ class CheevoCheckStore:
         intact.
         """
         now = int(time.time())
-        current = self.load_ra_data() or {}
+        loaded = self.load_ra_data()
+        current = loaded or {}
+        partial = (bool(current.get("partial")) if loaded is not None else True) and not complete
         old_built = to_int(current.get("builtAt", 0), 0)
         merged = {}
         for key, entry in (current.get("consoles") or {}).items():
@@ -401,6 +403,7 @@ class CheevoCheckStore:
                 "schemaVersion": CURRENT_SCHEMA_VERSION,
                 "builtAt": now,
                 "consoles": merged,
+                **({"partial": True} if partial else {}),
             },
             compact=True,
         )

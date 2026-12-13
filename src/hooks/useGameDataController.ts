@@ -6,12 +6,12 @@ import {
     type RefObject,
     type SetStateAction
 } from "react";
-import { checkCurrentGame, clearResumeState, logFocusDebug, refreshCurrentGame, saveResumeState } from "../api";
+import { checkCurrentGame, clearResumeState, logFocusDebug, refreshCurrentGame, saveResumeState, systemListDue } from "../api";
 import { rootMountReason } from "../focusRecords";
 import type { LanguageCode } from "../locales";
 import type { Payload, ResumeState, ViewKey } from "../types";
 import { noteCurrentGameMoved, takeCheckOnNextMount } from "../utils/currentGameCheck";
-import { noteUpdatedSets } from "../utils/liveSets";
+import { noteSetsLearned, noteUpdatedSets } from "../utils/liveSets";
 import { noteRichPresence } from "../utils/richPresence";
 import { logError } from "../utils/errors"
 import { t } from "../locales"
@@ -22,6 +22,8 @@ type BootstrapState = {
     autoRefresh: boolean;
     payload: Payload | null;
 };
+
+const SYSTEM_INFO_COVER_LIMIT_MS = 30_000;
 
 type UseGameDataControllerArgs = {
     mountedRef: RefObject<boolean>;
@@ -77,11 +79,12 @@ export function useGameDataController({
         payloadRef.current = payload;
     }, [payload, payloadRef]);
 
+    const loadingKeyRef = useRef<"Refreshing Achievements..." | "Loading System Info...">("Refreshing Achievements...");
     useEffect(() => {
         if (!loading) {
             return;
         }
-        setLoadingText(t(language, "Refreshing Achievements..."));
+        setLoadingText(t(language, loadingKeyRef.current));
     }, [language, loading, setLoadingText]);
 
     const refreshGameData = useCallback(
@@ -103,6 +106,7 @@ export function useGameDataController({
 
             refreshBusyRef.current = true;
             setCheckingGame(false);
+            loadingKeyRef.current = "Refreshing Achievements...";
             setLoadingText(loadingMessage);
             setLoading(true);
             setError(null);
@@ -122,6 +126,7 @@ export function useGameDataController({
                 }
                 else {
                     noteRichPresence(result.payload?.gameId, result.richPresence);
+                    noteSetsLearned(result);
                     setSettingsMode(false);
                     setError(result.error ?? null);
                     setPayload(result.payload);
@@ -177,13 +182,37 @@ export function useGameDataController({
         if (shouldShowTrackedValidation) {
             setTrackedValidating(true);
         }
+        let checkDone = false;
+        const checking = checkCurrentGame().finally(() => {
+            checkDone = true;
+        });
+        checking.catch(() => undefined);
+        const listDue = await systemListDue().then((answer) => Boolean(answer?.due), (e) => {
+            logError("check: couldn't ask whether a system list is due", e);
+            return false;
+        });
+        let coverTimer = 0;
+        const covered = listDue && !checkDone && mountedRef.current && !refreshBusyRef.current;
+        const liftCover = () => {
+            if (mountedRef.current && !refreshBusyRef.current) {
+                setLoading(false);
+            }
+        };
+        if (covered) {
+            loadingKeyRef.current = "Loading System Info...";
+            setLoadingText(t(language, "Loading System Info..."));
+            setLoading(true);
+            coverTimer = window.setTimeout(liftCover, SYSTEM_INFO_COVER_LIMIT_MS);
+        }
+
         try {
-            const result = await checkCurrentGame();
+            const result = await checking;
             if (result.changed && !result.sameGame) {
                 noteCurrentGameMoved();
             }
             noteRichPresence(result.currentGameId, result.richPresence);
             noteUpdatedSets(result.updatedSets);
+            noteSetsLearned(result);
             if (!mountedRef.current) {
                 return;
             }
@@ -217,6 +246,10 @@ export function useGameDataController({
                 setError(String(e?.message || e || "Couldn't check your current game right now."));
             }
         } finally {
+            if (covered) {
+                window.clearTimeout(coverTimer);
+                liftCover();
+            }
             if (mountedRef.current) {
                 setCheckingGame(false);
                 setTrackedValidating(false);

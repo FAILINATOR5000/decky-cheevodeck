@@ -25,3 +25,19 @@ function subscribe(listener: () => void): () => void {
 export function useSetUpdates(gameId: number | null): number {
     return useSyncExternalStore(subscribe, () => (gameId == null ? 0 : updates.get(gameId) ?? 0));
 }
+
+let learned = 0;
+
+export function noteSetsLearned(answer: object | null | undefined) {
+    if (!answer || !("setsLearned" in answer) || answer.setsLearned !== true) {
+        return;
+    }
+    learned += 1;
+    for (const listener of listeners) {
+        listener();
+    }
+}
+
+export function useSetsLearned(): number {
+    return useSyncExternalStore(subscribe, () => learned);
+}
