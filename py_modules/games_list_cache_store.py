@@ -254,9 +254,17 @@ class GamesListCacheStore:
         for row in payload.get("results") or []:
             if isinstance(row, dict):
                 rows[str(to_int(row.get("gameId"), 0))] = row
-        keep = {gid: entry for gid, entry in patches.items() if gid not in rows or not _covers(rows[gid], entry)}
+        started = to_int(payload.get("refreshedAt"), 0)
+        keep = {
+            gid: entry for gid, entry in patches.items()
+            if (not started or to_int(entry.get("at"), 0) >= started)
+            and (gid not in rows or not _covers(rows[gid], entry))
+        }
         if len(keep) != len(patches):
             self._save_patches(key, keep)
+            with self._master_lock:
+                for gid in patches.keys() - keep.keys():
+                    self._last_patched.pop((key, to_int(gid, 0)), None)
 
     def clear_all(self) -> list:
         cleared = []
