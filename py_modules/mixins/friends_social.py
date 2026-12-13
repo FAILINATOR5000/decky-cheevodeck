@@ -257,17 +257,18 @@ class FriendsSocialMixin(PluginContext):
             }
 
     async def get_now_playing_activity(self, game_id=None):
-        """Per-game activity feed for the Now Playing tab's Activity sub-tab.
+        """Activity feed for a game and its subsets, for the Now Playing tab's Activity sub-tab.
 
         Returns the merged list of:
-          * events captured continuously into the per-game cache (starred
-            friends, plus anyone caught by an earlier on-demand snapshot)
-          * fresh events from the global feed for this game (catches
+          * events captured continuously into each set's per-game cache
+            (starred friends, plus anyone caught by an earlier on-demand
+            snapshot)
+          * fresh events from the global feed for those sets (catches
             non-starred friends whose events haven't been snapshotted yet)
 
         The act of calling this endpoint also snapshots the current global
-        feed for ``game_id`` into the per-game cache, so the next call
-        sees those events even if they've since aged out of the global
+        feed for each set into that set's own per-game cache, so the next
+        call sees those events even if they've since aged out of the global
         feed.
         """
         normalised_game_id = norm_game_id(game_id)
@@ -280,9 +281,18 @@ class FriendsSocialMixin(PluginContext):
             if not isinstance(global_events, list):
                 global_events = []
 
-            self.game_activity_history_service.snapshot_for_game(normalised_game_id, global_events)
+            try:
+                rows = await asyncio.to_thread(self.set_index.sets_for, normalised_game_id)
+            except Exception as e:
+                decky.logger.warning("activity: couldn't read the sets of %s (%s)", normalised_game_id,
+                                     type(e).__name__)
+                rows = []
+            game_ids = [row["gameId"] for row in rows] or [normalised_game_id]
 
-            events = self.game_activity_history_service.get_events_for_game(normalised_game_id)
+            for set_id in game_ids:
+                self.game_activity_history_service.snapshot_for_game(set_id, global_events)
+
+            events = self.game_activity_history_service.get_events_for_games(game_ids)
             return {"ok": True, "events": events}
         except Exception as e:
             return {

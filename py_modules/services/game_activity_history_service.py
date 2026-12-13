@@ -184,3 +184,9 @@ class GameActivityHistoryService:
 
         entry = self._load_entry(game_key)
         return self._normalise_events(entry["events"])
+
+    def get_events_for_games(self, game_ids):
+        events = []
+        for game_id in game_ids:
+            events.extend(self.get_events_for_game(game_id))
+        return self._normalise_events(events)
