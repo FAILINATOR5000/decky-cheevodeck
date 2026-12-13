@@ -558,12 +558,16 @@ class CurrentGameService:
             "achievements": [],
         }
 
-    def _build_meta(self, game_id, recent_unlock_marker):
+    def _build_meta(self, game_id, recent_unlock_marker, refreshed_at=None):
         return {
             "gameId": norm_game_id(game_id),
             "recentUnlockMarker": recent_unlock_marker,
-            "refreshFinishedAt": int(time.time()),
+            "refreshFinishedAt": int(time.time()) if refreshed_at is None else refreshed_at,
         }
+
+    def _downloaded_at(self, wrapper) -> int:
+        meta = wrapper.get("meta") or {}
+        return to_int(meta.get("refreshFinishedAt"), 0)
 
     def get_recent_unlock_history(self, username: str, web_api_key: str, game_id, minutes: int = 10080) -> dict:
         game_id = norm_game_id(game_id)
@@ -693,7 +697,8 @@ class CurrentGameService:
                         payload = self._patch_recent_unlocks_into_payload(fresh_cached, recent_same_game)
                         unlocks_placed = payload is not fresh_cached
                         cleanup = self._settings_store.cleanup_tracked_against_payload(payload, tracked_dir=tracked_dir)
-                        self._cache_store.save_payload(payload, self._build_meta(current_game_id, current_recent_marker))
+                        self._cache_store.save_payload(payload, self._build_meta(current_game_id, current_recent_marker,
+                                                                                 self._downloaded_at(fresh_wrapper)))
                     self._emit_tracked_unlock_notifications(payload, cleanup.get("removedIds"))
                     self._nudge_tracked_sets_monitor(
                         current_game_id, fresh_cached, account_key, data_at, "unlock", recent_same_game,
@@ -767,7 +772,8 @@ class CurrentGameService:
                         return {"payload": fresh_cached, "changed": False}
                     patched_payload = self._patch_recent_unlocks_into_payload(fresh_cached, recent_same_game)
                     cleanup = self._settings_store.cleanup_tracked_against_payload(patched_payload, tracked_dir=tracked_dir)
-                    self._cache_store.save_payload(patched_payload, self._build_meta(current_game_id, current_recent_marker))
+                    self._cache_store.save_payload(patched_payload, self._build_meta(current_game_id, current_recent_marker,
+                                                                                     self._downloaded_at(fresh_wrapper)))
                 self._emit_tracked_unlock_notifications(patched_payload, cleanup.get("removedIds"))
                 self._nudge_tracked_sets_monitor(
                     current_game_id, fresh_cached, account_key, data_at, "unlock", recent_same_game,
