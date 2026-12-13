@@ -40,7 +40,7 @@ import type { InputProfileNote, MultiplayerRestoreRecord, PlayChoice } from "../
 
 import { showNetplaySteps, type NetplaySteps } from "../components/multiplayer/NetplayStepsModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
-import { currentGameMovedSince } from "./currentGameCheck";
+import { currentGameMovedSince, noteCurrentGameRefreshed } from "./currentGameCheck";
 import { LAUNCH_SOURCE } from "./emulatorShortcuts";
 import { logError } from "./errors";
 import { noteSetsLearned, noteUpdatedSets } from "./liveSets";
@@ -736,7 +736,9 @@ function followCurrentGame() {
             noteUpdatedSets(checked?.updatedSets);
             noteSetsLearned(checked);
             if (checked?.changed) {
-                noteSetsLearned(await refreshCurrentGame(true));
+                const refreshed = await refreshCurrentGame(true);
+                noteSetsLearned(refreshed);
+                noteCurrentGameRefreshed(refreshed);
             }
         }
         catch (e) {
@@ -773,7 +775,9 @@ function followPlayedGame(follow: PlayFollow) {
                 if (moved) {
                     playFollow = null;
                 }
-                noteSetsLearned(await refreshCurrentGame(true));
+                const refreshed = await refreshCurrentGame(true);
+                noteSetsLearned(refreshed);
+                noteCurrentGameRefreshed(refreshed);
                 if (moved) {
                     return;
                 }

@@ -10,7 +10,7 @@ import { checkCurrentGame, clearResumeState, logFocusDebug, refreshCurrentGame, 
 import { rootMountReason } from "../focusRecords";
 import type { LanguageCode } from "../locales";
 import type { Payload, ResumeState, ViewKey } from "../types";
-import { noteCurrentGameMoved, takeCheckOnNextMount } from "../utils/currentGameCheck";
+import { noteCurrentGameMoved, takeCheckOnNextMount, useCurrentGameRefreshed } from "../utils/currentGameCheck";
 import { noteSetsLearned, noteUpdatedSets } from "../utils/liveSets";
 import { noteRichPresence } from "../utils/richPresence";
 import { logError } from "../utils/errors"
@@ -78,6 +78,28 @@ export function useGameDataController({
     useEffect(() => {
         payloadRef.current = payload;
     }, [payload, payloadRef]);
+
+    const refreshed = useCurrentGameRefreshed();
+    const refreshSeenRef = useRef(refreshed.version);
+    useEffect(() => {
+        if (refreshed.version === refreshSeenRef.current) {
+            return;
+        }
+        refreshSeenRef.current = refreshed.version;
+        const result = refreshed.result;
+        if (!result || result.needsSettings || result.error || !result.payload || refreshBusyRef.current) {
+            return;
+        }
+        if (result.payload.gameId === payloadRef.current?.gameId) {
+            return;
+        }
+        noteRichPresence(result.payload.gameId, result.richPresence);
+        setSettingsMode(false);
+        setError(null);
+        setPayload(result.payload);
+        const nextGameId = result.payload.gameId ?? null;
+        setPendingPrimaryViewRestoreGameId((pending) => (pending === undefined ? undefined : nextGameId));
+    }, [refreshed]);
 
     const loadingKeyRef = useRef<"Refreshing Achievements..." | "Loading System Info...">("Refreshing Achievements...");
     useEffect(() => {
