@@ -78,6 +78,7 @@ type PerGameSettingsProps = {
 function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => void; close: () => void }) {
     const { language, gameId, title, close, context } = props;
     const [info, setInfo] = useState(props.info);
+    const baseId = props.info.coreGameId ?? null;
     const versions = info.versions && (info.versions.count >= 2 || hasDiscSet(info.versions)) ? info.versions : null;
     const tabs: SettingsTab[] = context ? ["controls"] : versions ? [...TABS, "versions"] : TABS;
     const [openTab, setTab] = useState<SettingsTab>("controls");
@@ -130,10 +131,10 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             return;
         }
         let alive = true;
-        multiplayerPlayInfo(gameId, null, context?.mode ?? "")
+        multiplayerPlayInfo(gameId, null, context?.mode ?? "", baseId)
             .then((next) => {
                 if (!context) {
-                    rememberPlayInfo(gameId, next);
+                    rememberPlayInfo(gameId, next, baseId);
                 }
                 if (alive) {
                     setInfo(next);
@@ -206,7 +207,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         props.launching();
         close();
         props.onLaunching?.();
-        void launchPick(language, gameId, pick, false, run, disc);
+        void launchPick(language, gameId, pick, false, run, disc, baseId);
     }
 
     function makeVersionDefault(hash: string) {
@@ -237,7 +238,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     }
 
     function namedVersions(found: PlayInfo) {
-        rememberPlayInfo(gameId, found);
+        rememberPlayInfo(gameId, found, baseId);
         setInfo((was) => (was.versions && found.versions
             ? {
                 ...was,
@@ -420,6 +421,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             <VersionsBody
                 language={language}
                 gameId={gameId}
+                baseId={baseId}
                 versions={versions}
                 onNamed={namedVersions}
                 allowTemporary={allowTemporary}

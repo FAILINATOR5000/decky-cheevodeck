@@ -250,7 +250,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
                 go(info);
                 return;
             }
-            await openFixIt(live.current.props.language, { target: "play", gameId, title: game.title });
+            await openFixIt(live.current.props.language, { target: "play", gameId: info.launchGameId ?? gameId, title: game.title });
         }
         catch (e) {
             logError("search: couldn't ask whether this game can launch", e);
@@ -263,7 +263,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     function play(game: TrackedSetPickerGame) {
         void whenPlayable(game, (info) => {
             const { language, close, markLaunching } = live.current.props;
-            void playChosen(language, game.gameId, info, () => {
+            void playChosen(language, info.launchGameId ?? game.gameId, info, () => {
                 markLaunching?.();
                 close();
             });
@@ -275,7 +275,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             const { language, close, markLaunching } = live.current.props;
             showPerGameSettings({
                 language,
-                gameId: game.gameId,
+                gameId: info.launchGameId ?? game.gameId,
                 title: game.title,
                 info,
                 onLaunching: () => {
@@ -316,24 +316,28 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         busy = true;
         const gameId = game.gameId;
         const asked = generation;
+        let hostGame = gameId;
         try {
-            const checked = await multiplayerCheck("couch", gameId, "", "");
+            const known = cachedPlayInfo(gameId) ?? await multiplayerPlayInfo(gameId, null);
+            rememberPlayInfo(gameId, known);
+            hostGame = known.launchGameId ?? gameId;
+            const checked = await multiplayerCheck("couch", hostGame, "", "");
             const gate = checked.gate && HOST_GATES.includes(checked.gate) ? checked.gate : null;
             remember(gameId, asked, { host: gate });
             if (!alive) {
                 return;
             }
             if (gate === null) {
-                openHost(gameId);
+                openHost(hostGame);
                 return;
             }
-            const tools = cachedPlayInfo(gameId)?.tools ?? desktopTools;
-            await openFixIt(live.current.props.language, { target: "couch", gameId, title: game.title, host: true, tools });
+            const tools = known.tools ?? desktopTools;
+            await openFixIt(live.current.props.language, { target: "couch", gameId: hostGame, title: game.title, host: true, tools });
         }
         catch (e) {
             logError("search: couldn't check whether this game can host", e);
             if (alive) {
-                openHost(gameId);
+                openHost(hostGame);
             }
         }
         finally {

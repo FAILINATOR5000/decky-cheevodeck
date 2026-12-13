@@ -365,6 +365,9 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         && !restoreClaim?.armed;
     const play = useGamePlayController({
         gameId,
+        coreGameId: stripShown ? sets[0].gameId : gameId,
+        sets,
+        setsReady: setsReady || gameId == null,
         title: payloadHere ? loadedPayload?.title ?? "" : "",
         consoleName: payloadHere ? loadedPayload?.consoleName ?? null : null,
         isActive: view === "gameOverview" && showPlayButton,

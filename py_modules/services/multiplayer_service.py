@@ -486,9 +486,10 @@ class MultiplayerService:
         port: int = proto.PORT, peer_port: int = proto.PORT,
         broadcast: str = "255.255.255.255", bin_dir=None, voice_canceller=None, voice_room_changed=None,
         stream_setup=None, stream_host=None, emulator_service=None, save_backups=None, dolphin_mappings=None,
-        steady_wifi=None, wifi_events=None, round_saves=None, clock=None, shaders_dir=None,
+        steady_wifi=None, wifi_events=None, round_saves=None, clock=None, shaders_dir=None, set_index=None,
     ):
         self._settings_store = settings_store
+        self._set_index = set_index
         self._clock = clock
         self._steady = steady_wifi
         self._wifi_events = wifi_events
@@ -2240,7 +2241,9 @@ class MultiplayerService:
         if failed is not None and time.monotonic() - failed < LABELS_RETRY_SECONDS:
             return False
         game = (self._library() or {}).get(game_id)
-        return game is not None and len(self._game_versions(game)) >= 2 and self._labels.rows(game_id) is None
+        if game is None or self._labels.rows(game_id) is not None:
+            return False
+        return len(self._game_versions(game)) >= 2 or (self._has_file(game) and bool(self._cores_of(game_id)))
 
     def save_version_labels(self, game_id: int, rows: list) -> None:
         self._labels_failed.pop(game_id, None)
@@ -2954,16 +2957,114 @@ class MultiplayerService:
                                 "current": STREAM_EMULATOR_NAMES.get(current, "")})
         return {"ok": True, "changes": changes}
 
+    @_in_one_pass
     def search_marks(self, game_ids: list) -> dict:
         marks = []
         for game_id in game_ids:
-            route, _gate, _detail = self._play_route(game_id)
-            local, gate, _detail = self._local("couch", game_id, "", None)
+            launch_id = self._launch_id(game_id, self._strip(game_id))
+            route, _gate, _detail = self._play_route(launch_id)
+            local, gate, _detail = self._local("couch", launch_id, "", None)
             marks.append({"gameId": game_id, "launchable": route is not None, "host": gate if local is None else None})
         return {"ok": True, "marks": marks, "tools": self.desktop_tools()}
 
+    def _strip(self, game_id: int, base_id=None) -> list:
+        if self._set_index is None or game_id <= 0:
+            return []
+        if base_id is None:
+            base_id = self._own_core(game_id)
+        try:
+            return self._set_index.sets_for(game_id, base_id)
+        except Exception as e:
+            decky.logger.warning("sets: couldn't read the sets of %s (%s)", game_id, type(e).__name__)
+            return []
+
+    def _launch_id(self, game_id: int, rows: list) -> int:
+        library = self._library() or {}
+        if not rows:
+            return game_id
+        core = rows[0]["gameId"]
+        if self._has_file(library.get(game_id), game_id, core):
+            return game_id
+        if self._has_file(library.get(core)):
+            return core
+        for row in rows[1:]:
+            if self._has_file(library.get(row["gameId"]), row["gameId"], core):
+                return row["gameId"]
+        return core
+
+    def _has_file(self, entry, set_id=None, core=None) -> bool:
+        if entry is None or entry.get("changed"):
+            return False
+        return any(os.path.isfile(row["path"]) and self._counts_for(set_id, row, core) for row in entry["paths"])
+
+    def _counts_for(self, set_id, path_row, core) -> bool:
+        if core is None or set_id is None:
+            return True
+        found = self._file_core(set_id, path_row.get("hash"))
+        return found is None or found == core
+
+    def _file_core(self, set_id: int, digest):
+        cores = self._cores_of(set_id)
+        names = self._labels.rows(set_id) if cores else None
+        name = (names or {}).get(str(digest or "").lower(), {}).get("name")
+        if not name:
+            return None
+        words = _title_words(name)
+        scored = sorted(((len(words & _title_words(row["title"])), row["gameId"]) for row in cores), reverse=True)
+        if scored[0][0] == 0 or (len(scored) > 1 and scored[0][0] == scored[1][0]):
+            return None
+        return scored[0][1]
+
+    def _own_core(self, set_id: int):
+        entry = (self._library() or {}).get(set_id)
+        if entry is None or entry.get("changed") or not self._cores_of(set_id):
+            return None
+        for row in entry["paths"]:
+            found = self._file_core(set_id, row.get("hash"))
+            if found is not None and os.path.isfile(row["path"]):
+                return found
+        return None
+
+    def _cores_of(self, set_id: int) -> list:
+        if self._set_index is None:
+            return []
+        try:
+            return self._set_index.bases_of(set_id)
+        except Exception as e:
+            decky.logger.warning("sets: couldn't read the cores of %s (%s)", set_id, type(e).__name__)
+            return []
+
+    def _session_appids(self, launch_id: int, rows: list) -> list:
+        library = self._library() or {}
+        core = rows[0]["gameId"] if rows else None
+        appids = set()
+        for set_id in [row["gameId"] for row in rows] or [launch_id]:
+            for entry in (library.get(set_id) or {}).get("paths") or []:
+                if not self._counts_for(set_id, entry, core):
+                    continue
+                for shortcut in entry["shortcuts"]:
+                    appids.add(shortcut["appid"])
+        return sorted(appids)
+
+    def _core_title(self, game_id: int, game, base_id) -> str:
+        rows = self._strip(game_id, base_id)
+        if not rows or rows[0]["gameId"] == game_id:
+            return game["title"] if game is not None else ""
+        core = (self._library() or {}).get(rows[0]["gameId"])
+        return core["title"] if core is not None else clean_title(rows[0]["title"]) or ""
+
+    def _rom_core(self, game_id: int, game, route: dict):
+        if game is None:
+            return None
+        for row in game["paths"]:
+            if route.get("rom") in (row["path"], row["real"]):
+                return self._file_core(game_id, row.get("hash"))
+        return None
+
     @_in_one_pass
-    def play_info(self, game_id: int, choice=None, mode: str = "") -> dict:
+    def play_info(self, game_id: int, choice=None, mode: str = "", base_id=None) -> dict:
+        rows = self._strip(game_id, base_id)
+        game_id = self._launch_id(game_id, rows)
         route, gate, detail = self._play_route(game_id, choice=choice)
         backups = self._backups is not None and (
             self._backups.has_backups(game_id) or (route is not None and self._route_target(game_id, route) is not None))
@@ -2986,6 +3087,11 @@ class MultiplayerService:
             info.update(self._room_controls(game_id, mode))
         else:
             info.update(self._versions_info(game_id, route))
+        if mode not in proto.MODES and not info.get("labelsNeeded") and self.version_labels_needed(game_id):
+            info["labelsNeeded"] = True
+        info["launchGameId"] = game_id
+        info["coreGameId"] = rows[0]["gameId"] if rows else game_id
+        info["sessionAppids"] = self._session_appids(game_id, rows)
         return info
 
     def _room_controls(self, game_id: int, mode: str) -> dict:
@@ -3701,7 +3807,7 @@ class MultiplayerService:
                 and joined is not None and joined.get("stream") is not None)
 
     def prepare_play(self, game_id: int, original: str, name: str = "", choice=None, steam_input=None,
-                     pads: int = 0) -> dict:
+                     pads: int = 0, base_id=None) -> dict:
         current = self._session
         if current is not None and not current["exited"]:
             return {"ok": False, "error": ERROR_BUSY}
@@ -3726,7 +3832,9 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_NOT_READY}
         emulator, core = _route_emulator(route)
         game = (self._library() or {}).get(game_id)
-        rename = _status_title(game["title"] if game is not None else "", name) if args else ""
+        if base_id is None:
+            base_id = self._rom_core(game_id, game, route)
+        rename = _status_title(self._core_title(game_id, game, base_id), name) if args else ""
         fake_hdr = target is not None and emulator == "dolphin" \
             and self._fake_hdr(game_id, target["install"], route["rom"], "play")
         passthrough = self._mappings.passthrough_keys(game_id, target["systemId"], target["install"]) \
@@ -8840,13 +8948,6 @@ class MultiplayerService:
         self._fresh_shortcuts()
         self._library()
 
-    def file_owners(self) -> dict:
-        owners = {}
-        for game_id, entry in (self._library() or {}).items():
-            for row in entry["paths"]:
-                owners[row["real"]] = game_id
-        return owners
-
     def clear_restore(self, sid: str) -> dict:
         path = self._session_dir / RESTORE_RECORD
         raw = load_json_file(path, None)
@@ -10177,6 +10278,10 @@ def _profile_note(value):
         if isinstance(serial, str) and serial and type(kind) is int and type(index) is int:
             pads.append({"serial": serial, "type": kind, "index": index})
     return {"account": account, "pads": pads}
+
+
+def _title_words(text: str) -> set:
+    return set(re.sub(r"[^0-9a-z]+", " ", str(text or "").casefold()).split())
 
 
 def _status_title(title: str, name: str) -> str:

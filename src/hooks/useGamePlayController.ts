@@ -5,7 +5,7 @@ import { showPerGameSettings } from "../components/game/PerGameSettingsModal";
 import { openFixIt } from "../components/multiplayer/FixItModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { t, type LanguageCode } from "../locales";
-import type { PlayInfo } from "../types";
+import type { GameSetRow, PlayInfo } from "../types";
 import { logError } from "../utils/errors";
 import { HOST_GATES, useFixPlan } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
@@ -25,51 +25,63 @@ type HostCheck = { gameId: number; gate: string | null };
 
 export function useGamePlayController(props: {
     gameId: number | null;
-    live?: { live: number[]; appid: number } | null;
+    coreGameId: number | null;
+    sets: GameSetRow[];
+    setsReady: boolean;
     title: string;
     consoleName: string | null;
     isActive: boolean;
     language: LanguageCode;
     openMultiplayer: () => void;
 }) {
-    const { gameId, isActive, language } = props;
+    const { gameId, isActive, language, setsReady } = props;
+    const baseId = props.coreGameId;
     const standalone = props.consoleName === STANDALONE_CONSOLE;
     const gameFilesChanged = useGameFilePick().changed;
     const fixPlan = useFixPlan();
     const fixesFinished = fixPlan.finished;
     const [chosen, setChosen] = useState<{ gameId: number | null; mode: PlayMode }>({ gameId, mode: "play" });
     const mode: PlayMode = chosen.gameId === gameId ? chosen.mode : "play";
-    const [loaded, setLoaded] = useState<{ gameId: number; info: PlayInfo } | null>(null);
-    const info = gameId == null ? null : loaded?.gameId === gameId ? loaded.info : cachedPlayInfo(gameId);
+    const [loaded, setLoaded] = useState<{ gameId: number; baseId: number | null; info: PlayInfo } | null>(null);
+    const [failedFor, setFailedFor] = useState<string | null>(null);
+    const info = gameId == null ? null
+        : loaded?.gameId === gameId && loaded.baseId === baseId ? loaded.info : cachedPlayInfo(gameId, baseId);
+    const launchId = info?.launchGameId ?? gameId;
+    const launchTitle = props.sets.find((set) => set.gameId === launchId)?.title ?? props.title;
     const [hostCheck, setHostCheck] = useState<HostCheck | null>(null);
     const host = hostCheck?.gameId === gameId ? hostCheck : null;
     const running = useSyncExternalStore(subscribeRunningApp, runningAppSnapshot);
     const roomRole = useMultiplayerRoomRole();
 
     useEffect(() => {
-        if (!isActive || gameId == null || standalone) {
+        if (!isActive || gameId == null || standalone || !setsReady) {
             return;
         }
         let alive = true;
-        multiplayerPlayInfo(gameId, null)
+        multiplayerPlayInfo(gameId, null, "", baseId)
             .then((next) => {
-                rememberPlayInfo(gameId, next);
+                rememberPlayInfo(gameId, next, baseId);
                 if (alive) {
-                    setLoaded({ gameId, info: next });
+                    setLoaded({ gameId, baseId, info: next });
                 }
-                return alive && next.labelsNeeded ? fetchVersionNames(gameId) : null;
+                return alive && next.labelsNeeded ? fetchVersionNames(next.launchGameId ?? gameId, baseId) : null;
             })
             .then((named) => {
                 if (named && alive) {
-                    rememberPlayInfo(gameId, named);
-                    setLoaded({ gameId, info: named });
+                    rememberPlayInfo(gameId, named, baseId);
+                    setLoaded({ gameId, baseId, info: named });
                 }
             })
-            .catch((e) => logError("play: couldn't ask whether this game can launch", e));
+            .catch((e) => {
+                logError("play: couldn't ask whether this game can launch", e);
+                if (alive) {
+                    setFailedFor(`${gameId}:${baseId}`);
+                }
+            });
         return () => {
             alive = false;
         };
-    }, [isActive, gameId, standalone, gameFilesChanged, fixesFinished]);
+    }, [isActive, gameId, baseId, standalone, setsReady, gameFilesChanged, fixesFinished]);
 
     useEffect(() => {
         setHostCheck(null);
@@ -87,14 +99,17 @@ export function useGamePlayController(props: {
     }
 
     const hostChecked = host !== null;
+    const infoKnown = info !== null || failedFor === `${gameId}:${baseId}`;
     useEffect(() => {
-        if (!isActive || mode !== "host" || gameId == null || standalone || roomRole !== null || hostChecked) {
+        if (!isActive || mode !== "host" || gameId == null || launchId == null || !infoKnown || standalone
+            || roomRole !== null || hostChecked) {
             return;
         }
         let alive = true;
         const forGame = gameId;
+        const hostGame = launchId;
         const asked = Date.now();
-        multiplayerCheck("couch", forGame, "", "")
+        multiplayerCheck("couch", hostGame, "", "")
             .then((checked) => {
                 if (alive) {
                     logMultiplayer(`play: host check took ${Date.now() - asked} ms (${checked.gate || "no gate"})`);
@@ -105,18 +120,19 @@ export function useGamePlayController(props: {
                 logError("play: couldn't check whether this game can host", e);
                 if (alive && queuedHost.current === forGame) {
                     queuedHost.current = null;
-                    openHost(forGame);
+                    openHost(hostGame);
                 }
             });
         return () => {
             alive = false;
         };
-    }, [isActive, mode, gameId, standalone, roomRole, hostChecked]);
+    }, [isActive, mode, gameId, launchId, infoKnown, standalone, roomRole, hostChecked]);
 
     const ownAppid = info?.launchable && !info.fallback ? info.appid : 0;
     const playing = (ownAppid !== 0 && running.appid === ownAppid)
         || (gameId != null && running.playedGameId === gameId)
-        || (gameId != null && running.appid !== 0 && props.live?.appid === running.appid && props.live.live.includes(gameId))
+        || (running.playedGameId !== 0 && props.sets.some((set) => set.gameId === running.playedGameId))
+        || (running.appid !== 0 && Boolean(info?.sessionAppids?.includes(running.appid)))
         || (running.appid !== 0 && Boolean(info?.versions?.rows.some((row) => row.appids.includes(running.appid))));
     const gameRunning = anyGameRunning();
 
@@ -131,12 +147,12 @@ export function useGamePlayController(props: {
     }
     else if (mode === "settings") {
         label = t(language, "Per-Game Settings");
-        if ((info?.launchable || info?.versions?.anyLaunchable) && gameId != null) {
-            const about = { language, gameId, title: props.title, info };
+        if ((info?.launchable || info?.versions?.anyLaunchable) && launchId != null) {
+            const about = { language, gameId: launchId, title: launchTitle, info };
             press = () => showPerGameSettings(about);
         }
-        else if (info && gameId != null) {
-            const about = { target: "play" as const, gameId, title: props.title };
+        else if (info && launchId != null) {
+            const about = { target: "play" as const, gameId: launchId, title: launchTitle };
             explain = () => void openFixIt(language, about);
         }
     }
@@ -148,23 +164,23 @@ export function useGamePlayController(props: {
         else if (gameRunning) {
             explain = () => anotherGameRunning(language);
         }
-        else if (host !== null && host.gate === null && gameId != null) {
-            const hostGame = gameId;
+        else if (host !== null && host.gate === null && launchId != null) {
+            const hostGame = launchId;
             press = () => openHost(hostGame);
         }
-        else if (host?.gate && gameId != null) {
-            const about = { target: "couch" as const, gameId, title: props.title, host: true, tools: info?.tools ?? null };
+        else if (host?.gate && launchId != null) {
+            const about = { target: "couch" as const, gameId: launchId, title: launchTitle, host: true, tools: info?.tools ?? null };
             explain = () => void openFixIt(language, about);
         }
     }
     else {
         label = t(language, "play_game");
-        if (info?.launchable && gameId != null) {
-            const ready = { gameId, info };
+        if (info?.launchable && launchId != null) {
+            const ready = { gameId: launchId, info };
             press = () => void playChosen(language, ready.gameId, ready.info);
         }
-        else if (info && gameId != null) {
-            const about = { target: "play" as const, gameId, title: props.title };
+        else if (info && launchId != null) {
+            const about = { target: "play" as const, gameId: launchId, title: launchTitle };
             explain = () => void openFixIt(language, about);
         }
     }
@@ -209,7 +225,7 @@ export function useGamePlayController(props: {
     const playLit = Boolean(info?.launchable) && !playing;
 
     const run = fixPlan.run;
-    const fixRun = run !== null && run.gameId === gameId && (run.running || run.failed) ? run : null;
+    const fixRun = run !== null && run.gameId === launchId && (run.running || run.failed) ? run : null;
 
     return { mode, label, stop, disabled: hostPending ? !playLit : press === null, onPress, onToggleMode, fixRun };
 }

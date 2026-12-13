@@ -27,7 +27,6 @@ const RULE: CSSProperties = {
 type RichPresenceLineProps = {
     language: LanguageCode;
     gameId: number;
-    bySet?: Record<string, string>;
     gameTitle: string | null;
     expanded: boolean;
     selfRow: FriendRow | null;
@@ -37,16 +36,12 @@ type RichPresenceLineProps = {
 };
 
 export function RichPresenceLine(props: RichPresenceLineProps) {
-    const { language, gameId, gameTitle, expanded, bySet } = props;
+    const { language, gameId, gameTitle, expanded } = props;
     const [focused, setFocused] = useState(false);
     const latest = useSyncExternalStore(subscribeRichPresence, latestRichPresence);
     let known = false;
     let saved: string | null = null;
-    if (bySet !== undefined) {
-        known = true;
-        saved = bySet[String(gameId)] ?? "";
-    }
-    else if (latest !== null && latest.gameId === gameId) {
+    if (latest !== null && latest.gameId === gameId) {
         known = true;
         saved = latest.message;
     }
@@ -118,7 +113,7 @@ export function RichPresenceLine(props: RichPresenceLineProps) {
                             </div>
                         </div>
                         <div style={{ ...bodyTextStyle(), wordBreak: "break-word" }}>
-                            {message || "\u00a0"}
+                            {message}
                         </div>
                     </div>
                 ) : (

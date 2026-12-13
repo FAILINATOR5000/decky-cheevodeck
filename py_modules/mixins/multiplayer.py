@@ -234,19 +234,19 @@ class MultiplayerMixin(PluginContext):
     async def multiplayer_status(self):
         return self.multiplayer_service.status()
 
-    async def multiplayer_play_info(self, game_id: int = 0, choice=None, mode: str = ""):
+    async def multiplayer_play_info(self, game_id: int = 0, choice=None, mode: str = "", base_id=None):
         return await asyncio.to_thread(self.multiplayer_service.play_info, to_int(game_id, 0), _choice(choice),
-                                       str(mode or ""))
+                                       str(mode or ""), to_int(base_id, 0) or None)
 
     async def multiplayer_search_marks(self, game_ids=None):
         wanted = [to_int(value, 0) for value in game_ids] if isinstance(game_ids, list) else []
         return await asyncio.to_thread(self.multiplayer_service.search_marks, [gid for gid in wanted if gid > 0][:60])
 
     async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None,
-                                       steam_input=None, pads: int = 0):
+                                       steam_input=None, pads: int = 0, base_id=None):
         return await asyncio.to_thread(
             self.multiplayer_service.prepare_play, to_int(game_id, 0), str(original or ""), str(name or "")[:256],
-            _choice(choice), steam_input, to_int(pads, 0),
+            _choice(choice), steam_input, to_int(pads, 0), to_int(base_id, 0) or None,
         )
 
     async def multiplayer_set_play_adapter(self, game_id: int = 0, adapter: str = ""):
@@ -303,14 +303,14 @@ class MultiplayerMixin(PluginContext):
             await self.multiplayer_service.refresh_room_pick(game_id)
         return saved
 
-    async def multiplayer_version_labels(self, game_id: int = 0):
-        game_id = to_int(game_id, 0)
+    async def multiplayer_version_labels(self, game_id: int = 0, base_id=None):
+        game_id, base_id = to_int(game_id, 0), to_int(base_id, 0) or None
         if game_id <= 0 or not await asyncio.to_thread(self.multiplayer_service.version_labels_needed, game_id):
-            return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None)
+            return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None, "", base_id)
         fetched = await self._fetch_version_labels(game_id)
         if fetched is not True:
             return fetched
-        return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None)
+        return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None, "", base_id)
 
     async def multiplayer_version_name(self, game_id: int = 0, version: str = ""):
         game_id, version = to_int(game_id, 0), str(version or "").lower()

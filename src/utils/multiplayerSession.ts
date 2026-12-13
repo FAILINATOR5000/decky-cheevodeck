@@ -47,7 +47,6 @@ import { noteUpdatedSets } from "./liveSets";
 import { START_SOUND_MS, playStart } from "./lobbySounds";
 import { multiplayerChoices } from "./multiplayerChoices";
 import { logMultiplayer, multiplayerRoomMarker, pressMultiplayerReady, subscribeMultiplayerRoom } from "./multiplayerRoomState";
-import { noteSetPresence } from "./richPresence";
 
 const SESSION_EVENT = "multiplayer_session";
 const OPTIONS_WAIT_MS = 5000;
@@ -551,7 +550,7 @@ async function launchOnce(appid: number, hardcore: boolean): Promise<Multiplayer
 }
 
 export async function playGame(gameId: number, appid: number, fallback: boolean, choice: PlayChoice = null,
-    kind = ""): Promise<MultiplayerLaunchResult> {
+    kind = "", baseId: number | null = null): Promise<MultiplayerLaunchResult> {
     if (launching) {
         return { ok: false, error: "busy" };
     }
@@ -566,7 +565,7 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
             logError("play: the game's Dolphin mapping", e);
             return null;
         });
-        const result = fallback || mapped?.prepare ? await playThroughEmulator(gameId, appid, choice, pads) : runShortcut(appid);
+        const result = fallback || mapped?.prepare ? await playThroughEmulator(gameId, appid, choice, pads, baseId) : runShortcut(appid);
         if (result.ok) {
             void noteGamePlayed(gameId).catch((e) => logError("play: noting the game for Recent Games", e));
             stopPlayFollow();
@@ -601,7 +600,8 @@ function runShortcut(appid: number): MultiplayerLaunchResult {
     return { ok: true };
 }
 
-async function playThroughEmulator(gameId: number, appid: number, choice: PlayChoice, pads: number): Promise<MultiplayerLaunchResult> {
+async function playThroughEmulator(gameId: number, appid: number, choice: PlayChoice, pads: number,
+    baseId: number | null): Promise<MultiplayerLaunchResult> {
     await restoreLeftover();
     const original = await readLaunchOptions(appid);
     if (original === null) {
@@ -609,7 +609,7 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     }
     const name = shortcutName(appid) ?? "";
     const steamInput = readSteamInput(appid);
-    const prepared = await multiplayerPreparePlay(gameId, original, name, choice, steamInput, pads);
+    const prepared = await multiplayerPreparePlay(gameId, original, name, choice, steamInput, pads, baseId);
     if (!prepared.ok || prepared.options === undefined || !prepared.session) {
         return { ok: false, error: prepared.error ?? "launch_failed", gate: prepared.gate, detail: prepared.detail };
     }
@@ -732,10 +732,8 @@ function followCurrentGame() {
             return;
         }
         try {
-            const appid = running.appid;
             const checked = await checkCurrentGame();
             noteUpdatedSets(checked?.updatedSets);
-            noteSetPresence(checked?.currentGameId, checked?.liveSets, checked?.setPresence, appid);
             if (checked?.changed) {
                 await refreshCurrentGame(true);
             }
@@ -766,10 +764,8 @@ function followPlayedGame(follow: PlayFollow) {
             return;
         }
         try {
-            const appid = running.appid;
             const checked = await checkCurrentGame();
             noteUpdatedSets(checked?.updatedSets);
-            noteSetPresence(checked?.currentGameId, checked?.liveSets, checked?.setPresence, appid);
             const moved = checked?.currentGameId != null && checked.currentGameId !== checked.cachedGameId;
             if (playFollow === follow && checked?.changed) {
                 if (moved) {

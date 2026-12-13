@@ -181,6 +181,7 @@ function failureOf(result: ActionResult): MultiplayerProblem {
 export function useMultiplayerController({ isActive }: { isActive: boolean }) {
     const [tab, setTabState] = useState<MultiplayerMode>(() => multiplayerChoices().tab);
     const [currentGameId, setCurrentGameId] = useState<number | null>(null);
+    const [payloadGameId, setPayloadGameId] = useState<number | null>(null);
     const [pickedGameId, setPickedGameId] = useState<number | null>(() => multiplayerChoices().gameId);
     const [hardcore, setHardcoreState] = useState(() => multiplayerChoices().hardcore);
     const [shareControls, setShareState] = useState(() => multiplayerChoices().share);
@@ -551,7 +552,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         joined?.status?.rev, joined?.reason, streamReady, fixesFinished, gameFilesChanged, recheckSeq]);
 
     useEffect(() => {
-        if (!isActive || gameId === null || gameId === currentGameId) {
+        if (!isActive || gameId === null || gameId === payloadGameId) {
             setHeaderPayload(null);
             return;
         }
@@ -578,7 +579,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         return () => {
             cancelled = true;
         };
-    }, [isActive, gameId, currentGameId]);
+    }, [isActive, gameId, payloadGameId]);
 
     function pressed() {
         setMissed(null);
@@ -894,6 +895,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         actions: {
             fixFor,
             setCurrentGameId,
+            setPayloadGameId,
             setTab,
             pickGame,
             changeGame,

@@ -1295,7 +1295,7 @@ export const multiplayerPrepareLaunch = callable<
 >("multiplayer_prepare_launch");
 export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number }>("multiplayer_launch_started");
 export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer_launch_ended");
-export const multiplayerPlayInfo = callable<[number, PlayChoice, (MultiplayerMode | "")?], PlayInfo>(
+export const multiplayerPlayInfo = callable<[number, PlayChoice, (MultiplayerMode | "")?, (number | null)?], PlayInfo>(
     "multiplayer_play_info"
 );
 export const multiplayerSearchMarks = callable<[number[]], {
@@ -1330,13 +1330,13 @@ export const multiplayerInstallRows = callable<["play" | "couch", number], { ok:
 export const multiplayerSetVersion = callable<[number, string], { ok: boolean }>("multiplayer_set_version");
 export const multiplayerSetDisc = callable<[number, string], { ok: boolean }>("multiplayer_set_disc");
 export const multiplayerVersionName = callable<[number, string], { ok: boolean; name: string }>("multiplayer_version_name");
-export const multiplayerVersionLabels = callable<[number], PlayInfo | { ok: false; needsSettings?: boolean }>(
+export const multiplayerVersionLabels = callable<[number, number | null], PlayInfo | { ok: false; needsSettings?: boolean }>(
     "multiplayer_version_labels"
 );
 export const multiplayerSavePlayPick = callable<[number, "play" | "couch", PlayPick | null], { ok: boolean }>("multiplayer_save_play_pick");
 export const multiplayerOpenInDesktop = callable<[string], { ok: boolean; error?: string }>("multiplayer_open_in_desktop");
 export const multiplayerPreparePlay = callable<
-    [number, string, string, PlayChoice, number | null, number],
+    [number, string, string, PlayChoice, number | null, number, number | null],
     MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number; inputProfile?: boolean }
 >("multiplayer_prepare_play");
 export const multiplayerSetPlayAdapter = callable<[number, MultiplayerAdapter], { ok: boolean }>("multiplayer_set_play_adapter");

@@ -99,12 +99,13 @@ function reopenAfterExit(appid: number) {
     }, REOPEN_STEP_MS);
 }
 
-function launchGame(language: LanguageCode, gameId: number, appid: number, fallback: boolean, choice: PlayChoice = null, kind = "") {
+function launchGame(language: LanguageCode, gameId: number, appid: number, fallback: boolean, choice: PlayChoice = null, kind = "",
+    baseId: number | null = null) {
     if (anyGameRunning() || launchInFlight()) {
         anotherGameRunning(language);
         return;
     }
-    playGame(gameId, appid, fallback, choice, kind)
+    playGame(gameId, appid, fallback, choice, kind, baseId)
         .then((result) => {
             if (result.error === "busy") {
                 anotherGameRunning(language);
@@ -165,14 +166,14 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
     }
     if (version === undefined) {
         before?.();
-        launchGame(language, gameId, info.appid, info.fallback, null, info.kind ?? "");
+        launchGame(language, gameId, info.appid, info.fallback, null, info.kind ?? "", info.coreGameId ?? null);
         return;
     }
     const choice = { version };
     try {
         const picked = info.versions?.how === "chosen" && info.versions.active === version
             ? info
-            : await multiplayerPlayInfo(gameId, choice);
+            : await multiplayerPlayInfo(gameId, choice, "", info.coreGameId ?? null);
         if (!picked.launchable) {
             if (chose) {
                 oweQuickAccessReturn();
@@ -181,7 +182,7 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
             return;
         }
         before?.();
-        launchGame(language, gameId, picked.appid, picked.fallback, choice, picked.kind ?? "");
+        launchGame(language, gameId, picked.appid, picked.fallback, choice, picked.kind ?? "", picked.coreGameId ?? null);
     }
     catch (e) {
         logError("play: couldn't start the chosen version", e);
@@ -189,18 +190,18 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
 }
 
 export async function launchPick(language: LanguageCode, gameId: number, pick: PlayPick | null | "saved", remember: boolean,
-    version = "", disc = "") {
+    version = "", disc = "", baseId: number | null = null) {
     try {
         if (remember && pick !== "saved") {
             await multiplayerSavePlayPick(gameId, "play", pick);
         }
         const choice = pickChoice(pick, version, disc);
-        const picked = await multiplayerPlayInfo(gameId, choice);
+        const picked = await multiplayerPlayInfo(gameId, choice, "", baseId);
         if (!picked.launchable) {
             showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
             return;
         }
-        launchGame(language, gameId, picked.appid, picked.fallback, choice, picked.kind ?? "");
+        launchGame(language, gameId, picked.appid, picked.fallback, choice, picked.kind ?? "", picked.coreGameId ?? null);
     }
     catch (e) {
         logError("play: Play With couldn't start the pick", e);

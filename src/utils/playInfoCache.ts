@@ -1,21 +1,39 @@
 import { multiplayerVersionLabels, multiplayerVersionName } from "../api";
 import type { ControlsOption, DolphinOption, FaceSwap, FakeHdr, MultiplayerAdapter, PlayInfo, ShadersInfo, StickDpad } from "../types";
 
-const playInfos = new Map<number, PlayInfo>();
+type CachedPlayInfo = { gameId: number; info: PlayInfo };
 
-export function cachedPlayInfo(gameId: number): PlayInfo | null {
-    return playInfos.get(gameId) ?? null;
+const playInfos = new Map<string, CachedPlayInfo>();
+
+function tileKey(gameId: number, baseId: number | null | undefined): string {
+    return baseId == null || baseId === gameId ? String(gameId) : `${gameId}:${baseId}`;
 }
 
-export function rememberPlayInfo(gameId: number, info: PlayInfo) {
-    playInfos.set(gameId, info);
+export function cachedPlayInfo(gameId: number, baseId: number | null = null): PlayInfo | null {
+    return playInfos.get(tileKey(gameId, baseId))?.info ?? null;
+}
+
+export function rememberPlayInfo(gameId: number, info: PlayInfo, baseId: number | null = null) {
+    playInfos.set(tileKey(gameId, baseId), { gameId, info });
+}
+
+function changeLaunched(gameId: number, change: (info: PlayInfo) => PlayInfo | null) {
+    for (const [key, cached] of playInfos) {
+        if ((cached.info.launchGameId ?? cached.gameId) !== gameId) {
+            continue;
+        }
+        const next = change(cached.info);
+        if (next !== null) {
+            playInfos.set(key, { gameId: cached.gameId, info: next });
+        }
+    }
 }
 
 export function forgetPlayInfos() {
     playInfos.clear();
 }
 
-const naming = new Map<number, Promise<PlayInfo | null>>();
+const naming = new Map<string, Promise<PlayInfo | null>>();
 
 const versionNames = new Map<string, string>();
 
@@ -31,50 +49,36 @@ export async function nameVersion(gameId: number, version: string): Promise<stri
     return found.name;
 }
 
-export function fetchVersionNames(gameId: number): Promise<PlayInfo | null> {
-    const held = naming.get(gameId);
+export function fetchVersionNames(gameId: number, baseId: number | null = null): Promise<PlayInfo | null> {
+    const key = tileKey(gameId, baseId);
+    const held = naming.get(key);
     if (held) {
         return held;
     }
-    const asked = multiplayerVersionLabels(gameId)
-        .then((found) => ("versions" in found && found.versions ? found as PlayInfo : null))
-        .finally(() => naming.delete(gameId));
-    naming.set(gameId, asked);
+    const asked = multiplayerVersionLabels(gameId, baseId)
+        .then((found) => ("launchGameId" in found || ("versions" in found && found.versions) ? found as PlayInfo : null))
+        .finally(() => naming.delete(key));
+    naming.set(key, asked);
     return asked;
 }
 
 export function rememberPlayAdapter(gameId: number, chosen: MultiplayerAdapter) {
-    const cached = playInfos.get(gameId);
-    if (cached) {
-        playInfos.set(gameId, { ...cached, playAdapter: chosen });
-    }
+    changeLaunched(gameId, (cached) => ({ ...cached, playAdapter: chosen }));
 }
 
 export function rememberControlsOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap) {
-    const cached = playInfos.get(gameId);
-    if (cached) {
-        playInfos.set(gameId, { ...cached, [key]: value });
-    }
+    changeLaunched(gameId, (cached) => ({ ...cached, [key]: value }));
 }
 
 export function rememberFakeHdr(gameId: number, key: DolphinOption, value: FakeHdr) {
-    const cached = playInfos.get(gameId);
     const field = key === "dolphinFakeHdr" ? "current" : "stream";
-    if (cached?.fakeHdr) {
-        playInfos.set(gameId, { ...cached, fakeHdr: { ...cached.fakeHdr, [field]: value } });
-    }
+    changeLaunched(gameId, (cached) => (cached.fakeHdr ? { ...cached, fakeHdr: { ...cached.fakeHdr, [field]: value } } : null));
 }
 
 export function rememberSkipBootLogo(gameId: number, value: FakeHdr) {
-    const cached = playInfos.get(gameId);
-    if (cached && cached.skipBootLogo !== undefined) {
-        playInfos.set(gameId, { ...cached, skipBootLogo: value });
-    }
+    changeLaunched(gameId, (cached) => (cached.skipBootLogo !== undefined ? { ...cached, skipBootLogo: value } : null));
 }
 
 export function rememberShaders(gameId: number, shaders: ShadersInfo) {
-    const cached = playInfos.get(gameId);
-    if (cached?.shaders) {
-        playInfos.set(gameId, { ...cached, shaders });
-    }
+    changeLaunched(gameId, (cached) => (cached.shaders ? { ...cached, shaders } : null));
 }

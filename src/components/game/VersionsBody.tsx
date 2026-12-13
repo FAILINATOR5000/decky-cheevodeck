@@ -46,14 +46,15 @@ function DiscLine(props: { language: LanguageCode; optical: boolean; discs: { la
     );
 }
 
-export function useVersionLabels(gameId: number, current: GameVersions, onNamed?: (info: PlayInfo) => void): GameVersions {
+export function useVersionLabels(gameId: number, current: GameVersions, onNamed?: (info: PlayInfo) => void,
+    baseId: number | null = null): GameVersions {
     const [named, setNamed] = useState<GameVersions | null>(null);
     useEffect(() => {
         if (current.labelsKnown || current.count < 2) {
             return;
         }
         let alive = true;
-        fetchVersionNames(gameId)
+        fetchVersionNames(gameId, baseId)
             .then((found) => {
                 if (alive && found?.versions) {
                     setNamed(found.versions);
@@ -172,6 +173,7 @@ export function VersionList(props: VersionListProps) {
 type VersionsBodyProps = {
     language: LanguageCode;
     gameId: number;
+    baseId: number | null;
     versions: GameVersions;
     onNamed: (info: PlayInfo) => void;
     allowTemporary: boolean;
@@ -184,7 +186,7 @@ type VersionsBodyProps = {
 
 export function VersionsBody(props: VersionsBodyProps) {
     const { language, gameId, allowTemporary } = props;
-    const versions = useVersionLabels(gameId, props.versions, props.onNamed);
+    const versions = useVersionLabels(gameId, props.versions, props.onNamed, props.baseId);
     const choosing = versions.count >= 2;
     const chosen = versions.how === "chosen" || !choosing ? versions.active : null;
     const optical = versions.optical ?? true;

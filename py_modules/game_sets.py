@@ -144,6 +144,7 @@ class GameSets:
         self._lock = threading.Lock()
         self._stamp = None
         self._index = None
+        self._fetched = {}
 
     def sets_for(self, game_id, base_id=None) -> list:
         target = norm_game_id(game_id)
@@ -151,24 +152,45 @@ class GameSets:
             return []
         return sets_for(self._current(), target, norm_game_id(base_id))
 
+    def bases_of(self, game_id) -> list:
+        index = self._current()
+        bases = index["basesOf"].get(norm_game_id(game_id)) or []
+        if len(bases) < 2:
+            return []
+        return [{"gameId": base, "title": index["games"][base]["title"]} for base in bases]
+
+    def knows(self, game_id) -> bool:
+        target = norm_game_id(game_id)
+        return target is not None and target in self._current()["games"]
+
+    def list_fetched_at(self, console_id):
+        self._current()
+        return self._fetched.get(str(console_id))
+
     def _current(self) -> dict:
         with self._lock:
             stamp = (self._check_store.ra_data_stamp(), self._cache_store.sets_list_stamp())
             if self._index is None or stamp != self._stamp:
                 if self._whitelist is None:
                     self._whitelist = load_whitelist(self._whitelist_path)
-                self._index = build_index(self._consoles(), self._whitelist)
+                fetched = {}
+                self._index = build_index(self._consoles(fetched), self._whitelist)
+                self._fetched = fetched
                 self._stamp = stamp
             return self._index
 
-    def _consoles(self) -> dict:
+    def _consoles(self, fetched: dict) -> dict:
         consoles = {}
         data = self._check_store.load_ra_data() or {}
+        built_at = to_int(data.get("builtAt"), 0)
         for key, console in (data.get("consoles") or {}).items():
             if isinstance(console, dict) and isinstance(console.get("games"), dict):
                 consoles[str(key)] = _ra_data_rows(console["games"])
+                fetched[str(key)] = to_int(console.get("fetchedAt", built_at), 0)
         lists = self._cache_store.load_sets_list()
+        stamps = lists.get("fetchedAt") or {}
         for key, games in (lists.get("gameLists") or {}).items():
             if str(key) not in consoles and isinstance(games, list):
                 consoles[str(key)] = _game_list_rows(games)
+                fetched[str(key)] = to_int(stamps.get(str(key)), 0)
         return consoles

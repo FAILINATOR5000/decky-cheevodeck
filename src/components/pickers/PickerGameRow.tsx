@@ -6,6 +6,7 @@ import type { SearchGameActions } from "../../hooks/useSearchGameActions";
 import type { LanguageCode } from "../../locales";
 import type { TrackedSetPickerGame } from "../../types";
 import { useFixPlan } from "../../utils/fixPlan";
+import { cachedPlayInfo } from "../../utils/playInfoCache";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { playOkSound } from "../../utils/navSound";
 import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../../utils/gamepadButtons";
@@ -100,7 +101,8 @@ export function useWarmWindowIcons(mountedGames: TrackedSetPickerGame[], showIco
 
 function PickerFixRunLine(props: { language: LanguageCode; gameId: number }) {
     const run = useFixPlan().run;
-    if (run === null || run.gameId !== props.gameId || !(run.running || run.failed)) {
+    const launchId = cachedPlayInfo(props.gameId)?.launchGameId ?? props.gameId;
+    if (run === null || run.gameId !== launchId || !(run.running || run.failed)) {
         return null;
     }
     return <FixRunLine language={props.language} run={run} />;

@@ -1562,8 +1562,7 @@ export type RefreshResponse =
           error?: string;
           changed: boolean;
           richPresence?: string | null;
-          liveSets?: number[];
-          setPresence?: Record<string, string>;
+          setsLearned?: boolean;
       };
 
 export type FriendsRefreshResponse = RaPayloadResponse<FriendsPayload>;
@@ -2616,8 +2615,7 @@ export type CheckCurrentGameResponse = {
     cachedGameId?: number | null;
     richPresence?: string | null;
     updatedSets?: number[];
-    liveSets?: number[];
-    setPresence?: Record<string, string>;
+    setsLearned?: boolean;
 };
 
 export type GamePayloadResponse = {
@@ -3578,6 +3576,9 @@ export type PlayInfo = {
     shaders?: ShadersInfo;
     labelsNeeded?: boolean;
     versions?: GameVersions;
+    launchGameId?: number;
+    coreGameId?: number;
+    sessionAppids?: number[];
 };
 
 export type GameVersions = {

@@ -45,7 +45,6 @@ from subscriptions_store import SubscriptionsStore
 from saved_comments_store import SavedCommentsStore
 from game_collections_store import GameCollectionsStore
 from recent_games_store import RecentGamesStore
-from rich_presence_store import RichPresenceStore
 from events_store import EventsStore
 from events_cache_store import EventsCacheStore
 from comment_baselines_store import CommentBaselinesStore
@@ -84,7 +83,6 @@ class PluginContext:
     saved_comments_store: SavedCommentsStore
     game_collections_store: GameCollectionsStore
     recent_games_store: RecentGamesStore
-    rich_presence_store: RichPresenceStore
     events_store: EventsStore
     events_cache_store: EventsCacheStore
     tracked_sets_store: TrackedSetsStore
@@ -145,7 +143,9 @@ class PluginContext:
     _memories_deferred_resolve: asyncio.Task | None
     _memories_switch_pending: dict[str, tuple[int | None, int]]
     _learns_failed: set[int]
-    _file_games: dict[tuple[str, int, int], int | None]
+    _list_learns_failed: set[int]
+    _unknown_learns: set[int]
+    _list_covered: set[int]
     _cheevo_check_schedule: asyncio.Task | None
     _cheevo_check_due: float
     _cheevo_check_made: float

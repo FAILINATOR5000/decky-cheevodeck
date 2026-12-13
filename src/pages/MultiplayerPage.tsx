@@ -72,7 +72,7 @@ import { logError } from "../utils/errors";
 import { BUTTON_TRIGGER_LEFT } from "../utils/gamepadButtons";
 import { multiplayerGuestGames, multiplayerPlayInfo, multiplayerSendSos, multiplayerTakeRefreshNote, saveMpFriendsEnabled } from "../api";
 import { anyGameRunning, otherGameRunning } from "../utils/multiplayerSession";
-import { cachedPlayInfo, nameVersion } from "../utils/playInfoCache";
+import { cachedPlayInfo, nameVersion, rememberPlayInfo } from "../utils/playInfoCache";
 import { anotherGameRunning, chooseVersion, stopRunningGame } from "../utils/playLaunch";
 import {
     forgetMultiplayerRoomTab,
@@ -117,6 +117,7 @@ import { ButtonHints, type ButtonHint } from "../components/ui/ButtonHints";
 import { openExternalUrl, raLookupSearchUrl } from "../utils/navigation";
 import { playMoveSound, playOkSound } from "../utils/navSound";
 import { ROOM_ENDED, gateText, problemText, roomGameWhy, streamHostProblemText, warningText } from "../utils/multiplayerProblems";
+import { useMainViewedSet } from "../utils/mainViewedSet";
 import {
     bodyTextStyle,
     errorRed,
@@ -384,12 +385,36 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             .catch((e) => logError("multiplayer: the 60 Hz note", e));
     }, [visible]);
 
-    const currentGameId = state.payload?.gameId ?? null;
+    const payloadGameId = state.payload?.gameId ?? null;
+    const viewedSetId = useMainViewedSet(payloadGameId)?.gameId ?? null;
+    const [viewedLaunch, setViewedLaunch] = useState<{ gameId: number; launchId: number } | null>(null);
+    const viewedLaunchId = viewedSetId === null ? null
+        : viewedLaunch?.gameId === viewedSetId ? viewedLaunch.launchId
+        : cachedPlayInfo(viewedSetId, payloadGameId)?.launchGameId ?? null;
+    useEffect(() => {
+        if (!visible || viewedSetId === null || payloadGameId === null) {
+            return;
+        }
+        let alive = true;
+        multiplayerPlayInfo(viewedSetId, null, "", payloadGameId)
+            .then((info) => {
+                rememberPlayInfo(viewedSetId, info, payloadGameId);
+                if (alive) {
+                    setViewedLaunch({ gameId: viewedSetId, launchId: info.launchGameId ?? payloadGameId });
+                }
+            })
+            .catch((e) => logError("play together: couldn't ask which file the viewed set launches", e));
+        return () => {
+            alive = false;
+        };
+    }, [visible, viewedSetId, payloadGameId]);
+    const currentGameId = viewedSetId !== null && viewedLaunchId === viewedSetId ? viewedSetId : payloadGameId;
     useEffect(() => {
         if (visible) {
             actions.setCurrentGameId(currentGameId);
+            actions.setPayloadGameId(payloadGameId);
         }
-    }, [visible, currentGameId]);
+    }, [visible, currentGameId, payloadGameId]);
 
     const choices = mp.check?.local?.choices ?? NO_CORES;
 
@@ -491,7 +516,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         timing: { revealDeadlineMs: 1000, pressGuardCeilingMs: 1050 }
     });
 
-    const shown = mp.gameId !== null && mp.gameId === currentGameId ? state.payload : mp.headerPayload;
+    const shown = mp.gameId !== null && mp.gameId === payloadGameId ? state.payload : mp.headerPayload;
     const art = useGameHeaderArt(mp.gameId, shown, state.showIcons && visible);
     const linkInstalls = useCoreInstalls(() => undefined);
     useEffect(() => {
@@ -864,12 +889,13 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         const gameId = mp.gameId;
         askingSettings.current = true;
         try {
-            const info = await multiplayerPlayInfo(gameId, null);
+            const info = await multiplayerPlayInfo(gameId, null, "", payloadGameId);
+            const launchId = info.launchGameId ?? gameId;
             if (info.launchable || info.versions?.anyLaunchable) {
-                showPerGameSettings({ language, gameId, title, info });
+                showPerGameSettings({ language, gameId: launchId, title, info });
             }
             else {
-                await openFixIt(language, { target: "play", gameId, title });
+                await openFixIt(language, { target: "play", gameId: launchId, title });
             }
         }
         catch (e) {
@@ -1142,7 +1168,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
 
     const askingVersion = useRef(false);
     async function withChosenVersion(gameId: number, go: () => void, windowFollows = false) {
-        const known = cachedPlayInfo(gameId);
+        const known = cachedPlayInfo(gameId, payloadGameId);
         if (known && (known.versions?.count ?? 0) < 2) {
             go();
             return;
@@ -1152,7 +1178,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         }
         askingVersion.current = true;
         try {
-            const info = await multiplayerPlayInfo(gameId, null);
+            const info = await multiplayerPlayInfo(gameId, null, "", payloadGameId);
             if (await chooseVersion(language, gameId, info, !windowFollows) === null) {
                 return;
             }
