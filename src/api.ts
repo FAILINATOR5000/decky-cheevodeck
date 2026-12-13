@@ -2087,12 +2087,42 @@ export const refreshFriendRow = callable<[string], FriendRowRefreshResponse>("re
 export const resolveFriendAvatar = callable<[string, string], { ok: boolean }>("resolve_friend_avatar");
 export const checkCurrentGame = callable<[], CheckCurrentGameResponse>("check_current_game");
 export const clearCurrentGame = callable<[], GamePayloadResponse>("clear_current_game");
-export const getGamePayload = callable<[number | null | undefined, boolean?, boolean?], GamePayloadResponse>("get_game_payload");
+const getGamePayloadCall = callable<[number | null | undefined, boolean?, boolean?], GamePayloadResponse>("get_game_payload");
 export const getGameSets = callable<[number, number | null], { ok: boolean; sets: GameSetRow[] }>("get_game_sets");
 export const systemListDue = callable<[], { ok: boolean; due: boolean }>("system_list_due");
-export const getUserGamePayload = callable<[string, number | null | undefined, boolean?], GamePayloadResponse>(
+const getUserGamePayloadCall = callable<[string, number | null | undefined, boolean?], GamePayloadResponse>(
     "get_user_game_payload"
 );
+
+const gamePayloadInFlight = new Map<string, Promise<GamePayloadResponse>>();
+
+function sharedGamePayloadFetch(key: string, start: () => Promise<GamePayloadResponse>): Promise<GamePayloadResponse> {
+    const pending = gamePayloadInFlight.get(key);
+    if (pending) {
+        return pending;
+    }
+    const run = start();
+    gamePayloadInFlight.set(key, run);
+    const clear = () => {
+        gamePayloadInFlight.delete(key);
+    };
+    run.then(clear, clear);
+    return run;
+}
+
+export function getGamePayload(gameId?: number | null, force = false, cacheOnly = false): Promise<GamePayloadResponse> {
+    if (force || cacheOnly) {
+        return getGamePayloadCall(gameId, force, cacheOnly);
+    }
+    return sharedGamePayloadFetch(`own:${gameId ?? ""}`, () => getGamePayloadCall(gameId, false, false));
+}
+
+export function getUserGamePayload(user: string, gameId?: number | null, force = false): Promise<GamePayloadResponse> {
+    if (force) {
+        return getUserGamePayloadCall(user, gameId, true);
+    }
+    return sharedGamePayloadFetch(`user:${user}:${gameId ?? ""}`, () => getUserGamePayloadCall(user, gameId, false));
+}
 export const getRecentUnlockHistory = callable<[number | null | undefined], UnlockHistoryResponse>(
     "get_recent_unlock_history"
 );
