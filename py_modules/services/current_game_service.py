@@ -306,12 +306,17 @@ class CurrentGameService:
             game.get("NumAwardedToUserHardcore", game.get("numAwardedToUserHardcore", 0)),
             0,
         )
+        earned = sum(1 for row in achievements if row.get("dateEarned") or row.get("dateEarnedHardcore"))
+        earned_hardcore = sum(1 for row in achievements if row.get("dateEarnedHardcore"))
+        behind = earned > num_awarded or earned_hardcore > num_awarded_hardcore or num_awarded_hardcore > num_awarded
+        num_awarded_hardcore = max(num_awarded_hardcore, earned_hardcore)
+        num_awarded = max(num_awarded, earned, num_awarded_hardcore)
 
-        user_completion = game.get("UserCompletion", game.get("userCompletion"))
+        user_completion = None if behind else game.get("UserCompletion", game.get("userCompletion"))
         if not user_completion:
             user_completion = format_completion_percent(num_awarded, num_achievements)
 
-        user_completion_hardcore = game.get("UserCompletionHardcore", game.get("userCompletionHardcore"))
+        user_completion_hardcore = None if behind else game.get("UserCompletionHardcore", game.get("userCompletionHardcore"))
         if not user_completion_hardcore:
             user_completion_hardcore = format_completion_percent(num_awarded_hardcore, num_achievements)
 
