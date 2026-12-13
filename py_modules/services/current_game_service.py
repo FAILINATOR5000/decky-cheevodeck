@@ -588,7 +588,7 @@ class CurrentGameService:
             if same_game:
                 learn_console(to_int(cached.get("consoleId"), 0), current_game_id, "list")
 
-            if same_game and self._cache_store.is_payload_stale_for_full_refresh(cached_meta):
+            if same_game and (self._cache_store.is_payload_stale_for_full_refresh(cached_meta) or "consoleId" not in cached):
                 return {
                     "needsSettings": False,
                     "payload": payload,
@@ -730,6 +730,8 @@ class CurrentGameService:
                 data_at = int(time.time())
                 game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
             payload = self.normalize_game_payload(game, fallback_game_id=current_game_id)
+            if current_game_id == cached_game_id:
+                learn_console(to_int(payload.get("consoleId"), 0), current_game_id, "list")
 
             if recent is None:
                 recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)

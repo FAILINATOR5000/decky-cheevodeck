@@ -393,7 +393,7 @@ class CheevoCheckStore:
         merged = {}
         for key, entry in (current.get("consoles") or {}).items():
             if isinstance(entry, dict):
-                merged[key] = entry if "fetchedAt" in entry else {**entry, "fetchedAt": old_built}
+                merged[key] = entry if "fetchedAt" in entry else {**entry, "fetchedAt": old_built, "backfilled": True}
         for key, entry in consoles.items():
             merged[key] = {**entry, "fetchedAt": now}
         ensure_dir(self._dir())

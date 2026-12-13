@@ -182,11 +182,11 @@ class GameSets:
     def _consoles(self, fetched: dict) -> dict:
         consoles = {}
         data = self._check_store.load_ra_data() or {}
-        built_at = to_int(data.get("builtAt"), 0)
         for key, console in (data.get("consoles") or {}).items():
             if isinstance(console, dict) and isinstance(console.get("games"), dict):
                 consoles[str(key)] = _ra_data_rows(console["games"])
-                fetched[str(key)] = to_int(console.get("fetchedAt", built_at), 0)
+                if "fetchedAt" in console and not console.get("backfilled"):
+                    fetched[str(key)] = to_int(console.get("fetchedAt"), 0)
         lists = self._cache_store.load_sets_list()
         stamps = lists.get("fetchedAt") or {}
         for key, games in (lists.get("gameLists") or {}).items():
