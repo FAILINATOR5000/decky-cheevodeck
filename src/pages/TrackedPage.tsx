@@ -9,7 +9,7 @@ import { InlineSpinner } from "../components/ui/InlineSpinner";
 import { InfoText } from "../components/ui/InfoText";
 import { GridIcon } from "../components/ui/GridIcon";
 import { LabeledRow } from "../components/ui/LabeledRow";
-import { OtherGamesDrillInBody } from "../components/tracked/OtherGamesDrillInBody";
+import { OtherGamesDrillInBody, OtherGamesDrillInControls } from "../components/tracked/OtherGamesDrillInBody";
 import { OtherGamesPicker } from "../components/tracked/OtherGamesPicker";
 import { PageHelpButton, PageNavStrip } from "../components/ui/PageNavStrip";
 import { ReorderStrip } from "../components/ui/ReorderStrip";
@@ -748,6 +748,23 @@ function TrackedPage(props: TrackedPageProps) {
                         lastTag={lastTag}
                     />
                 )}
+                {drilled && drillIn.payload && (
+                    <OtherGamesDrillInControls
+                        language={language}
+                        buttonSpacing={buttonSpacing}
+                        mouseKeyboardMode={mouseKeyboardMode}
+                        controllerGlyphStyle={controllerGlyphStyle}
+                        trackedReady={drillIn.trackedReady}
+                        trackedAchievements={drillIn.trackedAchievements}
+                        notesByAchievementId={drillIn.notesByAchievementId}
+                        sort={drillIn.sort}
+                        showAButtonModeTracked={showAButtonModeTracked}
+                        trackedAchievementAction={trackedAchievementAction}
+                        lastTag={drillIn.lastTag}
+                        onTrackedAchievementActionChange={onTrackedAchievementActionChange}
+                        onSortChange={drillIn.onSortChange}
+                    />
+                )}
                 {showLoading && (
                     <PanelSectionRow>
                         <InlineSpinner label={t(language, "Validating tracked achievements...")} />
@@ -769,7 +786,6 @@ function TrackedPage(props: TrackedPageProps) {
                     >
                         <OtherGamesTabBody
                             language={language}
-                            buttonSpacing={buttonSpacing}
                             mouseKeyboardMode={mouseKeyboardMode}
                             controllerGlyphStyle={controllerGlyphStyle}
                             showIcons={showIcons}
@@ -791,10 +807,8 @@ function TrackedPage(props: TrackedPageProps) {
                             dynamicTrackedListRowStep={dynamicTrackedListRowStep}
                             dynamicTrackedListPrefetchDistance={dynamicTrackedListPrefetchDistance}
                             dynamicTrackedListSentinelRootMargin={dynamicTrackedListSentinelRootMargin}
-                            showAButtonModeTracked={showAButtonModeTracked}
                             showRetroPoints={showRetroPoints}
                             trackedAchievementAction={trackedAchievementAction}
-                            onTrackedAchievementActionChange={onTrackedAchievementActionChange}
                             rowClaim={drillInRowClaim}
                             openAtKey={drilled ? openLandingAt : undefined}
                             onOpenAtHeld={onLandingOpenHeld}
@@ -892,7 +906,6 @@ function ClearTabBody(props: ClearTabBodyProps) {
 
 type OtherGamesTabBodyProps = {
     language: LanguageCode;
-    buttonSpacing: ButtonSpacing;
     mouseKeyboardMode: boolean;
     controllerGlyphStyle: ControllerGlyphStyle;
     showIcons: boolean;
@@ -914,10 +927,8 @@ type OtherGamesTabBodyProps = {
     dynamicTrackedListRowStep: number;
     dynamicTrackedListPrefetchDistance: number;
     dynamicTrackedListSentinelRootMargin: number;
-    showAButtonModeTracked: boolean;
     showRetroPoints: boolean;
     trackedAchievementAction: TrackedAchievementAction;
-    onTrackedAchievementActionChange: (nextValue: TrackedAchievementAction) => void | Promise<void>;
     rowClaim: FocusClaimController;
     openAtKey?: string;
     onOpenAtHeld: () => void;
@@ -929,7 +940,6 @@ type OtherGamesTabBodyProps = {
 function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
     const {
         language,
-        buttonSpacing,
         mouseKeyboardMode,
         controllerGlyphStyle,
         showIcons,
@@ -951,10 +961,8 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
         dynamicTrackedListRowStep,
         dynamicTrackedListPrefetchDistance,
         dynamicTrackedListSentinelRootMargin,
-        showAButtonModeTracked,
         showRetroPoints,
         trackedAchievementAction,
-        onTrackedAchievementActionChange,
         rowClaim,
         openAtKey,
         onOpenAtHeld,
@@ -991,7 +999,6 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
     return (
         <OtherGamesDrillInBody
             language={language}
-            buttonSpacing={buttonSpacing}
             showTitle={!ownSet}
             mouseKeyboardMode={mouseKeyboardMode}
             controllerGlyphStyle={controllerGlyphStyle}
@@ -1017,7 +1024,6 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
             dynamicSentinelRootMargin={dynamicTrackedListSentinelRootMargin}
             trackedValidating={false}
             busy={false}
-            showAButtonModeTracked={showAButtonModeTracked}
             showRetroPoints={showRetroPoints}
             trackedAchievementAction={trackedAchievementAction}
             reorderTargetId={drillIn.reorderTargetId}
@@ -1025,8 +1031,6 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
             lastTag={drillIn.lastTag}
             onToggleTagMark={drillIn.onToggleTagMark}
             reorderViaSwap={drillIn.reorderViaSwap}
-            onTrackedAchievementActionChange={onTrackedAchievementActionChange}
-            onSortChange={drillIn.onSortChange}
             onAchievementClick={drillIn.onAchievementClick}
             onUntrack={drillIn.onUntrack}
             onEditNote={drillIn.onEditNote}

@@ -35,7 +35,6 @@ import { regularButtonSpacingStyle } from "../../utils/style";
 
 type OtherGamesDrillInBodyProps = {
     language: LanguageCode;
-    buttonSpacing: ButtonSpacing;
     showTitle: boolean;
     mouseKeyboardMode: boolean;
     controllerGlyphStyle: ControllerGlyphStyle;
@@ -61,7 +60,6 @@ type OtherGamesDrillInBodyProps = {
     dynamicSentinelRootMargin: number;
     trackedValidating: boolean;
     busy: boolean;
-    showAButtonModeTracked: boolean;
     showRetroPoints: boolean;
     trackedAchievementAction: TrackedAchievementAction;
     reorderTargetId: number | null;
@@ -69,8 +67,6 @@ type OtherGamesDrillInBodyProps = {
     lastTag: string | null;
     onToggleTagMark: (achievement: AchievementRow) => void;
     reorderViaSwap?: boolean;
-    onTrackedAchievementActionChange: (nextValue: TrackedAchievementAction) => void | Promise<void>;
-    onSortChange: (nextSort: TrackedAchievementSort) => void | Promise<void>;
     onAchievementClick: (achievement: AchievementRow, trackedAchievements: AchievementRow[]) => void | Promise<void>;
     onUntrack: (achievement: AchievementRow) => void | Promise<void>;
     onEditNote: (achievement: AchievementRow) => void;
@@ -88,7 +84,6 @@ type OtherGamesDrillInBodyProps = {
 export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
     const {
         language,
-        buttonSpacing,
         showTitle,
         mouseKeyboardMode,
         controllerGlyphStyle,
@@ -114,7 +109,6 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
         dynamicSentinelRootMargin,
         trackedValidating,
         busy,
-        showAButtonModeTracked,
         showRetroPoints,
         trackedAchievementAction,
         reorderTargetId,
@@ -122,8 +116,6 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
         lastTag,
         onToggleTagMark,
         reorderViaSwap,
-        onTrackedAchievementActionChange,
-        onSortChange,
         onAchievementClick,
         onUntrack,
         onEditNote,
@@ -145,20 +137,6 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
     const reorderableSize = largestTrackedGroupSize(trackedAchievements, notesByAchievementId);
     const reorderAvailable = sort === "manual" && reorderableSize >= 2;
     const gamepadRowActions = !mouseKeyboardMode && payload !== null;
-
-    function handleAButtonClick() {
-        void onTrackedAchievementActionChange(
-            nextTrackedAchievementAction(
-                trackedAchievementAction,
-                sort,
-                reorderableSize
-            )
-        );
-    }
-
-    function handleSortClick() {
-        void onSortChange(nextTrackedAchievementSort(sort));
-    }
 
     function handleRowFollow(landedAchievementId: number) {
         if (reorderTargetId === null) {
@@ -286,41 +264,6 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
 
     return (
         <>
-            {payload && (
-                <PanelSection>
-                    {mouseKeyboardMode && payload && showAButtonModeTracked && (
-                        <LabeledRow
-                            focusKey="tracked:drillin:action-mode"
-                            label={t(language, "Click")}
-                            value={trackedAchievementActionLabel(trackedAchievementAction, language)}
-                            disabled={trackedValidating || busy}
-                            onClick={handleAButtonClick}
-                            outerStyle={regularButtonSpacingStyle(buttonSpacing)}
-                        />
-                    )}
-                    <LabeledRow
-                        focusKey="tracked:drillin:sort"
-                        label={t(language, "Sort")}
-                        value={
-                            trackedReady && !trackedValidating
-                                ? trackedAchievementSortLabel(sort, language)
-                                : ""
-                        }
-                        disabled={trackedValidating || busy}
-                        onClick={handleSortClick}
-                        outerStyle={regularButtonSpacingStyle(buttonSpacing)}
-                        bottomSeparator={gamepadRowActions ? "none" : "standard"}
-                    />
-                    {gamepadRowActions && (
-                        <TrackedButtonHints
-                            language={language}
-                            style={controllerGlyphStyle}
-                            reorderAvailable={reorderAvailable}
-                            lastTag={lastTag}
-                        />
-                    )}
-                </PanelSection>
-            )}
             {gameTitle && (
                 <PanelSectionRow>
                     <div
@@ -336,6 +279,87 @@ export function OtherGamesDrillInBody(props: OtherGamesDrillInBodyProps) {
                 </PanelSectionRow>
             )}
             {renderBody()}
+        </>
+    );
+}
+
+type OtherGamesDrillInControlsProps = {
+    language: LanguageCode;
+    buttonSpacing: ButtonSpacing;
+    mouseKeyboardMode: boolean;
+    controllerGlyphStyle: ControllerGlyphStyle;
+    trackedReady: boolean;
+    trackedAchievements: AchievementRow[];
+    notesByAchievementId: TrackedNotes;
+    sort: TrackedAchievementSort;
+    showAButtonModeTracked: boolean;
+    trackedAchievementAction: TrackedAchievementAction;
+    lastTag: string | null;
+    onTrackedAchievementActionChange: (nextValue: TrackedAchievementAction) => void | Promise<void>;
+    onSortChange: (nextSort: TrackedAchievementSort) => void | Promise<void>;
+};
+
+export function OtherGamesDrillInControls(props: OtherGamesDrillInControlsProps) {
+    const {
+        language,
+        buttonSpacing,
+        mouseKeyboardMode,
+        controllerGlyphStyle,
+        trackedReady,
+        trackedAchievements,
+        notesByAchievementId,
+        sort,
+        showAButtonModeTracked,
+        trackedAchievementAction,
+        lastTag,
+        onTrackedAchievementActionChange,
+        onSortChange
+    } = props;
+
+    const reorderableSize = largestTrackedGroupSize(trackedAchievements, notesByAchievementId);
+    const reorderAvailable = sort === "manual" && reorderableSize >= 2;
+
+    function handleAButtonClick() {
+        void onTrackedAchievementActionChange(
+            nextTrackedAchievementAction(
+                trackedAchievementAction,
+                sort,
+                reorderableSize
+            )
+        );
+    }
+
+    function handleSortClick() {
+        void onSortChange(nextTrackedAchievementSort(sort));
+    }
+
+    return (
+        <>
+            {mouseKeyboardMode && showAButtonModeTracked && (
+                <LabeledRow
+                    focusKey="tracked:drillin:action-mode"
+                    label={t(language, "Click")}
+                    value={trackedAchievementActionLabel(trackedAchievementAction, language)}
+                    onClick={handleAButtonClick}
+                    outerStyle={regularButtonSpacingStyle(buttonSpacing)}
+                />
+            )}
+            <LabeledRow
+                focusKey="tracked:drillin:sort"
+                label={t(language, "Sort")}
+                value={trackedReady ? trackedAchievementSortLabel(sort, language) : ""}
+                onClick={handleSortClick}
+                outerStyle={regularButtonSpacingStyle(buttonSpacing)}
+                bottomSeparator={mouseKeyboardMode ? "standard" : "none"}
+            />
+            {!mouseKeyboardMode && (
+                <TrackedButtonHints
+                    language={language}
+                    style={controllerGlyphStyle}
+                    reorderAvailable={reorderAvailable}
+                    lastTag={lastTag}
+                />
+            )}
         </>
     );
 }
