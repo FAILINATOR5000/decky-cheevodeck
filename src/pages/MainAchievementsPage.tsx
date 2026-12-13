@@ -67,6 +67,7 @@ import { MAP_SHORTCUTS_FOCUS_KEY, QUICK_MENU_SHORTCUTS, type MainUiPreset } from
 import { rememberMultiplayerPage } from "../utils/multiplayerChoices";
 import {
     achievementSortLabel,
+    effectiveAchievementAction,
     mainAchievementFilterLabel,
     nextAchievementSort,
     nextMainAchievementFilter,
@@ -93,6 +94,7 @@ import { useGamePlayController } from "../hooks/useGamePlayController";
 import { logError } from "../utils/errors";
 import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
+import { useSetTracking } from "../hooks/useSetTracking";
 import { useResilientGameIcon } from "../hooks/useResilientGameIcon";
 import { useMainViewedSet, viewMainSet } from "../utils/mainViewedSet";
 
@@ -104,7 +106,6 @@ const FIRST_FOCUSABLE_SCROLL_MARGIN_PX = 24;
 const NAV_ENTER_PREFERRED_CHILD = 4;
 
 const ONE_LINE: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
-const NO_TRACKED: number[] = [];
 
 const TAB_UNDER_QUICK_ACTION: Record<QuickActionId, MainAchievementsTab> = {
     tracked: "achievements",
@@ -1142,6 +1143,9 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     if (viewedReady) {
         heldSetPayloadRef.current = viewedReady;
     }
+    const setShown = limited && shownPayload != null && shownPayload.gameId !== runningId;
+    const setTracking = useSetTracking(setShown ? shownPayload : null, view === "achievements" && setShown);
+    const shownTrackedIds = setShown ? setTracking.trackedIds : trackedIds;
 
     useEffect(() => {
         if (setsReady && mainViewed != null && !sets.some((set) => set.gameId === mainViewed.gameId)) {
@@ -1300,7 +1304,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             return "\u00a0";
         }
         if (action.id === "tracked") {
-            return t(language, "Tracked ({{count}})", { count: trackedIds.length });
+            return t(language, "Tracked ({{count}})", { count: shownTrackedIds.length });
         }
         return t(language, action.labelKey);
     }
@@ -3011,12 +3015,12 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 topPadding={topPadding}
                                 blockPadding={blockPadding}
                                 showAll={limited || !showAllToggleMain ? true : showAllAchievements}
-                                mode={limited ? "overview" : "main"}
+                                mode="main"
                                 windowId={limited ? `achievements:set:${listPayload.gameId}` : undefined}
                                 rowFocusFallback={MAIN_ROW_FALLBACK}
-                                trackedIds={limited ? NO_TRACKED : trackedIds}
-                                notesByAchievementId={limited ? undefined : notesByAchievementId}
-                                notesColorByAchievementId={limited ? undefined : notesColorByAchievementId}
+                                trackedIds={shownTrackedIds}
+                                notesByAchievementId={setShown ? setTracking.notes : notesByAchievementId}
+                                notesColorByAchievementId={setShown ? setTracking.notesColor : notesColorByAchievementId}
                                 showTrackedNotesMain={showTrackedNotesMain}
                                 showRetroPoints={showRetroPoints}
                                 mainFilter={mainAchievementFilter}
@@ -3026,18 +3030,21 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 dynamicRowStep={dynamicRowStep}
                                 dynamicPrefetchDistance={dynamicPrefetchDistance}
                                 dynamicSentinelRootMargin={dynamicSentinelRootMargin}
-                                onAchievementClick={limited
+                                onAchievementClick={setShown
                                     ? (achievement) => {
-                                        if (listPayload.gameId != null) {
+                                        if (effectiveAchievementAction(mouseKeyboardMode, showAButtonMode, mainAchievementAction) !== "info") {
+                                            void setTracking.toggle(achievement);
+                                        }
+                                        else if (listPayload.gameId != null) {
                                             onViewSetAchievement(achievement, listPayload.gameId);
                                         }
                                     }
                                     : onAchievementClick}
-                                onAchievementTrackToggle={mouseKeyboardMode || limited ? undefined : onAchievementTrackToggle}
+                                onAchievementTrackToggle={mouseKeyboardMode ? undefined : setShown ? setTracking.toggle : onAchievementTrackToggle}
                                 openFirstKey={landingAtMount ?? undefined}
                                 openAtKey={landingOpenKey ?? undefined}
                                 onOpenAtHeld={() => setLandingOpenHeld((count) => count + 1)}
-                                preRows={!mouseKeyboardMode && !limited && (
+                                preRows={!mouseKeyboardMode && (
                                     <PanelSectionRow>
                                         <ButtonHints
                                             style={controllerGlyphStyle}

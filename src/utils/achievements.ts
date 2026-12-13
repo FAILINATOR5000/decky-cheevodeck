@@ -1,8 +1,16 @@
-import type { AchievementRow, Payload } from "../types";
+import type { AchievementRow, MainAchievementAction, Payload } from "../types";
 import type { AchievementSort, FriendAchievementFilter, LeaderboardAudience, MainAchievementFilter, NoteColor, TrackedAchievementAction, TrackedAchievementSort, TrackedColor, TrackedSetAButtonMode, TrackedSetFilter, TrackedSetGameSort, TrackedSetSelectorSort, TrackedSetViewMode } from "../types";
 import { formatInteger } from "./format";
 import { LEADING_RUN, cleanTagInput } from "./tags";
 import { type LanguageCode, DEFAULT_LANGUAGE, t } from "../locales";
+
+export function effectiveAchievementAction(mouseKeyboardMode: boolean, showAButtonMode: boolean,
+    mainAchievementAction: MainAchievementAction): MainAchievementAction {
+    if (!mouseKeyboardMode) {
+        return "info";
+    }
+    return showAButtonMode ? mainAchievementAction : "track";
+}
 
 export function earned(a: AchievementRow) {
     return Boolean(a.dateEarned || a.dateEarnedHardcore);

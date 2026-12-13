@@ -11,7 +11,7 @@ import {
     toggleTrackedAchievement
 } from "../api";
 import type { AchievementRow, AchievementSort, AOSource, MainAchievementAction, MainAchievementFilter, Payload, TrackedNotes, TrackedNotesColor } from "../types";
-import { earned, isMissable, unlockedHardcore, unlockedSoftcore } from "../utils/achievements"
+import { earned, effectiveAchievementAction, isMissable, unlockedHardcore, unlockedSoftcore } from "../utils/achievements"
 import { logError } from "../utils/errors";
 import { raAchievementUrl } from "../utils/navigation";
 import { recordMilestoneEvent } from "../utils/milestoneEvents";
@@ -82,9 +82,7 @@ export function useAchievementsController({
     goToOptions,
     goToTracked
 }: UseAchievementsControllerArgs) {
-    const effectiveMainAchievementAction: MainAchievementAction = mouseKeyboardMode
-        ? (showAButtonMode ? mainAchievementAction : "track")
-        : "info";
+    const effectiveMainAchievementAction = effectiveAchievementAction(mouseKeyboardMode, showAButtonMode, mainAchievementAction);
 
     const mainFilteredAchievementCount = useMemo(() => {
         if (!payload) {
