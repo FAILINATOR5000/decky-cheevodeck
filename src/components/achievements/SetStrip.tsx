@@ -4,7 +4,7 @@ import { DialogButton, Focusable } from "@decky/ui";
 import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
 import { t, type LanguageCode } from "../../locales";
 import type { GameSetRow } from "../../types";
-import { bodyTextStyle } from "../../utils/style";
+import { NOTES_DOT_KEYFRAMES, NOTES_DOT_PULSE, bodyTextStyle, warnAmber } from "../../utils/style";
 import { FadeImage } from "../ui/FadeImage";
 import { FocusTarget } from "../ui/FocusTarget";
 
@@ -39,6 +39,7 @@ function SetTile(props: {
     focusKey: string;
     focusFallback: string[];
     viewed: boolean;
+    dot: boolean;
     onPress: () => void;
     onFocused: () => void;
 }) {
@@ -46,7 +47,7 @@ function SetTile(props: {
     const box = TILE_PX + TILE_PAD_PX * 2;
     return (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "3px", flexShrink: 0 }}>
-            <FocusTarget focusKey={props.focusKey} focusFallback={props.focusFallback} style={{ display: "flex" }}>
+            <FocusTarget focusKey={props.focusKey} focusFallback={props.focusFallback} style={{ display: "flex", position: "relative" }}>
                 <DialogButton
                     className="da-set-tile"
                     onClick={props.onPress}
@@ -85,6 +86,24 @@ function SetTile(props: {
                         />
                     )}
                 </DialogButton>
+                {props.dot && (
+                    <div
+                        style={{
+                            position: "absolute",
+                            top: "1px",
+                            right: "1px",
+                            width: "8px",
+                            height: "8px",
+                            borderRadius: "50%",
+                            background: warnAmber,
+                            boxShadow: "0 0 0 1px rgba(0,0,0,0.4)",
+                            animation: NOTES_DOT_PULSE,
+                            pointerEvents: "none"
+                        }}
+                    >
+                        <style>{NOTES_DOT_KEYFRAMES}</style>
+                    </div>
+                )}
             </FocusTarget>
             <div
                 style={{
@@ -106,6 +125,7 @@ export function SetStrip(props: {
     language: LanguageCode;
     onView: (set: GameSetRow) => void;
     badge?: ReactNode;
+    dots?: Record<string, boolean>;
 }) {
     const { sets, viewedId, keyPrefix, fallbackKey, language, onView, badge } = props;
     const stripRef = useRef<HTMLDivElement | null>(null);
@@ -238,6 +258,7 @@ export function SetStrip(props: {
                                 fallbackKey
                             ]}
                             viewed={set.gameId === viewedId}
+                            dot={Boolean(props.dots?.[String(set.gameId)])}
                             onPress={() => onView(set)}
                             onFocused={() => revealTile(index)}
                         />

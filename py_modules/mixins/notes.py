@@ -1,3 +1,5 @@
+from utils import norm_game_id
+
 from mixins._context import PluginContext
 
 
@@ -41,6 +43,14 @@ class NotesMixin(PluginContext):
 
     async def load_game_notes(self, game_id=None):
         return self.notes_store.load_notes_for_game(game_id)
+
+    async def load_game_notes_reminder_dots(self, game_ids=None):
+        wanted = [norm_game_id(value) for value in game_ids] if isinstance(game_ids, list) else []
+        dots = {}
+        for game_id in wanted[:64]:
+            if game_id is not None:
+                dots[str(game_id)] = bool(self.notes_store.load_notes_for_game(game_id).get("pendingReminderBadge"))
+        return {"ok": True, "dots": dots}
 
     async def create_game_note(
         self,

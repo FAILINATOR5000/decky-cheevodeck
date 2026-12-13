@@ -94,6 +94,7 @@ import { useGamePlayController } from "../hooks/useGamePlayController";
 import { logError } from "../utils/errors";
 import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
+import { useSetReminderDots } from "../hooks/useSetReminderDots";
 import { useSetTracking } from "../hooks/useSetTracking";
 import { useResilientGameIcon } from "../hooks/useResilientGameIcon";
 import { useMainViewedSet, viewMainSet } from "../utils/mainViewedSet";
@@ -1146,6 +1147,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     const setShown = limited && shownPayload != null && shownPayload.gameId !== runningId;
     const setTracking = useSetTracking(setShown ? shownPayload : null, view === "achievements" && setShown);
     const shownTrackedIds = setShown ? setTracking.trackedIds : trackedIds;
+    const reminderDots = useSetReminderDots(sets, view === "achievements" && showNotesDot);
+    const notesDot = stripShown ? Boolean(reminderDots[String(viewedId)]) : notesPendingReminderBadge;
 
     useEffect(() => {
         if (setsReady && mainViewed != null && !sets.some((set) => set.gameId === mainViewed.gameId)) {
@@ -2733,6 +2736,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     language={language}
                                     onView={viewSet}
                                     badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload?.highestAwardKind} />}
+                                    dots={showNotesDot ? reminderDots : undefined}
                                 />
                             )}
                             {tickerEvent && (
@@ -2837,7 +2841,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                                             <Icon size={18} />
                                                         </span>
                                                     </DialogButton>
-                                                    {action.id === "notes" && notesPendingReminderBadge && showNotesDot && !limited && (
+                                                    {action.id === "notes" && notesDot && showNotesDot && (
                                                         <div
                                                             className="da-notes-dot"
                                                             style={{

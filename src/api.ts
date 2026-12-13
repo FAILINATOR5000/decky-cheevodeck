@@ -3181,6 +3181,9 @@ export const getRecentTagsForGame = callable<[number | null], RecentTagsResponse
 
 // Game notes
 export const loadGameNotes = callable<[number | null], GameNotesPayload>("load_game_notes");
+export const loadGameNotesReminderDots = callable<[number[]], { ok: boolean; dots: Record<string, boolean> }>(
+    "load_game_notes_reminder_dots"
+);
 
 export const createGameNote = callable<
     [
