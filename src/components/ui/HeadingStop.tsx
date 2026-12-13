@@ -14,6 +14,7 @@ export function focusReticle(focused: boolean, tint = true): CSSProperties {
 
 export function HeadingStop(props: {
     focusKey: string;
+    focusFallback?: string[];
     autoFocus?: boolean;
     style?: CSSProperties;
     outerStyle?: CSSProperties;
@@ -24,7 +25,7 @@ export function HeadingStop(props: {
 }) {
     const [focused, setFocused] = useState(false);
     return (
-        <FocusTarget focusKey={props.focusKey} style={{ display: "flex", ...props.outerStyle }}>
+        <FocusTarget focusKey={props.focusKey} focusFallback={props.focusFallback} style={{ display: "flex", ...props.outerStyle }}>
             <Focusable
                 onActivate={() => { }}
                 noFocusRing={true}

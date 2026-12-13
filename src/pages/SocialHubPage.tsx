@@ -71,6 +71,7 @@ import { beginGuardedRun } from "../utils/runGuard";
 import { usePageLanding, type LandingWindows } from "../focusRecords";
 import { useEvents } from "../components/events/EventsContext";
 import { FocusTarget } from "../components/ui/FocusTarget";
+import { HeadingStop } from "../components/ui/HeadingStop";
 import { recordMilestoneEvent } from "../utils/milestoneEvents";
 import { skipWhileHidden } from "../components/panel/skipWhileHidden";
 
@@ -198,6 +199,7 @@ const SAVED_COMMENTS_ROW_STEP = 50;
 
 const SAVED_COMMENT_CARD_FOCUS_PREFIX = "savedcomment:card:";
 const SAVED_COMMENT_TRASH_FOCUS_PREFIX = "savedcomment:trash:";
+const SAVED_COMMENT_TITLE_FOCUS_PREFIX = "savedcomment:title:";
 const SAVED_CARD_LAST_FALLBACK = ["savedcomment:facet:filter"];
 const FRIENDS_ROW_FALLBACK = ["social:tab:friends"];
 const FAVORITES_ROW_FALLBACK = ["social:tab:favorites"];
@@ -209,6 +211,21 @@ function savedCardFocusKey(comment: SavedComment) {
 
 function savedTrashFocusKey(comment: SavedComment) {
     return `${SAVED_COMMENT_TRASH_FOCUS_PREFIX}${comment.id}`;
+}
+
+function savedTitleFocusKey(comment: SavedComment) {
+    return `${SAVED_COMMENT_TITLE_FOCUS_PREFIX}${comment.id}`;
+}
+
+function savedCommentTitled(comment: SavedComment, gameFiltered: boolean): boolean {
+    const source = comment.source;
+    if (source.kind === "game") {
+        return !gameFiltered && Boolean(String(source.gameTitle || "").trim());
+    }
+    if (source.kind === "achievement") {
+        return Boolean(String(source.achievementTitle || "").trim());
+    }
+    return Boolean(String(source.wallUser || "").trim());
 }
 
 function friendFocusKey(friend: FriendRow) {
@@ -801,13 +818,15 @@ function SocialHubPage(props: SocialHubPageProps) {
         [allSavedComments, props.savedComments.sort, props.savedComments.filter]
     );
 
+    const savedGameFiltered = typeof props.savedComments.filter === "number";
     const savedListShown = savedSubTabActive && facetedSavedComments.length > 0;
     const savedWindow = useSlidingWindow({
         items: savedListShown ? facetedSavedComments : NO_SAVED_COMMENTS,
         itemKey: (comment) => comment.id,
         focusKeyFor: savedCardFocusKey,
         windowId: "social:savedcomments",
-        heightScope: ["social:savedcomments", props.uiSize, props.showIcons, props.language, commentsTextSize(12), textSize(12)].join("|"),
+        heightScope: ["social:savedcomments", props.uiSize, props.showIcons, props.language, commentsTextSize(12), textSize(12),
+            savedGameFiltered ? "untitled-games" : "titled"].join("|"),
         dynamicLoading: true,
         initialRows: SAVED_COMMENTS_INITIAL_ROWS,
         rowStep: SAVED_COMMENTS_ROW_STEP,
@@ -830,6 +849,20 @@ function SocialHubPage(props: SocialHubPageProps) {
         });
         return byId;
     }, [facetedSavedComments]);
+    const savedTitleFallbacks = useMemo(() => {
+        const byId = new Map<string, string[]>();
+        facetedSavedComments.forEach((comment, index) => {
+            const next = facetedSavedComments[index + 1];
+            const previous = facetedSavedComments[index - 1];
+            byId.set(comment.id, [
+                savedCardFocusKey(comment),
+                ...(next ? [savedCommentTitled(next, savedGameFiltered) ? savedTitleFocusKey(next) : savedCardFocusKey(next)] : []),
+                ...(previous ? [savedCardFocusKey(previous)] : []),
+                ...SAVED_CARD_LAST_FALLBACK
+            ]);
+        });
+        return byId;
+    }, [facetedSavedComments, savedGameFiltered]);
     const whenSavedHeld = useWhenHeld(savedWindow, facetedSavedComments, savedCardFocusKey);
 
     useEffect(() => {
@@ -1009,6 +1042,10 @@ function SocialHubPage(props: SocialHubPageProps) {
             if (key.startsWith(SAVED_COMMENT_CARD_FOCUS_PREFIX) || key.startsWith(SAVED_COMMENT_TRASH_FOCUS_PREFIX)) {
                 return facetedSavedComments.some((comment) => savedCardFocusKey(comment) === key || savedTrashFocusKey(comment) === key);
             }
+            if (key.startsWith(SAVED_COMMENT_TITLE_FOCUS_PREFIX)) {
+                return facetedSavedComments.some((comment) => savedTitleFocusKey(comment) === key
+                    && savedCommentTitled(comment, savedGameFiltered));
+            }
             return Boolean(eventsWindowsRef.current?.holds(key));
         },
         open: (key) => {
@@ -1027,8 +1064,10 @@ function SocialHubPage(props: SocialHubPageProps) {
             else if (key.startsWith("newsets:")) {
                 newSetsWindow.openAt(key);
             }
-            else if (key.startsWith(SAVED_COMMENT_CARD_FOCUS_PREFIX) || key.startsWith(SAVED_COMMENT_TRASH_FOCUS_PREFIX)) {
-                savedWindow.openAt(key.replace(SAVED_COMMENT_TRASH_FOCUS_PREFIX, SAVED_COMMENT_CARD_FOCUS_PREFIX));
+            else if (key.startsWith(SAVED_COMMENT_CARD_FOCUS_PREFIX) || key.startsWith(SAVED_COMMENT_TRASH_FOCUS_PREFIX)
+                || key.startsWith(SAVED_COMMENT_TITLE_FOCUS_PREFIX)) {
+                savedWindow.openAt(key.replace(SAVED_COMMENT_TRASH_FOCUS_PREFIX, SAVED_COMMENT_CARD_FOCUS_PREFIX)
+                    .replace(SAVED_COMMENT_TITLE_FOCUS_PREFIX, SAVED_COMMENT_CARD_FOCUS_PREFIX));
             }
             else {
                 eventsWindowsRef.current?.open(key);
@@ -1357,19 +1396,20 @@ function SocialHubPage(props: SocialHubPageProps) {
                                             <SlidingWindowRows list={savedWindow}>
                                                 {visibleSavedComments.map((comment, index) => (
                                                     <div key={`savedcomment:${comment.id}`} style={{ paddingBottom: "4px" }}>
-                                                        <ClaimedRow
-                                                            claim={savedCommentRowClaim}
-                                                            slotIndex={savedWindow.start + index}
-                                                        >
-                                                            <SavedCommentCard
-                                                                comment={comment}
-                                                                index={savedWindow.start + index}
-                                                                armed={armedSavedId === comment.id}
-                                                                list={savedCommentList}
-                                                                focusFallback={savedFallbacks.get(comment.id) ?? SAVED_CARD_LAST_FALLBACK}
-                                                                onGamepadDirection={savedWindow.guardTopRow(savedWindow.start + index)}
-                                                            />
-                                                        </ClaimedRow>
+                                                        <SavedCommentCard
+                                                            comment={comment}
+                                                            index={savedWindow.start + index}
+                                                            armed={armedSavedId === comment.id}
+                                                            list={savedCommentList}
+                                                            titled={savedCommentTitled(comment, savedGameFiltered)}
+                                                            titleFallback={savedTitleFallbacks.get(comment.id) ?? SAVED_CARD_LAST_FALLBACK}
+                                                            focusFallback={savedFallbacks.get(comment.id) ?? SAVED_CARD_LAST_FALLBACK}
+                                                            onGamepadDirection={savedWindow.guardTopRow(savedWindow.start + index)}
+                                                            claim={savedCommentRowClaim.claim?.slotIndex === savedWindow.start + index
+                                                                ? savedCommentRowClaim.claim
+                                                                : null}
+                                                            onClaimSpent={savedCommentRowClaim.spend}
+                                                        />
                                                     </div>
                                                 ))}
                                             </SlidingWindowRows>
@@ -1866,101 +1906,123 @@ const SavedCommentCard = React.memo(function SavedCommentCard(props: {
     index: number;
     armed: boolean;
     list: SavedCommentListProps;
+    titled: boolean;
+    titleFallback: string[];
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
     focusFallback: string[];
+    claim: { token: number; armed: boolean } | null;
+    onClaimSpent: () => void;
 }) {
-    const { comment, index, armed, list } = props;
+    const { comment, index, armed, list, titled } = props;
     const { language, metrics, showIcons } = list;
+    const cardGuard = titled ? undefined : props.onGamepadDirection;
 
     const [focused, setFocused] = useState(false);
 
     return (
         <PanelSectionRow>
             <div style={{ width: "100%", display: "flex", flexDirection: "column" }}>
-                <SavedCommentContextBanner
-                    source={comment.source}
-                    showIcons={showIcons}
-                    language={language}
-                />
-                <Focusable
-                    flow-children="row"
-                    scrollIntoViewWhenChildFocused={true}
-                    style={{ position: "relative", display: "flex", alignItems: "stretch", width: "100%" }}
-                >
-                    <CommentCard
-                        comment={comment}
-                        language={language}
-                        metrics={metrics}
-                        showIcons={showIcons}
-                        focusKey={savedCardFocusKey(comment)}
-                        focusFallback={props.focusFallback}
-                        recorded
-                        onClick={() => list.onOpen(comment)}
-                        index={index}
-                        onGamepadFocusIndex={list.onRowFocus}
+                {titled && (
+                    <HeadingStop
+                        focusKey={savedTitleFocusKey(comment)}
+                        focusFallback={props.titleFallback}
+                        tint={false}
+                        style={{ flex: 1, minWidth: 0 }}
+                        onGamepadFocus={() => list.onRowFocus(index)}
                         onGamepadDirection={props.onGamepadDirection}
-                        outerStyle={{ width: "100%", minWidth: 0 }}
-                        contentPaddingRight={30}
-                    />
-                    <FocusTarget
-                        focusKey={savedTrashFocusKey(comment)}
-                        focusFallback={[savedCardFocusKey(comment), ...props.focusFallback]}
-                        style={{
-                            position: "absolute",
-                            top: "17px",
-                            right: "8px",
-                            zIndex: 2,
-                            width: "32px",
-                            height: "32px",
-                            display: "flex"
-                        }}
                     >
-                        <DialogButton
-                            onClick={() => list.onTrashPress(comment)}
-                            onGamepadFocus={() => {
-                                setFocused(true);
-                                list.onRowFocus(index);
-                            }}
-                            onGamepadBlur={() => {
-                                setFocused(false);
-                                list.onTrashBlur(comment);
-                            }}
-                            onGamepadDirection={props.onGamepadDirection}
+                        <SavedCommentContextBanner
+                            source={comment.source}
+                            showIcons={showIcons}
+                            language={language}
+                        />
+                    </HeadingStop>
+                )}
+                <FocusClaim
+                    token={props.claim?.token ?? 0}
+                    armed={props.claim?.armed ?? false}
+                    onSpent={props.onClaimSpent}
+                >
+                    <Focusable
+                        flow-children="row"
+                        scrollIntoViewWhenChildFocused={true}
+                        style={{ position: "relative", display: "flex", alignItems: "stretch", width: "100%" }}
+                    >
+                        <CommentCard
+                            comment={comment}
+                            language={language}
+                            metrics={metrics}
+                            showIcons={showIcons}
+                            focusKey={savedCardFocusKey(comment)}
+                            focusFallback={props.focusFallback}
+                            recorded
+                            onClick={() => list.onOpen(comment)}
+                            index={index}
+                            onGamepadFocusIndex={list.onRowFocus}
+                            onGamepadDirection={cardGuard}
+                            outerStyle={{ width: "100%", minWidth: 0 }}
+                            contentPaddingRight={30}
+                        />
+                        <FocusTarget
+                            focusKey={savedTrashFocusKey(comment)}
+                            focusFallback={[savedCardFocusKey(comment), ...props.focusFallback]}
                             style={{
-                                minWidth: 0,
+                                position: "absolute",
+                                top: "17px",
+                                right: "8px",
+                                zIndex: 2,
                                 width: "32px",
                                 height: "32px",
-                                padding: 0,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                color: armed
-                                    ? "rgba(255,255,255,0.98)"
-                                    : focused
-                                        ? "rgba(24,24,24,0.98)"
-                                        : "rgba(255,255,255,0.92)",
-                                background: armed
-                                    ? "rgba(220,38,38,0.92)"
-                                    : focused
-                                        ? "rgba(255,255,255,0.96)"
-                                        : "rgba(24,24,24,0.78)",
-                                border: armed
-                                    ? "1px solid rgba(255,255,255,0.9)"
-                                    : focused
-                                        ? "1px solid rgba(255,255,255,1)"
-                                        : "1px solid rgba(255,255,255,0.36)",
-                                boxShadow: focused
-                                    ? "0 0 0 2px rgba(255,255,255,0.78), 0 2px 8px rgba(0,0,0,0.45)"
-                                    : armed
-                                        ? "0 0 0 2px rgba(220,38,38,0.65), 0 2px 8px rgba(0,0,0,0.45)"
-                                        : "0 2px 6px rgba(0,0,0,0.35)",
-                                transition: "background 120ms ease, box-shadow 120ms ease, color 120ms ease"
+                                display: "flex"
                             }}
                         >
-                            <TrashIcon size={15} />
-                        </DialogButton>
-                    </FocusTarget>
-                </Focusable>
+                            <DialogButton
+                                onClick={() => list.onTrashPress(comment)}
+                                onGamepadFocus={() => {
+                                    setFocused(true);
+                                    list.onRowFocus(index);
+                                }}
+                                onGamepadBlur={() => {
+                                    setFocused(false);
+                                    list.onTrashBlur(comment);
+                                }}
+                                onGamepadDirection={cardGuard}
+                                style={{
+                                    minWidth: 0,
+                                    width: "32px",
+                                    height: "32px",
+                                    padding: 0,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    color: armed
+                                        ? "rgba(255,255,255,0.98)"
+                                        : focused
+                                            ? "rgba(24,24,24,0.98)"
+                                            : "rgba(255,255,255,0.92)",
+                                    background: armed
+                                        ? "rgba(220,38,38,0.92)"
+                                        : focused
+                                            ? "rgba(255,255,255,0.96)"
+                                            : "rgba(24,24,24,0.78)",
+                                    border: armed
+                                        ? "1px solid rgba(255,255,255,0.9)"
+                                        : focused
+                                            ? "1px solid rgba(255,255,255,1)"
+                                            : "1px solid rgba(255,255,255,0.36)",
+                                    boxShadow: focused
+                                        ? "0 0 0 2px rgba(255,255,255,0.78), 0 2px 8px rgba(0,0,0,0.45)"
+                                        : armed
+                                            ? "0 0 0 2px rgba(220,38,38,0.65), 0 2px 8px rgba(0,0,0,0.45)"
+                                            : "0 2px 6px rgba(0,0,0,0.35)",
+                                    transition: "background 120ms ease, box-shadow 120ms ease, color 120ms ease"
+                                }}
+                            >
+                                <TrashIcon size={15} />
+                            </DialogButton>
+                        </FocusTarget>
+                    </Focusable>
+                </FocusClaim>
             </div>
         </PanelSectionRow>
     );
