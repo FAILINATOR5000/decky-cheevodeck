@@ -1114,6 +1114,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
 
     const [reminderEvent, setReminderEvent] = useState<GameNoteReminderFiring | null>(null);
     const reminderAckedRef = useRef<string | null>(null);
+    const reminderAskRef = useRef<{ key: string; ids: string } | null>(null);
 
     const waitingForResumePaint =
         returnStaggerFrames > 0 && achievementsResumeToken !== lastResumeTokenRef.current;
@@ -1129,6 +1130,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     const runningId = payload?.gameId ?? null;
     const { sets, ready: setsReady } = useGameSets(runningId, view === "achievements");
     const stripShown = sets.length > 1;
+    const reminderSetIds = stripShown ? sets.map((set) => set.gameId).join(",") : "";
     const mainViewed = useMainViewedSet(runningId);
     const limited = mainViewed != null && sets.some((set) => set.gameId === mainViewed.gameId);
     const viewedId = limited ? mainViewed.gameId : runningId;
@@ -1789,7 +1791,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                     return;
                 }
 
-                if (event.gameId !== payload?.gameId) {
+                if ((event.coreGameId ?? event.gameId) !== payload?.gameId) {
                     setTickerEvent(null);
                     return;
                 }
@@ -1921,30 +1923,43 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             return;
         }
 
+        if (!setsReady) {
+            setReminderEvent(null);
+            return;
+        }
+        const ids = reminderSetIds ? reminderSetIds.split(",").map(Number) : [payload.gameId];
+        const askKey = `${view}|${payload.gameId}|${achievementsResumeToken}`;
+        const stripOnly = reminderAskRef.current?.key === askKey && reminderAskRef.current.ids !== reminderSetIds;
+        reminderAskRef.current = { key: askKey, ids: reminderSetIds };
         let cancelled = false;
         async function loadPendingReminder() {
             try {
-                const result = await getPendingGameNoteReminders(payload!.gameId);
+                const results = await Promise.all(ids.map((id) => getPendingGameNoteReminders(id)));
                 if (cancelled) {
                     return;
                 }
-                const reminders = result?.reminders ?? [];
+                const reminders = results.flatMap((result) => result?.reminders ?? [])
+                    .sort((a, b) => (a.firedAt ?? 0) - (b.firedAt ?? 0));
                 if (reminders.length === 0) {
-                    setReminderEvent(null);
+                    if (!stripOnly) {
+                        setReminderEvent(null);
+                    }
                     return;
                 }
 
                 const head = reminders[0];
 
                 if (reminderAckedRef.current === reminderKey(head)) {
-                    setReminderEvent(null);
+                    if (!stripOnly) {
+                        setReminderEvent(null);
+                    }
                     return;
                 }
 
-                setReminderEvent(head);
+                setReminderEvent((shown) => (stripOnly && shown ? shown : head));
             }
             catch {
-                if (!cancelled) {
+                if (!cancelled && !stripOnly) {
                     setReminderEvent(null);
                 }
             }
@@ -1954,7 +1969,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         return () => {
             cancelled = true;
         };
-    }, [view, payload?.gameId, achievementsResumeToken]);
+    }, [view, payload?.gameId, achievementsResumeToken, setsReady, reminderSetIds]);
 
     useEffect(() => {
         if (!reminderEvent) {
@@ -2024,7 +2039,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
 
     function handleTickerClick() {
         if (reminderEvent && showReminderTicker) {
-            void goToGameNotes();
+            void goToGameNotes(undefined, reminderEvent.gameId !== payload?.gameId ? reminderEvent.gameId : undefined);
             return;
         }
         if (!socialHubTickerEvent) {

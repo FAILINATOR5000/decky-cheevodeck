@@ -171,6 +171,8 @@ class NotesReminderService:
             threading.get_ident(),
         )
 
+        early_game_id = self._read_current_game()[0]
+        subsets = self._subsets_of(early_game_id)
         with self._maybe_hold_switch_lock():
             if self._active_account_changed(tick_ulid):
                 self._debug_log(
@@ -182,18 +184,21 @@ class NotesReminderService:
             if current_game_id is None:
                 return REMINDER_TICK_SECONDS
 
-            entry = self._notes_store.load_notes_for_game(current_game_id)
-            notes = entry.get("notes") or []
+            games = [(current_game_id, current_game_title, current_game_image_icon)]
+            if early_game_id == current_game_id:
+                games.extend(subsets)
             now = int(time.time())
 
             upcoming = []
-            for note in notes:
-                if not reminder_is_due(note, now):
-                    upcoming.append(note)
-                    continue
-                fired = self._fire(current_game_id, note, now, current_game_title, current_game_image_icon)
-                if fired is not None:
-                    upcoming.append(fired)
+            for game_id, game_title, game_image_icon in games:
+                entry = self._notes_store.load_notes_for_game(game_id)
+                for note in entry.get("notes") or []:
+                    if not reminder_is_due(note, now):
+                        upcoming.append(note)
+                        continue
+                    fired = self._fire(game_id, note, now, game_title, game_image_icon)
+                    if fired is not None:
+                        upcoming.append(fired)
 
         return self._seconds_until_next_tick(upcoming)
 
@@ -207,6 +212,17 @@ class NotesReminderService:
             return REMINDER_TICK_SECONDS
         wait = soonest - time.time() + REMINDER_WAKE_MARGIN_SECONDS
         return min(REMINDER_TICK_SECONDS, max(REMINDER_MIN_TICK_SECONDS, wait))
+
+    def _subsets_of(self, core_id):
+        if core_id is None or self._plugin is None:
+            return []
+        try:
+            rows = self._plugin.set_index.sets_for(core_id)
+        except Exception as e:
+            decky.logger.warning("notes reminder: couldn't read the sets of %s (%s)", core_id, type(e).__name__)
+            return []
+        return [(row["gameId"], row["title"], self._plugin.icon_service.game_icon_url(row["imageIcon"]) or None)
+                for row in rows[1:]]
 
     def _read_current_game(self):
         try:

@@ -257,6 +257,7 @@ class SocialActivityTrickleService(TickServiceBase):
                     if name:
                         friends_with_new_activity.append(name)
 
+        playing = self._playing_sets()
         with self._maybe_hold_trickle_lock():
             if self._active_account_changed(tick_ulid):
                 self._debug_log(
@@ -274,11 +275,11 @@ class SocialActivityTrickleService(TickServiceBase):
 
             game_pick = None
             if game_display or notify_enabled or notify_toast:
-                game_pick = self._maybe_set_game_ticker(username, tick_ulid, cache, existing_event_ids)
+                game_pick = self._maybe_set_game_ticker(username, tick_ulid, cache, existing_event_ids, playing)
 
             hub_pick = None
             if hub_display or notify_enabled or notify_toast:
-                hub_pick = self._maybe_set_social_hub_ticker(username, tick_ulid, cache)
+                hub_pick = self._maybe_set_social_hub_ticker(username, tick_ulid, cache, playing)
 
             with self._activity._cache_store.social_activity_lock():
                 latest_disk = self._activity._cache_store.load_social_activity()
@@ -616,7 +617,7 @@ class SocialActivityTrickleService(TickServiceBase):
 
         return float(weight)
 
-    def _maybe_set_game_ticker(self, own_username, own_ulid, cache, existing_event_ids):
+    def _maybe_set_game_ticker(self, own_username, own_ulid, cache, existing_event_ids, playing=None):
         """Stash the freshest matching unlock in the user's current game as the
         pending nudge.
 
@@ -651,6 +652,11 @@ class SocialActivityTrickleService(TickServiceBase):
                 "social activity trickle: game ticker skipped, no cached current game"
             )
             return None
+        if playing is not None and playing["core"] == current_game_id:
+            icons = playing["icons"]
+        else:
+            icons = {current_game_id: str(cached_payload.get("imageIcon") or "").strip()}
+        game_ids = set(icons)
 
         own_key = str(own_username or "").strip().lower()
         own_ulid = str(own_ulid or "").strip().lower()
@@ -661,7 +667,6 @@ class SocialActivityTrickleService(TickServiceBase):
         game_watermarks = watermark_source.get("lastShownGameTickerTimestampByGame")
         if not isinstance(game_watermarks, dict):
             game_watermarks = {}
-        watermark_ts = self._activity._parse_timestamp(game_watermarks.get(str(current_game_id)))
 
         best_event = None
         best_ts = -1
@@ -680,7 +685,7 @@ class SocialActivityTrickleService(TickServiceBase):
 
             scanned += 1
 
-            if event.get("gameId") != current_game_id:
+            if event.get("gameId") not in game_ids:
                 wrong_game += 1
                 continue
 
@@ -699,6 +704,7 @@ class SocialActivityTrickleService(TickServiceBase):
                 too_old += 1
                 continue
 
+            watermark_ts = self._activity._parse_timestamp(game_watermarks.get(str(event.get("gameId"))))
             if watermark_ts is not None and event_ts <= watermark_ts:
                 already_shown += 1
                 continue
@@ -737,7 +743,8 @@ class SocialActivityTrickleService(TickServiceBase):
             "achievementId": best_event.get("achievementId"),
             "achievementIcon": best_event.get("achievementIcon"),
             "gameId": best_event.get("gameId"),
-            "gameImageIcon": str(cached_payload.get("imageIcon") or "").strip(),
+            "gameImageIcon": icons.get(best_event.get("gameId"), ""),
+            "coreGameId": current_game_id,
             "gameTitle": best_event.get("gameTitle"),
             "occurredAt": best_event.get("timestamp"),
             "discoveredAt": self._activity._now_iso(),
@@ -750,7 +757,22 @@ class SocialActivityTrickleService(TickServiceBase):
         )
         return cache["pendingGameTickerEvent"]
 
-    def _maybe_set_social_hub_ticker(self, own_username, own_ulid, cache):
+    def _playing_sets(self):
+        cached_payload = (self._activity._cache_store.load_payload() or {}).get("payload") or {}
+        core_id = cached_payload.get("gameId")
+        if core_id in (None, "", 0):
+            return None
+        icons = {core_id: str(cached_payload.get("imageIcon") or "").strip()}
+        if self._plugin is not None:
+            try:
+                for row in self._plugin.set_index.sets_for(core_id)[1:]:
+                    icons.setdefault(row["gameId"], self._plugin.icon_service.game_icon_url(row["imageIcon"]) or "")
+            except Exception as e:
+                decky.logger.warning("social activity trickle: couldn't read the sets of %s (%s)", core_id,
+                                     type(e).__name__)
+        return {"core": core_id, "icons": icons}
+
+    def _maybe_set_social_hub_ticker(self, own_username, own_ulid, cache, playing=None):
         """Sibling of _maybe_set_game_ticker, for unlocks in any game other than
         the one the user is currently playing.
 
@@ -765,6 +787,12 @@ class SocialActivityTrickleService(TickServiceBase):
         """
         cached_payload = (self._activity._cache_store.load_payload() or {}).get("payload") or {}
         current_game_id = cached_payload.get("gameId")
+        if current_game_id in (None, "", 0):
+            game_ids = set()
+        elif playing is not None and playing["core"] == current_game_id:
+            game_ids = set(playing["icons"])
+        else:
+            game_ids = {current_game_id}
 
         own_key = str(own_username or "").strip().lower()
         own_ulid = str(own_ulid or "").strip().lower()
@@ -791,7 +819,7 @@ class SocialActivityTrickleService(TickServiceBase):
 
             scanned += 1
 
-            if current_game_id not in (None, "", 0) and event.get("gameId") == current_game_id:
+            if event.get("gameId") in game_ids:
                 current_game += 1
                 continue
 

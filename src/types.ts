@@ -1514,6 +1514,7 @@ export type GameTickerEvent = {
     achievementTitle: string;
     achievementId?: number | null;
     gameId?: number | null;
+    coreGameId?: number | null;
     occurredAt?: string | null;
     discoveredAt?: string | null;
 };
