@@ -419,7 +419,24 @@ class FriendsSocialMixin(PluginContext):
                 "payload": None,
                 "changed": False,
             }
-        return self.friends_service.get_friend_game_progress(web_api_key, user, game_id=game_id, force=force)
+        learned = []
+
+        def learn(console_id, gid):
+            return self._learn_console_games(console_id, gid, web_api_key, "subset", learned)
+
+        result = self.friends_service.get_friend_game_progress(
+            web_api_key, user, game_id=game_id, force=force, core_of=self._core_set_of, learn_console=learn,
+        )
+        result["setsLearned"] = bool(learned)
+        return result
+
+    def _core_set_of(self, game_id):
+        try:
+            rows = self.set_index.sets_for(game_id)
+        except Exception as e:
+            decky.logger.warning("live sets: couldn't read the sets of %s (%s)", game_id, e)
+            return game_id
+        return norm_game_id(rows[0]["gameId"]) if rows else game_id
 
     async def get_user_game_payload(self, user: str, game_id=None, force: bool = False):
         async with self._ra_slot():

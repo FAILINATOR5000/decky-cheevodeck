@@ -1000,15 +1000,22 @@ class FriendsService:
         )
         return self._ra.get_user_profile(user, web_api_key)
 
-    def get_friend_game_progress(self, web_api_key: str, user: str, game_id=None, force: bool = False) -> dict:
-        selected_game_id = norm_game_id(game_id)
+    def get_friend_game_progress(self, web_api_key: str, user: str, game_id=None, force: bool = False, *,
+                                 core_of, learn_console) -> dict:
+        asked = norm_game_id(game_id)
+        selected_game_id = core_of(asked) if asked else None
         friend_cache = self._resolve_friend_game_entry(user) or {}
         now = int(time.time())
 
         cached_selected_id = norm_game_id(friend_cache.get("selectedGameId"))
         cached_refreshed_at = to_int(friend_cache.get("refreshedAt"), 0)
         if not force and friend_cache and cached_selected_id == selected_game_id and (now - cached_refreshed_at) < self._friend_game_cache_max_age_seconds:
-            return {"needsSettings": False, "payload": _recomputed_online(friend_cache, now), "changed": False}
+            if self._debug_logging_on():
+                decky.logger.info("friendprogress: ref=%s asked=%s core=%s hit", user, asked, selected_game_id)
+            cached_payload = _recomputed_online(friend_cache, now)
+            if asked != selected_game_id:
+                cached_payload = {**cached_payload, "selectedSetId": asked}
+            return {"needsSettings": False, "payload": cached_payload, "changed": False}
 
         try:
             profile = self._fetch_profile_for_view(user, web_api_key)
@@ -1030,24 +1037,39 @@ class FriendsService:
             motto = str(profile.get("Motto", profile.get("motto", "")) or "").strip()
 
             last_game_id = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
-            if selected_game_id is None:
-                selected_game_id = last_game_id
+            if asked is None:
+                asked = last_game_id
 
             recent_games_raw = self._ra.get_user_recently_played_games(user, web_api_key, count=self._recent_games_count)
             recent_games = self._normalize_recent_games(recent_games_raw)
 
-            if not selected_game_id and recent_games:
-                selected_game_id = norm_game_id(recent_games[0].get("gameId"))
+            if not asked and recent_games:
+                asked = norm_game_id(recent_games[0].get("gameId"))
             if not last_game_id and recent_games:
                 last_game_id = norm_game_id(recent_games[0].get("gameId"))
+            if selected_game_id is None and asked:
+                selected_game_id = core_of(asked)
 
             payload = None
+            games_fetched = 0
+            learned = False
             if selected_game_id:
                 game = self._ra.get_game_info_and_user_progress(user, selected_game_id, web_api_key)
+                games_fetched += 1
                 payload = self._current_game_service.normalize_game_payload(game, fallback_game_id=selected_game_id)
+                console_id = to_int(payload.get("consoleId"), 0)
+                if selected_game_id == asked and console_id > 0:
+                    learned = bool(learn_console(console_id, asked))
+                    core = core_of(asked) if learned else asked
+                    if core != asked:
+                        self._save_friend_game_payload(profile_ulid or user, asked, payload)
+                        selected_game_id = core
+                        game = self._ra.get_game_info_and_user_progress(user, selected_game_id, web_api_key)
+                        games_fetched += 1
+                        payload = self._current_game_service.normalize_game_payload(game, fallback_game_id=selected_game_id)
 
             unlock_at = None
-            if payload is not None and last_game_id is not None and selected_game_id == last_game_id:
+            if payload is not None and last_game_id is not None and core_of(last_game_id) == selected_game_id:
                 unlock_at = _latest_unlock_at(payload)
             is_online = _online_within_window(presence_at, now) or _online_within_window(unlock_at, now)
 
@@ -1071,12 +1093,22 @@ class FriendsService:
 
             with self._cache_store.friend_game_lock(write_key):
                 self._cache_store.save_friend_game(write_key, response_payload)
+            if self._debug_logging_on():
+                decky.logger.info("friendprogress: ref=%s asked=%s core=%s fetched games=%s learned=%s", user, asked,
+                                  selected_game_id, games_fetched, learned)
+            if asked and asked != selected_game_id:
+                response_payload = {**response_payload, "selectedSetId": asked}
             return {"needsSettings": False, "payload": response_payload, "changed": True}
         except Exception as e:
+            stale = friend_cache or None
+            if stale is not None and asked:
+                core = core_of(asked)
+                if core != asked and norm_game_id(stale.get("selectedGameId")) == core:
+                    stale = {**stale, "selectedSetId": asked}
             return {
                 "needsSettings": False,
                 "error": frontend_error("Couldn't reach RetroAchievements while loading this friend's progress.", e),
-                "payload": friend_cache or None,
+                "payload": stale,
                 "changed": False,
             }
 
