@@ -57,6 +57,7 @@ import { overrideRecord, pendingLandingKey, topEntryId, usePageLanding } from ".
 import { PlaySplitButton } from "../components/game/PlaySplitButton";
 import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
+import { useCoreGameInfo } from "../hooks/useCoreGameInfo";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { useGamePlayController } from "../hooks/useGamePlayController";
 
@@ -353,6 +354,10 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     if (payloadHere) {
         heldPayloadRef.current = loadedPayload;
     }
+    const subsetShown = coreGameId !== null && shownPayload?.gameId != null && shownPayload.gameId !== coreGameId
+        && sets.some((set) => set.gameId === shownPayload.gameId);
+    const coreInfo = useCoreGameInfo(coreGameId, shownPayload, view === "gameOverview" && gameId !== coreGameId);
+    const gameInfo = gameId != null && !setsReady ? null : subsetShown ? coreInfo : shownPayload;
     const switchRow = switchingSet ? sets.find((set) => set.gameId === gameId) : undefined;
     const collectGame = payloadHere && gameId != null && loadedPayload?.title ? {
         gameId,
@@ -696,12 +701,12 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         );
     }
 
-    const releasedLabel = shownPayload
-        ? formatReleaseDate(shownPayload.released, shownPayload.releasedAtGranularity)
+    const releasedLabel = gameInfo
+        ? formatReleaseDate(gameInfo.released, gameInfo.releasedAtGranularity)
         : "";
     const hasGameInfo = !!(
-        shownPayload &&
-        (shownPayload.developer || shownPayload.publisher || shownPayload.genre || releasedLabel)
+        gameInfo &&
+        (gameInfo.developer || gameInfo.publisher || gameInfo.genre || releasedLabel)
     );
 
     const headerStripPageable = showIcons && !!(shownPayload?.imageBoxArt || boxArtDataUri);
@@ -968,15 +973,15 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 >
                                     <InfoRow
                                         label={t(language, "Developer")}
-                                        value={shownPayload?.developer ?? ""}
+                                        value={gameInfo?.developer ?? ""}
                                     />
                                     <InfoRow
                                         label={t(language, "Publisher")}
-                                        value={shownPayload?.publisher ?? ""}
+                                        value={gameInfo?.publisher ?? ""}
                                     />
                                     <InfoRow
                                         label={t(language, "Genre")}
-                                        value={shownPayload?.genre ?? ""}
+                                        value={gameInfo?.genre ?? ""}
                                     />
                                     <InfoRow
                                         label={t(language, "Released")}
