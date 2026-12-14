@@ -950,6 +950,12 @@ function pushSubEntry(entry: TrailEntry, view: SubView) {
 
 function popSubEntry(entry: TrailEntry) {
     const gone = entry.sub.pop();
+    const parent = topRecord(entry);
+    const tabs = pages.get(entry.view)?.tabPath ?? [];
+    if (parent && parent.tabPath.length > 0 && parent.tabPath.join("/") !== tabs.join("/")) {
+        logFocusDebug("record", "sub-pop", `${gone?.kind ?? "?"} -> ${nameEntry(entry)} tab ${parent.tabPath.join("/")} -> ${tabs.join("/")}, no landing`);
+        return;
+    }
     logFocusDebug("record", "sub-pop", `${gone?.kind ?? "?"} -> ${nameEntry(entry)}`);
     landingWouldTake(entry, "sub-pop");
     if (pages.get(entry.view)?.curtainOnSubPop && pending?.entryId === entry.id) {
