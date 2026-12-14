@@ -1148,7 +1148,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     if (viewedReady) {
         heldSetPayloadRef.current = viewedReady;
     }
-    const setShown = limited && shownPayload != null && shownPayload.gameId !== runningId;
+    const setShown = limited && shownPayload != null;
     const setTracking = useSetTracking(setShown ? shownPayload : null, view === "achievements" && setShown);
     const shownTrackedIds = setShown ? setTracking.trackedIds : trackedIds;
     const reminderDots = useSetReminderDots(sets, view === "achievements" && showNotesDot);

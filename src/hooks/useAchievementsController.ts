@@ -39,10 +39,7 @@ type UseAchievementsControllerArgs = {
     setMainAchievementFilter: Dispatch<SetStateAction<MainAchievementFilter>>;
     setMainAchievementSort: Dispatch<SetStateAction<AchievementSort>>;
     setMainAchievementAction: Dispatch<SetStateAction<MainAchievementAction>>;
-    setTrackedIds: Dispatch<SetStateAction<number[]>>;
-    setLastKnownTrackedCount: Dispatch<SetStateAction<number | null>>;
-    setNotesByAchievementId: Dispatch<SetStateAction<TrackedNotes>>;
-    setNotesColorByAchievementId: Dispatch<SetStateAction<TrackedNotesColor>>;
+    applyTrackedToggle: (gameId: number, result: { achievementIds: number[]; notes: TrackedNotes; notesColor: TrackedNotesColor }) => void;
     setError: Dispatch<SetStateAction<string | null>>;
     openExternalUrl: (url: string) => Promise<boolean>;
     legacyAchievementLinks: boolean;
@@ -69,10 +66,7 @@ export function useAchievementsController({
     setMainAchievementFilter,
     setMainAchievementSort,
     setMainAchievementAction,
-    setTrackedIds,
-    setLastKnownTrackedCount,
-    setNotesByAchievementId,
-    setNotesColorByAchievementId,
+    applyTrackedToggle,
     setError,
     openExternalUrl,
     legacyAchievementLinks,
@@ -177,10 +171,7 @@ export function useAchievementsController({
                 cacheTrackedIds(payload.gameId, achievementIds);
                 cacheTrackedNotes(payload.gameId, notes);
                 cacheTrackedNotesColor(payload.gameId, notesColor);
-                setLastKnownTrackedCount(achievementIds.length);
-                setTrackedIds(achievementIds);
-                setNotesByAchievementId(notes);
-                setNotesColorByAchievementId(notesColor);
+                applyTrackedToggle(payload.gameId, { achievementIds, notes, notesColor });
             } catch (e: any) {
                 logError("onAchievementTrackToggle", e);
                 if (!mountedRef.current) {
@@ -190,13 +181,10 @@ export function useAchievementsController({
             }
         },
         [
+            applyTrackedToggle,
             mountedRef,
             payload,
-            setError,
-            setLastKnownTrackedCount,
-            setNotesByAchievementId,
-            setNotesColorByAchievementId,
-            setTrackedIds
+            setError
         ]
     );
 

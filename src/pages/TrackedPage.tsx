@@ -24,7 +24,6 @@ import {
 } from "../components/tracked/TrackedListBody";
 import { FocusTarget } from "../components/ui/FocusTarget";
 import type { FocusClaimController } from "../hooks/useFocusClaim";
-import { useGameSets } from "../hooks/useGameSets";
 import type { LanguageCode } from "../locales";
 import type {
     AchievementRow,
@@ -136,6 +135,7 @@ type TrackedPageProps = {
     language: LanguageCode;
     buttonSpacing: ButtonSpacing;
     payload: Payload | null;
+    payloadPending: boolean;
     trackedIdsLoadedForGameId: number | null;
     trackedValidating: boolean;
     trackedAchievements: AchievementRow[];
@@ -206,6 +206,7 @@ function TrackedPage(props: TrackedPageProps) {
         language,
         buttonSpacing,
         payload,
+        payloadPending,
         trackedIdsLoadedForGameId,
         trackedValidating,
         trackedAchievements,
@@ -317,12 +318,12 @@ function TrackedPage(props: TrackedPageProps) {
         view: "tracked",
         active: view === "tracked",
         subject: drilled ? `drill:${trackedSelectedGameId}` : payload?.gameId,
-        subjectSettled: drilled || payload !== null || !panelOverlayVisible,
+        subjectSettled: drilled || payload !== null || (!payloadPending && !panelOverlayVisible),
         tabPath: [activeTrackedTab],
         sub: drilled ? [{ kind: "drill", subject: String(trackedSelectedGameId) }] : [],
         defaultKey: "tracked:back",
         ready: activeTrackedTab === "thisGame"
-            ? !payload || thisGameReady
+            ? !payloadPending && (!payload || thisGameReady)
             : drilled ? drillIn.trackedReady || drillIn.payloadError !== null : true,
         restoreTabPath: (tabs) => {
             const tab = TRACKED_TABS.find((entry) => entry.id === tabs[0]);
@@ -453,7 +454,7 @@ function TrackedPage(props: TrackedPageProps) {
         : "";
 
     const trackedReady = payload ? trackedIdsLoadedForGameId === (payload.gameId ?? null) : false;
-    const showLoading = activeTrackedTab === "thisGame" && payload !== null && (!trackedReady || trackedValidating);
+    const showLoading = activeTrackedTab === "thisGame" && (payloadPending || (payload !== null && (!trackedReady || trackedValidating)));
 
     const reorderableSize = largestTrackedGroupSize(trackedAchievements, notesByAchievementId);
     const reorderAvailable = trackedAchievementSort === "manual" && reorderableSize >= 2;
@@ -514,6 +515,9 @@ function TrackedPage(props: TrackedPageProps) {
     }
 
     function renderThisGameBody() {
+        if (payloadPending) {
+            return null;
+        }
         if (!payload) {
             return (
                 <PanelSection title={t(language, "Tracked")} headerStyle={trackedHeaderStyle}>
@@ -971,9 +975,6 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
         onSelectGame
     } = props;
 
-    const { sets, ready: setsReady } = useGameSets(currentGameId, selectedGameId !== null);
-    const ownSet = setsReady && sets.some((row) => row.gameId === selectedGameId);
-
     function handleSelectGame(gameId: number) {
         onSelectGame(gameId);
     }
@@ -999,7 +1000,6 @@ function OtherGamesTabBody(props: OtherGamesTabBodyProps) {
     return (
         <OtherGamesDrillInBody
             language={language}
-            showTitle={!ownSet}
             mouseKeyboardMode={mouseKeyboardMode}
             controllerGlyphStyle={controllerGlyphStyle}
             payload={drillIn.payload}

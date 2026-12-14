@@ -109,7 +109,7 @@ type UseResumeControllerArgs = {
     loading: boolean;
     friendProfileOverlayText: string | null;
     payload: Payload | null;
-    trackedIdsLoadedForGameId: number | null;
+    trackedLoaded: boolean;
     setTrackedSelectedGameId: Dispatch<SetStateAction<number | null>>;
     friendsPayload: FriendsPayload | null;
     activeUlid: string;
@@ -204,7 +204,7 @@ export function useResumeController({
     loading,
     friendProfileOverlayText,
     payload,
-    trackedIdsLoadedForGameId,
+    trackedLoaded,
     setTrackedSelectedGameId,
     friendsPayload,
     activeUlid,
@@ -583,7 +583,7 @@ export function useResumeController({
         if (currentGameId !== pendingPrimaryViewRestoreGameId) {
             return;
         }
-        if (trackedIdsLoadedForGameId !== currentGameId) {
+        if (!trackedLoaded) {
             return;
         }
 
@@ -643,7 +643,7 @@ export function useResumeController({
     }, [
         pendingPrimaryViewRestoreGameId,
         payload?.gameId,
-        trackedIdsLoadedForGameId,
+        trackedLoaded,
         view,
         settingsMode,
         loading,

@@ -34,7 +34,6 @@ import type { LanguageCode } from "../locales";
 import { logError } from "../utils/errors";
 import { useTagMarking } from "./useTagMarking";
 import { landOn, liveOrder, orderAfterGroupMove, stepTo } from "../utils/reorderOrder";
-import { mainViewedSetFor } from "../utils/mainViewedSet";
 
 const ORDER_WRITE_SETTLE_MS = 250;
 import { openExternalUrl, raAchievementUrl } from "../utils/navigation";
@@ -59,6 +58,7 @@ type TrackedWriteResult = {
 
 type UseTrackedControllerArgs = {
     payload: Payload | null;
+    runningGameId: number | null;
     language: LanguageCode;
     mountedRef: RefObject<boolean>;
     isActive: boolean;
@@ -89,6 +89,7 @@ type UseTrackedControllerArgs = {
 
 export function useTrackedController({
     payload,
+    runningGameId,
     language,
     mountedRef,
     isActive,
@@ -166,15 +167,23 @@ export function useTrackedController({
         setTrackedIdsLoadedForGameId(gameId);
     };
 
-    const [importedToken, setImportedToken] = useState(0);
+    const applyTrackedToggle = useCallback((gameId: number, result: TrackedWriteResult) => {
+        if (payloadRef.current?.gameId === gameId) {
+            applyTrackedResult(gameId, result);
+        }
+    }, []);
+
+    const [reloadToken, setReloadToken] = useState(0);
     useEffect(() => onDataImported("tracked", (gameId) => {
         if (gameId === payloadRef.current?.gameId) {
-            setImportedToken((token) => token + 1);
+            setReloadToken((token) => token + 1);
         }
     }), []);
 
     useEffect(() => {
         const gameId = payload?.gameId ?? null;
+        const bootApplied = bootAppliedForRef.current;
+        bootAppliedForRef.current = null;
         if (!gameId) {
             setTrackedIds(clearedList);
             setTrackedIdsLoadedForGameId(null);
@@ -184,8 +193,7 @@ export function useTrackedController({
             setCollapsedTags(clearedList);
             return;
         }
-        if (bootAppliedForRef.current === gameId) {
-            bootAppliedForRef.current = null;
+        if (bootApplied === gameId) {
             return;
         }
 
@@ -209,6 +217,10 @@ export function useTrackedController({
                 if (cancelled || !mountedRef.current) {
                     return;
                 }
+                if (orderWriteTimerRef.current !== 0) {
+                    setTrackedIdsLoadedForGameId(gameId);
+                    return;
+                }
                 applyTrackedResult(gameId, result);
                 setSort(result.sort ?? trackedAchievementSort);
                 setCollapsedTags(result.collapsedTags ?? []);
@@ -229,7 +241,7 @@ export function useTrackedController({
         return () => {
             cancelled = true;
         };
-    }, [mountedRef, payload?.gameId, importedToken]);
+    }, [mountedRef, payload?.gameId, reloadToken]);
 
 
 
@@ -352,21 +364,20 @@ export function useTrackedController({
     }, [trackedIds, achievementMap, sort]);
 
     const goToTracked = useCallback(async () => {
-        if (!payload?.gameId) {
+        if (!runningGameId) {
             return;
         }
         setRecentGamesExpanded(false);
         setReorderTargetId(null);
         setReorderViaSwap(false);
-        const otherSet = mainViewedSetFor(payload.gameId)?.gameId ?? null;
-        const tab: TrackedTab = otherSet == null ? "thisGame" : "otherGames";
-        setLastTrackedTab(tab);
-        setTrackedSelectedGameId(otherSet);
-        void saveLastTrackedTab(tab).catch(() => {
+        setLastTrackedTab("thisGame");
+        setTrackedSelectedGameId(null);
+        void saveLastTrackedTab("thisGame").catch(() => {
         });
+        setReloadToken((token) => token + 1);
         setView("tracked");
         setPendingFocusKey("tracked:back");
-    }, [payload?.gameId, setLastTrackedTab, setPendingFocusKey, setRecentGamesExpanded, setTrackedSelectedGameId, setView]);
+    }, [runningGameId, setLastTrackedTab, setPendingFocusKey, setRecentGamesExpanded, setTrackedSelectedGameId, setView]);
 
     const backFromTracked = async () => {
         clearReorderSelection();
@@ -1076,11 +1087,8 @@ export function useTrackedController({
             onToggleTagMark: tagMarking.onToggleTagMark,
             onApplyMarkedTag: tagMarking.onApplyMarkedTag,
             setTrackedValidating,
-            setTrackedIds,
             setTrackedIdsLoadedForGameId,
-            setLastKnownTrackedCount,
-            setNotesByAchievementId,
-            setNotesColorByAchievementId,
+            applyTrackedToggle,
             goToTracked,
             backFromTracked,
             saveTrackedAchievementActionWithRollback,

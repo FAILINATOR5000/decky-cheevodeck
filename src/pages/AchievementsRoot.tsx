@@ -996,7 +996,7 @@ function AchievementsRoot() {
 
     const nowPlayingCommentsOpen = view === "achievements" && mainTab === "comments";
 
-    const { viewedPayload: viewedSetPayload, viewedError: viewedSetError, mainPayload, mainGameId } = useMainSetController(payload, view);
+    const { viewedPayload: viewedSetPayload, viewedError: viewedSetError, mainPayload, mainGameId, trackedPayload, trackedPending } = useMainSetController(payload, view);
 
     // Now Playing
     const nowPlayingRestoreArmedRef = useRef(false);
@@ -1699,7 +1699,8 @@ function AchievementsRoot() {
     );
 
     const trackedController = useTrackedController({
-        payload,
+        payload: trackedPayload,
+        runningGameId: payload?.gameId ?? null,
         language,
         mountedRef,
         isActive: view === "tracked",
@@ -1748,10 +1749,7 @@ function AchievementsRoot() {
             onToggleTagMark: onTrackedToggleTagMark,
             onApplyMarkedTag: onTrackedApplyMarkedTag,
             setTrackedValidating,
-            setTrackedIds,
-            setLastKnownTrackedCount,
-            setNotesByAchievementId,
-            setNotesColorByAchievementId,
+            applyTrackedToggle,
             goToTracked,
             backFromTracked,
             onTrackedViewAchievementClick,
@@ -1787,7 +1785,7 @@ function AchievementsRoot() {
         openNoteModal,
         saveTrackedAchievementActionWithRollback,
         activeTrackedTab: lastTrackedTab,
-        currentGameId: payload?.gameId ?? null,
+        currentGameId: trackedPayload?.gameId ?? null,
         currentTrackedLoadedForGameId: trackedIdsLoadedForGameId,
         currentTrackedSort: perGameTrackedSort,
         currentTrackedCount: trackedIds.length,
@@ -1969,7 +1967,7 @@ function AchievementsRoot() {
         loading,
         friendProfileOverlayText,
         payload,
-        trackedIdsLoadedForGameId,
+        trackedLoaded: trackedIdsLoadedForGameId === (trackedPayload?.gameId ?? null),
         setTrackedSelectedGameId,
         friendsPayload,
         activeUlid,
@@ -2054,10 +2052,7 @@ function AchievementsRoot() {
         setMainAchievementFilter,
         setMainAchievementSort,
         setMainAchievementAction,
-        setTrackedIds,
-        setLastKnownTrackedCount,
-        setNotesByAchievementId,
-        setNotesColorByAchievementId,
+        applyTrackedToggle,
         setError,
         openExternalUrl,
         legacyAchievementLinks,
@@ -5089,9 +5084,10 @@ function AchievementsRoot() {
                                     view={view}
                                     language={language}
                                     buttonSpacing={buttonSpacing}
-                                    payload={payload}
+                                    payload={trackedPayload}
+                                    payloadPending={trackedPending}
                                     trackedIdsLoadedForGameId={trackedIdsLoadedForGameId}
-                                    trackedValidating={trackedValidating}
+                                    trackedValidating={trackedValidating && trackedPayload === payload}
                                     trackedAchievements={trackedAchievements}
                                     notesByAchievementId={notesByAchievementId}
                                     notesColorByAchievementId={notesColorByAchievementId}
@@ -5121,7 +5117,7 @@ function AchievementsRoot() {
                                     dynamicTrackedListSentinelRootMargin={dynamicTrackedListSentinelRootMargin}
                                     dynamicTrackedGames={dynamicTrackedGames}
                                     trackedIds={trackedIds}
-                                    checkingGame={checkingGame}
+                                    checkingGame={checkingGame && trackedPayload === payload}
                                     activeTrackedTab={lastTrackedTab}
                                     trackedSelectedGameId={trackedSelectedGameId}
                                     drillIn={{

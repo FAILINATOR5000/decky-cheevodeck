@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Payload, ViewKey } from "../types";
 import { forgetMainSetUnless, mainSetPayloadFor, rememberMainSetPayload, useMainViewedSet } from "../utils/mainViewedSet";
 import { useGamePayload } from "./useGamePayload";
+import { cachedGameSets } from "./useGameSets";
 
 export function useMainSetController(runningPayload: Payload | null, view: ViewKey) {
     const runningId = runningPayload?.gameId ?? null;
@@ -13,7 +14,7 @@ export function useMainSetController(runningPayload: Payload | null, view: ViewK
 
     const seed = mainSetPayloadFor(viewed?.gameId);
     const { payload, error } = useGamePayload({
-        isActive: viewed != null && (view === "achievements" || view === "unlockHistory"),
+        isActive: viewed != null && (view === "achievements" || view === "unlockHistory" || view === "tracked"),
         viewedUsername: null,
         gameId: viewed?.gameId ?? null,
         seedPayload: seed,
@@ -31,9 +32,13 @@ export function useMainSetController(runningPayload: Payload | null, view: ViewK
         heldRef.current = { runningId, payload: mainPayload };
     }
 
+    const browsingSet = viewed != null && (cachedGameSets(runningId) ?? []).some((set) => set.gameId === viewed.gameId);
+
     return {
         viewedPayload,
         viewedError: viewed != null && viewedPayload == null ? error : null,
+        trackedPayload: browsingSet ? viewedPayload : runningPayload,
+        trackedPending: browsingSet && viewedPayload == null && error == null,
         mainPayload,
         mainGameId: viewed?.gameId ?? runningId
     };
