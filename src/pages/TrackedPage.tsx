@@ -50,7 +50,7 @@ import {
     trackedAchievementSortLabel
 } from "../utils/achievements";
 import { regularButtonSpacingStyle, smallTextStyle, bodyTextStyle } from "../utils/style";
-import { pendingLandingKey, useLandingPendingEntry, usePageLanding, type LandingWindows } from "../focusRecords";
+import { pendingLandingKey, subPopStaysOnTab, useLandingPendingEntry, usePageLanding, type LandingWindows } from "../focusRecords";
 import { skipWhileHidden } from "../components/panel/skipWhileHidden";
 
 // Font Awesome Free icon path, CC BY 4.0. See ATTRIBUTIONS.md.
@@ -411,6 +411,7 @@ function TrackedPage(props: TrackedPageProps) {
         }
 
         if (id === "otherGames" && id === activeTrackedTab && trackedSelectedGameId !== null) {
+            subPopStaysOnTab("tracked");
             onSelectTrackedGame(null);
             return;
         }

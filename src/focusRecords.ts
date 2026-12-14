@@ -122,6 +122,7 @@ let lastOutcome: LandingOutcome | null = null;
 let unlandedEntryId: number | null = null;
 let ownLanding: OwnLanding | null = null;
 let subPopCurtain: { entryId: number; seq: number } | null = null;
+let subPopStaysFor: ViewKey | null = null;
 let lastPress: { button: number; at: number } | null = null;
 let landingSeq = 0;
 let landingVersion = 0;
@@ -948,12 +949,20 @@ function pushSubEntry(entry: TrailEntry, view: SubView) {
     logFocusDebug("record", "sub-push", `${nameEntry(entry)} subject=${view.subject ?? "(none)"} under=${describeRecord(parent)}`);
 }
 
-function popSubEntry(entry: TrailEntry) {
+export function subPopStaysOnTab(view: ViewKey) {
+    subPopStaysFor = view;
+}
+
+function popSubEntry(entry: TrailEntry, stays: boolean) {
     const gone = entry.sub.pop();
     const parent = topRecord(entry);
     const tabs = pages.get(entry.view)?.tabPath ?? [];
     if (parent && parent.tabPath.length > 0 && parent.tabPath.join("/") !== tabs.join("/")) {
         logFocusDebug("record", "sub-pop", `${gone?.kind ?? "?"} -> ${nameEntry(entry)} tab ${parent.tabPath.join("/")} -> ${tabs.join("/")}, no landing`);
+        return;
+    }
+    if (stays) {
+        logFocusDebug("record", "sub-pop", `${gone?.kind ?? "?"} -> ${nameEntry(entry)} by its tab, no landing`);
         return;
     }
     logFocusDebug("record", "sub-pop", `${gone?.kind ?? "?"} -> ${nameEntry(entry)}`);
@@ -964,6 +973,10 @@ function popSubEntry(entry: TrailEntry) {
 }
 
 function syncSubViews(view: ViewKey, shown: SubView[]) {
+    const stays = subPopStaysFor === view;
+    if (stays) {
+        subPopStaysFor = null;
+    }
     const entry = topEntry();
     if (!entry || entry.view !== view || !writerLive()) {
         return;
@@ -979,7 +992,7 @@ function syncSubViews(view: ViewKey, shown: SubView[]) {
         logFocusDebug("record", "sub-rebuild", `${nameEntry(entry)} dropped=${dropped}`);
     }
     while (entry.sub.length > shown.length) {
-        popSubEntry(entry);
+        popSubEntry(entry, stays);
     }
     while (entry.sub.length < shown.length) {
         pushSubEntry(entry, shown[entry.sub.length]);
