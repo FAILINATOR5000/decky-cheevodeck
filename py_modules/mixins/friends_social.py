@@ -455,7 +455,7 @@ class FriendsSocialMixin(PluginContext):
         return self.friends_service.get_user_game_payload(web_api_key, user, game_id=game_id, force=force)
 
     async def get_cached_friend_game(self, user: str, game_id=None):
-        user = str(user or "").strip()
+        user = str(user or "").strip() or self._active_ulid()
         if not user:
             return None
         return await asyncio.to_thread(

@@ -50,9 +50,11 @@ import type {
 } from "../types";
 import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
+import { useSetPreload } from "../hooks/useSetPreload";
 import type { FriendSet } from "../hooks/useFriendSetController";
 import { friendSetSubject, useFriendViewedSet, viewFriendSet } from "../utils/friendViewedSet";
 import { playTogetherFriendFor, readPlayTogetherFriends } from "../utils/playTogetherFriends";
+import { userRefFor } from "../utils/friends";
 import type { CommentsSort } from "../hooks/useGameCommentsController";
 import type { RestoredCommentsWindow } from "../hooks/useCommentsWindow";
 
@@ -454,7 +456,10 @@ function FriendProfilePage(props: FriendProfilePageProps) {
     if (chipRow && held != null && held.subject === setSubject && sets.some((set) => set.gameId === held.payload.gameId)) {
         heldTile = held.payload;
     }
-    const shownPayload = loadedTile ?? heldTile ?? entryPayload;
+    const setRef = selectedFriend ? userRefFor(selectedFriend) : friendGamePayload?.ulid || friendGamePayload?.friendUsername || "";
+    const savedSet = useSetPreload(sets, setRef, view === "friendGame" && setRef !== "", loadedTile);
+    const quickTile = chipRow && loadedTile == null ? savedSet(chipRow.gameId) : null;
+    const shownPayload = loadedTile ?? quickTile ?? heldTile ?? entryPayload;
     if (loadedTile) {
         heldTileRef.current = { subject: setSubject, payload: loadedTile };
     }
@@ -1254,7 +1259,7 @@ function FriendProfilePage(props: FriendProfilePageProps) {
                                     fallbackKey="friendprofile:subtab:game"
                                     language={language}
                                     onView={viewSet}
-                                    badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload.highestAwardKind} />}
+                                    badge={setFailed ? null : <AwardStatusBadge language={language} kind={(loadedTile ?? quickTile)?.highestAwardKind} />}
                                 />
                             )}
                             {friendGamePayload?.selectedGameId ? (

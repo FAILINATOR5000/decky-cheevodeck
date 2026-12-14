@@ -57,6 +57,7 @@ import { overrideRecord, pendingLandingKey, topEntryId, usePageLanding } from ".
 import { PlaySplitButton } from "../components/game/PlaySplitButton";
 import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
+import { useSetPreload } from "../hooks/useSetPreload";
 import { useCoreGameInfo } from "../hooks/useCoreGameInfo";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { useGamePlayController } from "../hooks/useGamePlayController";
@@ -225,6 +226,7 @@ type GameOverviewPageProps = {
     onBack: () => void;
 
     loadedPayload: Payload | null;
+    savedCopyRef: string;
     payloadLoading: boolean;
     payloadError: string | null;
     needsSettings: boolean;
@@ -298,6 +300,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         onChangeSubView,
         onBack,
         loadedPayload,
+        savedCopyRef,
         payloadLoading,
         payloadError,
         needsSettings,
@@ -349,7 +352,9 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     const heldPayloadRef = useRef<Payload | null>(null);
     const heldGameId = heldPayloadRef.current?.gameId ?? null;
     const switchingSet = !payloadHere && inStrip && sets.some((set) => set.gameId === heldGameId);
-    const shownPayload = switchingSet ? heldPayloadRef.current : loadedPayload;
+    const savedSet = useSetPreload(sets, savedCopyRef, view === "gameOverview", payloadHere ? loadedPayload : null);
+    const quickPayload = !payloadHere && inStrip ? savedSet(gameId) : null;
+    const shownPayload = quickPayload ?? (switchingSet ? heldPayloadRef.current : loadedPayload);
     const setFailed = switchingSet && payloadError !== null;
     if (payloadHere) {
         heldPayloadRef.current = loadedPayload;
@@ -942,7 +947,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                             fallbackKey="gameoverview:header"
                                             language={language}
                                             onView={viewSet}
-                                            badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload.highestAwardKind} />}
+                                            badge={setFailed ? null : <AwardStatusBadge language={language} kind={(payloadHere ? loadedPayload : quickPayload)?.highestAwardKind} />}
                                         />
                                     )}
                                 </>

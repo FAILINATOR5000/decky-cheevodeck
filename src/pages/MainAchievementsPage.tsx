@@ -94,6 +94,7 @@ import { useGamePlayController } from "../hooks/useGamePlayController";
 import { logError } from "../utils/errors";
 import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
+import { useSetPreload } from "../hooks/useSetPreload";
 import { useSetReminderDots } from "../hooks/useSetReminderDots";
 import { useSetTracking } from "../hooks/useSetTracking";
 import { useResilientGameIcon } from "../hooks/useResilientGameIcon";
@@ -1139,7 +1140,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     const heldSetPayloadRef = useRef<Payload | null>(null);
     const viewedReady = limited ? (viewedSetPayload?.gameId === viewedId ? viewedSetPayload : null) : payload;
     const heldSetPayload = heldSetPayloadRef.current;
+    const savedSet = useSetPreload(sets, "", view === "achievements", viewedReady);
+    const quickSet = limited && viewedReady == null ? savedSet(viewedId) : null;
     const shownPayload = viewedReady
+        ?? quickSet
         ?? (heldSetPayload && sets.some((set) => set.gameId === heldSetPayload.gameId) ? heldSetPayload : payload);
     if (viewedReady) {
         heldSetPayloadRef.current = viewedReady;
@@ -2735,7 +2739,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     fallbackKey="main:currentgame:overview"
                                     language={language}
                                     onView={viewSet}
-                                    badge={setFailed ? null : <AwardStatusBadge language={language} kind={shownPayload?.highestAwardKind} />}
+                                    badge={setFailed ? null : <AwardStatusBadge language={language} kind={(viewedReady ?? quickSet)?.highestAwardKind} />}
                                     dots={showNotesDot ? reminderDots : undefined}
                                 />
                             )}

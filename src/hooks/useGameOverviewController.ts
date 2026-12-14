@@ -111,6 +111,7 @@ export function useGameOverviewController(options: UseGameOverviewControllerOpti
     return {
         state: {
             loadedPayload,
+            savedCopyRef: viewedUsername == null ? "" : viewedUserRef || viewedUsername,
             payloadLoading,
             payloadError,
             needsSettings,
