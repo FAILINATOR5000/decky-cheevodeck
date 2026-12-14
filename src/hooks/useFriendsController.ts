@@ -686,7 +686,7 @@ export function useFriendsController({
             suppressViewChange = false,
             navIntent: NavIntent = "push"
         ) => {
-            if (friendGameBusyRef.current || !friend?.username) {
+            if (!mountedRef.current || friendGameBusyRef.current || !friend?.username) {
                 return;
             }
             const forward = consumeFreshFriendEntry(gameId ?? null) || !force;
