@@ -2167,7 +2167,25 @@ class MultiplayerService:
         return {**game, "paths": next(entries for each, entries in versions if each == key)}
 
     def _saved_disc(self, game_id: int, discs) -> str:
-        return self._game_options.get(game_id)["disc"] if discs is not None else ""
+        if discs is None:
+            return ""
+        options = self._game_options.get(game_id)
+        return options["disc"] or self._chosen_disc(game_id, options["version"], discs)
+
+    def _chosen_disc(self, game_id: int, version: str, discs: dict) -> str:
+        if not version:
+            return ""
+        game = (self._library() or {}).get(game_id)
+        if game is None:
+            return ""
+        if any(key == version for key, _entries in self._game_versions(game)):
+            return ""
+        positions = [discs["files"].get(os.path.realpath(entry["path"])) for entry in game["paths"]
+                     if disc_sets.file_key(entry) == version]
+        positions = [position for position in positions if position in discs["positions"]]
+        if not positions:
+            return ""
+        return discs["labels"][discs["positions"].index(min(positions))]
 
     def _default_disc_first(self, game: dict) -> dict:
         if game["systemId"] not in disc_sets.SYSTEMS:
@@ -2179,7 +2197,7 @@ class MultiplayerService:
         if own is not None:
             path = self._last_disc(game["systemId"], own)
         else:
-            saved = self._game_options.get(game["gameId"])["disc"]
+            saved = self._saved_disc(game["gameId"], discs)
             path = discs["paths"][discs["labels"].index(saved)] if saved in discs["labels"] else None
         if path is None:
             return game
@@ -2315,11 +2333,13 @@ class MultiplayerService:
                 "playlist": playlist,
             })
         active = route.get("version", key) if route is not None else key
+        current = next((each for each in releases if each["key"] == active), None)
+        current_discs = self._launch_discs(game, current["entries"]) if current is not None else None
         launchable = any(row["launchable"] for row in rows)
         return {"labelsNeeded": self.version_labels_needed(game_id), "versions": {
             "count": len(rows), "active": active, "how": how, "labelsKnown": labels is not None,
             "rows": rows, "anyLaunchable": launchable, "optical": game["systemId"] in disc_sets.OPTICAL_SYSTEMS,
-            "disc": self._game_options.get(game_id)["disc"]}}
+            "disc": self._saved_disc(game_id, current_discs)}}
 
     def _lone_release(self, game: dict) -> list:
         if len(game["paths"]) != 1 or game["systemId"] not in disc_sets.SYSTEMS:
