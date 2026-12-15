@@ -102,6 +102,15 @@ class LibraryBadgeMixin(PluginContext):
             game.get("NumAwardedToUserHardcore", game.get("numAwardedToUserHardcore", 0)), 0
         )
         total = to_int(game.get("NumAchievements", game.get("numAchievements", 0)), 0)
+        rows = game.get("Achievements")
+        if isinstance(rows, dict):
+            rows = rows.values()
+        elif not isinstance(rows, list):
+            rows = []
+        rows = [row for row in rows if isinstance(row, dict)]
+        earned_hardcore = max(earned_hardcore, sum(1 for row in rows if row.get("DateEarnedHardcore")))
+        earned_rows = sum(1 for row in rows if row.get("DateEarned") or row.get("DateEarnedHardcore"))
+        earned = max(earned, earned_rows, earned_hardcore)
 
         return {
             "gameId": wanted,
