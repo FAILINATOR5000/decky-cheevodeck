@@ -8,6 +8,8 @@ from utils import frontend_error, norm_game_id, to_int
 from mixins._context import PluginContext
 
 LIST_STALE_SECONDS = 30 * 24 * 60 * 60
+LEARN_RETRY_SECONDS = 10 * 60
+LEARN_EMPTY_RETRY_SECONDS = 6 * 60 * 60
 
 
 class GamesAchievementsMixin(PluginContext):
@@ -292,31 +294,43 @@ class GamesAchievementsMixin(PluginContext):
         if console_id <= 0:
             return False
         started = time.monotonic()
+        wait = LEARN_EMPTY_RETRY_SECONDS
         try:
             if why == "subset":
-                if game_id in self._learns_failed or self.set_index.knows(game_id):
+                if self._learn_waiting(self._learns_failed, game_id) or self.set_index.knows(game_id):
                     return False
             elif why == "list":
-                if console_id in self._list_learns_failed or not self._list_due(console_id):
+                if self._learn_waiting(self._list_learns_failed, console_id) or not self._list_due(console_id):
                     return False
-            elif console_id in self._unknown_learns or console_id in learned:
+            elif self._learn_waiting(self._unknown_learns, console_id) or console_id in learned:
                 return False
             answer = self.cheevo_check_service.learn_console(console_id, web_api_key)
         except Exception as e:
             decky.logger.warning("live sets: couldn't learn console %s's games (%s)", console_id, type(e).__name__)
             answer = False
+            wait = LEARN_RETRY_SECONDS
+        retry_at = time.time() + wait
         if why == "unknown":
-            self._unknown_learns.add(console_id)
+            self._unknown_learns[console_id] = retry_at
         if answer is False:
             if why == "subset":
-                self._learns_failed.add(game_id)
+                self._learns_failed[game_id] = retry_at
             elif why == "list":
-                self._list_learns_failed.add(console_id)
+                self._list_learns_failed[console_id] = retry_at
             return False
         decky.logger.info("live sets: learned console %s in %.1fs (%s, game %s)", console_id,
                           time.monotonic() - started, why, game_id)
         learned.append(console_id)
         return True
+
+    def _learn_waiting(self, failures: dict, key) -> bool:
+        retry_at = failures.get(key)
+        if retry_at is None:
+            return False
+        if time.time() < retry_at:
+            return True
+        failures.pop(key, None)
+        return False
 
     def _list_due(self, console_id: int) -> bool:
         fetched = self.set_index.list_fetched_at(console_id)
@@ -326,7 +340,7 @@ class GamesAchievementsMixin(PluginContext):
         def due():
             payload = self.cache_store.load_payload().get("payload") or {}
             console_id = to_int(payload.get("consoleId"), 0)
-            if console_id <= 0 or console_id in self._list_learns_failed or console_id in self._list_covered:
+            if console_id <= 0 or self._learn_waiting(self._list_learns_failed, console_id) or console_id in self._list_covered:
                 return False
             if not self._list_due(console_id):
                 return False
