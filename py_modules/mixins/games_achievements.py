@@ -305,8 +305,6 @@ class GamesAchievementsMixin(PluginContext):
         except Exception as e:
             decky.logger.warning("live sets: couldn't learn console %s's games (%s)", console_id, type(e).__name__)
             answer = False
-        if answer is None:
-            return False
         if why == "unknown":
             self._unknown_learns.add(console_id)
         if answer is False:
@@ -330,7 +328,7 @@ class GamesAchievementsMixin(PluginContext):
             console_id = to_int(payload.get("consoleId"), 0)
             if console_id <= 0 or console_id in self._list_learns_failed or console_id in self._list_covered:
                 return False
-            if self.cheevo_check_service.status().get("running") or not self._list_due(console_id):
+            if not self._list_due(console_id):
                 return False
             self._list_covered.add(console_id)
             return True

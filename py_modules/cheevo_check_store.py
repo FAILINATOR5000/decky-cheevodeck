@@ -385,28 +385,29 @@ class CheevoCheckStore:
         .tmp and a rename, so an interrupted save leaves the previous file
         intact.
         """
-        now = int(time.time())
-        loaded = self.load_ra_data()
-        current = loaded or {}
-        partial = (bool(current.get("partial")) if loaded is not None else True) and not complete
-        old_built = to_int(current.get("builtAt", 0), 0)
-        merged = {}
-        for key, entry in (current.get("consoles") or {}).items():
-            if isinstance(entry, dict):
-                merged[key] = entry if "fetchedAt" in entry else {**entry, "fetchedAt": old_built, "backfilled": True}
-        for key, entry in consoles.items():
-            merged[key] = {**entry, "fetchedAt": now}
-        ensure_dir(self._dir())
-        save_json_file(
-            self._ra_data_path(),
-            {
-                "schemaVersion": CURRENT_SCHEMA_VERSION,
-                "builtAt": now,
-                "consoles": merged,
-                **({"partial": True} if partial else {}),
-            },
-            compact=True,
-        )
+        with self._lock:
+            now = int(time.time())
+            loaded = self.load_ra_data()
+            current = loaded or {}
+            partial = (bool(current.get("partial")) if loaded is not None else True) and not complete
+            old_built = to_int(current.get("builtAt", 0), 0)
+            merged = {}
+            for key, entry in (current.get("consoles") or {}).items():
+                if isinstance(entry, dict):
+                    merged[key] = entry if "fetchedAt" in entry else {**entry, "fetchedAt": old_built, "backfilled": True}
+            for key, entry in consoles.items():
+                merged[key] = {**entry, "fetchedAt": now}
+            ensure_dir(self._dir())
+            save_json_file(
+                self._ra_data_path(),
+                {
+                    "schemaVersion": CURRENT_SCHEMA_VERSION,
+                    "builtAt": now,
+                    "consoles": merged,
+                    **({"partial": True} if partial else {}),
+                },
+                compact=True,
+            )
 
     def clear_ra_data(self) -> list:
         return self._unlink(self._ra_data_path())
