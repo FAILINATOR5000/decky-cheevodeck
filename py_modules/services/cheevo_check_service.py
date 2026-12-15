@@ -50,6 +50,7 @@ ARCHIVE_LIST_TIMEOUT_SECONDS = 120
 ARCHIVE_EXTRACT_TIMEOUT_SECONDS = 1800
 FLATPAK_QUERY_TIMEOUT_SECONDS = 30
 DOLPHIN_RECHECK_SECONDS = 10
+HASHER_RECHECK_SECONDS = 60
 
 FETCH_GAP_SECONDS = 1.0
 FETCH_BACKOFF_SECONDS = 5.0
@@ -200,6 +201,8 @@ class CheevoCheckService:
         self._chdman_path = bin_dir / cheevo_check_tools.CHDMAN
         self._hasher_fault = None
         self._chdman_fault = None
+        self._hasher_checked_at = 0.0
+        self._hasher_probe_lock = threading.Lock()
         self._dats_dir = dats_dir
         self._data_dats_dir = data_dats_dir
         self._scratch_dir = scratch_dir
@@ -286,9 +289,22 @@ class CheevoCheckService:
     def hasher_problem(self):
         if not self._hasher_path.exists():
             return ABORT_NO_HASHER
-        if self._hasher_fault is not None:
-            return ABORT_HASHER_BROKEN
-        return None
+        if self._hasher_fault is None:
+            return None
+        if self._hasher_probe_lock.acquire(blocking=False):
+            try:
+                due = not 0 <= time.time() - self._hasher_checked_at < HASHER_RECHECK_SECONDS
+                if self._hasher_fault is not None and due:
+                    self._probe_hasher()
+            finally:
+                self._hasher_probe_lock.release()
+        return ABORT_HASHER_BROKEN if self._hasher_fault is not None else None
+
+    def _probe_hasher(self) -> None:
+        self._hasher_fault = cheevo_check_tools.probe(self._hasher_path)
+        self._hasher_checked_at = time.time()
+        if self._hasher_fault is None:
+            decky.logger.info("cheevocheck: %s runs again", self._hasher_path)
 
     def _set_progress(self, phase: str, done: int, total: int) -> None:
         """Where the scan has got to.
@@ -314,7 +330,9 @@ class CheevoCheckService:
                 self._last_error = ABORT_NO_HASHER
             return {"ok": False, "error": ABORT_NO_HASHER}
         if self._hasher_fault is not None:
-            self._hasher_fault = cheevo_check_tools.probe(self._hasher_path)
+            with self._hasher_probe_lock:
+                if self._hasher_fault is not None:
+                    self._probe_hasher()
         if self._hasher_fault is not None:
             with self._lock:
                 self._last_error = ABORT_HASHER_BROKEN
