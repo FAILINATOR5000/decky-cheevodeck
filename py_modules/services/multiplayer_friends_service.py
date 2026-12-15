@@ -40,6 +40,9 @@ CLAIM_SECONDS = 10
 SUBSCRIBE_GATHER_SECONDS = 1.0
 SUBSCRIBE_LEVELS = {"off": 0, "friends": 1, "everyone": 2}
 RETRY_SECONDS = (2, 5, 10, 15, 30)
+REFUSED_RETRY_SECONDS = 30 * 60
+UPDATE_RETRY_SECONDS = 6 * 3600
+REFUSAL_CHECK_SECONDS = 300
 INVITE_SECONDS = 600
 INVITE_WAIT_SECONDS = 2
 SELF_PIC_SECONDS = 7 * 86400
@@ -161,6 +164,9 @@ class MultiplayerFriendsService:
         self._send_lock = None
         self._up = False
         self._refused = ""
+        self._refused_until = 0.0
+        self._refusal_timer = None
+        self._refusal_logged = ""
         self._presence = {}
         self._suggestions = []
         self._waiting = {}
@@ -281,6 +287,7 @@ class MultiplayerFriendsService:
         self._soon(self._restart)
 
     def stop(self) -> None:
+        self._drop_refusal_timer()
         if self._link is not None:
             self._link.cancel()
             self._link = None
@@ -297,6 +304,8 @@ class MultiplayerFriendsService:
         self._suggestions = []
         self._invites = {}
         self._refused = ""
+        self._refusal_logged = ""
+        self._drop_refusal_timer()
         self._held_answers = None
         self._held_removes = None
         if self._me() != self._held_account:
@@ -372,9 +381,47 @@ class MultiplayerFriendsService:
             return False
         return True
 
+    def _refuse_device(self, kind: str) -> None:
+        if kind != self._refusal_logged:
+            if kind == "update":
+                decky.logger.warning("friends: the lobby server needs a newer CheevoDeck")
+            else:
+                decky.logger.warning("friends: the lobby server refused this device (%s)", kind)
+            self._refusal_logged = kind
+        self._refused = kind
+        self._drop_refusal_timer()
+        self._refused_until = time.time() + (UPDATE_RETRY_SECONDS if kind == "update" else REFUSED_RETRY_SECONDS)
+        self._arm_refusal_timer()
+        self._changed()
+
+    def _arm_refusal_timer(self) -> None:
+        remaining = max(self._refused_until - time.time(), 0)
+        self._refusal_timer = self._loop.call_later(min(remaining, REFUSAL_CHECK_SECONDS), self._refusal_tick)
+
+    def _refusal_tick(self) -> None:
+        self._refusal_timer = None
+        if self._refused and self._refused != "retired" and time.time() < self._refused_until:
+            self._arm_refusal_timer()
+        else:
+            self._follow()
+
+    def _drop_refusal_timer(self) -> None:
+        if self._refusal_timer is not None:
+            self._refusal_timer.cancel()
+            self._refusal_timer = None
+        self._refused_until = 0.0
+
+    def _refusal_over(self) -> None:
+        if not self._refused_until or time.time() < self._refused_until:
+            return
+        self._refused = ""
+        self._drop_refusal_timer()
+        self._changed()
+
     def _follow(self) -> None:
         if self._loop is None:
             return
+        self._refusal_over()
         if self._wanted():
             if self._link is None or self._link.done():
                 self._link = self._spawn(self._run_link())
@@ -551,9 +598,7 @@ class MultiplayerFriendsService:
             await asyncio.wait_for(writer.drain(), REPLY_SECONDS)
             challenge = await asyncio.wait_for(lobby_client.read_envelope(reader), REPLY_SECONDS)
             if challenge.get("op") == "update_required":
-                self._refused = "update"
-                decky.logger.warning("friends: the lobby server needs a newer CheevoDeck")
-                self._changed()
+                self._refuse_device("update")
                 return False
             nonce = challenge.get("n")
             if challenge.get("op") != "challenge" or not proto.is_nonce(nonce):
@@ -578,10 +623,10 @@ class MultiplayerFriendsService:
             if welcome.get("op") != "welcome" or welcome.get("ok") is not True:
                 error = welcome.get("error")
                 if error in ("denied", "blocked", "full"):
-                    self._refused = error
-                    decky.logger.warning("friends: the lobby server refused this device (%s)", error)
-                    self._changed()
+                    self._refuse_device(error)
                 return False
+            self._drop_refusal_timer()
+            self._refusal_logged = ""
             self._sent_report = canonical(report)
             self._sent_room = report["presence"]["room"]
             self._sent_game = report["presence"]["game"]
@@ -2462,6 +2507,7 @@ class MultiplayerFriendsService:
             return
         await self._send({"op": "retire"})
         self._refused = "retired"
+        self._drop_refusal_timer()
         if self._link is not None:
             self._link.cancel()
             self._link = None
