@@ -200,6 +200,7 @@ FLATPAK_SECONDS = 10
 FLATPAK_RECHECK_SECONDS = 10
 HASH_WAIT_SECONDS = 900
 HASH_RETRY_SECONDS = 60
+CODE_RETRY_SECONDS = 60
 
 EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG")
 GAME_AUDIO_BINARIES = (*EMULATOR_NAMES, "moonlight")
@@ -597,6 +598,7 @@ class MultiplayerService:
         self._crc_memo = {}
         self._build_memo = {}
         self._code_memo = {}
+        self._code_failed = {}
         self._dolphin_skipped = False
         self._cable_memo = {}
         self._appimage_versions = {}
@@ -1466,9 +1468,17 @@ class MultiplayerService:
         except OSError:
             return ""
         key = (path, system_id, st.st_mtime_ns, st.st_size)
-        if key not in self._code_memo:
-            self._code_memo[key] = rom_headers.game_code(path, system_id)
-        return self._code_memo[key]
+        if key in self._code_memo:
+            return self._code_memo[key]
+        failed = self._code_failed.get(key)
+        if failed is not None and 0 <= time.time() - failed < CODE_RETRY_SECONDS:
+            return ""
+        code = rom_headers.game_code(path, system_id)
+        if code:
+            self._code_memo[key] = code
+        else:
+            self._code_failed[key] = time.time()
+        return code
 
     def _gpsp_has_cable(self, path: Path) -> bool:
         overlay = self._overlay()
