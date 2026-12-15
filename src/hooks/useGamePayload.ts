@@ -215,17 +215,20 @@ export function useGamePayload(options: UseGamePayloadOptions) {
     ]);
 
     const setUpdates = useSetUpdates(viewedUsername == null ? gameId : null);
-    const seenUpdatesRef = useRef({ gameId, setUpdates });
+    const seenUpdatesRef = useRef(new Map<number, number>());
     useEffect(() => {
-        const seen = seenUpdatesRef.current;
-        if (seen.gameId !== gameId) {
-            seenUpdatesRef.current = { gameId, setUpdates };
+        if (gameId == null) {
             return;
         }
-        if (!isActive || viewedUsername != null || setUpdates === seen.setUpdates || !payload || loadedGameId !== gameId) {
+        const seen = seenUpdatesRef.current.get(gameId);
+        if (seen === undefined) {
+            seenUpdatesRef.current.set(gameId, setUpdates);
             return;
         }
-        seenUpdatesRef.current = { gameId, setUpdates };
+        if (!isActive || viewedUsername != null || setUpdates === seen || !payload || loadedGameId !== gameId) {
+            return;
+        }
+        seenUpdatesRef.current.set(gameId, setUpdates);
         revalidatedKeyRef.current = `${gameId}:`;
         void doLoad(false);
     }, [isActive, viewedUsername, gameId, setUpdates, payload, loadedGameId, doLoad]);
