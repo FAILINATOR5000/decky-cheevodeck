@@ -246,8 +246,19 @@ function friendCardText(notification: CheevoNotification, language: LanguageCode
     return words && words[part] ? t(language, words[part], { name }) : "";
 }
 
+const FRIEND_PIC_RETRY_MS = 5 * 60 * 1000;
 const friendPicMemory = new Map<string, string>();
 const friendPicPending = new Map<string, Promise<string>>();
+const friendPicFailedAt = new Map<string, number>();
+
+function friendPicHeld(pic: string): boolean {
+    const failedAt = friendPicFailedAt.get(pic);
+    if (failedAt === undefined) {
+        return false;
+    }
+    const age = Date.now() - failedAt;
+    return age >= 0 && age < FRIEND_PIC_RETRY_MS;
+}
 
 function loadFriendPic(pic: string, fetch: boolean): Promise<string> {
     const key = `${pic}|${fetch}`;
@@ -256,8 +267,12 @@ function loadFriendPic(pic: string, fetch: boolean): Promise<string> {
         pending = multiplayerFriendAvatars([pic], fetch)
             .then((got) => {
                 const uri = got.avatars?.[pic] ?? "";
-                if (uri || fetch) {
+                if (uri) {
                     friendPicMemory.set(pic, uri);
+                    friendPicFailedAt.delete(pic);
+                }
+                else if (fetch) {
+                    friendPicFailedAt.set(pic, Date.now());
                 }
                 return uri;
             })
@@ -688,6 +703,9 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
 
     useEffect(() => {
         if (!friendPic || friendPicMemory.has(friendPic)) {
+            return;
+        }
+        if (!friendPicCachedOnly && friendPicHeld(friendPic)) {
             return;
         }
         let stale = false;
