@@ -39,6 +39,7 @@ export function useMainSetController(runningPayload: Payload | null, view: ViewK
         viewedError: viewed != null && viewedPayload == null ? error : null,
         trackedPayload: browsingSet ? viewedPayload : runningPayload,
         trackedPending: browsingSet && viewedPayload == null && error == null,
+        trackedError: browsingSet && viewedPayload == null ? error : null,
         mainPayload,
         mainGameId: viewed?.gameId ?? runningId
     };

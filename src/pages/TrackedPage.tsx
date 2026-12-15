@@ -136,6 +136,7 @@ type TrackedPageProps = {
     buttonSpacing: ButtonSpacing;
     payload: Payload | null;
     payloadPending: boolean;
+    payloadError: string | null;
     trackedIdsLoadedForGameId: number | null;
     trackedValidating: boolean;
     trackedAchievements: AchievementRow[];
@@ -207,6 +208,7 @@ function TrackedPage(props: TrackedPageProps) {
         buttonSpacing,
         payload,
         payloadPending,
+        payloadError,
         trackedIdsLoadedForGameId,
         trackedValidating,
         trackedAchievements,
@@ -523,9 +525,13 @@ function TrackedPage(props: TrackedPageProps) {
             return (
                 <PanelSection title={t(language, "Tracked")} headerStyle={trackedHeaderStyle}>
                     <PanelSectionRow>
-                        <div style={bodyTextStyle()}>
-                            {t(language, "No current game. Open a game to track achievements here.")}
-                        </div>
+                        {payloadError ? (
+                            <ErrorText>{localizeRuntimeText(language, payloadError)}</ErrorText>
+                        ) : (
+                            <div style={bodyTextStyle()}>
+                                {t(language, "No current game. Open a game to track achievements here.")}
+                            </div>
+                        )}
                     </PanelSectionRow>
                 </PanelSection>
             );

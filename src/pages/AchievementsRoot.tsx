@@ -996,7 +996,7 @@ function AchievementsRoot() {
 
     const nowPlayingCommentsOpen = view === "achievements" && mainTab === "comments";
 
-    const { viewedPayload: viewedSetPayload, viewedError: viewedSetError, mainPayload, mainGameId, trackedPayload, trackedPending } = useMainSetController(payload, view);
+    const { viewedPayload: viewedSetPayload, viewedError: viewedSetError, mainPayload, mainGameId, trackedPayload, trackedPending, trackedError } = useMainSetController(payload, view);
 
     // Now Playing
     const nowPlayingRestoreArmedRef = useRef(false);
@@ -5086,6 +5086,7 @@ function AchievementsRoot() {
                                     buttonSpacing={buttonSpacing}
                                     payload={trackedPayload}
                                     payloadPending={trackedPending}
+                                    payloadError={trackedError}
                                     trackedIdsLoadedForGameId={trackedIdsLoadedForGameId}
                                     trackedValidating={trackedValidating && trackedPayload === payload}
                                     trackedAchievements={trackedAchievements}
