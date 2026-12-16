@@ -52,6 +52,7 @@ import { hasDiscSet, VersionsBody } from "./VersionsBody";
 type SettingsTab = "controls" | "backups" | "emulator" | "effects" | "versions";
 
 const TABS: SettingsTab[] = ["controls", "backups", "emulator", "effects"];
+const SCROLL_WITH_STEAM_ANIMATION = 1;
 
 const TAB_LABELS: Record<SettingsTab, string> = {
     controls: "Controls",
@@ -488,6 +489,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                 flow-children="column"
                 onButtonDown={context ? undefined : handleTabButtons}
                 actionDescriptionMap={context ? undefined : tabLegend}
+                scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}
                 style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: floor }}
             >
                 <HeadingStop focusKey="pgs:title" autoFocus={Boolean(context)} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
