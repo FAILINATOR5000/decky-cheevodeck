@@ -131,7 +131,6 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
     }, [state?.running]);
 
     const startScan = useCallback(async (offline: boolean) => {
-        setStarting(true);
         try {
             let root = folderPickedThisSession() ?? (state?.startDirKnown ? state.startDir : "");
             if (!root) {
@@ -156,6 +155,7 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
             if (!choice) {
                 return;
             }
+            setStarting(true);
             await startCheevoCheckScan(choice.root, offline);
             await reload();
         }
