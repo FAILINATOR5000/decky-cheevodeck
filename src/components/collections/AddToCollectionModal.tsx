@@ -16,6 +16,7 @@ import {
 } from "../../utils/gameCollections";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { compactButtonStyle, FADE_IN_KEYFRAMES, modalBodyStyle } from "../../utils/style";
 import { pickerRowMetrics, useWarmWindowIcons } from "../pickers/PickerGameRow";
 import { ErrorText } from "../ui/ErrorText";
@@ -154,6 +155,7 @@ function AddToCollectionModal(props: AddToCollectionModalProps) {
             <Focusable
                 key="collections:add"
                 navEntryPreferPosition={NAV_ENTER_PREFERRED_CHILD}
+                scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}
                 style={{ display: "flex", flexDirection: "column", gap: "8px" }}
             >
                 <FocusTarget focusKey="collections:add:create">

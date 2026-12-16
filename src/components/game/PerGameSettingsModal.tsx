@@ -33,6 +33,7 @@ import { playOkSound } from "../../utils/navSound";
 import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
 import { chooseVersion, launchPick } from "../../utils/playLaunch";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { modalBodyStyle } from "../../utils/style";
 import { RetroArchMenuHotkey } from "../multiplayer/RetroArchMenuHotkey";
 import { RetroArchQuitHotkey } from "../multiplayer/RetroArchQuitHotkey";
@@ -52,7 +53,6 @@ import { hasDiscSet, VersionsBody } from "./VersionsBody";
 type SettingsTab = "controls" | "backups" | "emulator" | "effects" | "versions";
 
 const TABS: SettingsTab[] = ["controls", "backups", "emulator", "effects"];
-const SCROLL_WITH_STEAM_ANIMATION = 1;
 
 const TAB_LABELS: Record<SettingsTab, string> = {
     controls: "Controls",

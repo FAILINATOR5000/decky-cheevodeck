@@ -11,6 +11,7 @@ import { formatRelativeTime } from "../../utils/format";
 import { playTick } from "../../utils/lobbySounds";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { achievementGreen, compactButtonStyle, modalBodyStyle } from "../../utils/style";
 import { FocusableItem } from "../ui/FocusableItem";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
@@ -236,6 +237,7 @@ function MessageCenterModal(props: MessageCenterOptions & { language: LanguageCo
                 flow-children="column"
                 onSecondaryButton={say}
                 onSecondaryActionDescription={t(language, "Say Something")}
+                scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}
             >
                 <div ref={heading} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "8px" }}>
                     {t(language, "Message Center")}

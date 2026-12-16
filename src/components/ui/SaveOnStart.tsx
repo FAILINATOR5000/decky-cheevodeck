@@ -2,6 +2,7 @@ import { Focusable } from "@decky/ui";
 import type { ReactNode } from "react";
 import { playOkSound } from "../../utils/navSound";
 import { snapshotOwnsButton } from "../../utils/snapshotHotkey";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 
 type SaveOnStartProps = {
     canSave: boolean;
@@ -43,6 +44,7 @@ export function SaveOnStart(props: SaveOnStartProps) {
             onSecondaryActionDescription={onSecondaryActionDescription}
             onOptionsButton={onOptionsButton}
             onOptionsActionDescription={onOptionsActionDescription}
+            scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}
         >
             {children}
         </Focusable>

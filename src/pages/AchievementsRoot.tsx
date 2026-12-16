@@ -272,6 +272,7 @@ import { userRefFor } from "../utils/friends";
 import { markFreshFriendEntry } from "../utils/friendViewedSet";
 import { loadCachedImage } from "../utils/loadCachedImage";
 import { beginGuardedRun } from "../utils/runGuard";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../utils/steam/scroll";
 import { quickAccessWindow } from "../utils/quickAccess";
 import type { NotificationNav } from "../notifications/registry";
 import { t } from "../locales";
@@ -298,8 +299,6 @@ function notificationAoSnapshot(achievementId: number): AchievementOverviewSnaps
         dateEarnedHardcore: null
     };
 }
-
-const SCROLL_WITH_STEAM_ANIMATION = 1;
 
 let pendingSearchGameId: number | null = null;
 
