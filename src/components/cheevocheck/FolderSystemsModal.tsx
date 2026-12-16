@@ -8,6 +8,7 @@ import {
     previewCheevoCheckFolders,
     saveCheevoCheckFolderSystems
 } from "../../api";
+import { useModalFloor } from "../../hooks/useModalFloor";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import type {
@@ -32,6 +33,7 @@ import { DolphinInstallLine } from "./DolphinInstallLine";
 import { showFolderSystemPicker, type FolderSystemPick } from "./FolderSystemPickerModal";
 
 const PROGRESS_POLL_MS = 1000;
+const PROGRESS_SHOW_MS = 400;
 const ROWS_INITIAL = 30;
 const ROWS_STEP = 30;
 const NAV_ENTER_MAINTAIN_Y = 3;
@@ -156,11 +158,22 @@ function FolderSystemsModal(props: FolderSystemsProps) {
     const [missing, setMissing] = useState(false);
     const [dataConsoles, setDataConsoles] = useState<number[] | null>(null);
     const [progress, setProgress] = useState<CheevoCheckPreviewProgress | null>(null);
+    const [slow, setSlow] = useState(false);
     const [picks, setPicks] = useState<Record<string, FolderSystemPick>>(() => unsaved.get(props.root) ?? {});
     const [systems, setSystems] = useState<CheevoCheckSystem[]>(systemsCache ?? []);
     const [waiting, setWaiting] = useState(false);
     const [dolphinInstalled, setDolphinInstalled] = useState(props.dolphinInstalled);
     const savedRef = useRef(false);
+    useEffect(() => {
+        if (rows !== null) {
+            setSlow(false);
+            return;
+        }
+        const timer = window.setTimeout(() => setSlow(true), PROGRESS_SHOW_MS);
+        return () => window.clearTimeout(timer);
+    }, [rows === null]);
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const floor = useModalFloor(frameRef, true);
     const movedRef = useRef(false);
     const draftRef = useRef({ root, picks });
     draftRef.current = { root, picks };
@@ -353,7 +366,7 @@ function FolderSystemsModal(props: FolderSystemsProps) {
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
+            <div ref={frameRef} style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: floor }}>
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {t(language, "Check Your Systems")}
                 </div>
@@ -391,14 +404,14 @@ function FolderSystemsModal(props: FolderSystemsProps) {
                     </div>
                 </FocusableItem>
                 {buttons("top")}
-                {rows && rows.length > 0 && (
+                {(loading || (rows ?? NO_ROWS).length > 0) && (
                     <div style={{ ...modalBodyStyle(14), lineHeight: 1.4, color: warnAmber, opacity: 1 }}>
                         {t(language, "Please verify your folders are associated with the correct system below before hitting \"{{button}}\".", {
                             button: t(language, "Start Scan")
                         })}
                     </div>
                 )}
-                {loading && (
+                {loading && slow && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "8px 0" }}>
                         <ProgressBar fraction={fraction} />
                         <div style={modalBodyStyle()}>
