@@ -402,18 +402,21 @@ export function GameSearchModal(props: GameSearchModalProps) {
                         active={tab === "mine"}
                         onClick={() => handlePickTab("mine")}
                         focusKey="mygames:tab:mine"
+                        focusable={tab !== null}
                     />
                     <SubTabButton
                         label={t(language, "My Collections")}
                         active={tab === "collections"}
                         onClick={() => handlePickTab("collections")}
                         focusKey="mygames:tab:collections"
+                        focusable={tab !== null}
                     />
                     <SubTabButton
                         label={t(language, "All Games (RA)")}
                         active={tab === "all"}
                         onClick={() => handlePickTab("all")}
                         focusKey="mygames:tab:all"
+                        focusable={tab !== null}
                     />
                 </Focusable>
 

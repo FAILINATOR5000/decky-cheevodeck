@@ -8,6 +8,7 @@ export type SubTabButtonProps = {
     focusKey: string;
     focusFallback?: string[];
     disabled?: boolean;
+    focusable?: boolean;
     autoFocus?: boolean;
     compact?: boolean;
 };
@@ -18,6 +19,7 @@ export function SubTabButton(props: SubTabButtonProps) {
             <DialogButton
                 onClick={props.onClick}
                 disabled={props.disabled}
+                focusable={props.focusable}
                 autoFocus={props.autoFocus}
                 style={{
                     minWidth: 0,
