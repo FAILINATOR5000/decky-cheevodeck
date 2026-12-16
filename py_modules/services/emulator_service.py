@@ -1610,7 +1610,8 @@ class EmulatorService:
         if running(step["kind"]):
             raise StepFailed("running")
         self._run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", FLATHUB_REPO], FLATPAK_SECONDS)
-        expected = ((self._flathub[1] or {}).get(app) or {}).get("download", 0) * 2
+        remote = (self._flathub[1] or {}).get(app) or self._flathub_info("--user", app)
+        expected = remote.get("download", 0) * 2
         self._note(journal, {"undo": "flatpak_uninstall", "id": app})
         self._say(job, "flatpak", 0)
         self._flatpak_job(job, ["install", "--user", "-y", "--noninteractive", "flathub", app], expected)
