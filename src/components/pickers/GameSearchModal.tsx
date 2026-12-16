@@ -11,6 +11,7 @@ import { useSearchGameActions, type SearchGameActions } from "../../hooks/useSea
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { useModalBack } from "../../hooks/useModalBack";
 import { useModalFloor } from "../../hooks/useModalFloor";
+import { useTabsScrollToTop } from "../../hooks/useTabsScrollToTop";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { ErrorText } from "../ui/ErrorText";
 import { SubTabButton } from "../ui/SubTabButton";
@@ -111,6 +112,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
 
     const frameRef = useRef<HTMLDivElement | null>(null);
     const floor = useModalFloor(frameRef, true);
+    useTabsScrollToTop(frameRef, "mygames:tab:", language);
 
     useEffect(() => {
         loadGameCollections();

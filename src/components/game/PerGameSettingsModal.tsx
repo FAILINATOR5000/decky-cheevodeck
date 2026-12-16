@@ -6,6 +6,7 @@ import {
     multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow
 } from "../../api";
 import { useModalFloor } from "../../hooks/useModalFloor";
+import { useTabsScrollToTop } from "../../hooks/useTabsScrollToTop";
 import { t, type LanguageCode } from "../../locales";
 import type {
     ControlsOption,
@@ -174,6 +175,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         [BUTTON_BUMPER_LEFT]: <></>,
         [BUTTON_BUMPER_RIGHT]: t(language, "Change Tabs")
     };
+
+    useTabsScrollToTop(frameRef, "pgs:tab:", [language, title, tabs.length].join("|"));
 
     const tabFocusArmed = useRef(false);
     useEffect(() => {
