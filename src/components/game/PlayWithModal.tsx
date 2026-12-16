@@ -87,7 +87,8 @@ function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInst
     }
     if (choices.cores.length > 0 || choices.missing.length > 0) {
         const recommended = choices.recommendedCore;
-        const mark = (core: string) => (core === recommended ? t(language, "Recommended") : undefined);
+        const onCore = choices.saved !== null && choices.saved.kind === "retroarch" && choices.saved.core !== "";
+        const mark = (core: string) => (core === recommended && onCore ? t(language, "Recommended") : undefined);
         const installed: Row[] = choices.cores.map((row) => ({
             kind: "choice",
             key: `core:${row.core}`,
