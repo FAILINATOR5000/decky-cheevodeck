@@ -153,9 +153,7 @@ export function VersionList(props: VersionListProps) {
                                 {(row.discs?.length ?? 0) >= 2 && (
                                     <DiscLine language={language} optical={props.optical} discs={row.discs ?? []} />
                                 )}
-                                {notes.length > 0 && (
-                                    <div style={{ ...modalBodyStyle(), marginTop: "2px" }}>{notes.join(" • ")}</div>
-                                )}
+                                <div style={{ ...modalBodyStyle(), marginTop: "2px" }}>{notes.join(" • ") || "\u00a0"}</div>
                                 {hints.length > 0 && (
                                     <div style={{ marginTop: "4px" }}>
                                         <ButtonHints style={glyphs} hints={hints} dense />
