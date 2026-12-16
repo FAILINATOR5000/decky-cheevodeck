@@ -2319,6 +2319,8 @@ class MultiplayerService:
                 shortcut = own["shortcut"]
                 playlist = found is not None \
                     and os.path.basename(found) in f"{shortcut['exe']} {shortcut['launchOptions']}"
+            starts = own["discs"] if own is not None and own["fallback"] and "content" not in own \
+                and len(own.get("discs", ())) >= 2 else []
             rows.append({
                 "hash": each,
                 "name": release["name"] or (label["name"] if label and label["name"] else name),
@@ -2328,9 +2330,9 @@ class MultiplayerService:
                 "discs": discs,
                 "appids": sorted({row["appid"] for entry in entries for row in entry["shortcuts"]}),
                 "launchable": own is not None,
-                "starts": own["discs"] if own is not None and own["fallback"] and "content" not in own
-                and len(own.get("discs", ())) >= 2 else [],
+                "starts": starts,
                 "playlist": playlist,
+                "m3uCapable": bool(starts) and self._takes_playlist(own),
             })
         active = route.get("version", key) if route is not None else key
         current = next((each for each in releases if each["key"] == active), None)
@@ -2526,18 +2528,20 @@ class MultiplayerService:
             route["disc"] = disc
             return
         route["rom"] = discs["paths"][0]
-        kind = route["kind"]
-        playlists = kind in PLAYLIST_KINDS
-        if kind == "retroarch":
-            extensions = ((self._retroarch().info(route.get("core", "")) or {}).get("supported_extensions") or "")
-            playlists = "m3u" in extensions.split("|")
-        own = self._own_playlist(discs) if playlists else None
+        own = self._own_playlist(discs) if self._takes_playlist(route) else None
         if own is not None:
             route["content"] = own
             return
         start = saved if saved in discs["labels"] else discs["labels"][0]
         route["rom"] = discs["paths"][discs["labels"].index(start)]
         route["disc"] = start
+
+    def _takes_playlist(self, route: dict) -> bool:
+        kind = route["kind"]
+        if kind == "retroarch":
+            extensions = ((self._retroarch().info(route.get("core", "")) or {}).get("supported_extensions") or "")
+            return "m3u" in extensions.split("|")
+        return kind in PLAYLIST_KINDS
 
     def _own_playlist(self, discs: dict):
         wanted = discs["files"]

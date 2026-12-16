@@ -233,7 +233,7 @@ export function VersionsBody(props: VersionsBodyProps) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
             {choosing && (
-                <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>{t(language, "Choose a version to launch by default")}</div>
+                <div style={modalBodyStyle()}>{t(language, "Select which version you would like launching the game as")}</div>
             )}
             <VersionList
                 language={language}
@@ -251,19 +251,16 @@ export function VersionsBody(props: VersionsBodyProps) {
                 onButtonDown={pressButton}
                 fallbackTail={["pgs:tab:versions", "pgs:title"]}
             />
-            {startRow?.playlist && (startRow.discs?.length ?? 0) >= 2 && (
-                <div style={modalBodyStyle()}>
-                    {optical
-                        ? t(language, "This game's discs are organized by an m3u playlist, so switching discs is managed in the emulator. You switch discs here only when the game does not have an m3u playlist.")
-                        : t(language, "This game's disks are organized by an m3u playlist, so switching disks is managed in the emulator. You switch disks here only when the game does not have an m3u playlist.")}
-                </div>
-            )}
             {starts.length >= 2 && (
                 <>
-                    <div style={{ ...modalBodyStyle(), fontWeight: 700 }}>
-                        {optical
-                            ? t(language, "Select which disc you would like the Play button to launch, as well as for Play Together multiplayer modes.")
-                            : t(language, "Select which disk you would like the Play button to launch, as well as for Play Together multiplayer modes.")}
+                    <div style={modalBodyStyle()}>
+                        {startRow?.m3uCapable
+                            ? optical
+                                ? t(language, "The selected version doesn't have an m3u, so please select which disc you would like to play when launching this game")
+                                : t(language, "The selected version doesn't have an m3u, so please select which disk you would like to play when launching this game")
+                            : optical
+                                ? t(language, "Please select which disc you would like to play when launching this game")
+                                : t(language, "Please select which disk you would like to play when launching this game")}
                     </div>
                     <Focusable flow-children="row" style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                         {starts.map((disc, at) => (

@@ -3595,7 +3595,7 @@ export type GameVersions = {
     disc?: string;
     rows: {
         hash: string; name: string; file: string; patched: boolean; appids: number[]; launchable: boolean;
-        discs?: { label: string; have: boolean }[]; starts?: string[]; playlist?: boolean;
+        discs?: { label: string; have: boolean }[]; starts?: string[]; playlist?: boolean; m3uCapable?: boolean;
     }[];
 };
 
