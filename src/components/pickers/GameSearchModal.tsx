@@ -38,6 +38,7 @@ import { loadGameCollections, useGameCollections } from "../../utils/gameCollect
 import { fetchMyGames, myGamesLoading, readMyGames, rememberSearchTab, useMyGames } from "../../utils/myGames";
 import { modalBodyStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { searchKey } from "../../utils/searchText";
 import { playOkSound } from "../../utils/navSound";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
@@ -383,7 +384,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <div ref={frameRef} style={{ display: "flex", flexDirection: "column", minHeight: floor }}>
+            <Focusable ref={frameRef} style={{ display: "flex", flexDirection: "column", minHeight: floor }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
                     {t(language, "Select a Game")}
                 </div>
@@ -515,7 +516,7 @@ export function GameSearchModal(props: GameSearchModalProps) {
                         {t(language, "Cancel")}
                     </DialogButton>
                 </Focusable>
-            </div>
+            </Focusable>
         </ModalRoot>
     );
 }

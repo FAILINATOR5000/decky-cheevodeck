@@ -10,6 +10,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { BUTTON_OPTIONS } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { achievementGreen, modalBodyStyle, warnAmber } from "../../utils/style";
 import { CoreInstallLine, useCoreInstalls } from "../emulators/CoreInstall";
 import { InstallRowLine, useInstallRows } from "../emulators/InstallRows";
@@ -366,27 +367,29 @@ function PlayWithModal(props: PlayWithProps) {
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: purpose === "set" ? "4px" : "8px" }}>
-                {t(language, "Play With…")}
-            </div>
-            {purpose === "set" && (
-                <div style={{ ...modalBodyStyle(), marginBottom: "8px" }}>
-                    {t(language, "Stream Play launches your game the same way the Play button does, so the default you make here is the Play button's default too.")}
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: purpose === "set" ? "4px" : "8px" }}>
+                    {t(language, "Play With…")}
                 </div>
-            )}
-            <PlayWithBody
-                language={language}
-                gameId={gameId}
-                purpose={purpose}
-                onUnavailable={close}
-                allowTemporary={false}
-                autoFocusChosen
-                footer={(
-                    <Focusable style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }} flow-children="row">
-                        <DialogButton onClick={close}>{t(language, "Close")}</DialogButton>
-                    </Focusable>
+                {purpose === "set" && (
+                    <div style={{ ...modalBodyStyle(), marginBottom: "8px" }}>
+                        {t(language, "Stream Play launches your game the same way the Play button does, so the default you make here is the Play button's default too.")}
+                    </div>
                 )}
-            />
+                <PlayWithBody
+                    language={language}
+                    gameId={gameId}
+                    purpose={purpose}
+                    onUnavailable={close}
+                    allowTemporary={false}
+                    autoFocusChosen
+                    footer={(
+                        <Focusable style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }} flow-children="row">
+                            <DialogButton onClick={close}>{t(language, "Close")}</DialogButton>
+                        </Focusable>
+                    )}
+                />
+            </Focusable>
         </ModalRoot>
     );
 }

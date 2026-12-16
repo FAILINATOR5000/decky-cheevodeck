@@ -6,6 +6,7 @@ import { t, type LanguageCode } from "../../locales";
 import type { SteamCollection } from "../../utils/emulatorShortcuts";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { achievementGreen, smallTextStyle } from "../../utils/style";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { FocusTarget } from "../ui/FocusTarget";
@@ -67,7 +68,7 @@ function AddToSteamModal(props: { language: LanguageCode; offer: AddToSteamOffer
 
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <Focusable style={{ display: "flex", flexDirection: "column", gap: "10px" }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
                 <HeadingStop focusKey="emulators:steam:title" style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {t(language, "Add to Steam")}
                 </HeadingStop>
@@ -112,7 +113,7 @@ function AddToSteamModal(props: { language: LanguageCode; offer: AddToSteamOffer
                     <TextField value={newCollection} onChange={(e: { target: { value: string } }) => setNewCollection(e.target.value.slice(0, 128))} />
                 </FocusTarget>
                 {buttons("emulators:steam", false)}
-            </div>
+            </Focusable>
         </ModalRoot>
     );
 }

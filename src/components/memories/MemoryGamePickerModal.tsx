@@ -9,6 +9,7 @@ import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { prefetchGameIcons } from "../../api";
 import { t, type LanguageCode } from "../../locales";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { FADE_IN_KEYFRAMES } from "../../utils/style";
 import { ALL_GAMES_ID, MISC_GAME_ID } from "../../utils/memories";
 import { searchKey } from "../../utils/searchText";
@@ -193,61 +194,63 @@ export function MemoryGamePickerModal(props: MemoryGamePickerModalProps) {
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <div style={{ fontSize: `${modalSize(18)}px`, fontWeight: 800, marginBottom: "12px" }}>
-                {t(language, "Game")}
-            </div>
-            {searchShown && (
-                <Focusable style={{ marginBottom: "10px" }} autoFocus>
-                    <TextField
-                        value={query}
-                        placeholder={t(language, "Search")}
-                        onChange={(e: { target: { value: string } }) => setQuery(e.target.value)}
-                    />
-                </Focusable>
-            )}
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                <FocusableItem
-                    focusKey="memories:game:all"
-                    onClick={() => pick(ALL_GAMES_ID)}
-                    autoFocus={!searchShown}
-                >
-                    <div
-                        style={{
-                            width: "100%",
-                            padding: "6px 0",
-                            fontSize: `${modalSize(15)}px`,
-                            fontWeight: selected === ALL_GAMES_ID ? 800 : 600
-                        }}
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(18)}px`, fontWeight: 800, marginBottom: "12px" }}>
+                    {t(language, "Game")}
+                </div>
+                {searchShown && (
+                    <Focusable style={{ marginBottom: "10px" }} autoFocus>
+                        <TextField
+                            value={query}
+                            placeholder={t(language, "Search")}
+                            onChange={(e: { target: { value: string } }) => setQuery(e.target.value)}
+                        />
+                    </Focusable>
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                    <FocusableItem
+                        focusKey="memories:game:all"
+                        onClick={() => pick(ALL_GAMES_ID)}
+                        autoFocus={!searchShown}
                     >
-                        {t(language, "All Games")}
-                    </div>
-                </FocusableItem>
-                {filteredGames.length > 0 && (
-                    <div style={{ height: "1px", background: "rgba(255,255,255,0.14)", margin: "6px 0" }} />
-                )}
-                {query && filteredGames.length === 0 && (
-                    <div style={{ padding: "8px 0", fontSize: `${modalSize(13)}px`, opacity: 0.75 }}>
-                        {t(language, "No games match that search.")}
-                    </div>
-                )}
-                <SlidingWindowRows list={gameWindow}>
-                    {visibleGames.map((game, index) => (
-                        <div key={game.gameId} style={{ paddingBottom: "2px" }}>
-                            <GameRow
-                                game={game}
-                                index={gameWindow.start + index}
-                                selected={selected === game.gameId}
-                                list={rowList}
-                                onGamepadDirection={gameWindow.guardTopRow(gameWindow.start + index)}
-                            />
+                        <div
+                            style={{
+                                width: "100%",
+                                padding: "6px 0",
+                                fontSize: `${modalSize(15)}px`,
+                                fontWeight: selected === ALL_GAMES_ID ? 800 : 600
+                            }}
+                        >
+                            {t(language, "All Games")}
                         </div>
-                    ))}
-                </SlidingWindowRows>
-            </div>
-            <Focusable style={{ display: "flex", marginTop: "14px" }}>
-                <DialogButton onClick={close} style={{ width: "100%" }}>
-                    {t(language, "Close")}
-                </DialogButton>
+                    </FocusableItem>
+                    {filteredGames.length > 0 && (
+                        <div style={{ height: "1px", background: "rgba(255,255,255,0.14)", margin: "6px 0" }} />
+                    )}
+                    {query && filteredGames.length === 0 && (
+                        <div style={{ padding: "8px 0", fontSize: `${modalSize(13)}px`, opacity: 0.75 }}>
+                            {t(language, "No games match that search.")}
+                        </div>
+                    )}
+                    <SlidingWindowRows list={gameWindow}>
+                        {visibleGames.map((game, index) => (
+                            <div key={game.gameId} style={{ paddingBottom: "2px" }}>
+                                <GameRow
+                                    game={game}
+                                    index={gameWindow.start + index}
+                                    selected={selected === game.gameId}
+                                    list={rowList}
+                                    onGamepadDirection={gameWindow.guardTopRow(gameWindow.start + index)}
+                                />
+                            </div>
+                        ))}
+                    </SlidingWindowRows>
+                </div>
+                <Focusable style={{ display: "flex", marginTop: "14px" }}>
+                    <DialogButton onClick={close} style={{ width: "100%" }}>
+                        {t(language, "Close")}
+                    </DialogButton>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );

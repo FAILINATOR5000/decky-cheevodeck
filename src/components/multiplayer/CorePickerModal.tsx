@@ -13,6 +13,7 @@ import type { CouchChoices, PlayPick } from "../../types";
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { achievementGreen, modalBodyStyle, warnAmber } from "../../utils/style";
 
 const ROWS_INITIAL = 30;
@@ -182,88 +183,90 @@ function CorePickerModal(props: CorePickerModalProps) {
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {t(language, "Choose a Core")}
-            </div>
-            {choices === null && slow && (
-                <div style={{ marginBottom: "8px" }}>
-                    <InlineSpinner label={t(language, "Loading...")} />
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {t(language, "Choose a Core")}
                 </div>
-            )}
-            <Focusable
-                flow-children="column"
-                resetNavOnEntry
-                navEntryPreferPosition={NAV_ENTER_MAINTAIN_Y}
-                style={{ display: "flex", flexDirection: "column", gap: "6px" }}
-            >
-                <SlidingWindowRows list={list}>
-                    {list.mountedItems.map((row, index) => {
-                        const at = list.start + index;
-                        if (row.kind === "heading") {
-                            return (
-                                <div key={row.key} style={{ ...modalBodyStyle(), fontWeight: 700, marginTop: "6px" }}>
-                                    {row.label}
-                                </div>
-                            );
-                        }
-                        const active = row.kind === "choice" && chosen(row.pick);
-                        return (
-                            <FocusableItem
-                                key={row.key}
-                                outerStyle={{ width: "100%", minWidth: 0 }}
-                                focusKey={`multiplayer-core-picker:${row.key}`}
-                                onClick={() => pressRow(row)}
-                                onGamepadFocus={() => list.onItemFocus(at)}
-                                onGamepadDirection={list.guardTopRow(at)}
-                                autoFocus={active}
-                            >
-                                <div style={{ width: "100%", display: "flex", flexDirection: "column", textAlign: "left" }}>
-                                    <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
-                                        <span style={{ fontSize: `${modalSize(15)}px`, fontWeight: active ? 700 : 500, minWidth: 0, flex: 1 }}>
-                                            {row.label}
-                                        </span>
-                                        {row.marks.map((mark) => (
-                                            <span key={mark} style={{ ...modalBodyStyle(), flexShrink: 0 }}>{mark}</span>
-                                        ))}
-                                        {active && <span style={{ color: achievementGreen, flexShrink: 0 }}>{"✔"}</span>}
+                {choices === null && slow && (
+                    <div style={{ marginBottom: "8px" }}>
+                        <InlineSpinner label={t(language, "Loading...")} />
+                    </div>
+                )}
+                <Focusable
+                    flow-children="column"
+                    resetNavOnEntry
+                    navEntryPreferPosition={NAV_ENTER_MAINTAIN_Y}
+                    style={{ display: "flex", flexDirection: "column", gap: "6px" }}
+                >
+                    <SlidingWindowRows list={list}>
+                        {list.mountedItems.map((row, index) => {
+                            const at = list.start + index;
+                            if (row.kind === "heading") {
+                                return (
+                                    <div key={row.key} style={{ ...modalBodyStyle(), fontWeight: 700, marginTop: "6px" }}>
+                                        {row.label}
                                     </div>
-                                    {row.kind === "choice" && row.warn && (
-                                        <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1, marginTop: "4px" }}>{row.warn}</div>
-                                    )}
-                                    {row.kind === "missing" && (
-                                        <CoreInstallLine language={language} state={installs.states[row.core]} fontSize={modalSize(12)} />
-                                    )}
-                                    {row.kind === "install" && (
-                                        <InstallRowLine
-                                            language={language}
-                                            row={row.entry}
-                                            state={emulatorInstalls.stateOf(row.entry)}
-                                            fontSize={modalSize(12)}
-                                        />
-                                    )}
-                                </div>
-                            </FocusableItem>
-                        );
-                    })}
-                </SlidingWindowRows>
+                                );
+                            }
+                            const active = row.kind === "choice" && chosen(row.pick);
+                            return (
+                                <FocusableItem
+                                    key={row.key}
+                                    outerStyle={{ width: "100%", minWidth: 0 }}
+                                    focusKey={`multiplayer-core-picker:${row.key}`}
+                                    onClick={() => pressRow(row)}
+                                    onGamepadFocus={() => list.onItemFocus(at)}
+                                    onGamepadDirection={list.guardTopRow(at)}
+                                    autoFocus={active}
+                                >
+                                    <div style={{ width: "100%", display: "flex", flexDirection: "column", textAlign: "left" }}>
+                                        <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
+                                            <span style={{ fontSize: `${modalSize(15)}px`, fontWeight: active ? 700 : 500, minWidth: 0, flex: 1 }}>
+                                                {row.label}
+                                            </span>
+                                            {row.marks.map((mark) => (
+                                                <span key={mark} style={{ ...modalBodyStyle(), flexShrink: 0 }}>{mark}</span>
+                                            ))}
+                                            {active && <span style={{ color: achievementGreen, flexShrink: 0 }}>{"✔"}</span>}
+                                        </div>
+                                        {row.kind === "choice" && row.warn && (
+                                            <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1, marginTop: "4px" }}>{row.warn}</div>
+                                        )}
+                                        {row.kind === "missing" && (
+                                            <CoreInstallLine language={language} state={installs.states[row.core]} fontSize={modalSize(12)} />
+                                        )}
+                                        {row.kind === "install" && (
+                                            <InstallRowLine
+                                                language={language}
+                                                row={row.entry}
+                                                state={emulatorInstalls.stateOf(row.entry)}
+                                                fontSize={modalSize(12)}
+                                            />
+                                        )}
+                                    </div>
+                                </FocusableItem>
+                            );
+                        })}
+                    </SlidingWindowRows>
+                </Focusable>
+                {choices !== null && settled && (
+                    <>
+                        {choices?.clockSwitchSafe && (
+                            <div style={{ ...modalBodyStyle(), marginTop: "10px" }}>
+                                {t(language, "Switching between Gambatte and SameBoy is safe for this game: CheevoDeck converts its clock when it launches it. Launching it outside CheevoDeck doesn't.")}
+                            </div>
+                        )}
+                        <Focusable
+                            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }}
+                            flow-children="row"
+                        >
+                            <DialogButton onClick={close}>
+                                {t(language, "Close")}
+                            </DialogButton>
+                        </Focusable>
+                    </>
+                )}
             </Focusable>
-            {choices !== null && settled && (
-                <>
-                    {choices?.clockSwitchSafe && (
-                        <div style={{ ...modalBodyStyle(), marginTop: "10px" }}>
-                            {t(language, "Switching between Gambatte and SameBoy is safe for this game: CheevoDeck converts its clock when it launches it. Launching it outside CheevoDeck doesn't.")}
-                        </div>
-                    )}
-                    <Focusable
-                        style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }}
-                        flow-children="row"
-                    >
-                        <DialogButton onClick={close}>
-                            {t(language, "Close")}
-                        </DialogButton>
-                    </Focusable>
-                </>
-            )}
         </ModalRoot>
     );
 }

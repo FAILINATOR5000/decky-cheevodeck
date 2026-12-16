@@ -27,6 +27,7 @@ import { playOkSound } from "../../utils/navSound";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
 import { MODAL_ECHO_WINDOW_MS, showManagedModal } from "../../utils/modalRegistry";
 import { FADE_IN_KEYFRAMES, smallTextStyle, warnAmber } from "../../utils/style";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 
@@ -571,142 +572,144 @@ function FilePickerModal(props: FilePickerModalProps) {
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
 
-            <div style={{ fontSize: "16px", fontWeight: 700, marginBottom: "8px" }}>
-                {prompt}
-            </div>
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: "16px", fontWeight: 700, marginBottom: "8px" }}>
+                    {prompt}
+                </div>
 
-            {!selectFile && (
+                {!selectFile && (
+                    <Focusable
+                        key={`picker:top:${topFocusToken}`}
+                        autoFocus={topFocusToken > 0 || undefined}
+                        onButtonDown={handleModalButtons}
+                        actionDescriptionMap={modalLegend}
+                        style={{ display: "flex", marginBottom: "8px" }}
+                    >
+                        <DialogButton onClick={submit} disabled={!canSubmit} style={{ width: "100%" }}>
+                            {selectLabel}
+                        </DialogButton>
+                    </Focusable>
+                )}
+
+                <div style={{ ...smallTextStyle(), wordBreak: "break-all", marginBottom: "6px" }}>
+                    {showingMounts ? MEDIA_ROOT : listing?.realpath || path}
+                </div>
+
                 <Focusable
-                    key={`picker:top:${topFocusToken}`}
-                    autoFocus={topFocusToken > 0 || undefined}
+                    flow-children="row"
                     onButtonDown={handleModalButtons}
                     actionDescriptionMap={modalLegend}
-                    style={{ display: "flex", marginBottom: "8px" }}
+                    style={{ display: "flex", gap: "6px", alignItems: "stretch", marginBottom: "6px" }}
                 >
-                    <DialogButton onClick={submit} disabled={!canSubmit} style={{ width: "100%" }}>
-                        {selectLabel}
+                    <DialogButton
+                        onClick={showingMounts ? leaveMounts : goUp}
+                        disabled={!showingMounts && !listing?.parent}
+                        style={{ flex: 1, minWidth: 0 }}
+                    >
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            <FaArrowUp size={iconSize} />
+                            {t(language, "Up")}
+                        </span>
+                    </DialogButton>
+                    <DialogButton
+                        onClick={() => setSort((current) => SORTS[(SORTS.indexOf(current) + 1) % SORTS.length])}
+                        style={{ flex: 1, minWidth: 0 }}
+                    >
+                        {sortLabel(sort, language)}
+                    </DialogButton>
+                    <DialogButton
+                        onClick={toggleMounts}
+                        style={{ flex: 1, minWidth: 0 }}
+                    >
+                        {slowMounts ? t(language, "Loading...") : t(language, "Mounts/SD")}
+                    </DialogButton>
+                    <DialogButton
+                        onClick={() => setShowHidden((current) => !current)}
+                        style={{ flex: 1, minWidth: 0 }}
+                    >
+                        {`${t(language, "Hidden")} ${showHidden ? t(language, "On") : t(language, "Off")}`}
                     </DialogButton>
                 </Focusable>
-            )}
 
-            <div style={{ ...smallTextStyle(), wordBreak: "break-all", marginBottom: "6px" }}>
-                {showingMounts ? MEDIA_ROOT : listing?.realpath || path}
-            </div>
+                {showingMounts ? (
+                    <div style={{ display: "flow-root", minHeight: `${heldHeight}px` }}>
+                        {mounts.length > 0 && (
+                            <div style={LISTING_BOX_STYLE}>
+                                {ScrollPanelGroup ? (
+                                    <ScrollPanelGroup focusable={false} style={{ flex: 1, minHeight: 0 }}>
+                                        {mountsScope}
+                                    </ScrollPanelGroup>
+                                ) : (
+                                    <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                                        {mountsScope}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {mounts.length === 0 && (
+                            <div style={smallTextStyle()}>{t(language, "No drives or SD cards found.")}</div>
+                        )}
+                    </div>
+                ) : (
+                    <div ref={folderAreaRef} style={{ display: "flow-root" }}>
+                        {listing && !listing.ok && (
+                            <div style={{ ...smallTextStyle(), color: warnAmber, opacity: 1, margin: "10px 0" }}>
+                                {errorLine(listing.error, language)}
+                            </div>
+                        )}
 
-            <Focusable
-                flow-children="row"
-                onButtonDown={handleModalButtons}
-                actionDescriptionMap={modalLegend}
-                style={{ display: "flex", gap: "6px", alignItems: "stretch", marginBottom: "6px" }}
-            >
-                <DialogButton
-                    onClick={showingMounts ? leaveMounts : goUp}
-                    disabled={!showingMounts && !listing?.parent}
-                    style={{ flex: 1, minWidth: 0 }}
-                >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                        <FaArrowUp size={iconSize} />
-                        {t(language, "Up")}
-                    </span>
-                </DialogButton>
-                <DialogButton
-                    onClick={() => setSort((current) => SORTS[(SORTS.indexOf(current) + 1) % SORTS.length])}
-                    style={{ flex: 1, minWidth: 0 }}
-                >
-                    {sortLabel(sort, language)}
-                </DialogButton>
-                <DialogButton
-                    onClick={toggleMounts}
-                    style={{ flex: 1, minWidth: 0 }}
-                >
-                    {slowMounts ? t(language, "Loading...") : t(language, "Mounts/SD")}
-                </DialogButton>
-                <DialogButton
-                    onClick={() => setShowHidden((current) => !current)}
-                    style={{ flex: 1, minWidth: 0 }}
-                >
-                    {`${t(language, "Hidden")} ${showHidden ? t(language, "On") : t(language, "Off")}`}
-                </DialogButton>
-            </Focusable>
+                        {rows.entries.length > 0 && (
+                            <div style={LISTING_BOX_STYLE}>
+                                {ScrollPanelGroup ? (
+                                    <ScrollPanelGroup focusable={false} style={{ flex: 1, minHeight: 0 }}>
+                                        {listingScope}
+                                    </ScrollPanelGroup>
+                                ) : (
+                                    <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                                        {listingScope}
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
-            {showingMounts ? (
-                <div style={{ display: "flow-root", minHeight: `${heldHeight}px` }}>
-                    {mounts.length > 0 && (
-                        <div style={LISTING_BOX_STYLE}>
-                            {ScrollPanelGroup ? (
-                                <ScrollPanelGroup focusable={false} style={{ flex: 1, minHeight: 0 }}>
-                                    {mountsScope}
-                                </ScrollPanelGroup>
-                            ) : (
-                                <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-                                    {mountsScope}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                    {mounts.length === 0 && (
-                        <div style={smallTextStyle()}>{t(language, "No drives or SD cards found.")}</div>
-                    )}
-                </div>
-            ) : (
-                <div ref={folderAreaRef} style={{ display: "flow-root" }}>
-                    {listing && !listing.ok && (
-                        <div style={{ ...smallTextStyle(), color: warnAmber, opacity: 1, margin: "10px 0" }}>
-                            {errorLine(listing.error, language)}
-                        </div>
-                    )}
+                        {slowListing && (
+                            <div style={smallTextStyle()}>{t(language, "Loading...")}</div>
+                        )}
+                        {!loading && listing?.ok && rows.entries.length === 0 && (
+                            <div style={smallTextStyle()}>{t(language, includeFiles ? "This folder is empty" : "No folders in here.")}</div>
+                        )}
 
-                    {rows.entries.length > 0 && (
-                        <div style={LISTING_BOX_STYLE}>
-                            {ScrollPanelGroup ? (
-                                <ScrollPanelGroup focusable={false} style={{ flex: 1, minHeight: 0 }}>
-                                    {listingScope}
-                                </ScrollPanelGroup>
-                            ) : (
-                                <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-                                    {listingScope}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {slowListing && (
-                        <div style={smallTextStyle()}>{t(language, "Loading...")}</div>
-                    )}
-                    {!loading && listing?.ok && rows.entries.length === 0 && (
-                        <div style={smallTextStyle()}>{t(language, includeFiles ? "This folder is empty" : "No folders in here.")}</div>
-                    )}
-
-                    {fetched < total && (
-                        <Focusable
-                            onButtonDown={handleModalButtons}
-                            actionDescriptionMap={modalLegend}
-                            style={{ display: "flex", marginTop: "6px" }}
-                        >
-                            <DialogButton onClick={fetchNextPage} disabled={loading} style={{ width: "100%" }}>
-                                {t(language, "Show More")}
-                            </DialogButton>
-                        </Focusable>
-                    )}
-                </div>
-            )}
-
-            <Focusable
-                key={`picker:bottom:${bottomFocusToken}`}
-                autoFocus={bottomFocusToken > 0 || undefined}
-                flow-children="row"
-                onButtonDown={handleModalButtons}
-                actionDescriptionMap={modalLegend}
-                style={{ display: "flex", gap: "8px", marginTop: "12px" }}
-            >
-                {!selectFile && (
-                    <DialogButton onClick={submit} disabled={!canSubmit} style={{ flex: 1, minWidth: 0 }}>
-                        {selectLabel}
-                    </DialogButton>
+                        {fetched < total && (
+                            <Focusable
+                                onButtonDown={handleModalButtons}
+                                actionDescriptionMap={modalLegend}
+                                style={{ display: "flex", marginTop: "6px" }}
+                            >
+                                <DialogButton onClick={fetchNextPage} disabled={loading} style={{ width: "100%" }}>
+                                    {t(language, "Show More")}
+                                </DialogButton>
+                            </Focusable>
+                        )}
+                    </div>
                 )}
-                <DialogButton onClick={handleCancel} style={{ flex: 1, minWidth: 0 }}>
-                    {t(language, "Cancel")}
-                </DialogButton>
+
+                <Focusable
+                    key={`picker:bottom:${bottomFocusToken}`}
+                    autoFocus={bottomFocusToken > 0 || undefined}
+                    flow-children="row"
+                    onButtonDown={handleModalButtons}
+                    actionDescriptionMap={modalLegend}
+                    style={{ display: "flex", gap: "8px", marginTop: "12px" }}
+                >
+                    {!selectFile && (
+                        <DialogButton onClick={submit} disabled={!canSubmit} style={{ flex: 1, minWidth: 0 }}>
+                            {selectLabel}
+                        </DialogButton>
+                    )}
+                    <DialogButton onClick={handleCancel} style={{ flex: 1, minWidth: 0 }}>
+                        {t(language, "Cancel")}
+                    </DialogButton>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );

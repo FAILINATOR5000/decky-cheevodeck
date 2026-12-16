@@ -38,6 +38,7 @@ import {
 } from "../../utils/notifications";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { FADE_IN_KEYFRAMES, NOTES_DOT_KEYFRAMES } from "../../utils/style";
 import { recordMilestoneEvent } from "../../utils/milestoneEvents";
 import { cardCollage, refreshCardCollage } from "../../utils/playTogetherCollage";
@@ -293,133 +294,135 @@ export function NotificationsModal(props: NotificationsModalProps) {
             <style>{FADE_IN_KEYFRAMES}</style>
             <style>{NOTES_DOT_KEYFRAMES}</style>
             <CornerProbe key={`corner:${activeTab}`} surface={`modal:notifications:${activeTab}`} />
-            <div ref={titleRef} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {t(language, "Notifications")}
-            </div>
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div ref={titleRef} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {t(language, "Notifications")}
+                </div>
 
-            <Focusable
-                flow-children="row"
-                onMenuButton={closeOnMenu}
-                onButtonDown={handleTabButtons}
-                actionDescriptionMap={tabLegend}
-                style={{ display: "flex", flexDirection: "row", gap: "8px", marginBottom: "12px" }}
-            >
-                <SubTabButton
-                    focusKey="notif:tab:normal"
-                    label={t(language, "Notifications")}
-                    active={!isArchivedTab}
-                    onClick={() => setActiveTab("normal")}
-                />
-                <SubTabButton
-                    focusKey="notif:tab:archived"
-                    label={t(language, "Archived")}
-                    active={isArchivedTab}
-                    onClick={() => setActiveTab("archived")}
-                />
-            </Focusable>
+                <Focusable
+                    flow-children="row"
+                    onMenuButton={closeOnMenu}
+                    onButtonDown={handleTabButtons}
+                    actionDescriptionMap={tabLegend}
+                    style={{ display: "flex", flexDirection: "row", gap: "8px", marginBottom: "12px" }}
+                >
+                    <SubTabButton
+                        focusKey="notif:tab:normal"
+                        label={t(language, "Notifications")}
+                        active={!isArchivedTab}
+                        onClick={() => setActiveTab("normal")}
+                    />
+                    <SubTabButton
+                        focusKey="notif:tab:archived"
+                        label={t(language, "Archived")}
+                        active={isArchivedTab}
+                        onClick={() => setActiveTab("archived")}
+                    />
+                </Focusable>
 
-            {!isArchivedTab && (
-                <>
-                    <MultiplayerNotificationRow
-                        collage={collage}
+                {!isArchivedTab && (
+                    <>
+                        <MultiplayerNotificationRow
+                            collage={collage}
+                            language={language}
+                            nav={nav}
+                            close={close}
+                            onMenuButton={closeOnMenu}
+                            onButtonDown={handleTabButtons}
+                            actionDescriptionMap={tabLegend}
+                        />
+                        <div style={{ height: "2px", background: "rgba(255,255,255,0.14)", marginBottom: "12px" }} />
+                    </>
+                )}
+
+                {isArchivedTab && (
+                    <>
+                        <LabeledRow
+                            onMenuButton={closeOnMenu}
+                            onButtonDown={handleTabButtons}
+                            actionDescriptionMap={tabLegend}
+                            focusKey="notif-archive:sort"
+                            label={t(language, "Sort")}
+                            value={archiveSortLabel(archiveSort, language)}
+                            onClick={() => setArchiveSort((current) => nextArchiveSort(current))}
+                        />
+                        <LabeledRow
+                            onMenuButton={closeOnMenu}
+                            onButtonDown={handleTabButtons}
+                            actionDescriptionMap={tabLegend}
+                            focusKey="notif-archive:filter"
+                            label={t(language, "Filter")}
+                            value={archiveBucketLabel(archiveFilter, language)}
+                            onClick={() => setArchiveFilter((current) => nextArchiveBucket(current))}
+                        />
+                    </>
+                )}
+
+                {isArchivedTab ? (
+                    <NotificationScrollList
+                        onMenuButton={closeOnMenu}
+                        onTabButtons={handleTabButtons}
+                        tabLegend={tabLegend}
+                        key={`archived:${archiveFilter}:${archiveSort}`}
+                        items={archivedView}
+                        seenAt={seenAt}
+                        showIcons={showIcons}
                         language={language}
                         nav={nav}
+                        emptyMessage={archivedEmpty}
+                        keyPrefix="archived"
+                        archiveMode="trash"
+                        archivedIds={archivedIds}
+                        archiveErrorId={archiveError?.id ?? null}
+                        archiveErrorMessage={archiveError?.message ?? null}
+                        onArchiveToggle={handleArchiveToggle}
+                        onArchiveRemove={handleArchiveRemove}
+                        joiningId={joiningId}
+                        onJoinInvite={(notification) => void joinInvite(notification)}
+                        onJoinBroadcast={(notification) => void joinBroadcast(notification)}
                         close={close}
-                        onMenuButton={closeOnMenu}
-                        onButtonDown={handleTabButtons}
-                        actionDescriptionMap={tabLegend}
                     />
-                    <div style={{ height: "2px", background: "rgba(255,255,255,0.14)", marginBottom: "12px" }} />
-                </>
-            )}
+                ) : (
+                    <NotificationScrollList
+                        onMenuButton={closeOnMenu}
+                        onTabButtons={handleTabButtons}
+                        tabLegend={tabLegend}
+                        items={items}
+                        seenAt={seenAt}
+                        showIcons={showIcons}
+                        language={language}
+                        nav={nav}
+                        emptyMessage={t(language, "Nothing here yet.")}
+                        keyPrefix="normal"
+                        archiveMode="star"
+                        archivedIds={archivedIds}
+                        archiveErrorId={archiveError?.id ?? null}
+                        archiveErrorMessage={archiveError?.message ?? null}
+                        onArchiveToggle={handleArchiveToggle}
+                        onArchiveRemove={handleArchiveRemove}
+                        joiningId={joiningId}
+                        onJoinInvite={(notification) => void joinInvite(notification)}
+                        onJoinBroadcast={(notification) => void joinBroadcast(notification)}
+                        close={close}
+                    />
+                )}
 
-            {isArchivedTab && (
-                <>
-                    <LabeledRow
-                        onMenuButton={closeOnMenu}
-                        onButtonDown={handleTabButtons}
-                        actionDescriptionMap={tabLegend}
-                        focusKey="notif-archive:sort"
-                        label={t(language, "Sort")}
-                        value={archiveSortLabel(archiveSort, language)}
-                        onClick={() => setArchiveSort((current) => nextArchiveSort(current))}
-                    />
-                    <LabeledRow
-                        onMenuButton={closeOnMenu}
-                        onButtonDown={handleTabButtons}
-                        actionDescriptionMap={tabLegend}
-                        focusKey="notif-archive:filter"
-                        label={t(language, "Filter")}
-                        value={archiveBucketLabel(archiveFilter, language)}
-                        onClick={() => setArchiveFilter((current) => nextArchiveBucket(current))}
-                    />
-                </>
-            )}
-
-            {isArchivedTab ? (
-                <NotificationScrollList
+                <Focusable
                     onMenuButton={closeOnMenu}
-                    onTabButtons={handleTabButtons}
-                    tabLegend={tabLegend}
-                    key={`archived:${archiveFilter}:${archiveSort}`}
-                    items={archivedView}
-                    seenAt={seenAt}
-                    showIcons={showIcons}
-                    language={language}
-                    nav={nav}
-                    emptyMessage={archivedEmpty}
-                    keyPrefix="archived"
-                    archiveMode="trash"
-                    archivedIds={archivedIds}
-                    archiveErrorId={archiveError?.id ?? null}
-                    archiveErrorMessage={archiveError?.message ?? null}
-                    onArchiveToggle={handleArchiveToggle}
-                    onArchiveRemove={handleArchiveRemove}
-                    joiningId={joiningId}
-                    onJoinInvite={(notification) => void joinInvite(notification)}
-                    onJoinBroadcast={(notification) => void joinBroadcast(notification)}
-                    close={close}
-                />
-            ) : (
-                <NotificationScrollList
-                    onMenuButton={closeOnMenu}
-                    onTabButtons={handleTabButtons}
-                    tabLegend={tabLegend}
-                    items={items}
-                    seenAt={seenAt}
-                    showIcons={showIcons}
-                    language={language}
-                    nav={nav}
-                    emptyMessage={t(language, "Nothing here yet.")}
-                    keyPrefix="normal"
-                    archiveMode="star"
-                    archivedIds={archivedIds}
-                    archiveErrorId={archiveError?.id ?? null}
-                    archiveErrorMessage={archiveError?.message ?? null}
-                    onArchiveToggle={handleArchiveToggle}
-                    onArchiveRemove={handleArchiveRemove}
-                    joiningId={joiningId}
-                    onJoinInvite={(notification) => void joinInvite(notification)}
-                    onJoinBroadcast={(notification) => void joinBroadcast(notification)}
-                    close={close}
-                />
-            )}
-
-            <Focusable
-                onMenuButton={closeOnMenu}
-                onButtonDown={handleTabButtons}
-                actionDescriptionMap={tabLegend}
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-start",
-                    gap: "8px",
-                    marginTop: "16px"
-                }}
-                flow-children="row"
-            >
-                <DialogButton onClick={close}>
-                    {t(language, "Done")}
-                </DialogButton>
+                    onButtonDown={handleTabButtons}
+                    actionDescriptionMap={tabLegend}
+                    style={{
+                        display: "flex",
+                        justifyContent: "flex-start",
+                        gap: "8px",
+                        marginTop: "16px"
+                    }}
+                    flow-children="row"
+                >
+                    <DialogButton onClick={close}>
+                        {t(language, "Done")}
+                    </DialogButton>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );

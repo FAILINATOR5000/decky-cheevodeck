@@ -7,6 +7,7 @@ import type { DolphinMapping } from "../../types";
 import { groupMappingsByTag } from "../../utils/dolphin";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { achievementGreen, modalBodyStyle } from "../../utils/style";
 import { CollapseChevron } from "../ui/CollapseChevron";
 import { FocusableItem } from "../ui/FocusableItem";
@@ -86,7 +87,7 @@ function MappingPickerModal(props: MappingPickerProps) {
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
+            <Focusable style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
                 <HeadingStop focusKey="mappingpicker:title" autoFocus style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {title}
                 </HeadingStop>
@@ -157,7 +158,7 @@ function MappingPickerModal(props: MappingPickerProps) {
                         <DialogButton onClick={close} style={{ width: "100%" }}>{t(language, "Close")}</DialogButton>
                     </FocusTarget>
                 </Focusable>
-            </div>
+            </Focusable>
         </ModalRoot>
     );
 }

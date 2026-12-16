@@ -5,6 +5,7 @@ import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { smallTextStyle } from "../../utils/style";
 import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
@@ -49,7 +50,7 @@ function BackupsModal(props: { language: LanguageCode; offer: BackupsOffer; onCh
 
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0 }}>
+            <Focusable style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0 }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
                 <HeadingStop focusKey="emulators:backups:title" autoFocus style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {t(language, "Backups of {{name}}", { name: offer.title })}
                 </HeadingStop>
@@ -97,7 +98,7 @@ function BackupsModal(props: { language: LanguageCode; offer: BackupsOffer; onCh
                         <DialogButton onClick={close}>{t(language, "Close")}</DialogButton>
                     </FocusTarget>
                 </Focusable>
-            </div>
+            </Focusable>
         </ModalRoot>
     );
 }

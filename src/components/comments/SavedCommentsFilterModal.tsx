@@ -11,6 +11,7 @@ import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { prefetchGameIcons } from "../../api";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { FADE_IN_KEYFRAMES } from "../../utils/style";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { searchKey } from "../../utils/searchText";
@@ -238,91 +239,93 @@ export function SavedCommentsFilterModal(props: SavedCommentsFilterModalProps) {
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <div style={{ fontSize: `${modalSize(18)}px`, fontWeight: 800, marginBottom: "12px" }}>
-                {t(language, "Filter")}
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                <OptionRow
-                    label={t(language, "All")}
-                    focusKey="savedfilter:all"
-                    selected={selected === "all"}
-                    onSelect={() => pick("all")}
-                />
-                <OptionRow
-                    label={t(language, "Achievement")}
-                    focusKey="savedfilter:achievement"
-                    selected={selected === "achievement"}
-                    onSelect={() => pick("achievement")}
-                />
-                <OptionRow
-                    label={t(language, "Wall Posts")}
-                    focusKey="savedfilter:wall"
-                    selected={selected === "wall"}
-                    onSelect={() => pick("wall")}
-                />
-                <OptionRow
-                    label={t(language, "Events")}
-                    focusKey="savedfilter:events"
-                    selected={selected === "events"}
-                    onSelect={() => pick("events")}
-                />
-                {eventRows.length > 0 && (
-                    <Focusable flow-children="row" style={{ display: "flex", gap: "6px", margin: "8px 0 2px" }}>
-                        <SubTabButton
-                            label={t(language, "Games")}
-                            active={tab === "games"}
-                            onClick={() => switchTab("games")}
-                            focusKey="savedfilter:tab:games"
-                        />
-                        <SubTabButton
-                            label={t(language, "Events")}
-                            active={tab === "events"}
-                            onClick={() => switchTab("events")}
-                            focusKey="savedfilter:tab:events"
-                        />
-                    </Focusable>
-                )}
-                {searchShown && (
-                    <div style={{ margin: "8px 0 2px" }}>
-                        <TextField
-                            value={query}
-                            placeholder={t(language, "Search")}
-                            onChange={(e: { target: { value: string } }) => setQuery(e.target.value)}
-                        />
-                    </div>
-                )}
-                {query && filteredGames.length === 0 && (
-                    <div style={{ padding: "8px 0", fontSize: `${modalSize(13)}px`, opacity: 0.75 }}>
-                        {tab === "events" ? t(language, "No events match that search.") : t(language, "No games match that search.")}
-                    </div>
-                )}
-                {filteredGames.length > 0 && (
-                    <div
-                        style={{
-                            height: "1px",
-                            background: "rgba(255,255,255,0.14)",
-                            margin: "6px 0"
-                        }}
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(18)}px`, fontWeight: 800, marginBottom: "12px" }}>
+                    {t(language, "Filter")}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                    <OptionRow
+                        label={t(language, "All")}
+                        focusKey="savedfilter:all"
+                        selected={selected === "all"}
+                        onSelect={() => pick("all")}
                     />
-                )}
-                <SlidingWindowRows list={gameWindow}>
-                    {visibleGames.map((game, index) => (
-                        <div key={game.gameId} style={{ paddingBottom: "2px" }}>
-                            <GameRow
-                                game={game}
-                                index={gameWindow.start + index}
-                                selected={selected === game.gameId}
-                                list={rowList}
-                                onGamepadDirection={gameWindow.guardTopRow(gameWindow.start + index)}
+                    <OptionRow
+                        label={t(language, "Achievement")}
+                        focusKey="savedfilter:achievement"
+                        selected={selected === "achievement"}
+                        onSelect={() => pick("achievement")}
+                    />
+                    <OptionRow
+                        label={t(language, "Wall Posts")}
+                        focusKey="savedfilter:wall"
+                        selected={selected === "wall"}
+                        onSelect={() => pick("wall")}
+                    />
+                    <OptionRow
+                        label={t(language, "Events")}
+                        focusKey="savedfilter:events"
+                        selected={selected === "events"}
+                        onSelect={() => pick("events")}
+                    />
+                    {eventRows.length > 0 && (
+                        <Focusable flow-children="row" style={{ display: "flex", gap: "6px", margin: "8px 0 2px" }}>
+                            <SubTabButton
+                                label={t(language, "Games")}
+                                active={tab === "games"}
+                                onClick={() => switchTab("games")}
+                                focusKey="savedfilter:tab:games"
+                            />
+                            <SubTabButton
+                                label={t(language, "Events")}
+                                active={tab === "events"}
+                                onClick={() => switchTab("events")}
+                                focusKey="savedfilter:tab:events"
+                            />
+                        </Focusable>
+                    )}
+                    {searchShown && (
+                        <div style={{ margin: "8px 0 2px" }}>
+                            <TextField
+                                value={query}
+                                placeholder={t(language, "Search")}
+                                onChange={(e: { target: { value: string } }) => setQuery(e.target.value)}
                             />
                         </div>
-                    ))}
-                </SlidingWindowRows>
-            </div>
-            <Focusable style={{ display: "flex", marginTop: "14px" }}>
-                <DialogButton onClick={close} style={{ width: "100%" }}>
-                    {t(language, "Close")}
-                </DialogButton>
+                    )}
+                    {query && filteredGames.length === 0 && (
+                        <div style={{ padding: "8px 0", fontSize: `${modalSize(13)}px`, opacity: 0.75 }}>
+                            {tab === "events" ? t(language, "No events match that search.") : t(language, "No games match that search.")}
+                        </div>
+                    )}
+                    {filteredGames.length > 0 && (
+                        <div
+                            style={{
+                                height: "1px",
+                                background: "rgba(255,255,255,0.14)",
+                                margin: "6px 0"
+                            }}
+                        />
+                    )}
+                    <SlidingWindowRows list={gameWindow}>
+                        {visibleGames.map((game, index) => (
+                            <div key={game.gameId} style={{ paddingBottom: "2px" }}>
+                                <GameRow
+                                    game={game}
+                                    index={gameWindow.start + index}
+                                    selected={selected === game.gameId}
+                                    list={rowList}
+                                    onGamepadDirection={gameWindow.guardTopRow(gameWindow.start + index)}
+                                />
+                            </div>
+                        ))}
+                    </SlidingWindowRows>
+                </div>
+                <Focusable style={{ display: "flex", marginTop: "14px" }}>
+                    <DialogButton onClick={close} style={{ width: "100%" }}>
+                        {t(language, "Close")}
+                    </DialogButton>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );

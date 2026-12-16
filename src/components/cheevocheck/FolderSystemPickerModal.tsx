@@ -6,6 +6,7 @@ import { t, type LanguageCode } from "../../locales";
 import type { CheevoCheckSystem } from "../../types";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { achievementGreen, modalBodyStyle } from "../../utils/style";
 import { FocusableItem } from "../ui/FocusableItem";
 import { FocusTarget } from "../ui/FocusTarget";
@@ -123,7 +124,7 @@ function FolderSystemPickerModal(props: FolderSystemPickerProps) {
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
+            <Focusable style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, overflowWrap: "anywhere" }}>
                     {t(language, "Which system is this folder for?")}
                 </div>
@@ -168,7 +169,7 @@ function FolderSystemPickerModal(props: FolderSystemPickerProps) {
                         <DialogButton onClick={close} style={{ width: "100%" }}>{t(language, "Cancel")}</DialogButton>
                     </FocusTarget>
                 </Focusable>
-            </div>
+            </Focusable>
         </ModalRoot>
     );
 }

@@ -32,6 +32,7 @@ import {
 } from "../../utils/fileWatcher";
 import { compactButtonStyle, modalBodyStyle, smallTextStyle } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { searchKey } from "../../utils/searchText";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 
@@ -346,105 +347,107 @@ export function FileWatcherFindingsModal(props: FileWatcherFindingsModalProps) {
     return (
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
             <SnapshotHotkey language={language} />
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {bucketLabel(bucket, language)}
-            </div>
-
-            {bucket === "excluded" && (
-                <div style={{ ...modalBodyStyle(), marginBottom: "10px" }}>
-                    {t(language, "help_file_watcher_excluded")}
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {bucketLabel(bucket, language)}
                 </div>
-            )}
 
-            <div ref={bodyRef}>
-                {bucket === "skipped" && (
-                    <SkippedList
-                        language={language}
-                        skipped={props.skipped}
-                        labelsById={labelsById}
-                        pathsById={pathsById}
-                    />
-                )}
-
-                {bucket !== "skipped" && showRootStep && (
-                    <RootStep
-                        groups={rootGroups ?? NO_ROOT_GROUPS}
-                        language={language}
-                        showFolders={bucket === "excluded"}
-                        openFirst={returnRootKeyRef.current ?? undefined}
-                        onPick={handlePickRoot}
-                    />
-                )}
-
-                {bucket !== "skipped" && step === "rows" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                        {(rootGroups?.length ?? 0) > 1 && (
-                            <Focusable
-                                style={{ display: "flex", gap: "8px", alignItems: "center" }}
-                                flow-children="row"
-                            >
-                                <div data-focus-key="filewatcher:finding:back-to-roots">
-                                    <DialogButton onClick={handleBackToRoots} style={compactButtonStyle}>
-                                        {t(language, "← Directories")}
-                                    </DialogButton>
-                                </div>
-                                <div style={{ fontWeight: 700, minWidth: 0, wordBreak: "break-word" }}>
-                                    {selectedRoot?.label ?? t(language, "All files")}
-                                </div>
-                            </Focusable>
-                        )}
-
-                        <TextField
-                            value={query}
-                            onChange={(e: any) => setQuery(e?.target?.value ?? "")}
-                        />
-
-                        {loadingRows && (
-                            <div style={modalBodyStyle()}>
-                                {t(language, "Loaded {{count}} so far...", { count: rows.length })}
-                            </div>
-                        )}
-                        {truncated && (
-                            <div style={modalBodyStyle()}>
-                                {t(language, "Showing the first {{count}} files. Narrow the search to find a particular one.", {
-                                    count: MAX_LOADED_ROWS
-                                })}
-                            </div>
-                        )}
-
-                        {
-}
-                        {!loadingRows && filteredRows.length === 0 && (
-                            <div style={modalBodyStyle()}>
-                                {t(language, query.trim()
-                                    ? "Nothing here matches what you typed."
-                                    : "There's nothing in here.")}
-                            </div>
-                        )}
-
-                        <SlidingWindowRows list={rowWindow}>
-                            {rowWindow.mountedItems.map((row, index) => (
-                                <div key={`${row.rootId}:${row.relPath}`} style={{ paddingBottom: "4px" }}>
-                                    <FindingRow
-                                        row={row}
-                                        rootPath={pathsById.get(row.rootId) ?? ""}
-                                        armed={armedKey === `${row.rootId}:${row.relPath}`}
-                                        index={rowWindow.start + index}
-                                        list={findingRowList}
-                                        onGamepadDirection={rowWindow.guardTopRow(rowWindow.start + index)}
-                                    />
-                                </div>
-                            ))}
-                        </SlidingWindowRows>
+                {bucket === "excluded" && (
+                    <div style={{ ...modalBodyStyle(), marginBottom: "10px" }}>
+                        {t(language, "help_file_watcher_excluded")}
                     </div>
                 )}
-            </div>
 
-            <Focusable
-                style={{ display: "flex", justifyContent: "flex-start", gap: "8px", marginTop: "16px" }}
-                flow-children="row"
-            >
-                <DialogButton onClick={close}>{t(language, "Cancel")}</DialogButton>
+                <div ref={bodyRef}>
+                    {bucket === "skipped" && (
+                        <SkippedList
+                            language={language}
+                            skipped={props.skipped}
+                            labelsById={labelsById}
+                            pathsById={pathsById}
+                        />
+                    )}
+
+                    {bucket !== "skipped" && showRootStep && (
+                        <RootStep
+                            groups={rootGroups ?? NO_ROOT_GROUPS}
+                            language={language}
+                            showFolders={bucket === "excluded"}
+                            openFirst={returnRootKeyRef.current ?? undefined}
+                            onPick={handlePickRoot}
+                        />
+                    )}
+
+                    {bucket !== "skipped" && step === "rows" && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                            {(rootGroups?.length ?? 0) > 1 && (
+                                <Focusable
+                                    style={{ display: "flex", gap: "8px", alignItems: "center" }}
+                                    flow-children="row"
+                                >
+                                    <div data-focus-key="filewatcher:finding:back-to-roots">
+                                        <DialogButton onClick={handleBackToRoots} style={compactButtonStyle}>
+                                            {t(language, "← Directories")}
+                                        </DialogButton>
+                                    </div>
+                                    <div style={{ fontWeight: 700, minWidth: 0, wordBreak: "break-word" }}>
+                                        {selectedRoot?.label ?? t(language, "All files")}
+                                    </div>
+                                </Focusable>
+                            )}
+
+                            <TextField
+                                value={query}
+                                onChange={(e: any) => setQuery(e?.target?.value ?? "")}
+                            />
+
+                            {loadingRows && (
+                                <div style={modalBodyStyle()}>
+                                    {t(language, "Loaded {{count}} so far...", { count: rows.length })}
+                                </div>
+                            )}
+                            {truncated && (
+                                <div style={modalBodyStyle()}>
+                                    {t(language, "Showing the first {{count}} files. Narrow the search to find a particular one.", {
+                                        count: MAX_LOADED_ROWS
+                                    })}
+                                </div>
+                            )}
+
+                            {
+    }
+                            {!loadingRows && filteredRows.length === 0 && (
+                                <div style={modalBodyStyle()}>
+                                    {t(language, query.trim()
+                                        ? "Nothing here matches what you typed."
+                                        : "There's nothing in here.")}
+                                </div>
+                            )}
+
+                            <SlidingWindowRows list={rowWindow}>
+                                {rowWindow.mountedItems.map((row, index) => (
+                                    <div key={`${row.rootId}:${row.relPath}`} style={{ paddingBottom: "4px" }}>
+                                        <FindingRow
+                                            row={row}
+                                            rootPath={pathsById.get(row.rootId) ?? ""}
+                                            armed={armedKey === `${row.rootId}:${row.relPath}`}
+                                            index={rowWindow.start + index}
+                                            list={findingRowList}
+                                            onGamepadDirection={rowWindow.guardTopRow(rowWindow.start + index)}
+                                        />
+                                    </div>
+                                ))}
+                            </SlidingWindowRows>
+                        </div>
+                    )}
+                </div>
+
+                <Focusable
+                    style={{ display: "flex", justifyContent: "flex-start", gap: "8px", marginTop: "16px" }}
+                    flow-children="row"
+                >
+                    <DialogButton onClick={close}>{t(language, "Cancel")}</DialogButton>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );

@@ -21,6 +21,7 @@ import type {
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { modalBodyStyle, warnAmber } from "../../utils/style";
 import { openPathPicker } from "../pickers/FilePickerModal";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
@@ -366,7 +367,7 @@ function FolderSystemsModal(props: FolderSystemsProps) {
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
-            <div ref={frameRef} style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: floor }}>
+            <Focusable ref={frameRef} style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: floor }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {t(language, "Check Your Systems")}
                 </div>
@@ -480,7 +481,7 @@ function FolderSystemsModal(props: FolderSystemsProps) {
                     </SlidingWindowRows>
                 </Focusable>
                 {rows && rows.length > 0 && buttons("bottom")}
-            </div>
+            </Focusable>
         </ModalRoot>
     );
 }

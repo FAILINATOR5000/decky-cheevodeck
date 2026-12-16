@@ -16,6 +16,7 @@ import { logError } from "../../utils/errors";
 import { formatInteger } from "../../utils/format";
 import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { searchKey } from "../../utils/searchText";
 import {
     gameMatchesStatusFilter,
@@ -215,50 +216,52 @@ export function FriendGamesSearchModal(props: FriendGamesSearchModalProps) {
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
-            <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {t(language, "Select a Game")}
-            </div>
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {t(language, "Select a Game")}
+                </div>
 
-            <div ref={bodyRef}>
-                {step === "console" && (
-                    <ConsoleStep
-                        consoles={consoleGroups}
-                        consoleIcons={resolvedConsoleIcons}
-                        openFirst={returnKeyRef.current ?? undefined}
-                        language={language}
-                        showIcons={showIcons}
-                        onPick={handlePickConsole}
-                    />
-                )}
+                <div ref={bodyRef}>
+                    {step === "console" && (
+                        <ConsoleStep
+                            consoles={consoleGroups}
+                            consoleIcons={resolvedConsoleIcons}
+                            openFirst={returnKeyRef.current ?? undefined}
+                            language={language}
+                            showIcons={showIcons}
+                            onPick={handlePickConsole}
+                        />
+                    )}
 
-                {step === "games" && selectedConsole && (
-                    <GameStep
-                        consoleName={selectedConsole.name}
-                        games={filteredGames}
-                        query={query}
-                        onQueryChange={setQuery}
-                        statusFilter={statusFilter}
-                        onCycleStatusFilter={handleCycleStatusFilter}
-                        language={language}
-                        showIcons={showIcons}
-                        onPickGame={handlePickGame}
-                        onBack={handleBackToConsoles}
-                    />
-                )}
-            </div>
+                    {step === "games" && selectedConsole && (
+                        <GameStep
+                            consoleName={selectedConsole.name}
+                            games={filteredGames}
+                            query={query}
+                            onQueryChange={setQuery}
+                            statusFilter={statusFilter}
+                            onCycleStatusFilter={handleCycleStatusFilter}
+                            language={language}
+                            showIcons={showIcons}
+                            onPickGame={handlePickGame}
+                            onBack={handleBackToConsoles}
+                        />
+                    )}
+                </div>
 
-            <Focusable
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-start",
-                    gap: "8px",
-                    marginTop: "16px"
-                }}
-                flow-children="row"
-            >
-                <DialogButton onClick={close}>
-                    {t(language, "Cancel")}
-                </DialogButton>
+                <Focusable
+                    style={{
+                        display: "flex",
+                        justifyContent: "flex-start",
+                        gap: "8px",
+                        marginTop: "16px"
+                    }}
+                    flow-children="row"
+                >
+                    <DialogButton onClick={close}>
+                        {t(language, "Cancel")}
+                    </DialogButton>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );
