@@ -918,7 +918,7 @@ class CheevoCheckService:
             return {"ok": True, "cancelled": True}
         stored = None
         if offline:
-            stored = (self._store.load_ra_data() or {}).get("consoles") or {}
+            stored = self._store.ra_data_consoles()
         rows = self._preview_rows(root, found, stored)
         decky.logger.info(
             "cheevocheck: prescan of %s: %d row(s) from %d folder(s) in %.2fs",

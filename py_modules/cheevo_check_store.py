@@ -95,6 +95,7 @@ class CheevoCheckStore:
         self._results_cache = (None, None)
         self._verify_cache = (None, None)
         self._summary_cache = (None, None)
+        self._consoles_cache = (None, frozenset())
         self._hash_cache = (None, {})
         self._hash_lock = threading.Lock()
 
@@ -364,6 +365,7 @@ class CheevoCheckStore:
         cached = self._summary_cache
         if cached[0] != stamp:
             data = self.load_ra_data()
+            self._consoles_cache = (stamp, frozenset((data or {}).get("consoles") or {}))
             if data is None or data.get("partial"):
                 return {"available": False, "builtAt": 0, "consoles": 0}
             built_at = to_int(data.get("builtAt", 0), 0)
@@ -376,6 +378,18 @@ class CheevoCheckStore:
             }
             cached = self._summary_cache = (stamp, summary)
         return dict(cached[1])
+
+    def ra_data_consoles(self) -> frozenset:
+        try:
+            st = self._ra_data_path().stat()
+        except OSError:
+            return frozenset()
+        stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+        cached = self._consoles_cache
+        if cached[0] != stamp:
+            data = self.load_ra_data()
+            cached = self._consoles_cache = (stamp, frozenset((data or {}).get("consoles") or {}))
+        return cached[1]
 
     def save_ra_data(self, consoles: dict, complete: bool = False) -> None:
         """Merge freshly fetched consoles into the database.
