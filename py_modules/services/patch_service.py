@@ -917,6 +917,10 @@ class PatchService:
         self._check_space(job, mount, temp=total, dest=total, largest=total)
 
         name = _output_name(fetch.target_name, member["name"], extension)
+        stem, _extension = _split_name(name)
+        found = _already_here(job, [name, *(stem + ending for ending in ARCHIVE_SUFFIXES)], identity, source_path)
+        if found:
+            return {"ok": True, "already": True, "name": found, "folder": job.dest_dir}
         name, already = self._free_name(job, name, identity, console_id)
         if already:
             return {"ok": True, "already": True, "name": name, "folder": job.dest_dir}
@@ -972,6 +976,10 @@ class PatchService:
         self._step(job, job.steps[0], total=None)
 
         stem = _output_name(fetch.target_name, members[0]["name"], "")
+        found = _already_here(job, [stem + ending for ending in DISC_SUFFIXES + ARCHIVE_SUFFIXES if ending != ".m3u"],
+                              identity, source_path)
+        if found:
+            return {"ok": True, "already": True, "name": found, "folder": job.dest_dir}
         early = None
         if suffix in DOLPHIN_SOURCES:
             shape = {"kind": "image", "tracks": [{"ext": ".iso", "number": 1}]}
@@ -2470,6 +2478,23 @@ def _patch_error_code(exc) -> str:
     if exc.code in ("bad_patch", "unsupported"):
         return "unopenable"
     return "mismatch"
+
+
+def _already_here(job, names: list, identity, source: str) -> str:
+    if os.path.dirname(source) == job.dest_real and _family(source) == _family(names[0]):
+        return ""
+    for candidate in names:
+        try:
+            st = os.stat(candidate, dir_fd=job.dest_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        if (st.st_dev, st.st_ino) != identity[:2] and stat.S_ISREG(st.st_mode):
+            return candidate
+    return ""
+
+
+def _family(name: str) -> str:
+    return _TRACK_SUFFIX.sub("", Path(name).stem).casefold()
 
 
 def _is_small_cart(path: str) -> bool:
