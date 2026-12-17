@@ -12,8 +12,10 @@ request, on its own thread, and the "a scan is running" flag lives in memory
 rather than on disk so a reload or a reboot can never leave a stale one behind.
 """
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+import bisect
+import copy
 import errno
 import hashlib
 import os
@@ -219,6 +221,7 @@ class CheevoCheckService:
         self._folder_systems = {}
         self._preview_cancel = threading.Event()
         self._preview_progress = None
+        self._queued_adds = []
         self._dolphin_ready = None
         self._dolphin_checked = 0.0
         self._room_cache_lock = threading.Lock()
@@ -427,6 +430,8 @@ class CheevoCheckService:
                 self._running = False
                 self._last_error = error
                 self._progress = None
+                queued, self._queued_adds = self._queued_adds, []
+            self._add_queued(queued)
         decky.logger.info(
             "cheevocheck: RA data download %s in %.1fs (%d console(s), error=%s)",
             "cancelled" if self._cancel.is_set() else "finished",
@@ -498,14 +503,18 @@ class CheevoCheckService:
                 self._running = False
                 self._last_error = error
                 self._progress = None
+                queued, self._queued_adds = self._queued_adds, []
         decky.logger.info(
             "cheevocheck: scan %s in %.1fs (offline=%s, error=%s)",
             "cancelled" if cancelled else "finished", time.monotonic() - started, offline, error,
         )
-        if not cancelled:
-            self._notify(results, verify_results, error)
-        if not cancelled and error is None and self._milestone_event is not None:
-            self._milestone_event("cheevo_check_done")
+        try:
+            if not cancelled:
+                self._notify(results, verify_results, error)
+            if not cancelled and error is None and self._milestone_event is not None:
+                self._milestone_event("cheevo_check_done")
+        finally:
+            self._add_queued(queued)
 
     def set_milestone_event(self, record):
         self._milestone_event = record
@@ -792,7 +801,7 @@ class CheevoCheckService:
             claimed |= found
         return claimed
 
-    def _candidates_in(self, root: Path, files: list) -> list:
+    def _candidates_in(self, root: Path, files: list, overrides=None) -> list:
         """Turn one directory's files into scan candidates.
 
         The track handling is the interesting part. A disc laid out loose is a
@@ -831,12 +840,12 @@ class CheevoCheckService:
                 kind = "plain"
             else:
                 continue
-            matches = self._systems_for(root, path, kind)
+            matches = self._systems_for(root, path, kind, overrides)
             if matches:
                 out.append({"path": path, "systems": matches, "kind": kind})
         return out
 
-    def _systems_for(self, root: Path, path: Path, kind: str) -> tuple:
+    def _systems_for(self, root: Path, path: Path, kind: str, overrides=None) -> tuple:
         """Which console(s) this file could be for, best guess first.
 
         Folder name wins when there is one, because on a Deck it is nearly
@@ -846,7 +855,7 @@ class CheevoCheckService:
         milliseconds and removes a whole class of wrong "unsupported" verdicts.
         """
         try:
-            folder = self._system_from_folders(root, path)
+            folder = self._system_from_folders(root, path, overrides)
         except Unscannable:
             return ()
         suffix = path.suffix.lower()
@@ -863,7 +872,7 @@ class CheevoCheckService:
         inner = self._archive_rom_suffix(path, kind)
         return systems.by_extension(inner) if inner else ()
 
-    def _system_from_folders(self, root: Path, path: Path):
+    def _system_from_folders(self, root: Path, path: Path, overrides=None):
         """The console this file's folders name, or None to fall back to the
         extension.
 
@@ -872,7 +881,9 @@ class CheevoCheckService:
         there is what produces bad-dump verdicts on perfectly good CD-i and
         Commodore discs.
         """
-        _folder, source, system = self._deciding_folder(root, path.parent, self._folder_systems)
+        if overrides is None:
+            overrides = self._folder_systems
+        _folder, source, system = self._deciding_folder(root, path.parent, overrides)
         if source in ("unsupported", "skip"):
             raise Unscannable
         return system
@@ -2166,6 +2177,188 @@ class CheevoCheckService:
     def cached_room_hash(self, path, console_id: int) -> str:
         rom = Path(path)
         return self._cached_hash(self._store.hash_cache_view(), self._cache_key(console_id, rom), rom) or ""
+
+    def add_result_file(self, paths, md5: str, console_id: int, hash_file) -> str:
+        results = self._store.load_results()
+        if results is None:
+            return "no_scan"
+        place = _scan_form(results, Path(paths[0]).parent)
+        if place is None:
+            return "outside"
+        with self._lock:
+            if self._running:
+                self._queued_adds.append((paths, md5, console_id, hash_file))
+                return "queued"
+        return self._add_result_file(paths, md5, console_id, hash_file)
+
+    def _add_queued(self, queued) -> None:
+        for args in queued:
+            try:
+                self._add_result_file(*args)
+            except Exception as exc:
+                decky.logger.error(
+                    "cheevocheck: couldn't add a queued copy to the results (%s: %s)",
+                    type(exc).__name__, exc,
+                )
+
+    def _add_result_file(self, paths, md5, console_id, hash_file) -> str:
+        results = self._store.load_results()
+        if results is None:
+            return "no_scan"
+        folder = _scan_form(results, Path(paths[0]).parent)
+        if folder is None:
+            return "outside"
+        new_paths = [folder / Path(p).name for p in paths]
+        known = _result_paths(results)
+        if any(str(p) in known for p in new_paths):
+            return "present"
+        root = Path(str(results.get("root") or ""))
+        try:
+            files = [Path(entry.path) for entry in os.scandir(folder) if entry.is_file(follow_symlinks=True)]
+        except OSError:
+            return "skipped"
+        if systems.is_container_dump(path.name for path in files):
+            return "skipped"
+        overrides = self._store.load_folder_systems()
+        added = [c for c in self._candidates_in(root, files, overrides) if c["path"] in new_paths]
+        if not added:
+            return "skipped"
+        data = self._store.load_ra_data()
+        stored = (data or {}).get("consoles") if isinstance(data, dict) else None
+        if not isinstance(stored, dict):
+            return "skipped"
+
+        items = []
+        for candidate in added:
+            item = {**candidate, "system": None, "hash": md5}
+            ordered = sorted(candidate["systems"], key=lambda system: system.console_id != console_id)
+            for system in ordered:
+                if md5 in ((stored.get(str(system.console_id)) or {}).get("hashes") or {}):
+                    item["system"] = system
+                    break
+            if item["system"] is None:
+                found = self._console_for_hash(md5, item, stored)
+                if found is None:
+                    return "skipped"
+                item["system"] = found[0]
+            items.append(item)
+        system = items[0]["system"]
+        game_id = ((stored.get(str(system.console_id)) or {}).get("hashes") or {}).get(md5)
+        _section, entry = _find_result_entry(results, system.console_id, game_id)
+        existing = []
+        if entry is not None:
+            existing = self._existing_items(entry, hash_file)
+            if existing is None:
+                return "skipped"
+        classified = self._classify(existing + items, stored)
+        new_section = "supportedGames" if classified["supportedGames"] else "noAchievements"
+        new_entry = next((row for row in classified[new_section]
+                          if row.get("gameId") == game_id and row.get("systemId") == system.console_id), None)
+        if new_entry is None:
+            return "skipped"
+        root_text = results.get("root")
+        completed_at = results.get("completedAt")
+        before = copy.deepcopy(entry)
+
+        def splice(raw):
+            if raw.get("root") != root_text or raw.get("completedAt") != completed_at:
+                return None
+            current_paths = _result_paths(raw)
+            if any(str(p) in current_paths for p in new_paths):
+                return None
+            current_section, current = _find_result_entry(raw, system.console_id, game_id)
+            if current != before:
+                return None
+            if current is not None:
+                raw[current_section].remove(current)
+            rows = raw[new_section]
+            keys = [(row.get("system", ""), str(row.get("title") or "").lower()) for row in rows]
+            at = bisect.bisect_right(keys, (new_entry["system"], new_entry["title"].lower()))
+            rows.insert(at, new_entry)
+            raw["scanned"] = to_int(raw.get("scanned"), 0) + len(items)
+            raw["supported"] = len(raw["supportedGames"])
+            return raw
+
+        if not self._store.add_result_file(splice):
+            return "skipped"
+        decky.logger.info("cheevocheck: added %s to the results as game %s", new_paths[0].name, game_id)
+        return "added"
+
+    def _existing_items(self, entry: dict, hash_file):
+        rows = entry.get("files")
+        if not isinstance(rows, list):
+            paths = entry.get("paths") if isinstance(entry.get("paths"), list) else [entry.get("path")]
+            rows = [{"systemId": entry.get("systemId"), "path": p, "raHash": entry.get("raHash")} for p in paths]
+        items = []
+        for row in rows:
+            if not isinstance(row, dict) or not row.get("path"):
+                return None
+            system = systems.by_console_id(to_int(row.get("systemId"), 0))
+            if system is None:
+                return None
+            path = Path(str(row["path"]))
+            suffix = path.suffix.lower()
+            if suffix in systems.EXTRACT_EXTENSIONS:
+                kind = "archive"
+            elif suffix == systems.ZIP_EXTENSION:
+                kind = "zip"
+            else:
+                kind = "plain"
+            digest = row.get("raHash")
+            if not isinstance(digest, str) or not _HASH_RE.match(digest):
+                digest = self.cached_room_hash(path, system.console_id)
+            if not digest:
+                if kind != "plain" or (system.needs_dolphin and suffix not in systems.RAW_DISC_EXTENSIONS):
+                    return None
+                digest = hash_file(path, system.console_id)
+                if not digest:
+                    return None
+            items.append({"path": path, "systems": (system,), "kind": kind, "system": system, "hash": digest})
+        return items
+
+    def extract_rom_member(self, path, console_id: int, into, cancel):
+        path = Path(path)
+        into = Path(into)
+        if child_owner() is not None:
+            code, _, _ = subprocess_util.run_command(
+                ["/usr/bin/test", "-r", str(path)], timeout=FLATPAK_QUERY_TIMEOUT_SECONDS, as_data_owner=True
+            )
+            if code != 0:
+                raise OSError(f"{path.name} isn't readable by its owner")
+        try:
+            entries = self._archive_entries(path, "7z", True)
+        except (OSError, ValueError) as exc:
+            raise OSError(f"couldn't list {path.name}: {exc}") from exc
+        names = [name for name, _ in entries]
+        if not names:
+            raise OSError(f"{path.name} is empty")
+        picked = names[0] if len(names) == 1 else self._pick_rom_entry(names, console_id)
+        if picked is None:
+            return None
+        unpacked = into / "x"
+        code, _, err = subprocess_util.run_command(
+            ["7z", "x", "-y", "-p", f"-o{unpacked}", str(path)],
+            as_data_owner=True,
+            timeout=ARCHIVE_EXTRACT_TIMEOUT_SECONDS,
+            cancel=cancel,
+        )
+        if cancel.is_set():
+            raise InterruptedError("canceled")
+        if code not in (0, 1):
+            raise OSError(f"7z couldn't unpack {path.name}: {err.strip()[-200:]}")
+        relative = PurePosixPath(picked.replace("\\", "/"))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise OSError(f"{picked} points outside the archive")
+        target = unpacked
+        for part in relative.parts:
+            target = target / part
+            if os.path.islink(target):
+                raise OSError(f"{picked} is a link inside the archive")
+        if not os.path.realpath(target).startswith(os.path.realpath(unpacked) + "/"):
+            raise OSError(f"{picked} points outside the archive")
+        if not stat.S_ISREG(os.lstat(target).st_mode):
+            raise OSError(f"{picked} isn't a regular file")
+        return target
 
     def _cache_key(self, console_id: int, path: Path) -> str:
         return f"{console_id}|{os.path.realpath(path)}"
@@ -3575,3 +3768,45 @@ def _looks_like_a_rom(data) -> bool:
         return True
     return False
 
+
+def _result_paths(results: dict) -> set:
+    found = set()
+    for section in ("supportedGames", "noAchievements", "unsupported", "failed"):
+        for entry in results.get(section) or []:
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("path"):
+                found.add(str(entry["path"]))
+            for path in entry.get("paths") or []:
+                found.add(str(path))
+            for row in entry.get("files") or []:
+                if isinstance(row, dict) and row.get("path"):
+                    found.add(str(row["path"]))
+    return found
+
+
+def _find_result_entry(results: dict, console_id: int, game_id):
+    for section in ("supportedGames", "noAchievements"):
+        for entry in results.get(section) or []:
+            if isinstance(entry, dict) and entry.get("systemId") == console_id and entry.get("gameId") == game_id:
+                return section, entry
+    return None, None
+
+
+def _scan_form(results: dict, folder: Path):
+    root_text = str(results.get("root") or "")
+    if not root_text:
+        return None
+    real = os.path.realpath(folder)
+    best = None
+    for parent in {os.path.dirname(path) for path in _result_paths(results)}:
+        real_parent = os.path.realpath(parent)
+        if real == real_parent or real.startswith(real_parent.rstrip("/") + "/"):
+            if best is None or len(real_parent) > len(best[1]):
+                best = (parent, real_parent)
+    if best is not None:
+        return Path(best[0]) / os.path.relpath(real, best[1]) if real != best[1] else Path(best[0])
+    real_root = os.path.realpath(root_text)
+    if real == real_root or real.startswith(real_root.rstrip("/") + "/"):
+        return Path(root_text) / os.path.relpath(real, real_root) if real != real_root else Path(root_text)
+    return None

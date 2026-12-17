@@ -201,6 +201,17 @@ class CheevoCheckStore:
         save_json_file(self._results_path(), payload, compact=True)
         self._drop_foreign_verify_results(str(payload.get("root") or ""))
 
+    def add_result_file(self, splice) -> bool:
+        with self._results_lock:
+            raw = self._read_results()
+            if raw is None:
+                return False
+            updated = splice(raw)
+            if updated is None:
+                return False
+            self._write_results(updated)
+            return True
+
     def _drop_foreign_verify_results(self, root: str) -> None:
         stored = self.load_verify_results()
         if stored is None or str(stored.get("root") or "") == root:
