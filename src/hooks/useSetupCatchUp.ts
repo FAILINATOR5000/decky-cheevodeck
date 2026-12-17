@@ -5,7 +5,6 @@ import { useCovered } from "../covers";
 import { rootGeneration, rootMountReason } from "../focusRecords";
 import { logError } from "../utils/errors";
 import { cheevoModalOpen } from "../utils/modalRegistry";
-import { cardCollageSettled } from "../utils/playTogetherCollage";
 import type { MainUiPreset } from "../utils/options";
 import { quickAccessWindow } from "../utils/quickAccess";
 import { useLatestRef } from "./useLatestRef";
@@ -13,8 +12,6 @@ import { useLatestRef } from "./useLatestRef";
 const SETUP_CATCH_UP_DELAY_MS = 1000;
 
 const SETUP_CATCH_UP_RETRY_MS = 250;
-
-const COLLAGE_WAIT_MS = 6000;
 
 let busySeenGeneration = 0;
 
@@ -27,7 +24,7 @@ type SetupCatchUpArgs = {
     loading: boolean;
     checkingGame: boolean;
     layout: MainUiPreset;
-    open: (layout: MainUiPreset, playTogether: boolean, setup: boolean) => void;
+    open: (layout: MainUiPreset, milestones: boolean) => void;
 };
 
 export function useSetupCatchUp(args: SetupCatchUpArgs) {
@@ -84,13 +81,10 @@ export function useSetupCatchUp(args: SetupCatchUpArgs) {
             }
             asking = true;
             setupStepsDue()
-                .then(async (result) => {
-                    if (!result?.due && !result?.playTogether) {
+                .then((result) => {
+                    if (!result?.due) {
                         settled = true;
                         return;
-                    }
-                    if (result.playTogether) {
-                        await cardCollageSettled(COLLAGE_WAIT_MS);
                     }
                     if (canceled || settled || !clearRef.current || cheevoModalOpen()) {
                         return;
@@ -100,7 +94,7 @@ export function useSetupCatchUp(args: SetupCatchUpArgs) {
                         return;
                     }
                     settled = true;
-                    openRef.current(layoutRef.current, Boolean(result.playTogether), Boolean(result.due));
+                    openRef.current(layoutRef.current, Boolean(result.milestones));
                 })
                 .catch((e) => logError("ask whether the setup catch-up is due", e))
                 .finally(() => {

@@ -32,7 +32,6 @@ import { WelcomeGlobalButtonsModal } from "../components/account/WelcomeGlobalBu
 import { WelcomeMainUiModal } from "../components/account/WelcomeMainUiModal";
 import { WelcomeMilestonesModal } from "../components/account/WelcomeMilestonesModal";
 import { WelcomeModal } from "../components/account/WelcomeModal";
-import { WelcomePlayTogetherModal } from "../components/account/WelcomePlayTogetherModal";
 import { WelcomePlaystyleModal } from "../components/account/WelcomePlaystyleModal";
 import { t, type LanguageCode } from "../locales";
 import type { NavIntent } from "../nav";
@@ -260,33 +259,24 @@ export function useAccountActions({
         ));
     }
 
-    function openPlayTogetherModal(catchUp: boolean, onDone?: () => void) {
-        showManagedModal((close) => (
-            <WelcomePlayTogetherModal
-                language={language}
-                onDone={onDone}
-                onCancel={catchUp ? close : () => endSetup(close)}
-                close={close}
-            />
-        ));
-    }
-
     function openCheevoCheckModal() {
         showManagedModal((close) => (
             <WelcomeCheevoCheckModal language={language} finish={() => endSetup(close)} />
         ));
     }
 
-    function openSetupCatchUp(layout: MainUiPreset, playTogether: boolean, setup: boolean) {
-        const openSetupSteps = () => {
-            openMilestonesModal(layout, true);
-            void markSetupStepsSeen().catch((e) => logError("stamp setup catch-up as seen", e));
-        };
-        if (playTogether) {
-            openPlayTogetherModal(true, setup ? openSetupSteps : undefined);
-            return;
-        }
-        openSetupSteps();
+    function openSetupCatchUp(layout: MainUiPreset, milestones: boolean) {
+        showManagedModal((close) => (
+            <WelcomePlaystyleModal
+                language={language}
+                initial={playstyle}
+                onPick={(preset) => onApplyPlaystylePreset(preset, true)}
+                onDone={milestones ? () => openMilestonesModal(layout, true) : undefined}
+                onCancel={close}
+                close={close}
+            />
+        ));
+        void markSetupStepsSeen().catch((e) => logError("stamp setup catch-up as seen", e));
     }
 
     function openSetupProfilesModal(userName?: string) {

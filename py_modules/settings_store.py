@@ -279,7 +279,7 @@ DYNAMIC_INITIAL_ROWS_VERSION = 2
 
 QAM_RETURN_DELAY_VERSION = 1
 
-SETUP_STEPS_VERSION = 2
+SETUP_STEPS_VERSION = 3
 
 
 _MENU_COMBO_SHORTCUT_BUTTONS = ("menuUp", "menuDown", "menuLeft", "menuRight", "menuL1", "menuR1", "menuL3", "menuR3")
@@ -3184,27 +3184,17 @@ class SettingsStore:
     def get_setup_steps_version(self, cfg: dict) -> int:
         return to_int(cfg.get("setupStepsVersion"), 1)
 
-    def setup_steps_due(self) -> bool:
+    def setup_steps_due(self) -> dict:
         cfg = self.load_config()
-        return self.get_viewed_intro(cfg) and self.get_setup_steps_version(cfg) < SETUP_STEPS_VERSION
+        version = self.get_setup_steps_version(cfg)
+        due = self.get_viewed_intro(cfg) and version < SETUP_STEPS_VERSION
+        return {"due": due, "milestones": due and version < 2}
 
     def mark_setup_steps_seen(self) -> None:
         self._update_config("setupStepsVersion", SETUP_STEPS_VERSION)
 
     def get_play_together_intro_seen(self, cfg: dict) -> bool:
         return bool(cfg.get("playTogetherIntroSeen", False))
-
-    def play_together_intro_due(self) -> bool:
-        cfg = self.load_config()
-        return self.get_viewed_intro(cfg) and not self.get_play_together_intro_seen(cfg)
-
-    def mark_play_together_intro_seen(self, friends_enabled: bool) -> None:
-        with self._config_lock:
-            cfg = self.ensure_display_settings(self.load_config())
-            cfg["mpFriendsEnabled"] = bool(friends_enabled)
-            cfg["playTogetherIntroSeen"] = True
-            cfg = self.ensure_display_settings(cfg)
-            self.save_config(cfg)
 
     def apply_playstyle_preset(self, preset: str, honor_past_answer: bool) -> dict:
         front_end = preset == "frontend"
