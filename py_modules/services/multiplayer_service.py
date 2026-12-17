@@ -1357,6 +1357,17 @@ class MultiplayerService:
         held = self._dolphin_picks.pop(game_id, None) is not None
         return {"ok": self._cheevo_check_store.forget_picked(game_id) or held}
 
+    def library_files(self, console_id: int) -> list:
+        with self._one_pass():
+            library = self._library() or {}
+        files = []
+        for game in library.values():
+            if game["systemId"] != console_id:
+                continue
+            for entry in game["paths"]:
+                files.append({"path": entry["path"], "hash": entry["hash"] or "", "gameId": game["gameId"]})
+        return files
+
     def pick_start_folder(self) -> str:
         results = self._cheevo_check_store.load_results() if self._cheevo_check_store.results_fingerprint() else None
         previous = str((results or {}).get("root") or "")

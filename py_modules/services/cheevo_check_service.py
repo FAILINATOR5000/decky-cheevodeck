@@ -2360,6 +2360,27 @@ class CheevoCheckService:
             raise OSError(f"{picked} isn't a regular file")
         return target
 
+    def hasher_path(self):
+        if self._hasher_fault is not None or not self._hasher_path.exists():
+            return None
+        return self._hasher_path
+
+    def user_can_read(self, path) -> bool:
+        if child_owner() is None:
+            return True
+        code, _, _ = subprocess_util.run_command(
+            ["/usr/bin/test", "-r", str(path)], timeout=FLATPAK_QUERY_TIMEOUT_SECONDS, as_data_owner=True
+        )
+        return code == 0
+
+    def remember_hash(self, path, console_id: int, digest: str) -> None:
+        if not self._cache_hashes_enabled() or not _HASH_RE.match(digest or ""):
+            return
+        cache = {}
+        self._remember(cache, console_id, Path(path), digest)
+        if cache:
+            self._store.add_hashes(cache)
+
     def _cache_key(self, console_id: int, path: Path) -> str:
         return f"{console_id}|{os.path.realpath(path)}"
 

@@ -21,6 +21,29 @@ class GameHashesMixin(PluginContext):
             self.game_hashes_service.download_patch, url, dest_dir
         )
 
+    async def patch_copy_defaults(self, console_id, target_name, bases):
+        return await asyncio.to_thread(self.patch_service.copy_defaults, console_id, target_name, bases)
+
+    async def patch_fetch(self, game_id, console_id, title, target_md5, target_name, patch_url):
+        return await asyncio.to_thread(
+            self.patch_service.fetch, game_id, console_id, title, target_md5, target_name, patch_url
+        )
+
+    async def patch_probe(self, key, file_path):
+        return await asyncio.to_thread(self.patch_service.probe, key, file_path)
+
+    async def patch_create(self, key, option_id, file_path, dest_dir, save_as):
+        return await asyncio.to_thread(self.patch_service.create, key, option_id, file_path, dest_dir, save_as)
+
+    async def patch_stop(self, job_id):
+        return await asyncio.to_thread(self.patch_service.stop_job, job_id)
+
+    async def patch_release(self, key):
+        return await asyncio.to_thread(self.patch_service.release, key)
+
+    async def patch_status(self):
+        return await asyncio.to_thread(self.patch_service.status)
+
     def _get_game_hashes_sync(self, game_id):
         cfg = self.settings_store.load_config()
         web_api_key = str(cfg.get("webApiKey", "")).strip()

@@ -33,6 +33,7 @@ from services.news_service import NewsService
 from services.aotw_service import AotwService
 from services.game_comments_service import GameCommentsService
 from services.game_hashes_service import GameHashesService
+from services.patch_service import PatchService
 from services.memories_video_service import MEDIA_FOLDERS as MEMORIES_MEDIA_FOLDERS
 from services.memories_video_service import SENTINEL_NAME as MEMORIES_VIDEO_SENTINEL
 from services.memories_video_service import MemoriesVideoService, remove_empty_root, root_for as memories_video_root
@@ -922,6 +923,18 @@ class Plugin(
             set_index=self.set_index,
         )
         self.stream_setup.set_hosting(self.multiplayer_service.hosting_stream, self.multiplayer_service.stream_round_running)
+        self.patch_service = PatchService(
+            runtime_dir=self.runtime_dir,
+            settings_dir=self.settings_dir,
+            plugin_dir=self.plugin_dir,
+            user_home=self.user_home,
+            settings_store=self.settings_store,
+            notifications_store=self.notifications_store,
+            game_hashes=self.game_hashes_service,
+            cheevo_check=self.cheevo_check_service,
+            multiplayer=self.multiplayer_service,
+            share_mounted=self.smb_mount_service.is_mounted,
+        )
         self.ez_friends_heal_service = EzFriendsHealService(
             plugin=self,
             settings_store=self.settings_store,
@@ -1181,6 +1194,7 @@ class Plugin(
         self.video_filter_service.start()
 
         self.cheevo_check_service.set_event_loop(self._asyncio_loop)
+        self.patch_service.set_event_loop(self._asyncio_loop)
         self.memories_transfer_service.set_event_loop(self._asyncio_loop)
         self.data_transfer_service.set_event_loop(self._asyncio_loop)
         self.nearby_transfer_service.set_event_loop(self._asyncio_loop)
@@ -1197,6 +1211,10 @@ class Plugin(
                 "cheevocheck: load-time prepare failed: %s",
                 type(e).__name__,
             )
+        try:
+            await asyncio.to_thread(self.patch_service.prepare)
+        except Exception as e:
+            decky.logger.warning("patch: load-time prepare failed: %s", type(e).__name__)
 
         self.file_watcher_service.set_event_loop(self._asyncio_loop)
         try:
@@ -1341,6 +1359,7 @@ class Plugin(
         self.multiplayer_service.settle(1.0)
         self.save_backups.stop()
         self.emulator_service.stop()
+        self.patch_service.stop()
         self.multiplayer_friends_service.stop()
         self.ez_friends_heal_service.stop()
         self.data_transfer_service.stop()
@@ -2205,6 +2224,7 @@ class Plugin(
             pending.cancel()
             self._cheevo_check_schedule = None
         await asyncio.to_thread(self.cheevo_check_service.quiesce)
+        await asyncio.to_thread(self.patch_service.quiesce)
 
         try:
             await asyncio.to_thread(self._clear_downloads_for_reset)

@@ -111,7 +111,7 @@ class GameHashesService:
         ceiling, and a filename scrubbed of anything that could climb out of
         the directory it is being written to.
         """
-        target = self._checked_url(url)
+        target = self.checked_url(url)
         if target is None:
             return {"ok": False, "error": PATCH_BAD_LINK}
 
@@ -149,7 +149,7 @@ class GameHashesService:
 
     def fetch_patch(self, url, out, *, space_in, progress=None, cancel=None) -> int:
         opener = urllib.request.build_opener(
-            urllib.request.HTTPSHandler(context=ssl_context()), _PatchRedirect(self._checked_url)
+            urllib.request.HTTPSHandler(context=ssl_context()), _PatchRedirect(self.checked_url)
         )
         request = urllib.request.Request(url, headers={"User-Agent": build_user_agent()})
         try:
@@ -216,7 +216,7 @@ class GameHashesService:
         finally:
             os.close(dir_fd)
 
-    def _checked_url(self, url):
+    def checked_url(self, url):
         text = str(url or "").strip()
         if not text:
             return None
