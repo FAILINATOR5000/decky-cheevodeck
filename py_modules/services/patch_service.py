@@ -105,7 +105,10 @@ REASONS = {
     "several_roms": "This archive holds more than one game file. Extract the one you want and choose it.",
     "wbfs": "WBFS files are not supported for this operation.",
     "cant_patch": "This file can't be patched.",
+    "save_failed": "Couldn't save the copy to that folder.",
+    "crashed": "Something went wrong making the copy.",
     "bad_dest": "Can't save to that folder.",
+    "read_only": "That folder is read-only.",
     "share": "That share isn't connected.",
     "fat32": "This drive can't hold files over 4 GB (FAT32).",
     "space": "Not enough space: needs {{n}} GB free.",
@@ -802,6 +805,8 @@ class PatchService:
                     outcome = {"ok": False, "code": "space", "n": job.need_gb}
                 elif exc.errno == errno.EIO:
                     outcome = {"ok": False, "code": "changed"}
+                elif exc.errno == errno.EROFS:
+                    outcome = {"ok": False, "code": "read_only"}
                 else:
                     outcome = {"ok": False, "code": "bad_dest"}
         except Exception as exc:
@@ -809,7 +814,7 @@ class PatchService:
                 outcome = None
             else:
                 decky.logger.exception("patch: job crashed (%s)", type(exc).__name__)
-                outcome = {"ok": False, "code": "cant_patch"}
+                outcome = {"ok": False, "code": "save_failed" if job.step == "save" else "crashed"}
         finally:
             self._finish_job(job, outcome)
 
@@ -1366,7 +1371,7 @@ class PatchService:
         mount = _mount_for(real, rows) or mount
         code, _out, _err = subprocess_util.run_command(["/usr/bin/test", "-w", real], timeout=30, as_data_owner=True)
         if code != 0:
-            raise PatchJobError("bad_dest", f"{real} isn't writable")
+            raise PatchJobError("read_only", f"{real} isn't writable")
         return real, mount
 
     def _check_source(self, path: str) -> str:
@@ -1746,7 +1751,7 @@ class PatchService:
 
     def _notify(self, fetch, outcome) -> None:
         if outcome.get("ok") and outcome.get("already"):
-            title, line, values = "Already Patched", "{{name}} is already in that folder", {"name": outcome["name"]}
+            title, line, values = "Patching Failed", "{{name}} is already in that folder", {"name": outcome["name"]}
             kind = "already"
         elif outcome.get("ok"):
             title, line, values = "Game Patched", "{{game}} complete", {"game": fetch.title}
@@ -1774,6 +1779,8 @@ class PatchService:
                 })
             except Exception as exc:
                 decky.logger.warning("patch: the notification could not be filed (%s)", type(exc).__name__)
+        if kind in ("failed", "already"):
+            line, values = "See Notifications.", {}
         emit_notification(
             ntype="system",
             title_key=title,

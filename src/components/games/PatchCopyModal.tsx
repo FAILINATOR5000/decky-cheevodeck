@@ -530,7 +530,7 @@ function PatchCopyModal(props: PatchCopyProps) {
             const note = result.note ? NOTES[result.note] : undefined;
             return (
                 <div style={{ display: "flex", flexDirection: "column", gap: "4px", ...body }}>
-                    <div style={{ color: achievementGreen, fontWeight: 700, overflowWrap: "anywhere" }}>
+                    <div style={{ color: result.already ? errorRed : achievementGreen, fontWeight: 700, overflowWrap: "anywhere" }}>
                         {result.already
                             ? t(language, "{{name}} is already in that folder.", { name: result.name ?? "" })
                             : t(language, "Saved as {{name}}", { name: result.name ?? "" })}
