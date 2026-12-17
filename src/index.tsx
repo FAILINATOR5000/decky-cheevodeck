@@ -26,6 +26,7 @@ import { registerSeatPads, unregisterSeatPads } from "./utils/seatPads";
 import { registerHotspotState, unregisterHotspotState } from "./utils/hotspotState";
 import { registerHotspotIntro } from "./components/hotspot/HotspotIntroModal";
 import { registerEmulatorJobs, unregisterEmulatorJobs } from "./utils/emulatorJobs";
+import { registerPatchJobs, unregisterPatchJobs } from "./utils/patchJobs";
 import { finishPendingFixes, multiplayerPageOnScreen } from "./utils/fixPlan";
 import { registerVoiceChat, unregisterVoiceChat } from "./utils/voiceChat";
 import { registerGameVolume, unregisterGameVolume } from "./utils/gameVolume";
@@ -125,6 +126,7 @@ export default definePlugin(() => {
     start("hotspot state", registerHotspotState);
     start("hotspot intro", registerHotspotIntro);
     start("emulator jobs", registerEmulatorJobs);
+    start("patch jobs", registerPatchJobs);
     void finishPendingFixes();
     start("voice chat", registerVoiceChat);
     start("game volume", registerGameVolume);
@@ -161,6 +163,7 @@ export default definePlugin(() => {
             unregisterMultiplayerRoomState();
             unregisterHotspotState();
             unregisterEmulatorJobs();
+            unregisterPatchJobs();
             unregisterMemoryFullscreen();
             closeBrowserForUnload();
             closeVerifyForUnload();

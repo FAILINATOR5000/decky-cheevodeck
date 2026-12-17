@@ -2069,6 +2069,78 @@ export const getGameHashes = callable<
     [number | null | undefined],
     GameHashesResponse
 >("get_game_hashes");
+export type PatchOption = {
+    id: string;
+    name: string;
+    folder: string;
+    format: string;
+    tracks: number[] | null;
+};
+type PatchProgress = {
+    done?: number;
+    total?: number;
+    n?: number;
+    m?: number;
+};
+export type PatchOutcome = {
+    ok?: boolean;
+    already?: boolean;
+    stopped?: boolean;
+    code?: string;
+    name?: string;
+    folder?: string;
+    note?: string;
+    n?: number;
+};
+export type PatchFetchState = {
+    key: string;
+    state: "downloading" | "ready" | "failed";
+    step: string;
+    pct: number | null;
+    detail: PatchProgress;
+    error: string;
+    n: number;
+    gameId: number;
+    targetMd5: string;
+    options: PatchOption[];
+    committed: boolean;
+    outcome: PatchOutcome | null;
+    outcomeJob: string;
+};
+export type PatchJobState = {
+    job: string;
+    key: string;
+    gameId: number;
+    targetMd5: string;
+    step: string;
+    pct: number | null;
+    detail: PatchProgress;
+    n: number;
+    m: number;
+};
+export type PatchBaseRow = { md5: string; name: string };
+export const patchCopyDefaults = callable<
+    [number, string, PatchBaseRow[]],
+    { file: string; proven: boolean; dest: string; start: string; dolphinInstalled: boolean }
+>("patch_copy_defaults");
+export const patchFetch = callable<
+    [number, number, string, string, string, string],
+    { key?: string; error?: string }
+>("patch_fetch");
+export const patchProbe = callable<
+    [string, string],
+    { options?: { id: string; fits: boolean | null }[]; default?: string; error?: string }
+>("patch_probe");
+export const patchCreate = callable<
+    [string, string, string, string, boolean],
+    { job?: string; error?: string }
+>("patch_create");
+export const patchStop = callable<[string], { ok: boolean }>("patch_stop");
+export const patchRelease = callable<[string], { ok: boolean }>("patch_release");
+export const patchStatus = callable<
+    [],
+    { fetches?: PatchFetchState[]; job?: PatchJobState | null }
+>("patch_status");
 
 // Game and friend data
 export const refreshCurrentGame = callable<[boolean?, boolean?], RefreshResponse>("refresh_current_game");

@@ -18,11 +18,12 @@ type DolphinInstallLineProps = {
     textStyle: CSSProperties;
     promptSize: number;
     autoFocus?: boolean;
+    textKey?: string;
     onInstalled: () => void;
 };
 
 export function DolphinInstallLine(props: DolphinInstallLineProps) {
-    const { language, installed, focusKey, focusFallback, textStyle, promptSize, autoFocus, onInstalled } = props;
+    const { language, installed, focusKey, focusFallback, textStyle, promptSize, autoFocus, textKey, onInstalled } = props;
     const jobs = useEmulatorJobs();
     const job = jobs.active.find((state) => state.target === DOLPHIN_TARGET) ?? null;
     const [watched, setWatched] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function DolphinInstallLine(props: DolphinInstallLineProps) {
                 </div>
             ) : (
                 <div style={{ width: "100%", textAlign: "left" }}>
-                    <div style={{ ...textStyle, color: warnAmber, opacity: 1 }}>{t(language, "cheevo_check_dolphin_install")}</div>
+                    <div style={{ ...textStyle, color: warnAmber, opacity: 1 }}>{t(language, textKey ?? "cheevo_check_dolphin_install")}</div>
                     {failure && <div style={{ ...textStyle, color: errorRed, opacity: 1, marginTop: "4px" }}>{failure}</div>}
                     <div style={{ ...textStyle, lineHeight: 1, marginTop: "6px" }}>
                         <ButtonPrompt language={language} textKey="{{button}} Install" button="a" fontSize={promptSize} inline />

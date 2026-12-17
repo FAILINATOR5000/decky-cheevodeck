@@ -411,8 +411,11 @@ function GameOverviewPage(props: GameOverviewPageProps) {
             return true;
         },
         holds: (key) => subView === "achievements"
-            && key.startsWith("achievement:")
-            && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key)),
+            ? key.startsWith("achievement:")
+                && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key))
+            : subView === "hashes"
+                && key.startsWith("gameoverview:hash:")
+                && hashes.some((row) => `gameoverview:hash:${row.md5}` === key),
         open: (key) => setLandingOpenKey(key),
         ownLanding: { pending: restorePending, settled: restoreSettled }
     });
@@ -1196,6 +1199,15 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 language={language}
                                 downloadingMd5={hashesDownloadingMd5}
                                 onDownloadPatch={onDownloadHashPatch}
+                                gameId={gameId}
+                                coreGameId={coreGameId}
+                                title={(payloadHere ? loadedPayload : quickPayload)?.title ?? sets.find((set) => set.gameId === gameId)?.title ?? ""}
+                                consoleName={(payloadHere ? loadedPayload : quickPayload ?? (switchingSet ? heldPayloadRef.current : null))?.consoleName ?? ""}
+                                uiSize={uiSize}
+                                blockPadding={blockPadding}
+                                openFirstKey={pendingLandingKey("gameOverview") ?? undefined}
+                                openAtKey={landingOpenKey ?? undefined}
+                                onOpenAtHeld={() => setLandingOpenHeld((count) => count + 1)}
                             />
                         </PanelSectionRow>
                     )}

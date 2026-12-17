@@ -150,7 +150,7 @@ export function useGameHashesController(options: UseGameHashesControllerOptions)
     };
 }
 
-function patchErrorKey(code: string | null | undefined): string {
+export function patchErrorKey(code: string | null | undefined): string {
     if (code === "exists") {
         return "There's already a file with that name in that folder.";
     }

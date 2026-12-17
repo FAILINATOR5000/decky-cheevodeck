@@ -37,6 +37,7 @@ import { NOTES_DOT_PULSE, smallTextStyle, achievementGreen, warnAmber, skyBlue }
 import { modalSize, getCurrentModalScale, getDeviceIsSteamMachine, getCurrentLargeViewportBonusEnabled, getCurrentLargeViewportBonus } from "../../utils/scale";
 import type { CardChrome } from "../../utils/cardChrome";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
+import { patchFailureText } from "../../utils/patchJobs";
 import { RoomStatsLine } from "../multiplayer/RoomStatsLine";
 import { MilestonesIcon } from "../milestones/MilestonesIcon";
 import { RankEmblem, rankNumeral } from "../milestones/RankEmblem";
@@ -179,6 +180,22 @@ function isFileWatcherPass(notification: CheevoNotification): boolean {
 
 function isMemoriesTransfer(notification: CheevoNotification): boolean {
     return notification.type === "system" && notification.target?.view === "memoriesTransfer";
+}
+
+function isPatchJob(notification: CheevoNotification): boolean {
+    return notification.type === "system" && notification.target?.view === "patch";
+}
+
+function patchJobBody(notification: CheevoNotification, language: LanguageCode): ReactNode {
+    const outcome = metaString(notification, "patch");
+    if (outcome === "done") {
+        return t(language, "{{game}} complete", { game: metaString(notification, "game") });
+    }
+    if (outcome === "already") {
+        return t(language, "{{name}} is already in that folder", { name: metaString(notification, "name") });
+    }
+    const n = notification.meta?.n;
+    return patchFailureText(language, metaString(notification, "code") || "cant_patch", typeof n === "number" ? n : 0);
 }
 
 function isDataTransfer(notification: CheevoNotification): boolean {
@@ -735,6 +752,7 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         && !isFileWatcherPass(notification)
         && !isMemoriesTransfer(notification)
         && !isDataTransfer(notification)
+        && !isPatchJob(notification)
         && !isMultiplayerRow(notification)
         && !isHotspotRow(notification)
         && !isChangelogRow(notification)
@@ -772,6 +790,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                 ? memoriesTransferBody(notification, language)
                                 : isDataTransfer(notification)
                                 ? dataTransferBody(notification, language)
+                                : isPatchJob(notification)
+                                ? patchJobBody(notification, language)
                                 : isBroadcast
                                 ? templateParts(language, helpWanted ? "{{name}} needs help in {{game}}" : "{{name}} wants to play {{game}}", {
                                       name: usernameSpan(metaString(notification, "name") || notification.title),
@@ -859,6 +879,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                         ? t(language, "File Watcher")
                                         : isMemoriesTransfer(notification) || isDataTransfer(notification)
                                         ? localizeRuntimeText(language, notification.title)
+                                        : isPatchJob(notification)
+                                        ? t(language, notification.title)
                                         : isBroadcast
                                         ? t(language, helpWanted ? "Looking For Help" : "Looking For Players")
                                         : isFriendRow(notification)

@@ -195,6 +195,10 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEnt
                 nav.openDataTransfer();
                 return;
             }
+            if (n.target?.view === "patch" && n.target.gameId != null && nav.openGameOverview) {
+                nav.openGameOverview(n.target.gameId);
+                return;
+            }
             if (n.target?.view === "offlineHotspot" && nav.openOfflineHotspot) {
                 nav.openOfflineHotspot();
                 return;
