@@ -257,7 +257,7 @@ export function WelcomeModal(props: WelcomeModalProps) {
 
             <div style={{ ...modalBodyStyle(), marginTop: "6px" }}>
                 {t(language, "welcome_footer_before")}
-                <span style={{ fontWeight: 700 }}>{t(language, "Settings Profile Chooser")}</span>
+                <span style={{ fontWeight: 700 }}>{t(language, "Social Presets")}</span>
                 {t(language, "welcome_footer_after")}
             </div>
 

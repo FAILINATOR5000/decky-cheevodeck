@@ -985,7 +985,7 @@ function SystemTab(props: TabContentProps) {
                 focusKey="options:setup-profiles"
                 onClick={actions.onOpenSetupProfiles}
                 disabled={disabled || state.checkingGame}
-                label={t(state.language, "Settings Profile Chooser")}
+                label={t(state.language, "Social Presets")}
                 help={t(state.language, "help_setup_profiles")}
             />
             <OptionButton

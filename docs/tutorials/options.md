@@ -6,7 +6,7 @@ The Options page contains over 200 options for those who love customization, but
 
 ## System
 
-The options here are system-related options, such as account, language, services, controller mappings, and more. One notable thing here is the **Settings Profile Chooser**. If you ever want to change between different settings profile presets again, this is the place.
+The options here are system-related options, such as account, language, services, controller mappings, and more. One notable thing here is **Social Presets** and **Playstyle Presets**. If you ever want to change between different settings profile presets again, this is the place.
 
 At the very bottom is the **Show Developer Options** toggle. Be careful when toggling this on, as more advanced options will now be visible, mostly under the Advanced tab. A lot of these developer options were for debugging purposes, and can cause strange behaviors if modified, so carefully read over the help text for any of these.
 
