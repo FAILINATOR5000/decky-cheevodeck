@@ -384,15 +384,16 @@ class CheevoCheckStore:
             data = self.load_ra_data()
             self._consoles_cache = (stamp, frozenset((data or {}).get("consoles") or {}))
             if data is None or data.get("partial"):
-                return {"available": False, "builtAt": 0, "consoles": 0}
-            built_at = to_int(data.get("builtAt", 0), 0)
-            consoles = data.get("consoles") or {}
-            summary = {
-                "available": True,
-                "builtAt": min((to_int(console.get("fetchedAt", built_at), built_at) for console in consoles.values()
-                                if isinstance(console, dict)), default=built_at),
-                "consoles": len(consoles),
-            }
+                summary = {"available": False, "builtAt": 0, "consoles": 0}
+            else:
+                built_at = to_int(data.get("builtAt", 0), 0)
+                consoles = data.get("consoles") or {}
+                summary = {
+                    "available": True,
+                    "builtAt": min((to_int(console.get("fetchedAt", built_at), built_at) for console in consoles.values()
+                                    if isinstance(console, dict)), default=built_at),
+                    "consoles": len(consoles),
+                }
             cached = self._summary_cache = (stamp, summary)
         return dict(cached[1])
 
