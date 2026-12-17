@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
+import { useModalFloor } from "../../hooks/useModalFloor";
+import { useTabsScrollToTop } from "../../hooks/useTabsScrollToTop";
 import { playOkSound } from "../../utils/navSound";
 import { snapshotOwnsButton } from "../../utils/snapshotHotkey";
 import { addEventListener, removeEventListener } from "@decky/api";
@@ -283,6 +285,10 @@ export function NotificationsModal(props: NotificationsModalProps) {
         [BUTTON_BUMPER_RIGHT]: t(language, "Archived")
     }), [language]);
 
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const floor = useModalFloor(frameRef, true);
+    useTabsScrollToTop(frameRef, "notif:tab:", language);
+
     const tabFocusArmed = useRef(false);
     useEffect(() => {
         if (!tabFocusArmed.current) {
@@ -304,7 +310,11 @@ export function NotificationsModal(props: NotificationsModalProps) {
             <style>{FADE_IN_KEYFRAMES}</style>
             <style>{NOTES_DOT_KEYFRAMES}</style>
             <CornerProbe key={`corner:${activeTab}`} surface={`modal:notifications:${activeTab}`} />
-            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+            <Focusable
+                ref={frameRef}
+                scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}
+                style={{ display: "flex", flexDirection: "column", minHeight: floor }}
+            >
                 <div ref={titleRef} style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
                     {t(language, "Notifications")}
                 </div>
@@ -425,7 +435,8 @@ export function NotificationsModal(props: NotificationsModalProps) {
                         display: "flex",
                         justifyContent: "flex-start",
                         gap: "8px",
-                        marginTop: "16px"
+                        marginTop: "auto",
+                        paddingTop: "16px"
                     }}
                     flow-children="row"
                 >
