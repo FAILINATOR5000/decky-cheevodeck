@@ -2308,6 +2308,8 @@ class CheevoCheckService:
             if not isinstance(digest, str) or not _HASH_RE.match(digest):
                 digest = self.cached_room_hash(path, system.console_id)
             if not digest:
+                if not os.path.lexists(path) and os.path.isdir(path.parent):
+                    continue
                 if kind != "plain" or (system.needs_dolphin and suffix not in systems.RAW_DISC_EXTENSIONS):
                     return None
                 digest = hash_file(path, system.console_id)
