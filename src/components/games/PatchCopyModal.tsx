@@ -133,7 +133,7 @@ type PatchCopyProps = {
     consoleId: number;
     title: string;
     row: GameHashRow;
-    bases: PatchBaseRow[];
+    bases: Promise<PatchBaseRow[]>;
     close: () => void;
 };
 
@@ -171,7 +171,7 @@ function PatchCopyModal(props: PatchCopyProps) {
     const options = fetch?.options ?? [];
 
     useEffect(() => {
-        patchCopyDefaults(consoleId, row.name, bases)
+        bases.then((rows) => patchCopyDefaults(consoleId, row.name, rows))
             .then((found) => {
                 setFile(found?.file ?? "");
                 setDest(found?.dest || found?.start || "");

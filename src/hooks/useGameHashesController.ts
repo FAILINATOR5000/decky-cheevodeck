@@ -11,14 +11,51 @@ export type UseGameHashesControllerOptions = {
     language: LanguageCode;
 };
 
+const hashesByGame = new Map<number, GameHashRow[]>();
+const HASHES_KEPT = 50;
+
+function knownHashes(gameId: number): GameHashRow[] | undefined {
+    const rows = hashesByGame.get(gameId);
+    if (rows) {
+        hashesByGame.delete(gameId);
+        hashesByGame.set(gameId, rows);
+    }
+    return rows;
+}
+
+function rememberHashes(gameId: number, rows: GameHashRow[]) {
+    hashesByGame.delete(gameId);
+    hashesByGame.set(gameId, rows);
+    for (const oldest of hashesByGame.keys()) {
+        if (hashesByGame.size <= HASHES_KEPT) {
+            break;
+        }
+        hashesByGame.delete(oldest);
+    }
+}
+
+export function gameHashRows(gameId: number): Promise<GameHashRow[]> {
+    const known = knownHashes(gameId);
+    if (known) {
+        return Promise.resolve(known);
+    }
+    return getGameHashes(gameId).then((result) => {
+        const rows = result?.results ?? [];
+        if (!result?.needsSettings && !result?.error) {
+            rememberHashes(gameId, rows);
+        }
+        return rows;
+    });
+}
+
 export function useGameHashesController(options: UseGameHashesControllerOptions) {
     const { isActive, gameId, language } = options;
 
-    const [results, setResults] = useState<GameHashRow[]>([]);
+    const [results, setResults] = useState<GameHashRow[]>(() => (gameId != null ? knownHashes(gameId) : undefined) ?? []);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [needsSettings, setNeedsSettings] = useState(false);
-    const [hashesForGameId, setHashesForGameId] = useState<number | null>(null);
+    const [hashesForGameId, setHashesForGameId] = useState<number | null>(() => gameId != null && knownHashes(gameId) !== undefined ? gameId : null);
 
     const [downloadingMd5, setDownloadingMd5] = useState<string | null>(null);
 
@@ -28,10 +65,13 @@ export function useGameHashesController(options: UseGameHashesControllerOptions)
         if (gameId === hashesForGameId) {
             return;
         }
-        setResults([]);
+        const known = gameId != null ? knownHashes(gameId) : undefined;
+        runIdRef.current += 1;
+        setLoading(false);
+        setResults(known ?? []);
         setError(null);
         setNeedsSettings(false);
-        setHashesForGameId(null);
+        setHashesForGameId(known ? gameId : null);
     }, [gameId, hashesForGameId]);
 
     const loadHashes = useCallback(async () => {
@@ -43,12 +83,22 @@ export function useGameHashesController(options: UseGameHashesControllerOptions)
         runIdRef.current = runId;
         const owned = () => runIdRef.current === runId;
 
+        const known = knownHashes(targetId);
+        if (known) {
+            setResults(known);
+            setHashesForGameId(targetId);
+            return;
+        }
+
         setLoading(true);
         setError(null);
         setResults([]);
 
         try {
             const result = await getGameHashes(targetId);
+            if (!result.needsSettings && !result.error) {
+                rememberHashes(targetId, result.results ?? []);
+            }
             if (!owned()) {
                 return;
             }
@@ -56,7 +106,7 @@ export function useGameHashesController(options: UseGameHashesControllerOptions)
                 setNeedsSettings(true);
                 return;
             }
-            setResults(result.results ?? []);
+            setResults(knownHashes(targetId) ?? result.results ?? []);
             setHashesForGameId(targetId);
             if (result.error) {
                 setError(result.error);

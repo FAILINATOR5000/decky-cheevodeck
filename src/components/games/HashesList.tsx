@@ -15,7 +15,8 @@ import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { BUTTON_SECONDARY } from "../../utils/gamepadButtons";
 import { usePatchJobs } from "../../utils/patchJobs";
-import { getGameHashes, type GameHashRow } from "../../api";
+import { type GameHashRow } from "../../api";
+import { gameHashRows } from "../../hooks/useGameHashesController";
 import type { UiSize } from "../../types";
 
 const KNOWN_LABELS: Record<string, string> = {
@@ -127,21 +128,21 @@ export function HashesList(props: HashesListProps) {
         const own = results.filter((entry) => !entry.patchUrl);
         const baseRows = own.length > 0 || coreGameId == null || coreGameId === gameId
             ? Promise.resolve(own)
-            : getGameHashes(coreGameId)
-                .then((core) => (core?.results ?? []).filter((entry) => !entry.patchUrl))
+            : gameHashRows(coreGameId)
+                .then((core) => core.filter((entry) => !entry.patchUrl))
                 .catch((e) => {
                     logError("patch: reading the base game's hashes", e);
                     return [];
                 });
-        void Promise.all([consoleIdFor(consoleName), baseRows])
-            .then(([consoleId, rows]) => {
+        void consoleIdFor(consoleName)
+            .then((consoleId) => {
                 if (consoleId <= 0) {
                     toaster.toast({ title: t(language, "Make Patched Copy"), body: t(language, "This patch can't be opened here.") });
                     return;
                 }
                 showPatchCopy({
                     language, gameId, consoleId, title, row,
-                    bases: rows.map((entry) => ({ md5: entry.md5, name: entry.name }))
+                    bases: baseRows.then((rows) => rows.map((entry) => ({ md5: entry.md5, name: entry.name })))
                 });
             })
             .catch((e) => logError("patch: opening Make Patched Copy", e))
