@@ -1369,7 +1369,7 @@ class PatchService:
         decky.logger.info("patch: results quick-add %s", status)
         return status
 
-    def _check_destination(self, folder: str):
+    def _check_destination(self, folder: str, writable: bool = True):
         if not folder or not os.path.isabs(folder):
             raise PatchJobError("bad_dest", "not an absolute path")
         rows = _mountinfo()
@@ -1383,10 +1383,30 @@ class PatchService:
         if not os.path.isdir(real) or not self._allowed(real):
             raise PatchJobError("bad_dest", real)
         mount = _mount_for(real, rows) or mount
-        code, _out, _err = subprocess_util.run_command(["/usr/bin/test", "-w", real], timeout=30, as_data_owner=True)
-        if code != 0:
+        if writable and not _user_can_write(real):
             raise PatchJobError("read_only", f"{real} isn't writable")
         return real, mount
+
+    def dest_state(self, folder) -> dict:
+        try:
+            real, _mount = self._check_destination(str(folder or ""), writable=False)
+        except PatchJobError:
+            return {"writable": None}
+        return {"writable": _user_can_write(real)}
+
+    def make_writable(self, folder) -> dict:
+        if child_owner() is None:
+            return {"ok": False}
+        try:
+            real, _mount = self._check_destination(str(folder or ""), writable=False)
+        except PatchJobError as exc:
+            return {"ok": False, "error": exc.code}
+        code, _out, err = subprocess_util.run_command(["/usr/bin/chmod", "u+w", real], timeout=30, as_data_owner=True)
+        if code != 0 or not _user_can_write(real):
+            decky.logger.warning("patch: couldn't make %s writable (%s)", real, err.strip()[-200:])
+            return {"ok": False}
+        decky.logger.info("patch: made %s writable", real)
+        return {"ok": True}
 
     def _check_source(self, path: str) -> str:
         if not path or not os.path.isabs(path):
@@ -2520,6 +2540,11 @@ def _already_here(job, names: list, identity, source: str) -> str:
         if (st.st_dev, st.st_ino) != identity[:2] and stat.S_ISREG(st.st_mode):
             return candidate
     return ""
+
+
+def _user_can_write(path: str) -> bool:
+    code, _out, _err = subprocess_util.run_command(["/usr/bin/test", "-w", path], timeout=30, as_data_owner=True)
+    return code == 0
 
 
 def _family(name: str) -> str:

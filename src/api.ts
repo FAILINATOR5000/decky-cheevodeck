@@ -2136,6 +2136,8 @@ export const patchCreate = callable<
     { job?: string; error?: string }
 >("patch_create");
 export const patchStop = callable<[string], { ok: boolean }>("patch_stop");
+export const patchDestState = callable<[string], { writable: boolean | null }>("patch_dest_state");
+export const patchMakeWritable = callable<[string], { ok: boolean; error?: string }>("patch_make_writable");
 export const patchRelease = callable<[string], { ok: boolean }>("patch_release");
 export const patchStatus = callable<
     [],

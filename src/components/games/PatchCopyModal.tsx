@@ -5,6 +5,8 @@ import {
     multiplayerPickStartFolder,
     patchCopyDefaults,
     patchCreate,
+    patchDestState,
+    patchMakeWritable,
     patchFetch,
     patchProbe,
     patchRelease,
@@ -158,6 +160,9 @@ function PatchCopyModal(props: PatchCopyProps) {
     const [probedFile, setProbedFile] = useState("");
     const [saveAs, setSaveAs] = useState(true);
     const [dolphinInstalled, setDolphinInstalled] = useState(true);
+    const [destWritable, setDestWritable] = useState<boolean | null>(null);
+    const [makeWritable, setMakeWritable] = useState(false);
+    const [writableFailed, setWritableFailed] = useState(false);
     const [creating, setCreating] = useState(false);
     const [result, setResult] = useState<PatchOutcome | null>(null);
     const [stopArmed, setStopArmed] = useState(false);
@@ -297,7 +302,31 @@ function PatchCopyModal(props: PatchCopyProps) {
     const needsDolphin = !dolphinInstalled && (DOLPHIN_SOURCES.includes(suffix) || (rvzLabel && saveAs));
     const singleUnfit = options.length === 1 && probedFile === file && fits[options[0].id] === false;
     const knownUnfit = chosen !== null && probedFile === file && fits[chosen.id] === false;
-    const canCreate = phase === "ready" && file !== "" && dest !== "" && chosen !== null && !knownUnfit && !needsDolphin;
+    const canCreate = phase === "ready" && file !== "" && dest !== "" && chosen !== null && !knownUnfit && !needsDolphin
+        && (destWritable !== false || makeWritable);
+
+    useEffect(() => {
+        setDestWritable(null);
+        setMakeWritable(false);
+        setWritableFailed(false);
+    }, [dest]);
+
+    useEffect(() => {
+        if (!dest || phase !== "ready") {
+            return;
+        }
+        let live = true;
+        patchDestState(dest)
+            .then((state) => {
+                if (live) {
+                    setDestWritable(state?.writable ?? null);
+                }
+            })
+            .catch((e) => logError("patch: checking the save folder", e));
+        return () => {
+            live = false;
+        };
+    }, [dest, phase === "ready"]);
 
     useLayoutEffect(() => {
         if (!dolphinInstalled || !installedHereRef.current) {
@@ -384,7 +413,31 @@ function PatchCopyModal(props: PatchCopyProps) {
         }
         setCreating(true);
         setResult(null);
-        patchCreate(key, chosen.id, file, dest, saveAsLabel !== null ? saveAs : true)
+        if (destWritable === false) {
+            patchMakeWritable(dest)
+                .then((made) => {
+                    if (made?.ok) {
+                        setDestWritable(true);
+                        start(key, chosen.id);
+                        return;
+                    }
+                    setCreating(false);
+                    setMakeWritable(false);
+                    setWritableFailed(true);
+                })
+                .catch((e) => {
+                    logError("patch: making the save folder writable", e);
+                    setCreating(false);
+                    setMakeWritable(false);
+                    setWritableFailed(true);
+                });
+            return;
+        }
+        start(key, chosen.id);
+    }
+
+    function start(fetchKey: string, optionId: string) {
+        patchCreate(fetchKey, optionId, file, dest, saveAsLabel !== null ? saveAs : true)
             .then((started) => {
                 if (started?.job) {
                     setJobId(started.job);
@@ -522,6 +575,26 @@ function PatchCopyModal(props: PatchCopyProps) {
                         </div>
                     </FocusableItem>
                 ))}
+                {destWritable === false && (
+                    <>
+                        <div style={{ ...body, color: errorRed, fontWeight: 700 }}>
+                            {t(language, writableFailed ? "Couldn't make that folder writable." : "That folder is read-only.")}
+                        </div>
+                        {!writableFailed && (
+                            <>
+                                <ToggleRow
+                                    focusKey="patchcopy:writable"
+                                    focusFallback={["patchcopy:dest", "patchcopy:close"]}
+                                    label={t(language, "Make Writable")}
+                                    value={makeWritable}
+                                    onChange={setMakeWritable}
+                                    bottomSeparator="none"
+                                />
+                                <div style={dim}>{t(language, "Make Writable lets CheevoDeck save there. A synced folder passes the change on to your other devices.")}</div>
+                            </>
+                        )}
+                    </>
+                )}
             </>
         );
     }
