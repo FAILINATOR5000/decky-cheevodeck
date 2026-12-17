@@ -77,6 +77,9 @@ DOLPHIN_SYSTEMS = (16, 19)
 RVZ_OPTIONS = ("-f", "rvz", "-b", "131072", "-c", "zstd", "-l", "5")
 WII_DUAL_LAYER = 8_511_160_320
 CHD_SYSTEMS = (12, 21, 41, 39, 9, 76, 40, 56, 49, 43)
+M3U_SYSTEMS = (9, 12, 16, 19, 21, 29, 37, 39, 40, 43, 47, 49, 76)
+M3U_ASKED_ONLY = (21,)
+M3U_ENTRIES = (".cue", ".chd", ".gdi", ".rvz", ".iso", ".gcz", ".wia", ".cdi", ".pbp", ".cso", ".ccd", ".dsk", ".d88")
 ZIP_SYSTEMS = (1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 25, 28, 44, 51, 69, 81)
 DVD_SYSTEMS = (21, 41)
 MAX_SHEET_BYTES = 64 * 1024
@@ -166,8 +169,9 @@ class _Fetch:
 
 
 class _Job:
-    def __init__(self, *, job_id, fetch, option, file_path, dest_dir, save_as):
+    def __init__(self, *, job_id, fetch, option, file_path, dest_dir, save_as, m3u=None):
         self.id = job_id
+        self.m3u = m3u
         self.fetch = fetch
         self.option = option
         self.file_path = file_path
@@ -409,8 +413,12 @@ class PatchService:
             "default": self._default(fetch, fits, real),
         }
 
-    def create(self, key, option_id, file_path, dest_dir, save_as) -> dict:
+    def create(self, key, option_id, file_path, dest_dir, save_as, m3u=None) -> dict:
         if not isinstance(save_as, bool):
+            return {"error": "bad_request"}
+        if m3u is not None and not (isinstance(m3u, dict) and isinstance(m3u.get("discs"), list)
+                                    and all(isinstance(name, str) for name in m3u["discs"])
+                                    and isinstance(m3u.get("up"), bool)):
             return {"error": "bad_request"}
         fetch = self._live_fetch(key)
         if fetch is None or fetch.state != "ready":
@@ -424,7 +432,7 @@ class PatchService:
             if self._fetches.get(fetch.key) is not fetch or fetch.cancel.is_set():
                 return {"error": "expired"}
             job = _Job(job_id=secrets.token_hex(6), fetch=fetch, option=option, file_path=str(file_path or ""),
-                       dest_dir=str(dest_dir or ""), save_as=save_as)
+                       dest_dir=str(dest_dir or ""), save_as=save_as, m3u=m3u)
             fetch.committed = True
             fetch.outcome = None
             fetch.outcome_job = ""
@@ -924,10 +932,10 @@ class PatchService:
         name = stem + ".zip" if save_zip else rom_name
         found = _already_here(job, [rom_name, *(stem + ending for ending in ARCHIVE_SUFFIXES)], identity, source_path)
         if found:
-            return {"ok": True, "already": True, "name": found, "folder": job.dest_dir}
+            return self._already(job, found)
         name, already = self._free_name(job, name, identity, console_id)
         if already:
-            return {"ok": True, "already": True, "name": name, "folder": job.dest_dir}
+            return self._already(job, name)
 
         self._step(job, "apply", total=total)
         built = job.pinned / f"built{extension}"
@@ -958,7 +966,10 @@ class PatchService:
         final_path = str(Path(dest_real) / final)
         self._remember_hash(final_path, console_id, fetch.target_md5)
         note = self._register(job, [final_path], console_id)
-        return {"ok": True, "name": final, "folder": job.dest_dir, "note": note}
+        outcome = {"ok": True, "name": final, "folder": job.dest_dir, "note": note}
+        if job.m3u:
+            outcome.update(self._write_m3u(job, final))
+        return outcome
 
     def _make_disc(self, job, source_path: str, identity, mount, dest_real: str) -> dict:
         fetch = job.fetch
@@ -985,7 +996,7 @@ class PatchService:
         found = _already_here(job, [stem + ending for ending in DISC_SUFFIXES + ARCHIVE_SUFFIXES if ending != ".m3u"],
                               identity, source_path)
         if found:
-            return {"ok": True, "already": True, "name": found, "folder": job.dest_dir}
+            return self._already(job, found)
         early = None
         if suffix in DOLPHIN_SOURCES:
             shape = {"kind": "image", "tracks": [{"ext": ".iso", "number": 1}]}
@@ -995,7 +1006,7 @@ class PatchService:
 
             early, already = self._free_base(job, stem, early_names, identity, console_id)
             if already:
-                return {"ok": True, "already": True, "name": early_names(early)["row"], "folder": job.dest_dir}
+                return self._already(job, early_names(early)["row"])
 
         disc = self._disc_layout(job, source_path, suffix, chdman)
         self._check_unchanged(job, source_path, identity)
@@ -1011,7 +1022,7 @@ class PatchService:
 
         base, already = (early, False) if early is not None else self._free_base(job, stem, names, identity, console_id)
         if already:
-            return {"ok": True, "already": True, "name": names(base)["row"], "folder": job.dest_dir}
+            return self._already(job, names(base)["row"])
         plan = names(base)
 
         sizes = []
@@ -1122,7 +1133,10 @@ class PatchService:
         final_path = str(Path(dest_real) / final)
         self._remember_hash(final_path, console_id, fetch.target_md5)
         note = self._register(job, [str(Path(dest_real) / row["name"]) for row in reversed(placed)], console_id)
-        return {"ok": True, "name": final, "folder": job.dest_dir, "note": note}
+        outcome = {"ok": True, "name": final, "folder": job.dest_dir, "note": note}
+        if job.m3u:
+            outcome.update(self._write_m3u(job, final))
+        return outcome
 
     def _disc_layout(self, job, source_path: str, suffix: str, chdman) -> dict:
         if suffix == ".chd":
@@ -1386,6 +1400,66 @@ class PatchService:
         if writable and not _user_can_write(real):
             raise PatchJobError("read_only", f"{real} isn't writable")
         return real, mount
+
+    def m3u_plan(self, folder, console_id, target_name, disc_set) -> dict:
+        try:
+            real, _mount = self._check_destination(str(folder or ""), writable=False)
+        except PatchJobError:
+            return {"m3u": None}
+        plan = _m3u_plan(real, to_int(console_id, 0), str(target_name or ""), disc_set)
+        if plan is None:
+            return {"m3u": None}
+        parent = os.path.dirname(real)
+        usable = parent != real and self._allowed(parent) and _user_can_write(parent)
+        return {"m3u": {
+            "name": plan["name"],
+            "suggest": not plan["single"] and to_int(console_id, 0) not in M3U_ASKED_ONLY,
+            "here": os.path.lexists(os.path.join(real, plan["name"])),
+            "parent": parent if usable else "",
+            "parentHas": usable and os.path.lexists(os.path.join(parent, plan["name"])),
+        }}
+
+    def _already(self, job, name: str) -> dict:
+        outcome = {"ok": True, "already": True, "name": name, "folder": job.dest_dir}
+        if job.m3u:
+            stem = Path(name).stem
+            entry = name if Path(name).suffix.lower() in M3U_ENTRIES else next(
+                (stem + ending for ending in M3U_ENTRIES if os.path.isfile(os.path.join(job.dest_real, stem + ending))), name)
+            outcome.update(self._write_m3u(job, entry))
+        return outcome
+
+    def _write_m3u(self, job, own_name: str) -> dict:
+        plan = _m3u_plan(job.dest_real, job.fetch.console_id, job.fetch.target_name, job.m3u["discs"])
+        if plan is None:
+            return {"m3uFailed": True}
+        files = {**plan["files"], plan["own"]: own_name}
+        up = job.m3u["up"]
+        where = os.path.dirname(job.dest_real) if up else job.dest_real
+        prefix = os.path.basename(job.dest_real) + "/" if up else ""
+        lines = [prefix + files[position] for position in sorted(files)]
+        try:
+            if not self._allowed(where) or not _user_can_write(where):
+                raise OSError(f"{where} isn't writable")
+            folder_fd = open_dir(where, trusted=Path("/"))
+            try:
+                fd = os.open(plan["name"], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644,
+                             dir_fd=folder_fd)
+                try:
+                    chown_to_data_owner(fd)
+                    with os.fdopen(fd, "w", encoding="utf-8") as out:
+                        out.write("\n".join(lines) + "\n")
+                except OSError:
+                    os.unlink(plan["name"], dir_fd=folder_fd)
+                    raise
+            finally:
+                os.close(folder_fd)
+        except FileExistsError:
+            return {"m3uExists": True}
+        except OSError as exc:
+            decky.logger.warning("patch: couldn't write %s (%s)", plan["name"], exc)
+            return {"m3uFailed": True}
+        decky.logger.info("patch: wrote %s with %d discs", os.path.join(where, plan["name"]), len(lines))
+        return {"m3u": plan["name"]}
 
     def dest_state(self, folder) -> dict:
         try:
@@ -2540,6 +2614,38 @@ def _already_here(job, names: list, identity, source: str) -> str:
         if (st.st_dev, st.st_ino) != identity[:2] and stat.S_ISREG(st.st_mode):
             return candidate
     return ""
+
+
+def _m3u_plan(folder: str, console_id: int, target_name: str, disc_set):
+    if console_id not in M3U_SYSTEMS or not isinstance(disc_set, list):
+        return None
+    if len(disc_set) < 2:
+        title = _sanitize(_output_name(target_name, target_name, ""))
+        return {"name": title + ".m3u", "files": {}, "own": (1, 0), "single": True} if title else None
+    own = disc_sets.parse(_output_name(target_name, target_name, ""))
+    if own is None:
+        return None
+    discs = {}
+    for entry in disc_set:
+        stem = _output_name(str(entry), str(entry), "")
+        found = disc_sets.parse(stem)
+        if found is None or found[:2] != own[:2]:
+            return None
+        discs[found[2]] = stem
+    if len(discs) != len(disc_set) or own[2] not in discs:
+        return None
+    files = {}
+    for position, stem in discs.items():
+        if position == own[2]:
+            continue
+        name = next((stem + ending for ending in M3U_ENTRIES if os.path.isfile(os.path.join(folder, stem + ending))), None)
+        if name is None:
+            return None
+        files[position] = name
+    title = _sanitize(" ".join(part for part in own[:2] if part))
+    if not title:
+        return None
+    return {"name": title + ".m3u", "files": files, "own": own[2], "single": False}
 
 
 def _user_can_write(path: str) -> bool:

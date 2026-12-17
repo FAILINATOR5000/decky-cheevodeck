@@ -32,8 +32,11 @@ class GameHashesMixin(PluginContext):
     async def patch_probe(self, key, file_path):
         return await asyncio.to_thread(self.patch_service.probe, key, file_path)
 
-    async def patch_create(self, key, option_id, file_path, dest_dir, save_as):
-        return await asyncio.to_thread(self.patch_service.create, key, option_id, file_path, dest_dir, save_as)
+    async def patch_create(self, key, option_id, file_path, dest_dir, save_as, m3u=None):
+        return await asyncio.to_thread(self.patch_service.create, key, option_id, file_path, dest_dir, save_as, m3u)
+
+    async def patch_m3u_plan(self, folder, console_id, target_name, disc_set):
+        return await asyncio.to_thread(self.patch_service.m3u_plan, folder, console_id, target_name, disc_set)
 
     async def patch_dest_state(self, folder):
         return await asyncio.to_thread(self.patch_service.dest_state, folder)

@@ -6,6 +6,7 @@ import {
     patchCopyDefaults,
     patchCreate,
     patchDestState,
+    patchM3uPlan,
     patchMakeWritable,
     patchFetch,
     patchProbe,
@@ -140,11 +141,12 @@ type PatchCopyProps = {
     title: string;
     row: GameHashRow;
     bases: Promise<PatchBaseRow[]>;
+    discSet: string[];
     close: () => void;
 };
 
 function PatchCopyModal(props: PatchCopyProps) {
-    const { language, gameId, consoleId, title, row, bases, close } = props;
+    const { language, gameId, consoleId, title, row, bases, discSet, close } = props;
     const jobs = usePatchJobs();
     const running = jobs.job && jobs.job.targetMd5 === row.md5 ? jobs.job : null;
     const [key, setKey] = useState<string | null>(running?.key ?? null);
@@ -163,6 +165,10 @@ function PatchCopyModal(props: PatchCopyProps) {
     const [destWritable, setDestWritable] = useState<boolean | null>(null);
     const [makeWritable, setMakeWritable] = useState(false);
     const [writableFailed, setWritableFailed] = useState(false);
+    const [m3uPlan, setM3uPlan] = useState<{ name: string; suggest: boolean; here: boolean; parent: string; parentHas: boolean } | null>(null);
+    const [makeM3u, setMakeM3u] = useState(true);
+    const [m3uUp, setM3uUp] = useState(false);
+    const m3uTouchedRef = useRef(false);
     const [creating, setCreating] = useState(false);
     const [result, setResult] = useState<PatchOutcome | null>(null);
     const [stopArmed, setStopArmed] = useState(false);
@@ -309,7 +315,32 @@ function PatchCopyModal(props: PatchCopyProps) {
         setDestWritable(null);
         setMakeWritable(false);
         setWritableFailed(false);
+        setM3uPlan(null);
+        setM3uUp(false);
+        m3uTouchedRef.current = false;
     }, [dest]);
+
+    useEffect(() => {
+        if (!dest || phase !== "ready") {
+            return;
+        }
+        let live = true;
+        patchM3uPlan(dest, consoleId, row.name, discSet)
+            .then((found) => {
+                if (live) {
+                    setM3uPlan(found?.m3u ?? null);
+                    if (!m3uTouchedRef.current) {
+                        setMakeM3u(found?.m3u?.suggest ?? false);
+                    }
+                }
+            })
+            .catch((e) => logError("patch: checking for the rest of the disc set", e));
+        return () => {
+            live = false;
+        };
+    }, [dest, phase === "ready"]);
+
+    const m3uTaken = m3uPlan !== null && (m3uUp ? m3uPlan.parentHas : m3uPlan.here);
 
     useEffect(() => {
         if (!dest || phase !== "ready") {
@@ -437,7 +468,8 @@ function PatchCopyModal(props: PatchCopyProps) {
     }
 
     function start(fetchKey: string, optionId: string) {
-        patchCreate(fetchKey, optionId, file, dest, saveAsLabel !== null ? saveAs : true)
+        const m3u = m3uPlan && makeM3u && !m3uTaken ? { discs: discSet, up: m3uUp && m3uPlan.parent !== "" } : null;
+        patchCreate(fetchKey, optionId, file, dest, saveAsLabel !== null ? saveAs : true, m3u)
             .then((started) => {
                 if (started?.job) {
                     setJobId(started.job);
@@ -595,6 +627,38 @@ function PatchCopyModal(props: PatchCopyProps) {
                         )}
                     </>
                 )}
+                {m3uPlan && (
+                    <>
+                        <ToggleRow
+                            focusKey="patchcopy:m3u"
+                            focusFallback={["patchcopy:dest", "patchcopy:close"]}
+                            label={t(language, "Make M3U")}
+                            value={makeM3u}
+                            onChange={(on) => {
+                                m3uTouchedRef.current = true;
+                                setMakeM3u(on);
+                            }}
+                            bottomSeparator="none"
+                        />
+                        {makeM3u && m3uPlan.parent !== "" && (
+                            <ToggleRow
+                                focusKey="patchcopy:m3uup"
+                                focusFallback={["patchcopy:m3u", "patchcopy:close"]}
+                                label={t(language, "Save M3U in Parent Directory")}
+                                value={m3uUp}
+                                onChange={setM3uUp}
+                                bottomSeparator="none"
+                            />
+                        )}
+                        {makeM3u && (
+                            <div style={{ ...dim, overflowWrap: "anywhere", color: m3uTaken ? warnAmber : undefined }}>
+                                {m3uTaken
+                                    ? t(language, "That playlist is already there.")
+                                    : t(language, "Playlist: {{path}}", { path: shortPath(`${m3uUp ? m3uPlan.parent : dest}/${m3uPlan.name}`) })}
+                            </div>
+                        )}
+                    </>
+                )}
             </>
         );
     }
@@ -614,6 +678,9 @@ function PatchCopyModal(props: PatchCopyProps) {
                     </div>
                     {result.folder && <div style={{ ...dim, overflowWrap: "anywhere" }}>{t(language, "in {{folder}}", { folder: shortPath(result.folder) })}</div>}
                     {note && <div style={{ ...modalBodyStyle(), color: warnAmber }}>{t(language, note)}</div>}
+                    {result.m3u && <div style={{ ...dim, overflowWrap: "anywhere" }}>{t(language, "Playlist saved as {{name}}", { name: result.m3u })}</div>}
+                    {result.m3uExists && <div style={{ ...modalBodyStyle(), color: warnAmber }}>{t(language, "That playlist is already there.")}</div>}
+                    {result.m3uFailed && <div style={{ ...modalBodyStyle(), color: warnAmber }}>{t(language, "Couldn't write the playlist.")}</div>}
                 </div>
             );
         }

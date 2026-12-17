@@ -140,8 +140,10 @@ export function HashesList(props: HashesListProps) {
                     toaster.toast({ title: t(language, "Make Patched Copy"), body: t(language, "This patch can't be opened here.") });
                     return;
                 }
+                const discSet = results.filter((entry) => entry.patchUrl && entry.patchUrl === row.patchUrl).map((entry) => entry.name);
                 showPatchCopy({
                     language, gameId, consoleId, title, row,
+                    discSet,
                     bases: baseRows.then((rows) => rows.map((entry) => ({ md5: entry.md5, name: entry.name })))
                 });
             })

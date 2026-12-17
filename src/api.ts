@@ -2091,6 +2091,9 @@ export type PatchOutcome = {
     folder?: string;
     note?: string;
     n?: number;
+    m3u?: string;
+    m3uExists?: boolean;
+    m3uFailed?: boolean;
 };
 export type PatchFetchState = {
     key: string;
@@ -2132,10 +2135,14 @@ export const patchProbe = callable<
     { options?: { id: string; fits: boolean | null }[]; default?: string; error?: string }
 >("patch_probe");
 export const patchCreate = callable<
-    [string, string, string, string, boolean],
+    [string, string, string, string, boolean, { discs: string[]; up: boolean } | null],
     { job?: string; error?: string }
 >("patch_create");
 export const patchStop = callable<[string], { ok: boolean }>("patch_stop");
+export const patchM3uPlan = callable<
+    [string, number, string, string[]],
+    { m3u: { name: string; suggest: boolean; here: boolean; parent: string; parentHas: boolean } | null }
+>("patch_m3u_plan");
 export const patchDestState = callable<[string], { writable: boolean | null }>("patch_dest_state");
 export const patchMakeWritable = callable<[string], { ok: boolean; error?: string }>("patch_make_writable");
 export const patchRelease = callable<[string], { ok: boolean }>("patch_release");
