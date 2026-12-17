@@ -2370,6 +2370,9 @@ class CheevoCheckService:
             return None
         return self._chdman_path
 
+    def deck_env(self) -> dict:
+        return self._deck_env()
+
     def user_can_read(self, path) -> bool:
         if child_owner() is None:
             return True

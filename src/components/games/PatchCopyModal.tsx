@@ -109,7 +109,7 @@ function patchStepText(language: LanguageCode, step: string, pct: number | null,
             ? t(language, "Making the patched copy… {{done}} of {{total}} MB", { done: megabytes(detail.done ?? 0), total: megabytes(detail.total) })
             : t(language, "Making copy…");
     }
-    if (step === "check" || step === "check_chd") {
+    if (step === "check" || step === "check_chd" || step === "check_rvz") {
         return t(language, "Checking it against RA's hash…");
     }
     if (step === "ready") {

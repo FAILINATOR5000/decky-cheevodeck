@@ -24,6 +24,7 @@ import chd_reader
 import disc_sets
 import rom_patcher
 import subprocess_util
+from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
 from notifications import emit_notification
 from services.game_hashes_service import PATCH_CANCELED, PatchDownloadError
 from utils import child_owner, chown_to_data_owner, ensure_dir, is_newer_schema, open_dir, to_int
@@ -70,7 +71,11 @@ MEDIA_ROOTS = ("/run/media", "/media")
 ARCHIVE_SUFFIXES = (".zip", ".7z", ".rar")
 DISC_SUFFIXES = (".cue", ".bin", ".img", ".gdi", ".chd", ".iso", ".gcm", ".rvz", ".gcz", ".wia",
                  ".cso", ".zso", ".m3u", ".ccd", ".toc", ".cdi", ".pbp", ".ciso", ".wbfs")
-DISC_SOURCES = (".cue", ".gdi", ".chd", ".iso", ".gcm", ".bin", ".img")
+DISC_SOURCES = (".cue", ".gdi", ".chd", ".iso", ".gcm", ".bin", ".img", ".rvz", ".gcz", ".wia")
+DOLPHIN_SOURCES = (".rvz", ".gcz", ".wia")
+DOLPHIN_SYSTEMS = (16, 19)
+RVZ_OPTIONS = ("-f", "rvz", "-b", "131072", "-c", "zstd", "-l", "5")
+WII_DUAL_LAYER = 8_511_160_320
 CHD_SYSTEMS = (12, 21, 41, 39, 9, 76, 40, 56, 49, 43)
 DVD_SYSTEMS = (21, 41)
 MAX_SHEET_BYTES = 64 * 1024
@@ -170,6 +175,7 @@ class _Job:
         self.pinned = None
         self.member_fd = None
         self.fds = []
+        self.dolphin_fd = None
         self.step = "apply"
         self.pct = None
         self.detail = {}
@@ -945,13 +951,32 @@ class PatchService:
         suffix = Path(source_path).suffix.lower()
         members = [fetch.members[member_id] for member_id in job.option["members"]]
         chdman = self._cheevo_check.chdman_path()
-        save_chd = job.save_as and chdman is not None and console_id not in (16, 19) and (
+        save_chd = job.save_as and chdman is not None and console_id not in DOLPHIN_SYSTEMS and (
             suffix == ".chd" or console_id in CHD_SYSTEMS)
-        steps = (["extract"] if suffix == ".chd" else []) + ["apply", "check"]
+        save_rvz = job.save_as and console_id in DOLPHIN_SYSTEMS
+        if suffix in DOLPHIN_SOURCES and console_id not in DOLPHIN_SYSTEMS:
+            raise PatchJobError("cant_patch", "a GameCube or Wii file for another system")
+        if (suffix in DOLPHIN_SOURCES or save_rvz) and not self._cheevo_check.dolphin_installed():
+            raise PatchJobError("cant_patch", "Dolphin isn't installed")
+        steps = (["extract"] if suffix == ".chd" or suffix in DOLPHIN_SOURCES else []) + ["apply", "check"]
         if save_chd:
             steps += ["convert_chd", "check_chd"]
+        if save_rvz:
+            steps += ["convert_rvz", "check_rvz"]
         job.steps = steps + ["save"]
         self._step(job, job.steps[0], total=None)
+
+        stem = _output_name(fetch.target_name, members[0]["name"], "")
+        early = None
+        if suffix in DOLPHIN_SOURCES:
+            shape = {"kind": "image", "tracks": [{"ext": ".iso", "number": 1}]}
+
+            def early_names(base):
+                return _disc_names(shape, base, "rvz" if save_rvz else None)
+
+            early, already = self._free_base(job, stem, early_names, identity, console_id)
+            if already:
+                return {"ok": True, "already": True, "name": early_names(early)["row"], "folder": job.dest_dir}
 
         disc = self._disc_layout(job, source_path, suffix, chdman)
         self._check_unchanged(job, source_path, identity)
@@ -960,12 +985,12 @@ class PatchService:
             save_chd = False
             job.steps = [step for step in job.steps if step not in ("convert_chd", "check_chd")]
 
-        stem = _output_name(fetch.target_name, members[0]["name"], "")
+        container = "chd" if save_chd else "rvz" if save_rvz else None
 
         def names(base):
-            return _disc_names(disc, base, save_chd)
+            return _disc_names(disc, base, container)
 
-        base, already = self._free_base(job, stem, names, identity, console_id)
+        base, already = (early, False) if early is not None else self._free_base(job, stem, names, identity, console_id)
         if already:
             return {"ok": True, "already": True, "name": names(base)["row"], "folder": job.dest_dir}
         plan = names(base)
@@ -980,7 +1005,7 @@ class PatchService:
         packed_source = suffix == ".chd"
         packed = os.fstat(job.source_fd).st_size if packed_source else total
         held = sum(track["size"] for track in disc["tracks"]) if "scratch" in disc else 0
-        if save_chd:
+        if save_chd or save_rvz:
             self._check_space(job, mount, temp=max(total, total + packed - held), dest=packed,
                               largest=packed if packed_source else 0, held=held)
         else:
@@ -1039,6 +1064,19 @@ class PatchService:
             if digest != fetch.target_md5:
                 raise PatchJobError("mismatch")
             placing = [(chd_fd, plan["chd"])]
+        elif save_rvz:
+            self._step(job, "convert_rvz", total=None)
+            dolphin_fd = self._dolphin_folder(job)
+            made = job.folder / "dolphin" / plan["chd"]
+            self._dolphin(job, ["convert", "-u", str(job.folder / "dolphin" / "udir"), "-i", str(hashed), "-o", str(made),
+                                *RVZ_OPTIONS], watch=_read_progress(job, str(hashed), total, self._emit_job))
+            self._step(job, "check_rvz")
+            digest = self._rchash(job, made)
+            if digest == "":
+                raise PatchJobError("check_failed")
+            if digest != fetch.target_md5:
+                raise PatchJobError("mismatch")
+            placing = [(dolphin_fd, plan["chd"])]
         else:
             placing = [(out_fd, name) for name in plan["tracks"]]
             if disc["kind"] != "image":
@@ -1070,6 +1108,8 @@ class PatchService:
     def _disc_layout(self, job, source_path: str, suffix: str, chdman) -> dict:
         if suffix == ".chd":
             return self._unpack_chd(job, source_path, chdman)
+        if suffix in DOLPHIN_SOURCES:
+            return self._unpack_dolphin(job, source_path)
         if suffix in (".cue", ".gdi"):
             text = _read_sheet(job.source_fd)
             return _sheet_layout(text, suffix, os.path.dirname(source_path), job, extracted=0)
@@ -1128,6 +1168,62 @@ class PatchService:
         layout.update({"tag": tag, "hunk": hunk, "scratch": (disc_fd, [sheet] + [track["name"] for track in layout["tracks"]])})
         return layout
 
+    def _dolphin_folder(self, job) -> int:
+        if job.dolphin_fd is None:
+            job.dolphin_fd = _subdir(job.dir_fd, "dolphin", for_user=True)
+            job.fds.append(job.dolphin_fd)
+        return job.dolphin_fd
+
+    def _unpack_dolphin(self, job, source_path: str) -> dict:
+        header = os.pread(job.source_fd, 0x2C, 0)
+        iso_size = 0
+        if len(header) == 0x2C and header[:4] in (b"RVZ\x01", b"WIA\x01"):
+            iso_size = struct.unpack(">Q", header[0x24:0x2C])[0]
+        elif len(header) == 0x2C and header[:4] == b"\x01\xc0\x0b\xb1":
+            iso_size = struct.unpack("<Q", header[0x10:0x18])[0]
+        if iso_size > WII_DUAL_LAYER:
+            iso_size = 0
+        self._check_temp_space(job, iso_size or WII_DUAL_LAYER)
+        dolphin_fd = self._dolphin_folder(job)
+        self._step(job, "extract", total=None)
+        iso = job.folder / "dolphin" / "disc.iso"
+        self._dolphin(job, ["convert", "-u", str(job.folder / "dolphin" / "udir"), "-i", source_path, "-o", str(iso),
+                            "-f", "iso"], watch=_size_progress(job, dolphin_fd, "disc.iso", iso_size, self._emit_job))
+        fd = _tool_output(dolphin_fd, PurePosixPath("disc.iso"))
+        job.fds.append(fd)
+        size = os.fstat(fd).st_size
+        return {"kind": "image", "image_ext": ".iso", "extracted": size,
+                "tracks": [{"fd": fd, "size": size, "number": 1, "ext": ".iso"}],
+                "scratch": (dolphin_fd, ["disc.iso"])}
+
+    def _dolphin(self, job, args, watch=None, read=None) -> str:
+        grants = [f"--filesystem={_flatpak_path(job.folder)}"] + ([f"--filesystem={_flatpak_path(read)}:ro"] if read else [])
+        argv = ["flatpak", "run", "--die-with-parent", *grants, "--command=dolphin-tool", DOLPHIN_FLATPAK_APP_ID, *args]
+        code, out, err = subprocess_util.run_streamed(
+            argv, cancel=job.cancel, watch=watch, env=self._cheevo_check.deck_env(), as_data_owner=True,
+            die_with_parent=False,
+        )
+        if job.cancel.is_set():
+            raise _Stopped()
+        if code != 0:
+            raise self._tool_failed(job, f"dolphin-tool {args[0]}", code, err)
+        job.pct = 100
+        self._emit_job(job)
+        return out
+
+    def _rchash(self, job, path: Path) -> str:
+        try:
+            out = self._dolphin(job, ["verify", "-u", str(job.folder / "dolphin" / "udir"), "-a", "rchash", "-i", str(path)],
+                                watch=_read_progress(job, str(path), 0, self._emit_job),
+                                read=None if path.is_relative_to(job.folder) else path.parent)
+        except PatchJobError:
+            return ""
+        for line in out.splitlines():
+            digest = line.strip().lower()
+            if _MD5.fullmatch(digest):
+                return digest
+        return ""
+
     def _chdman(self, job, argv, word: str) -> None:
         def line(text):
             match = _CHDMAN_PROGRESS.match(text)
@@ -1182,9 +1278,19 @@ class PatchService:
                 return base, False
             row = dict(taken).get(plan["row"])
             if row is not None and stat.S_ISREG(row.st_mode) and (row.st_dev, row.st_ino) != identity[:2]:
-                if self._ra_hash(Path(job.dest_real) / plan["row"], console_id, job.cancel) == job.fetch.target_md5:
+                if self._hash_existing(job, Path(job.dest_real) / plan["row"], console_id) == job.fetch.target_md5:
                     return base, True
         raise PatchJobError("bad_dest", "no free name")
+
+    def _hash_existing(self, job, path: Path, console_id: int) -> str:
+        if path.suffix.lower() not in DOLPHIN_SOURCES:
+            return self._ra_hash(path, console_id, job.cancel)
+        cached = self._cheevo_check.cached_room_hash(str(path), console_id)
+        if cached:
+            return cached
+        self._dolphin_folder(job)
+        self._step(job, "check")
+        return self._rchash(job, path)
 
     def _apply_variants(self, console_id, kind, patch_path, out: Path, target_md5, cancel, progress, fd) -> str:
         digest = self._apply_and_hash(console_id, kind, patch_path, out, cancel, progress, fd)
@@ -1955,7 +2061,7 @@ def _claiming_cue(bin_path: str):
     return None
 
 
-def _disc_names(disc, base: str, save_chd: bool) -> dict:
+def _disc_names(disc, base: str, container) -> dict:
     tracks = disc["tracks"]
     if disc["kind"] == "image":
         names = [f"{base}{tracks[0]['ext']}"]
@@ -1965,7 +2071,7 @@ def _disc_names(disc, base: str, save_chd: bool) -> dict:
         width = 2 if len(tracks) >= 10 else 1
         names = [f"{base} (Track {track['number']:0{width}d}){track['ext']}" for track in tracks]
     sheet = f"{base}.{disc['kind']}" if disc["kind"] != "image" else None
-    chd = f"{base}.chd" if save_chd else None
+    chd = f"{base}.{container}" if container else None
     row = chd or sheet or names[0]
     placed = [chd] if chd else names + ([sheet] if sheet else [])
     return {"tracks": names, "sheet": sheet, "chd": chd, "row": row, "all": placed}
@@ -1984,6 +2090,61 @@ def _rewrite_sheet(disc, names: list) -> str:
             lines[track["line"]] = (f"{match.group(1)}{match.group(2)} {match.group(3)} {match.group(4)} "
                                     f"{match.group(5)} {shown} {match.group(7)}")
     return "\r\n".join(lines) + "\r\n"
+
+
+def _size_progress(job, folder_fd: int, name: str, expected: int, emit):
+    def watch(_pid):
+        try:
+            size = os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_size
+        except OSError:
+            size = 0
+        if expected > 0:
+            job.pct = min(99, size * 100 // expected)
+            emit(job, throttle=True)
+        return size
+    return watch
+
+
+def _read_progress(job, source: str, expected: int, emit):
+    found = {}
+
+    def watch(_pid):
+        pid = found.get("pid") or _dolphin_tool_pid(source)
+        if pid is None:
+            return None
+        found["pid"] = pid
+        try:
+            with open(f"/proc/{pid}/io", encoding="utf-8") as handle:
+                rchar = next((to_int(line.split(":")[1].strip(), 0) for line in handle if line.startswith("rchar:")), 0)
+        except OSError:
+            found.pop("pid", None)
+            return None
+        if expected > 0:
+            job.pct = min(99, rchar * 100 // expected)
+            emit(job, throttle=True)
+        return rchar
+    return watch
+
+
+def _flatpak_path(path) -> str:
+    return str(path).replace("\\", "\\\\").replace(":", "\\:")
+
+
+def _dolphin_tool_pid(argument: str):
+    marker = b"\0" + os.fsencode(argument) + b"\0"
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/comm", "rb") as handle:
+                if handle.read().strip() != b"dolphin-tool":
+                    continue
+            with open(f"/proc/{entry}/cmdline", "rb") as handle:
+                if marker in handle.read():
+                    return int(entry)
+        except OSError:
+            continue
+    return None
 
 
 def _copy_fd(src_fd: int, out, job, start: int, total: int, progress) -> int:

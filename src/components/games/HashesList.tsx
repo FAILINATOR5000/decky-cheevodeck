@@ -39,6 +39,7 @@ const BUSY_TEXT: Record<string, string> = {
     apply: "Making copy…",
     check: "Checking…",
     check_chd: "Checking…",
+    check_rvz: "Checking…",
     convert_chd: "Compressing…",
     convert_rvz: "Compressing…",
     save: "Saving…"
