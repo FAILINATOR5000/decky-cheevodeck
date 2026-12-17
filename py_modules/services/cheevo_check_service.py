@@ -2365,6 +2365,11 @@ class CheevoCheckService:
             return None
         return self._hasher_path
 
+    def chdman_path(self):
+        if self._chdman_fault is not None or not self._chdman_path.exists():
+            return None
+        return self._chdman_path
+
     def user_can_read(self, path) -> bool:
         if child_owner() is None:
             return True

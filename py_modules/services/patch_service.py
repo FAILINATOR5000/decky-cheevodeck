@@ -20,6 +20,7 @@ import zipfile
 import decky
 
 import cheevo_check_systems as systems
+import chd_reader
 import disc_sets
 import rom_patcher
 import subprocess_util
@@ -54,6 +55,8 @@ PROBE_SOURCE_BYTES = 64 * 1024 * 1024
 MAX_PROBES = 16
 SPACE_HEADROOM = 1.10
 KEEP_FREE_BYTES = 1 << 30
+LOW_SPACE_BYTES = 64 << 20
+_NO_SPACE_WORDS = ("No space left", "check disk space", "Write error")
 FAT32_MAX_FILE = 0xFFFFFFFF
 _FAT32_TYPES = ("vfat", "msdos", "fat")
 FAT_MTIME_SLACK_NS = 2_000_000_000
@@ -67,6 +70,20 @@ MEDIA_ROOTS = ("/run/media", "/media")
 ARCHIVE_SUFFIXES = (".zip", ".7z", ".rar")
 DISC_SUFFIXES = (".cue", ".bin", ".img", ".gdi", ".chd", ".iso", ".gcm", ".rvz", ".gcz", ".wia",
                  ".cso", ".zso", ".m3u", ".ccd", ".toc", ".cdi", ".pbp", ".ciso", ".wbfs")
+DISC_SOURCES = (".cue", ".gdi", ".chd", ".iso", ".gcm", ".bin", ".img")
+CHD_SYSTEMS = (12, 21, 41, 39, 9, 76, 40, 56, 49, 43)
+DVD_SYSTEMS = (21, 41)
+MAX_SHEET_BYTES = 64 * 1024
+MAX_TRACKS = 99
+MAX_CUES_READ = 500
+_COUNT_LINE = re.compile(r"[0-9]+")
+_WINDOWS_PATH = re.compile(r"^(?:[A-Za-z]:)?\\")
+_TRACK_SUFFIX = re.compile(r"\s*\(Track \d+\)$", re.IGNORECASE)
+_CHDMAN_PROGRESS = re.compile(r"^(Extracting|Compressing|Verifying), (\d{1,3}\.\d)% complete")
+_CUE_FILE = re.compile(r'^(\s*)FILE\s+(?:"([^"]*)"|(\S+))\s+(\S+)\s*$', re.IGNORECASE)
+_CUE_TRACK = re.compile(r"^\s*TRACK\s+(\d+)\s", re.IGNORECASE)
+_GDI_LINE = re.compile(r'^(\s*)(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+("[^"]*"|\S+)\s+(-?\d+)\s*$')
+_APP_TRACK = re.compile(rb"(?<![A-Za-z])track\s*0*(\d{1,2})", re.IGNORECASE)
 
 _MD5 = re.compile(r"[0-9a-f]{32}")
 _NAME_ENDINGS = frozenset(systems.ROM_EXTENSIONS) | frozenset(ARCHIVE_SUFFIXES) | frozenset(DISC_SUFFIXES)
@@ -152,6 +169,7 @@ class _Job:
         self.dir_fd = None
         self.pinned = None
         self.member_fd = None
+        self.fds = []
         self.step = "apply"
         self.pct = None
         self.detail = {}
@@ -794,7 +812,7 @@ class PatchService:
             if job.pinned is not None:
                 with self._pins_lock:
                     self._pins.pop(str(job.pinned), None)
-            for fd in (job.source_fd, job.dest_fd, job.member_fd, job.dir_fd):
+            for fd in (*job.fds, job.source_fd, job.dest_fd, job.member_fd, job.dir_fd):
                 if fd is not None:
                     try:
                         os.close(fd)
@@ -846,14 +864,15 @@ class PatchService:
         suffix = Path(source_path).suffix.lower()
         if suffix == ".wbfs":
             raise PatchJobError("wbfs")
+        job.dir_fd = _subdir(fetch.dir_fd, f"job-{job.id}")
+        job.pinned = self._pin(job.dir_fd, job.folder)
+        if suffix in DISC_SOURCES:
+            return self._make_disc(job, source_path, identity, mount, dest_real)
         if suffix in DISC_SUFFIXES:
-            raise PatchJobError("cant_patch", f"{suffix} isn't handled yet")
+            raise PatchJobError("cant_patch", f"{suffix} can't be patched")
         if len(job.option["members"]) != 1:
             raise PatchJobError("cant_patch", "a track set needs a disc")
         member = fetch.members[job.option["members"][0]]
-
-        job.dir_fd = _subdir(fetch.dir_fd, f"job-{job.id}")
-        job.pinned = self._pin(job.dir_fd, job.folder)
         steps = ["apply", "check", "save"]
         if suffix in ARCHIVE_SUFFIXES:
             steps.insert(0, "extract")
@@ -884,7 +903,7 @@ class PatchService:
         source_size = os.fstat(work_fd).st_size
         total = rom_patcher.target_size(member["kind"], member["path"], source_size)
         total = min(total, rom_patcher.output_limit(source_size))
-        self._check_space(job, total, mount)
+        self._check_space(job, mount, temp=total, dest=total, largest=total)
 
         name = _output_name(fetch.target_name, member["name"], extension)
         name, already = self._free_name(job, name, identity, console_id)
@@ -905,7 +924,7 @@ class PatchService:
         self._check_unchanged(job, source_path, identity)
 
         self._step(job, "save", total=os.stat(built).st_size)
-        final = self._place(job, built, name, mount)
+        final = self._place(job, job.dir_fd, built.name, name, mount)
         st = os.stat(final, dir_fd=job.dest_fd, follow_symlinks=False)
         try:
             self._check_unchanged(job, source_path, identity)
@@ -917,8 +936,255 @@ class PatchService:
             raise
         final_path = str(Path(dest_real) / final)
         self._remember_hash(final_path, console_id, fetch.target_md5)
-        note = self._register(job, final_path, console_id)
+        note = self._register(job, [final_path], console_id)
         return {"ok": True, "name": final, "folder": job.dest_dir, "note": note}
+
+    def _make_disc(self, job, source_path: str, identity, mount, dest_real: str) -> dict:
+        fetch = job.fetch
+        console_id = fetch.console_id
+        suffix = Path(source_path).suffix.lower()
+        members = [fetch.members[member_id] for member_id in job.option["members"]]
+        chdman = self._cheevo_check.chdman_path()
+        save_chd = job.save_as and chdman is not None and console_id not in (16, 19) and (
+            suffix == ".chd" or console_id in CHD_SYSTEMS)
+        steps = (["extract"] if suffix == ".chd" else []) + ["apply", "check"]
+        if save_chd:
+            steps += ["convert_chd", "check_chd"]
+        job.steps = steps + ["save"]
+        self._step(job, job.steps[0], total=None)
+
+        disc = self._disc_layout(job, source_path, suffix, chdman)
+        self._check_unchanged(job, source_path, identity)
+        assigned = self._assign_patches(disc, members)
+        if save_chd and disc["kind"] == "image" and (disc["image_ext"] != ".iso" or console_id not in DVD_SYSTEMS):
+            save_chd = False
+            job.steps = [step for step in job.steps if step not in ("convert_chd", "check_chd")]
+
+        stem = _output_name(fetch.target_name, members[0]["name"], "")
+
+        def names(base):
+            return _disc_names(disc, base, save_chd)
+
+        base, already = self._free_base(job, stem, names, identity, console_id)
+        if already:
+            return {"ok": True, "already": True, "name": names(base)["row"], "folder": job.dest_dir}
+        plan = names(base)
+
+        sizes = []
+        for index, track in enumerate(disc["tracks"]):
+            member = assigned.get(index)
+            size = track["size"]
+            sizes.append(min(rom_patcher.target_size(member["kind"], member["path"], size),
+                             rom_patcher.output_limit(size)) if member else size)
+        total = sum(sizes)
+        packed_source = suffix == ".chd"
+        packed = os.fstat(job.source_fd).st_size if packed_source else total
+        held = sum(track["size"] for track in disc["tracks"]) if "scratch" in disc else 0
+        if save_chd:
+            self._check_space(job, mount, temp=max(total, total + packed - held), dest=packed,
+                              largest=packed if packed_source else 0, held=held)
+        else:
+            self._check_space(job, mount, temp=total, dest=total, largest=max(sizes), held=held)
+
+        out_fd = _subdir(job.dir_fd, "out")
+        job.fds.append(out_fd)
+        self._step(job, "apply", total=total)
+        done = 0
+        for index, track in enumerate(disc["tracks"]):
+            member = assigned.get(index)
+            name = plan["tracks"][index]
+            fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=out_fd)
+            chown_to_data_owner(fd)
+            with os.fdopen(fd, "w+b") as out:
+                start = done
+                if member:
+                    rom_patcher.apply(member["kind"], member["path"], track["fd"], out,
+                                      lambda written, at=start: self._progress(job, at + written, total), job.cancel.is_set)
+                    out.flush()
+                    done = start + os.fstat(out.fileno()).st_size
+                else:
+                    done = _copy_fd(track["fd"], out, job, start, total, self._progress)
+        if disc["kind"] != "image":
+            sheet = _rewrite_sheet(disc, plan["tracks"]).encode("utf-8")
+            fd = os.open(plan["sheet"], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644,
+                         dir_fd=out_fd)
+            chown_to_data_owner(fd)
+            with os.fdopen(fd, "wb") as out:
+                out.write(sheet)
+        self._check_unchanged(job, source_path, identity)
+        _drop_scratch(job, disc)
+
+        self._step(job, "check")
+        hashed = job.folder / "out" / (plan["sheet"] if disc["kind"] != "image" else plan["tracks"][0])
+        digest = self._ra_hash(hashed, console_id, job.cancel)
+        if digest == "":
+            raise PatchJobError("check_failed")
+        if digest != fetch.target_md5:
+            raise PatchJobError("mismatch")
+
+        if save_chd:
+            self._step(job, "convert_chd", total=None)
+            chd_fd = _subdir(job.dir_fd, "chd", for_user=True)
+            job.fds.append(chd_fd)
+            made = job.folder / "chd" / plan["chd"]
+            command = "createdvd" if disc["kind"] == "image" or disc.get("tag") == "dvd" else "createcd"
+            argv = [str(chdman), command, "-i", str(hashed), "-o", str(made)]
+            if command == "createdvd" and disc.get("hunk") and disc["hunk"] != 4096:
+                argv += ["-hs", str(disc["hunk"])]
+            self._chdman(job, argv, "Compressing")
+            self._step(job, "check_chd")
+            digest = self._ra_hash(made, console_id, job.cancel)
+            if digest == "":
+                raise PatchJobError("check_failed")
+            if digest != fetch.target_md5:
+                raise PatchJobError("mismatch")
+            placing = [(chd_fd, plan["chd"])]
+        else:
+            placing = [(out_fd, name) for name in plan["tracks"]]
+            if disc["kind"] != "image":
+                placing.append((out_fd, plan["sheet"]))
+        self._check_unchanged(job, source_path, identity)
+
+        self._step(job, "save")
+        exact = len(placing) > 1
+        placed = []
+        try:
+            for src_fd, name in placing:
+                final = self._place(job, src_fd, name, name, mount, exact)
+                st = os.stat(final, dir_fd=job.dest_fd, follow_symlinks=False)
+                placed.append({"name": final, "dev": st.st_dev, "ino": st.st_ino})
+            self._check_unchanged(job, source_path, identity)
+        except BaseException:
+            for row in placed:
+                try:
+                    _unlink_matching(job.dest_fd, row)
+                except OSError as exc:
+                    decky.logger.warning("patch: couldn't remove %s (%s)", row["name"], exc)
+            raise
+        final = placed[-1]["name"]
+        final_path = str(Path(dest_real) / final)
+        self._remember_hash(final_path, console_id, fetch.target_md5)
+        note = self._register(job, [str(Path(dest_real) / row["name"]) for row in reversed(placed)], console_id)
+        return {"ok": True, "name": final, "folder": job.dest_dir, "note": note}
+
+    def _disc_layout(self, job, source_path: str, suffix: str, chdman) -> dict:
+        if suffix == ".chd":
+            return self._unpack_chd(job, source_path, chdman)
+        if suffix in (".cue", ".gdi"):
+            text = _read_sheet(job.source_fd)
+            return _sheet_layout(text, suffix, os.path.dirname(source_path), job, extracted=0)
+        if suffix in (".bin", ".img"):
+            claimed = _claiming_cue(source_path)
+            if claimed is not None:
+                fd = _open_checked(claimed)
+                try:
+                    text = _read_sheet(fd)
+                finally:
+                    os.close(fd)
+                return _sheet_layout(text, ".cue", os.path.dirname(claimed), job, extracted=0)
+        size = os.fstat(job.source_fd).st_size
+        return {"kind": "image", "image_ext": suffix, "extracted": 0,
+                "tracks": [{"fd": job.source_fd, "size": size, "number": 1, "ext": suffix}]}
+
+    def _unpack_chd(self, job, source_path: str, chdman) -> dict:
+        if chdman is None:
+            raise PatchJobError("cant_patch", "chdman isn't there")
+        tags = chd_reader.shape_tags(f"/proc/self/fd/{job.source_fd}")
+        header = os.pread(job.source_fd, 124, 0)
+        if b"DVD " in tags:
+            tag = "dvd"
+        elif tags & {b"CHT2", b"CHTR"}:
+            tag = "cd"
+        elif b"CHGD" in tags:
+            tag = "gd"
+        else:
+            raise PatchJobError("cant_patch", "a CHD this can't read")
+        hunk = struct.unpack(">I", header[56:60])[0] if len(header) >= 60 else 0
+        logical = struct.unpack(">Q", header[32:40])[0] if len(header) >= 40 else 0
+        extracted = logical if tag == "dvd" else logical * 2352 // 2448
+        self._check_temp_space(job, extracted)
+        disc_fd = _subdir(job.dir_fd, "disc", for_user=True)
+        job.fds.append(disc_fd)
+        self._step(job, "extract", total=None)
+        folder = job.folder / "disc"
+        if tag == "dvd":
+            self._chdman(job, [str(chdman), "extractdvd", "-i", source_path, "-o", str(folder / "disc.iso")], "Extracting")
+            fd = _tool_output(disc_fd, PurePosixPath("disc.iso"))
+            job.fds.append(fd)
+            return {"kind": "image", "image_ext": ".iso", "tag": tag, "hunk": hunk, "extracted": extracted,
+                    "tracks": [{"fd": fd, "size": os.fstat(fd).st_size, "number": 1, "ext": ".iso"}],
+                    "scratch": (disc_fd, ["disc.iso"])}
+        sheet = "disc.cue" if tag == "cd" else "disc.gdi"
+        argv = [str(chdman), "extractcd", "-i", source_path, "-o", str(folder / sheet)]
+        if tag == "cd":
+            argv.append("-sb")
+        self._chdman(job, argv, "Extracting")
+        fd = _tool_output(disc_fd, PurePosixPath(sheet))
+        try:
+            text = _read_sheet(fd)
+        finally:
+            os.close(fd)
+        layout = _sheet_layout(text, Path(sheet).suffix, None, job, extracted=extracted, held=disc_fd)
+        layout.update({"tag": tag, "hunk": hunk, "scratch": (disc_fd, [sheet] + [track["name"] for track in layout["tracks"]])})
+        return layout
+
+    def _chdman(self, job, argv, word: str) -> None:
+        def line(text):
+            match = _CHDMAN_PROGRESS.match(text)
+            if match and match.group(1) == word:
+                job.pct = min(99, int(float(match.group(2))))
+                self._emit_job(job, throttle=True)
+        code, _out, err = subprocess_util.run_streamed(argv, cancel=job.cancel, on_line=line, as_data_owner=True)
+        if job.cancel.is_set():
+            raise _Stopped()
+        if code != 0:
+            raise self._tool_failed(job, f"chdman {argv[1]}", code, err)
+        job.pct = 100
+        self._emit_job(job)
+
+    def _assign_patches(self, disc, members) -> dict:
+        tracks = disc["tracks"]
+        by_number = {track["number"]: index for index, track in enumerate(tracks)}
+        if len(members) > 1:
+            assigned = {}
+            for member in members:
+                number, _rest = _track_of(member["name"])
+                if number not in by_number:
+                    raise PatchJobError("mismatch", f"no track {number}")
+                index = by_number[number]
+                if rom_patcher.fits(member["kind"], member["path"], tracks[index]["fd"]) is False:
+                    raise PatchJobError("mismatch", f"track {number} isn't the one the patch was made for")
+                assigned[index] = member
+            return assigned
+        member = members[0]
+        number, _rest = _track_of(member["name"])
+        if number is None and member["kind"] == rom_patcher.VCDIFF:
+            found = _APP_TRACK.search(rom_patcher.vcdiff_app_header(member["path"]))
+            number = int(found.group(1)) if found else None
+        first = by_number.get(number if number is not None else 1, 0)
+        order = [first] + [index for index in range(len(tracks)) if index != first]
+        for index in order:
+            if rom_patcher.fits(member["kind"], member["path"], tracks[index]["fd"]) is not False:
+                return {index: member}
+        raise PatchJobError("mismatch", "no track fits")
+
+    def _free_base(self, job, stem: str, names, identity, console_id: int):
+        for number in range(1, 100):
+            base = stem if number == 1 else f"{stem} ({number})"
+            plan = names(base)
+            taken = []
+            for name in plan["all"]:
+                try:
+                    taken.append((name, os.stat(name, dir_fd=job.dest_fd, follow_symlinks=False)))
+                except FileNotFoundError:
+                    pass
+            if not taken:
+                return base, False
+            row = dict(taken).get(plan["row"])
+            if row is not None and stat.S_ISREG(row.st_mode) and (row.st_dev, row.st_ino) != identity[:2]:
+                if self._ra_hash(Path(job.dest_real) / plan["row"], console_id, job.cancel) == job.fetch.target_md5:
+                    return base, True
+        raise PatchJobError("bad_dest", "no free name")
 
     def _apply_variants(self, console_id, kind, patch_path, out: Path, target_md5, cancel, progress, fd) -> str:
         digest = self._apply_and_hash(console_id, kind, patch_path, out, cancel, progress, fd)
@@ -968,9 +1234,9 @@ class PatchService:
     def _hash_in_place(self, path, console_id) -> str:
         return self._ra_hash(Path(path), console_id, threading.Event())
 
-    def _register(self, job, final_path: str, console_id: int) -> str:
+    def _register(self, job, paths: list, console_id: int) -> str:
         try:
-            status = self._cheevo_check.add_result_file([final_path], job.fetch.target_md5, console_id,
+            status = self._cheevo_check.add_result_file(paths, job.fetch.target_md5, console_id,
                                                         self._hash_in_place)
         except Exception as exc:
             decky.logger.warning("patch: couldn't add the copy to the results (%s: %s)", type(exc).__name__, exc)
@@ -1022,22 +1288,34 @@ class PatchService:
             return True
         return any(_inside(real, root) for root in MEDIA_ROOTS)
 
-    def _check_space(self, job, total: int, mount) -> None:
-        need = int(total * SPACE_HEADROOM)
-        temp_fs = os.fstat(job.dir_fd).st_dev
-        dest_st = os.fstatvfs(job.dest_fd)
-        dest_free = dest_st.f_bavail * dest_st.f_frsize
+    def _check_space(self, job, mount, *, temp: int, dest: int, largest: int, held: int = 0) -> None:
+        if mount["fstype"] in _FAT32_TYPES and largest > FAT32_MAX_FILE:
+            raise PatchJobError("fat32")
         temp_st = os.fstatvfs(job.dir_fd)
         temp_free = temp_st.f_bavail * temp_st.f_frsize
-        if mount["fstype"] in _FAT32_TYPES and total > FAT32_MAX_FILE:
-            raise PatchJobError("fat32")
-        same = os.fstat(job.dest_fd).st_dev == temp_fs
-        temp_need = need + KEEP_FREE_BYTES
-        job.need_gb = _gigabytes(temp_need)
+        temp_need = int(temp * SPACE_HEADROOM) + KEEP_FREE_BYTES
+        job.need_gb = _gigabytes(temp_need + held)
         if temp_free < temp_need:
-            raise PatchJobError("space", n=_gigabytes(temp_need))
-        if not same and dest_free < need:
-            raise PatchJobError("space", n=_gigabytes(need))
+            raise PatchJobError("space", n=job.need_gb)
+        if os.fstat(job.dest_fd).st_dev != os.fstat(job.dir_fd).st_dev:
+            dest_st = os.fstatvfs(job.dest_fd)
+            dest_need = int(dest * SPACE_HEADROOM)
+            job.need_gb = max(job.need_gb, _gigabytes(dest_need))
+            if dest_st.f_bavail * dest_st.f_frsize < dest_need:
+                raise PatchJobError("space", n=_gigabytes(dest_need))
+
+    def _check_temp_space(self, job, needed: int) -> None:
+        temp_st = os.fstatvfs(job.dir_fd)
+        want = int(needed * SPACE_HEADROOM) + KEEP_FREE_BYTES
+        job.need_gb = _gigabytes(want)
+        if temp_st.f_bavail * temp_st.f_frsize < want:
+            raise PatchJobError("space", n=_gigabytes(want))
+
+    def _tool_failed(self, job, what: str, code, err: str):
+        temp_st = os.fstatvfs(job.dir_fd)
+        if any(words in err for words in _NO_SPACE_WORDS) or temp_st.f_bavail * temp_st.f_frsize < LOW_SPACE_BYTES:
+            return PatchJobError("space", f"{what} ran out of space: {err.strip()[-200:]}", n=job.need_gb)
+        return PatchJobError("cant_patch", f"{what} failed ({code}): {err.strip()[-200:]}")
 
     def _check_unchanged(self, job, path: str, identity) -> None:
         try:
@@ -1070,10 +1348,21 @@ class PatchService:
         except Exception as exc:
             decky.logger.warning("patch: couldn't cache the copy's hash (%s: %s)", type(exc).__name__, exc)
 
-    def _place(self, job, built: Path, name: str, mount) -> str:
-        if os.fstat(job.dest_fd).st_dev == os.fstat(job.dir_fd).st_dev:
+    def _place(self, job, src_fd: int, src_name: str, name: str, mount, exact: bool = False) -> str:
+        src = _tool_output(src_fd, PurePosixPath(src_name))
+        try:
+            return self._place_from(job, src, src_fd, src_name, name, mount, exact)
+        finally:
+            os.close(src)
+
+    def _place_from(self, job, src: int, src_fd: int, src_name: str, name: str, mount, exact: bool) -> str:
+        if mount["fstype"] in _FAT32_TYPES and os.fstat(src).st_size > FAT32_MAX_FILE:
+            raise PatchJobError("fat32")
+        if os.fstat(job.dest_fd).st_dev == os.fstat(src_fd).st_dev:
             try:
-                return _link_in(job.dir_fd, built.name, job.dest_fd, name)
+                final = _link_in(src_fd, src_name, job.dest_fd, name, exact)
+                _same_file(job.dest_fd, final, src)
+                return final
             except OSError as exc:
                 if exc.errno != errno.EXDEV:
                     raise
@@ -1093,8 +1382,7 @@ class PatchService:
                 raise
             os.fsync(staging)
             done = 0
-            with os.fdopen(os.open(built.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=job.dir_fd),
-                           "rb") as reader, os.fdopen(fd, "wb") as out:
+            with os.fdopen(os.dup(src), "rb") as reader, os.fdopen(fd, "wb") as out:
                 total = os.fstat(reader.fileno()).st_size
                 while True:
                     if job.cancel.is_set():
@@ -1107,7 +1395,7 @@ class PatchService:
                     self._progress(job, done, total)
                 out.flush()
                 os.fsync(out.fileno())
-            final = _link_in(staging, partial_name, job.dest_fd, name)
+            final = _link_in(staging, partial_name, job.dest_fd, name, exact)
             job.partial, row = None, job.partial
             try:
                 os.fsync(job.dest_fd)
@@ -1569,6 +1857,155 @@ def _name_key(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
 
 
+def _read_sheet(fd: int) -> str:
+    size = os.fstat(fd).st_size
+    if size > MAX_SHEET_BYTES:
+        raise PatchJobError("cant_patch", "a sheet too big to be one")
+    return os.pread(fd, size, 0).decode("utf-8-sig", "replace")
+
+
+def _sheet_layout(text: str, suffix: str, folder, job, extracted: int, held=None) -> dict:
+    lines = text.splitlines()
+    tracks = []
+    if suffix == ".cue":
+        for index, line in enumerate(lines):
+            match = _CUE_FILE.match(line)
+            if not match and line.strip().upper().startswith("FILE"):
+                raise PatchJobError("cant_patch", f"a cue line this can't read: {line.strip()[:80]!r}")
+            if match:
+                tracks.append({"line": index, "name": match.group(2) if match.group(2) is not None else match.group(3),
+                               "number": None})
+            elif tracks and tracks[-1]["number"] is None:
+                found = _CUE_TRACK.match(line)
+                if found:
+                    tracks[-1]["number"] = int(found.group(1))
+        for position, track in enumerate(tracks, start=1):
+            if track["number"] is None:
+                track["number"] = position
+    else:
+        counted = None
+        for index, line in enumerate(lines):
+            match = _GDI_LINE.match(line)
+            if match:
+                tracks.append({"line": index, "name": match.group(6).strip('"'), "number": int(match.group(2))})
+            elif counted is None and _COUNT_LINE.fullmatch(line.strip()):
+                counted = int(line.strip())
+        if counted != len(tracks):
+            raise PatchJobError("cant_patch", "a gdi whose tracks don't add up")
+    if not tracks or len(tracks) > MAX_TRACKS:
+        raise PatchJobError("cant_patch", "a sheet with no tracks this can read")
+    if len({track["number"] for track in tracks}) != len(tracks):
+        raise PatchJobError("cant_patch", "a sheet with two tracks of the same number")
+    for track in tracks:
+        name = _sheet_name(track["name"])
+        if not name or "/" in name or "\\" in name or name in (".", ".."):
+            raise PatchJobError("cant_patch", f"a sheet naming {track['name']!r}")
+        track["name"] = name
+        if held is not None:
+            fd = _tool_output(held, PurePosixPath(name))
+        else:
+            fd = _open_checked(os.path.join(folder, name))
+        job.fds.append(fd)
+        track["fd"] = fd
+        track["size"] = os.fstat(fd).st_size
+        track["ext"] = os.path.splitext(name)[1].lower() or ".bin"
+    return {"kind": suffix[1:], "lines": lines, "tracks": tracks, "extracted": extracted}
+
+
+def _sheet_name(name: str) -> str:
+    if _WINDOWS_PATH.match(name) or re.match(r"^[A-Za-z]:/", name):
+        return re.split(r"[\\/]", name)[-1]
+    return name
+
+
+def _claiming_cue(bin_path: str):
+    folder, name = os.path.split(bin_path)
+    try:
+        bin_st = os.stat(bin_path)
+        entries = [entry for entry in os.scandir(folder)
+                   if entry.name.lower().endswith(".cue") and entry.is_file(follow_symlinks=False)]
+    except OSError:
+        return None
+    stem = _TRACK_SUFFIX.sub("", os.path.splitext(name)[0]).casefold()
+    entries.sort(key=lambda entry: os.path.splitext(entry.name)[0].casefold() != stem)
+    for entry in entries[:MAX_CUES_READ]:
+        try:
+            fd = _open_checked(entry.path)
+        except PatchJobError:
+            continue
+        try:
+            text = _read_sheet(fd)
+        except PatchJobError:
+            continue
+        finally:
+            os.close(fd)
+        for line in text.splitlines():
+            match = _CUE_FILE.match(line)
+            if not match:
+                continue
+            named = _sheet_name(match.group(2) if match.group(2) is not None else match.group(3))
+            if named.casefold() != name.casefold() or "/" in named or "\\" in named:
+                continue
+            try:
+                st = os.stat(os.path.join(folder, named), follow_symlinks=False)
+            except OSError:
+                continue
+            if (st.st_dev, st.st_ino) == (bin_st.st_dev, bin_st.st_ino):
+                return entry.path
+    return None
+
+
+def _disc_names(disc, base: str, save_chd: bool) -> dict:
+    tracks = disc["tracks"]
+    if disc["kind"] == "image":
+        names = [f"{base}{tracks[0]['ext']}"]
+    elif disc["kind"] == "cue" and len(tracks) == 1:
+        names = [f"{base}{tracks[0]['ext']}"]
+    else:
+        width = 2 if len(tracks) >= 10 else 1
+        names = [f"{base} (Track {track['number']:0{width}d}){track['ext']}" for track in tracks]
+    sheet = f"{base}.{disc['kind']}" if disc["kind"] != "image" else None
+    chd = f"{base}.chd" if save_chd else None
+    row = chd or sheet or names[0]
+    placed = [chd] if chd else names + ([sheet] if sheet else [])
+    return {"tracks": names, "sheet": sheet, "chd": chd, "row": row, "all": placed}
+
+
+def _rewrite_sheet(disc, names: list) -> str:
+    lines = list(disc["lines"])
+    for track, name in zip(disc["tracks"], names, strict=True):
+        line = lines[track["line"]]
+        if disc["kind"] == "cue":
+            match = _CUE_FILE.match(line)
+            lines[track["line"]] = f'{match.group(1)}FILE "{name}" {match.group(4)}'
+        else:
+            match = _GDI_LINE.match(line)
+            shown = f'"{name}"' if " " in name else name
+            lines[track["line"]] = (f"{match.group(1)}{match.group(2)} {match.group(3)} {match.group(4)} "
+                                    f"{match.group(5)} {shown} {match.group(7)}")
+    return "\r\n".join(lines) + "\r\n"
+
+
+def _copy_fd(src_fd: int, out, job, start: int, total: int, progress) -> int:
+    out.flush()
+    dest = out.fileno()
+    offset = 0
+    size = os.fstat(src_fd).st_size
+    while offset < size:
+        if job.cancel.is_set():
+            raise _Stopped()
+        try:
+            copied = os.copy_file_range(src_fd, dest, min(rom_patcher.CHUNK, size - offset), offset, offset)
+        except OSError:
+            block = os.pread(src_fd, min(rom_patcher.CHUNK, size - offset), offset)
+            copied = os.pwrite(dest, block, offset) if block else 0
+        if copied <= 0:
+            raise PatchJobError("changed", "a track ended early")
+        offset += copied
+        progress(job, start + offset, total)
+    return start + offset
+
+
 def _mountinfo() -> list:
     rows = []
     try:
@@ -1728,6 +2165,51 @@ def _walk_open(root_fd: int, relative: PurePosixPath) -> int:
     return leaf
 
 
+def _same_file(dir_fd: int, name: str, fd: int) -> None:
+    st = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+    held = os.fstat(fd)
+    if (st.st_dev, st.st_ino) != (held.st_dev, held.st_ino):
+        try:
+            if stat.S_ISDIR(st.st_mode):
+                os.rmdir(name, dir_fd=dir_fd)
+            elif stat.S_ISLNK(st.st_mode):
+                os.unlink(name, dir_fd=dir_fd)
+            else:
+                _unlink_matching(dir_fd, {"name": name, "dev": st.st_dev, "ino": st.st_ino})
+        except OSError as exc:
+            decky.logger.warning("patch: couldn't remove %s (%s)", name, exc)
+        raise PatchJobError("cant_patch", f"{name} changed while it was placed")
+
+
+def _drop_scratch(job, disc) -> None:
+    scratch = disc.get("scratch")
+    if scratch is None:
+        return
+    for track in disc["tracks"]:
+        job.fds.remove(track["fd"])
+        os.close(track["fd"])
+    folder_fd, names = scratch
+    for name in names:
+        try:
+            os.unlink(name, dir_fd=folder_fd)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            decky.logger.warning("patch: couldn't remove %s (%s)", name, exc)
+
+
+def _tool_output(root_fd: int, relative: PurePosixPath) -> int:
+    try:
+        fd = _walk_open(root_fd, relative)
+    except OSError as exc:
+        raise PatchJobError("cant_patch", f"no {relative} from the tool: {exc}") from exc
+    owner = child_owner()
+    if owner is not None and os.fstat(fd).st_uid != owner[0]:
+        os.close(fd)
+        raise PatchJobError("cant_patch", f"{relative} isn't the tool's own")
+    return fd
+
+
 def _user_may_read(st) -> bool:
     owner = child_owner()
     if owner is None:
@@ -1762,9 +2244,9 @@ def _unlink_quietly(path: Path) -> None:
         pass
 
 
-def _link_in(src_dir: int, src_name: str, dest_dir: int, name: str) -> str:
+def _link_in(src_dir: int, src_name: str, dest_dir: int, name: str, exact: bool = False) -> str:
     stem, extension = _split_name(name)
-    for number in range(1, 100):
+    for number in range(1, 2 if exact else 100):
         candidate = name if number == 1 else f"{stem} ({number}){extension}"
         try:
             os.link(src_name, candidate, src_dir_fd=src_dir, dst_dir_fd=dest_dir, follow_symlinks=False)
