@@ -28,7 +28,6 @@ BROWSER_DOWNLOAD_EVENT = "cheevodeck_browser_download"
 
 BROWSER_DOWNLOAD_PROGRESS_EVENT = "cheevodeck_browser_download_progress"
 
-BROWSER_DOWNLOAD_MAX_BYTES = 4 * 1024 * 1024 * 1024
 BROWSER_DOWNLOAD_TIMEOUT_SECONDS = 30
 
 BROWSER_DOWNLOAD_READ = 64 * 1024
@@ -449,7 +448,15 @@ def _open_download_dir(home: Path, row: dict) -> Optional[int]:
 _FAT_TYPES = ("vfat", "exfat", "msdos", "fat")
 
 
+_FAT32_TYPES = ("vfat", "msdos", "fat")
+_FAT32_MAX_FILE = 0xFFFFFFFF
+
+
 def _on_fat(folder: str) -> bool:
+    return _fs_type(folder) in _FAT_TYPES
+
+
+def _fs_type(folder: str) -> str:
     best, fstype = "", ""
     try:
         with open("/proc/self/mounts", encoding="utf-8", errors="replace") as mounts:
@@ -462,8 +469,8 @@ def _on_fat(folder: str) -> bool:
                 if inside and len(point) >= len(best):
                     best, fstype = point, parts[2]
     except OSError:
-        return False
-    return fstype in _FAT_TYPES
+        return ""
+    return fstype
 
 
 def _matches(dir_fd: int, name: str, identity, fat: bool = False) -> str:
@@ -1039,8 +1046,6 @@ class BrowserMixin(PluginContext):
             total = whole if whole >= 0 else (held.size + length if length >= 0 else -1)
         else:
             total = length
-        if total > BROWSER_DOWNLOAD_MAX_BYTES:
-            raise _DownloadError("too_big", f"{total} bytes")
         if held.fd is not None and not partial and held.size > 0:
             self._start_part_over(held, record, download_id)
         if length > 0:
@@ -1050,6 +1055,8 @@ class BrowserMixin(PluginContext):
                 free = None
             if free is not None and free < length:
                 raise _DownloadError("no_space", f"{length} bytes, {free} free")
+        if total > _FAT32_MAX_FILE and _fs_type(str(folder)) in _FAT32_TYPES:
+            raise _DownloadError("too_big", f"{total} bytes onto FAT32")
 
         validator = {} if is_data else _validator_of(response)
         can_resume = partial or "bytes" in (response.headers.get("Accept-Ranges") or "").lower()
@@ -1091,12 +1098,15 @@ class BrowserMixin(PluginContext):
                 raise _DownloadError(halted)
             if not chunk:
                 break
-            if offset + written + len(chunk) > BROWSER_DOWNLOAD_MAX_BYTES:
-                raise _DownloadError("too_big", f"over {BROWSER_DOWNLOAD_MAX_BYTES} bytes")
             try:
                 held.write(chunk)
             except OSError as exc:
-                code = "no_space" if exc.errno == errno.ENOSPC else "write_failed"
+                if exc.errno == errno.ENOSPC:
+                    code = "no_space"
+                elif exc.errno == errno.EFBIG:
+                    code = "too_big"
+                else:
+                    code = "write_failed"
                 raise _DownloadError(code, f"{type(exc).__name__}: {exc}", _why(exc)) from exc
             written += len(chunk)
             window_bytes += len(chunk)
@@ -1225,7 +1235,7 @@ class BrowserMixin(PluginContext):
     def _leave_part(self, held, code: str, record, download_id) -> None:
         if held.fd is None or held.done:
             return
-        if code != "canceled" and not held.touched:
+        if code not in ("canceled", "too_big") and not held.touched:
             return
         try:
             size = os.fstat(held.fd).st_size
