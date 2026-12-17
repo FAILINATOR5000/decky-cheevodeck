@@ -1153,6 +1153,8 @@ export type SettingsResponse = {
     showRichPresence: boolean;
     showPlayButtonMain: boolean;
     showPlayButtonGameOverview: boolean;
+    showPlayButtonSearchGames: boolean;
+    showPlayTogether: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedColor: TrackedColor;

@@ -414,6 +414,8 @@ type OptionsPageState = {
     showRichPresence: boolean;
     showPlayButtonMain: boolean;
     showPlayButtonGameOverview: boolean;
+    showPlayButtonSearchGames: boolean;
+    showPlayTogether: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedHeaderStyle: HeaderStyle;
@@ -685,6 +687,8 @@ type OptionsPageActions = {
     onToggleShowRichPresence: (nextValue: boolean) => void | Promise<void>;
     onToggleShowPlayButtonMain: (nextValue: boolean) => void | Promise<void>;
     onToggleShowPlayButtonGameOverview: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowPlayButtonSearchGames: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowPlayTogether: (nextValue: boolean) => void | Promise<void>;
     onToggleShowRetroPoints: (nextValue: boolean) => void | Promise<void>;
     onToggleAlwaysStaggerMounting: (nextValue: boolean) => void | Promise<void>;
     onOpenLanguage: () => void | Promise<void>;
@@ -1780,6 +1784,15 @@ function GuiTab(props: TabContentProps) {
                 onChange={actions.onToggleShowPlayButtonGameOverview}
                 disabled={disabled}
                 help={t(state.language, "help_show_play_button_game_overview")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showPlayButtonSearchGames"
+                label={t(state.language, "Show Play Button - Search Game")}
+                value={state.showPlayButtonSearchGames}
+                onChange={actions.onToggleShowPlayButtonSearchGames}
+                disabled={disabled}
+                help={t(state.language, "help_show_play_button_search_games")}
                 separator
             />
             <SectionTitle label={t(state.language, "Notifications")} />
@@ -2228,6 +2241,15 @@ function SocialTab(props: TabContentProps) {
                 separator
             />
             <SectionTitle label={t(state.language, "Play Together")} />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showPlayTogether"
+                label={t(state.language, "Show Play Together")}
+                value={state.showPlayTogether}
+                onChange={actions.onToggleShowPlayTogether}
+                disabled={disabled}
+                help={t(state.language, "help_show_play_together")}
+            />
             <OptionValueRow
                 outerStyle={buttonOuterStyle}
                 focusKey="options:lobby-server"

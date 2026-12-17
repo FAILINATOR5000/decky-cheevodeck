@@ -1068,6 +1068,22 @@ class OptionsMixin(PluginContext):
             "showPlayButtonGameOverview": value,
         }
 
+    async def save_show_play_button_search_games(self, show_play_button_search_games: bool):
+        value = self.settings_store.update_show_play_button_search_games(show_play_button_search_games)
+
+        return {
+            "ok": True,
+            "showPlayButtonSearchGames": value,
+        }
+
+    async def save_show_play_together(self, show_play_together: bool):
+        value = self.settings_store.update_show_play_together(show_play_together)
+
+        return {
+            "ok": True,
+            "showPlayTogether": value,
+        }
+
     async def save_quick_menu_shortcuts(self, quick_menu_shortcuts=None):
         value = self.settings_store.update_quick_menu_shortcuts(quick_menu_shortcuts or [])
         self.milestones_service.state_changed()

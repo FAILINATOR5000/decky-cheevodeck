@@ -3240,6 +3240,12 @@ export const saveShowPlayButtonMain = callable<[boolean], { ok: boolean; showPla
 export const saveShowPlayButtonGameOverview = callable<[boolean], { ok: boolean; showPlayButtonGameOverview: boolean }>(
     "save_show_play_button_game_overview"
 );
+export const saveShowPlayButtonSearchGames = callable<[boolean], { ok: boolean; showPlayButtonSearchGames: boolean }>(
+    "save_show_play_button_search_games"
+);
+export const saveShowPlayTogether = callable<[boolean], { ok: boolean; showPlayTogether: boolean }>(
+    "save_show_play_together"
+);
 export const saveShowRetroPoints = callable<[boolean], { ok: boolean; showRetroPoints: boolean }>(
     "save_show_retro_points"
 );

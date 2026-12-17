@@ -573,6 +573,8 @@ _KNOBS = (
     Knob("showRichPresence", default=True),
     Knob("showPlayButtonMain", default=True),
     Knob("showPlayButtonGameOverview", default=True),
+    Knob("showPlayButtonSearchGames", default=True),
+    Knob("showPlayTogether", default=True),
     Knob("showRetroPoints", default=False, normalize=True),
     Knob("achievementStyle", default="left", normalize=True),
     Knob("trackedColor", default="default", normalize=True),
@@ -1492,6 +1494,16 @@ class SettingsStore:
         cfg = self._update_config("showPlayButtonGameOverview", bool(value))
 
         return self.get_show_play_button_game_overview(cfg)
+
+    def update_show_play_button_search_games(self, value: bool) -> bool:
+        cfg = self._update_config("showPlayButtonSearchGames", bool(value))
+
+        return self.get_show_play_button_search_games(cfg)
+
+    def update_show_play_together(self, value: bool) -> bool:
+        cfg = self._update_config("showPlayTogether", bool(value))
+
+        return self.get_show_play_together(cfg)
 
     def update_tracked_color(self, value: str) -> str:
         value = str(value or "default").strip().lower()
@@ -4818,6 +4830,12 @@ class SettingsStore:
 
     def get_show_play_button_game_overview(self, cfg: dict) -> bool:
         return bool(cfg.get("showPlayButtonGameOverview", True))
+
+    def get_show_play_button_search_games(self, cfg: dict) -> bool:
+        return bool(cfg.get("showPlayButtonSearchGames", True))
+
+    def get_show_play_together(self, cfg: dict) -> bool:
+        return bool(cfg.get("showPlayTogether", True))
 
     def get_show_retro_points(self, cfg: dict) -> bool:
         return bool(cfg.get("showRetroPoints", False))

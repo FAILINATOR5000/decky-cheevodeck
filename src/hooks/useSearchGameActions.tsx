@@ -40,6 +40,8 @@ type SearchGameActionsProps = {
     close: () => void;
     markLaunching?: () => void;
     outsidePanel?: boolean;
+    showPlayButton?: boolean;
+    showHost?: boolean;
 };
 
 type Answers = { launchable?: boolean; host?: string | null };
@@ -123,7 +125,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     }
 
     function wanted(gameId: number) {
-        return live.current.owned.has(gameId) && !tried.has(gameId);
+        return Boolean(live.current.props.showPlayButton) && live.current.owned.has(gameId) && !tried.has(gameId);
     }
 
     function pump() {
@@ -219,7 +221,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             collectLabel = <span style={{ color: confirmAmber }}>{t(language, "Press again to remove")}</span>;
         }
         const collect: ButtonHint = { button: "l2", label: collectLabel };
-        if (!owned.has(game.gameId)) {
+        if (!owned.has(game.gameId) || !props.showPlayButton) {
             shown.push(collect);
             return shown;
         }
@@ -228,7 +230,9 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         if (!blocked) {
             const hostMark = inRoom || (known?.host !== undefined && known.host !== null);
             shown.push({ button: "y", label: withMark(t(language, "play_game"), unplayable) });
-            shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
+            if (props.showHost) {
+                shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
+            }
         }
         shown.push({ button: "r2", label: withMark(t(language, "game_card_settings"), unplayable) });
         shown.push(collect);
@@ -354,7 +358,8 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             showAddToCollection({ language, showIcons, game });
             return;
         }
-        if (busy || !live.current.owned.has(game.gameId)) {
+        const { showPlayButton, showHost } = live.current.props;
+        if (busy || !showPlayButton || !live.current.owned.has(game.gameId)) {
             return;
         }
         if (button === BUTTON_TRIGGER_RIGHT) {
@@ -367,7 +372,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         if (button === BUTTON_OPTIONS) {
             play(game);
         }
-        else if (button === BUTTON_SECONDARY) {
+        else if (button === BUTTON_SECONDARY && showHost) {
             void host(game);
         }
     }

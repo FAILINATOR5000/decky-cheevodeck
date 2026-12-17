@@ -642,6 +642,8 @@ function AchievementsRoot() {
         showRichPresence,
         showPlayButtonMain,
         showPlayButtonGameOverview,
+        showPlayButtonSearchGames,
+        showPlayTogether,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -3810,6 +3812,8 @@ function AchievementsRoot() {
                     goToGameOverview(game.gameId, backSource, null, null, "achievements", navIntent);
                 }}
                 markLaunching={() => { launching = true; }}
+                showPlayButton={showPlayButtonSearchGames}
+                showHost={showPlayTogether}
                 close={close}
             />
         ), { returnToQam: () => !launching });
@@ -4006,6 +4010,7 @@ function AchievementsRoot() {
                     seenAtSnapshot={notif.lastSeenAt}
                     language={language}
                     showIcons={showIcons}
+                    showPlayTogether={showPlayTogether}
                     nav={notificationNav}
                     close={close}
                 />
@@ -4972,6 +4977,7 @@ function AchievementsRoot() {
                                         showRichPresence,
                                         richPresenceExpanded,
                                         showPlayButton: showPlayButtonMain,
+                                        showHost: showPlayTogether,
                                         showRetroPoints,
                                         showAButtonMode,
                                         controllerGlyphStyle,
@@ -5227,7 +5233,8 @@ function AchievementsRoot() {
                                     state={{
                                         view,
                                         language,
-                                        buttonSpacing
+                                        buttonSpacing,
+                                        showPlayTogether
                                     }}
                                     actions={{
                                         onBack: backFromUtils,
@@ -6124,6 +6131,7 @@ function AchievementsRoot() {
                                         showIcons={showIcons}
                                         showRetroPoints={showRetroPoints}
                                         showPlayButton={showPlayButtonGameOverview}
+                                        showHost={showPlayTogether}
                                         achievementStyle={achievementStyle}
                                         viewedUsername={viewingBannerUsernameFor(gameOverviewViewedUsername, gameOverviewViewedUserRef)}
                                         gameId={gameOverviewGameId}

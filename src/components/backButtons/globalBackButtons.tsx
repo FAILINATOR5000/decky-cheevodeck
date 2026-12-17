@@ -189,6 +189,7 @@ async function summonNotifications(language: LanguageCode) {
                     seenAtSnapshot={payload?.lastSeenAt ?? 0}
                     language={language}
                     showIcons={settings.showIcons}
+                    showPlayTogether={settings.showPlayTogether}
                     nav={nav}
                     close={close}
                 />
@@ -268,8 +269,13 @@ async function openGameSearch(language: LanguageCode) {
     }
     summoning = true;
     let showIcons = true;
+    let showPlayButton = true;
+    let showHost = true;
     try {
-        showIcons = (await getSettings()).showIcons;
+        const settings = await getSettings();
+        showIcons = settings.showIcons;
+        showPlayButton = settings.showPlayButtonSearchGames;
+        showHost = settings.showPlayTogether;
     } catch (e) {
         logError("backButtons: couldn't read settings for Search Game", e);
     } finally {
@@ -283,6 +289,8 @@ async function openGameSearch(language: LanguageCode) {
             language={language}
             showIcons={showIcons}
             outsidePanel
+            showPlayButton={showPlayButton}
+            showHost={showHost}
             onPick={(game) => {
                 recordMilestoneEvent("search_game_info");
                 close();

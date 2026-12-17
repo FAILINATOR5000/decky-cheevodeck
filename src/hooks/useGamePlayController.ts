@@ -33,6 +33,7 @@ export function useGamePlayController(props: {
     isActive: boolean;
     language: LanguageCode;
     openMultiplayer: () => void;
+    showHost: boolean;
 }) {
     const { gameId, isActive, language, setsReady } = props;
     const baseId = props.coreGameId;
@@ -41,7 +42,7 @@ export function useGamePlayController(props: {
     const fixPlan = useFixPlan();
     const fixesFinished = fixPlan.finished;
     const [chosen, setChosen] = useState<{ gameId: number | null; mode: PlayMode }>({ gameId, mode: "play" });
-    const mode: PlayMode = chosen.gameId === gameId ? chosen.mode : "play";
+    const mode: PlayMode = chosen.gameId === gameId && (chosen.mode !== "host" || props.showHost) ? chosen.mode : "play";
     const [loaded, setLoaded] = useState<{ gameId: number; baseId: number | null; info: PlayInfo } | null>(null);
     const [failedFor, setFailedFor] = useState<string | null>(null);
     const info = gameId == null ? null
@@ -202,7 +203,7 @@ export function useGamePlayController(props: {
     }
 
     function offered(next: PlayMode) {
-        if (playing && next === "host") {
+        if ((playing || !props.showHost) && next === "host") {
             return false;
         }
         return !standalone || next !== "settings";

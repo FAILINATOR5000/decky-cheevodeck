@@ -216,6 +216,7 @@ type GameOverviewPageProps = {
     showIcons: boolean;
     showRetroPoints: boolean;
     showPlayButton: boolean;
+    showHost: boolean;
     achievementStyle: AchievementStyle;
 
     viewedUsername: string | null;
@@ -293,6 +294,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         showIcons,
         showRetroPoints,
         showPlayButton,
+        showHost,
         achievementStyle,
         viewedUsername,
         gameId,
@@ -390,7 +392,8 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         consoleName: payloadHere ? loadedPayload?.consoleName ?? null : null,
         isActive: view === "gameOverview" && showPlayButton,
         language,
-        openMultiplayer: onOpenMultiplayer
+        openMultiplayer: onOpenMultiplayer,
+        showHost
     });
     usePageLanding({
         view: "gameOverview",

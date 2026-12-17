@@ -201,6 +201,8 @@ import {
     saveShowRichPresence,
     saveShowPlayButtonMain,
     saveShowPlayButtonGameOverview,
+    saveShowPlayButtonSearchGames,
+    saveShowPlayTogether,
     saveShowRetroPoints,
     saveSocialEntryDefault,
     saveGameNotesAButtonMode,
@@ -586,6 +588,8 @@ type UseOptionsControllerArgs = {
     showRichPresence: boolean;
     showPlayButtonMain: boolean;
     showPlayButtonGameOverview: boolean;
+    showPlayButtonSearchGames: boolean;
+    showPlayTogether: boolean;
     showRetroPoints: boolean;
     achievementStyle: AchievementStyle;
     trackedHeaderStyle: HeaderStyle;
@@ -687,6 +691,8 @@ type UseOptionsControllerArgs = {
     setShowRichPresence: Dispatch<SetStateAction<boolean>>;
     setShowPlayButtonMain: Dispatch<SetStateAction<boolean>>;
     setShowPlayButtonGameOverview: Dispatch<SetStateAction<boolean>>;
+    setShowPlayButtonSearchGames: Dispatch<SetStateAction<boolean>>;
+    setShowPlayTogether: Dispatch<SetStateAction<boolean>>;
     setShowRetroPoints: Dispatch<SetStateAction<boolean>>;
     setAchievementStyle: Dispatch<SetStateAction<AchievementStyle>>;
     setTrackedHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
@@ -1097,6 +1103,8 @@ export function buildOptionsController({
     showRichPresence,
     showPlayButtonMain,
     showPlayButtonGameOverview,
+    showPlayButtonSearchGames,
+    showPlayTogether,
     showRetroPoints,
     achievementStyle,
     trackedHeaderStyle,
@@ -1198,6 +1206,8 @@ export function buildOptionsController({
     setShowRichPresence,
     setShowPlayButtonMain,
     setShowPlayButtonGameOverview,
+    setShowPlayButtonSearchGames,
+    setShowPlayTogether,
     setShowRetroPoints,
     setAchievementStyle,
     setTrackedHeaderStyle,
@@ -1472,6 +1482,8 @@ export function buildOptionsController({
         setShowRichPresence(Boolean(result.showRichPresence ?? true));
         setShowPlayButtonMain(Boolean(result.showPlayButtonMain ?? true));
         setShowPlayButtonGameOverview(Boolean(result.showPlayButtonGameOverview ?? true));
+        setShowPlayButtonSearchGames(Boolean(result.showPlayButtonSearchGames ?? true));
+        setShowPlayTogether(Boolean(result.showPlayTogether ?? true));
         setShowRetroPoints(Boolean(result.showRetroPoints ?? false));
         setAchievementStyle(result.achievementStyle ?? "left");
         setTrackedHeaderStyle(result.trackedHeaderStyle ?? "typed");
@@ -3916,6 +3928,24 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.showPlayButtonGameOverview ?? fallbackValue),
         });
 
+    const onToggleShowPlayButtonSearchGames = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showPlayButtonSearchGames,
+            applyValue: setShowPlayButtonSearchGames,
+            saveCall: saveShowPlayButtonSearchGames,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showPlayButtonSearchGames ?? fallbackValue),
+        });
+
+    const onToggleShowPlayTogether = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showPlayTogether,
+            applyValue: setShowPlayTogether,
+            saveCall: saveShowPlayTogether,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showPlayTogether ?? fallbackValue),
+        });
+
     const onToggleQuickMenuShortcut = (id: QuickMenuShortcut, nextValue: boolean) => {
         if (nextValue && quickMenuShortcuts.length >= QUICK_MENU_SHORTCUT_LIMIT) {
             setQuickMenuShortcutRefused(id);
@@ -4274,6 +4304,8 @@ export function buildOptionsController({
         showRichPresence,
         showPlayButtonMain,
         showPlayButtonGameOverview,
+        showPlayButtonSearchGames,
+        showPlayTogether,
         showRetroPoints,
         achievementStyle,
         trackedHeaderStyle,
@@ -4561,6 +4593,8 @@ export function buildOptionsController({
         onToggleShowRichPresence,
         onToggleShowPlayButtonMain,
         onToggleShowPlayButtonGameOverview,
+        onToggleShowPlayButtonSearchGames,
+        onToggleShowPlayTogether,
         onToggleShowRetroPoints,
         onToggleAlwaysStaggerMounting
     };

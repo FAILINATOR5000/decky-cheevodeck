@@ -599,6 +599,7 @@ type MainAchievementsPageProps = {
         showRichPresence: boolean;
         richPresenceExpanded: boolean;
         showPlayButton: boolean;
+        showHost: boolean;
         showRetroPoints: boolean;
         showAButtonMode: boolean;
         controllerGlyphStyle: ControllerGlyphStyle;
@@ -921,6 +922,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             showRichPresence,
             richPresenceExpanded,
             showPlayButton,
+            showHost,
             showRetroPoints,
             showAButtonMode,
             controllerGlyphStyle,
@@ -1220,7 +1222,8 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         consoleName: shownPayload?.consoleName ?? null,
         isActive: view === "achievements" && showPlayButton,
         language,
-        openMultiplayer
+        openMultiplayer,
+        showHost
     });
     usePageLanding({
         view: "achievements",

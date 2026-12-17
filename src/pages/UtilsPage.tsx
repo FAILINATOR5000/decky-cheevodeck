@@ -18,6 +18,7 @@ type UtilsPageState = {
     view: ViewKey;
     language: LanguageCode;
     buttonSpacing: ButtonSpacing;
+    showPlayTogether: boolean;
 };
 
 type UtilsPageActions = {
@@ -135,16 +136,18 @@ function UtilsPage(props: UtilsPageProps) {
                     {t(state.language, "Data Transfer")}
                 </FocusableItem>
             </PanelSectionRow>
-            <PanelSectionRow>
-                <FocusableItem
-                    outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
-                    focusKey="utils:offline-hotspot"
-                    onClick={actions.onOpenOfflineHotspot}
-                    help={t(state.language, "help_utils_offline_hotspot")}
-                >
-                    {t(state.language, "Offline Hotspot")}
-                </FocusableItem>
-            </PanelSectionRow>
+            {state.showPlayTogether && (
+                <PanelSectionRow>
+                    <FocusableItem
+                        outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
+                        focusKey="utils:offline-hotspot"
+                        onClick={actions.onOpenOfflineHotspot}
+                        help={t(state.language, "help_utils_offline_hotspot")}
+                    >
+                        {t(state.language, "Offline Hotspot")}
+                    </FocusableItem>
+                </PanelSectionRow>
+            )}
             <PanelSectionRow>
                 <FocusableItem
                     outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}

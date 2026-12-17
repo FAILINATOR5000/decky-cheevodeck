@@ -43,6 +43,7 @@ import { FADE_IN_KEYFRAMES, NOTES_DOT_KEYFRAMES } from "../../utils/style";
 import { recordMilestoneEvent } from "../../utils/milestoneEvents";
 import { cardCollage, refreshCardCollage } from "../../utils/playTogetherCollage";
 import { multiplayerChoices, rememberMultiplayerPage } from "../../utils/multiplayerChoices";
+import { useMultiplayerRoomRole } from "../../utils/multiplayerRoomState";
 
 type NotifTab = "normal" | "archived";
 
@@ -51,12 +52,13 @@ type NotificationsModalProps = {
     seenAtSnapshot: number;
     language: LanguageCode;
     showIcons: boolean;
+    showPlayTogether: boolean;
     nav: NotificationNav;
     close: () => void;
 };
 
 export function NotificationsModal(props: NotificationsModalProps) {
-    const { initialNotifications, seenAtSnapshot, language, showIcons, nav, close } = props;
+    const { initialNotifications, seenAtSnapshot, language, showIcons, showPlayTogether, nav, close } = props;
 
     const [items, setItems] = useState<CheevoNotification[]>(initialNotifications);
 
@@ -65,8 +67,16 @@ export function NotificationsModal(props: NotificationsModalProps) {
     const isArchivedTab = activeTab === "archived";
 
     const [collage] = useState(cardCollage);
+    const roomRole = useMultiplayerRoomRole();
+    const [hadRoom, setHadRoom] = useState(roomRole !== null);
+    if (roomRole !== null && !hadRoom) {
+        setHadRoom(true);
+    }
+    const showRoomCard = showPlayTogether || hadRoom;
     useEffect(() => {
-        refreshCardCollage();
+        if (showPlayTogether) {
+            refreshCardCollage();
+        }
     }, []);
 
     const [archivedItems, setArchivedItems] = useState<ArchivedNotification[]>([]);
@@ -320,7 +330,7 @@ export function NotificationsModal(props: NotificationsModalProps) {
                     />
                 </Focusable>
 
-                {!isArchivedTab && (
+                {!isArchivedTab && showRoomCard && (
                     <>
                         <MultiplayerNotificationRow
                             collage={collage}
