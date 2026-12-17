@@ -1522,7 +1522,7 @@ class PatchService:
         root = mount["point"]
         folder = os.path.join(root, STAGING_DIR, job.id)
         try:
-            ensure_dir(folder, trusted=root)
+            ensure_dir(folder, trusted=Path(root))
             fd = open_dir(folder, trusted=Path(root))
         except OSError:
             return job.dest_fd, os.path.realpath(f"/proc/self/fd/{job.dest_fd}")
