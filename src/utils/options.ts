@@ -234,6 +234,16 @@ export interface MainUiButtons {
 
 export type MainUiPreset = "default" | "compact";
 
+export type PlaystylePreset = "hunter" | "frontend";
+
+export function currentPlaystyle(
+    showPlayButtonMain: boolean,
+    showPlayButtonGameOverview: boolean,
+    showPlayButtonSearchGames: boolean
+): PlaystylePreset {
+    return showPlayButtonMain || showPlayButtonGameOverview || showPlayButtonSearchGames ? "frontend" : "hunter";
+}
+
 export const MAIN_UI_PRESETS: Record<MainUiPreset, MainUiButtons> = {
     default: {
         showSocialHubButton: true,

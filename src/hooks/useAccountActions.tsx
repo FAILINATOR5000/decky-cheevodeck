@@ -33,6 +33,7 @@ import { WelcomeMainUiModal } from "../components/account/WelcomeMainUiModal";
 import { WelcomeMilestonesModal } from "../components/account/WelcomeMilestonesModal";
 import { WelcomeModal } from "../components/account/WelcomeModal";
 import { WelcomePlayTogetherModal } from "../components/account/WelcomePlayTogetherModal";
+import { WelcomePlaystyleModal } from "../components/account/WelcomePlaystyleModal";
 import { t, type LanguageCode } from "../locales";
 import type { NavIntent } from "../nav";
 import { rebuildTrailFresh } from "../focusRecords";
@@ -51,7 +52,7 @@ import { forgetFriendSet } from "../utils/friendViewedSet";
 import { forgetPlayInfos } from "../utils/playInfoCache";
 import { removeMoonlightShortcut } from "../utils/streamPlay";
 import type { ScalePreset } from "../types";
-import type { MainUiPreset } from "../utils/options";
+import type { MainUiPreset, PlaystylePreset } from "../utils/options";
 
 const WELCOME_TOAST_DELAY_MS = 4000;
 
@@ -77,6 +78,8 @@ type UseAccountActionsArgs = {
     onApplyMainUiPreset: (preset: MainUiPreset) => void | Promise<void>;
     onApplyMilestonesButton: (show: boolean) => void | Promise<void>;
     onApplyGlobalButtons: (enabled: boolean) => void | Promise<void>;
+    onApplyPlaystylePreset: (preset: PlaystylePreset, honorPastAnswer: boolean) => void | Promise<void>;
+    playstyle: PlaystylePreset;
     onSelectLanguage: (code: LanguageCode) => void | Promise<void>;
     username: string;
     hasApiKey: boolean;
@@ -109,6 +112,8 @@ export function useAccountActions({
     onApplyMainUiPreset,
     onApplyMilestonesButton,
     onApplyGlobalButtons,
+    onApplyPlaystylePreset,
+    playstyle,
     onSelectLanguage,
     username,
     hasApiKey,
@@ -404,6 +409,18 @@ export function useAccountActions({
         ));
     }
 
+    function openPlaystyleModal() {
+        showManagedModal((close) => (
+            <WelcomePlaystyleModal
+                language={language}
+                initial={playstyle}
+                onPick={(preset) => onApplyPlaystylePreset(preset, playstyle === "frontend")}
+                onCancel={close}
+                close={close}
+            />
+        ));
+    }
+
     function openLanguageModal() {
         showManagedModal((close) => (
             <LanguageModal
@@ -582,6 +599,7 @@ export function useAccountActions({
         openAddUserModal,
         openSwitchUserModal,
         openLanguageModal,
+        openPlaystyleModal,
         onClearApiKey,
         onFactoryReset
     };

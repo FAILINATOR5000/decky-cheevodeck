@@ -167,7 +167,7 @@ import {
 import { PanelProviders } from "../components/panel/PanelProviders";
 import { openCalculatorModal } from "../components/calculator/CalculatorModal";
 import { openLastMemory } from "../components/memories/openLastMemory";
-import { MAP_SHORTCUTS_FOCUS_KEY, voiceShortcutFocusKey } from "../utils/options";
+import { MAP_SHORTCUTS_FOCUS_KEY, currentPlaystyle, voiceShortcutFocusKey } from "../utils/options";
 import { openBrowserModal } from "../components/browser/BrowserModal";
 import { describeStack, initialNav, previousView, type NavIntent } from "../nav";
 import { setCover } from "../covers";
@@ -2170,6 +2170,7 @@ function AchievementsRoot() {
         switchingUser,
         openCredentialsModal,
         openSetupProfilesModal,
+        openPlaystyleModal,
         openSetupCatchUp,
         openAddUserModal,
         openSwitchUserModal,
@@ -2189,6 +2190,9 @@ function AchievementsRoot() {
         onApplyMainUiPreset: (preset) => optionsFor().actions.onApplyMainUiPreset(preset),
         onApplyMilestonesButton: (show) => optionsFor().actions.onToggleShowMilestonesButton(show),
         onApplyGlobalButtons: (enabled) => optionsFor().actions.onToggleBackButtonsGlobal(enabled),
+        onApplyPlaystylePreset: (preset, honorPastAnswer) =>
+            optionsFor().actions.onApplyPlaystylePreset(preset, honorPastAnswer),
+        playstyle: currentPlaystyle(showPlayButtonMain, showPlayButtonGameOverview, showPlayButtonSearchGames),
         onSelectLanguage: (code) => optionsFor().actions.onSelectLanguage(code),
         username,
         hasApiKey,
@@ -2318,6 +2322,7 @@ function AchievementsRoot() {
         },
         onEditCredentials: openCredentialsModal,
         onOpenSetupProfiles: openSetupProfilesModal,
+        onOpenPlaystylePresets: openPlaystyleModal,
         onAddUser: openAddUserModal,
         onSwitchUser: openSwitchUserModal,
         onOpenLanguage: openLanguageModal,

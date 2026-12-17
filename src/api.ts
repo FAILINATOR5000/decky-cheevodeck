@@ -466,6 +466,17 @@ export const saveMainUiPreset = callable<
     [boolean, boolean, boolean, boolean],
     { ok: boolean; showSocialHubButton: boolean; showTrackedSetsButton: boolean; showOptionsButton: boolean; showAButtonMode: boolean }
 >("save_main_ui_preset");
+export const applyPlaystylePreset = callable<
+    [string, boolean],
+    {
+        ok: boolean;
+        showPlayButtonMain: boolean;
+        showPlayButtonGameOverview: boolean;
+        showPlayButtonSearchGames: boolean;
+        showPlayTogether: boolean;
+        mpFriendsEnabled: boolean;
+    }
+>("apply_playstyle_preset");
 export const saveBlockPadding = callable<[number], { ok: boolean; blockPadding: number }>("save_block_padding");
 export const saveButtonSpacing = callable<[ButtonSpacing], { ok: boolean; buttonSpacing: ButtonSpacing }>(
     "save_button_spacing"

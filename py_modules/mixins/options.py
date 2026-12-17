@@ -1366,6 +1366,19 @@ class OptionsMixin(PluginContext):
             **buttons,
         }
 
+    async def apply_playstyle_preset(self, preset: str, honor_past_answer: bool = False):
+        cfg = self.settings_store.apply_playstyle_preset(str(preset or ""), bool(honor_past_answer))
+        self.multiplayer_friends_service.settings_changed()
+
+        return {
+            "ok": True,
+            "showPlayButtonMain": self.settings_store.get_show_play_button_main(cfg),
+            "showPlayButtonGameOverview": self.settings_store.get_show_play_button_game_overview(cfg),
+            "showPlayButtonSearchGames": self.settings_store.get_show_play_button_search_games(cfg),
+            "showPlayTogether": self.settings_store.get_show_play_together(cfg),
+            "mpFriendsEnabled": bool(cfg.get("mpFriendsEnabled", False)),
+        }
+
     async def save_block_padding(self, block_padding: int):
         value = self.settings_store.update_block_padding(block_padding)
 

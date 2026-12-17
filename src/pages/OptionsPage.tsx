@@ -435,6 +435,7 @@ type OptionsPageActions = {
     onRefreshNow: () => void | Promise<void>;
     onEditCredentials: () => void | Promise<void>;
     onOpenSetupProfiles: () => void | Promise<void>;
+    onOpenPlaystylePresets: () => void | Promise<void>;
     onAddUser: () => void | Promise<void>;
     onSwitchUser: () => void | Promise<void>;
     onResetSettings: () => void | Promise<void>;
@@ -986,6 +987,14 @@ function SystemTab(props: TabContentProps) {
                 disabled={disabled || state.checkingGame}
                 label={t(state.language, "Settings Profile Chooser")}
                 help={t(state.language, "help_setup_profiles")}
+            />
+            <OptionButton
+                outerStyle={buttonOuterStyle}
+                focusKey="options:playstyle-presets"
+                onClick={actions.onOpenPlaystylePresets}
+                disabled={disabled || state.checkingGame}
+                label={t(state.language, "Playstyle Presets")}
+                help={t(state.language, "help_playstyle_presets")}
                 separator
             />
             <SectionTitle label={t(state.language, "General")} />

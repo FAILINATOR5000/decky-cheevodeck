@@ -219,6 +219,7 @@ import {
     saveModalScale,
     saveDisplayScales,
     saveMainUiPreset,
+    applyPlaystylePreset,
     saveUnlockHistoryDays,
     saveUnlockLookbackMinutes
 } from "../api";
@@ -330,6 +331,7 @@ import {
     MAIN_UI_PRESETS,
     type MainUiButtons,
     type MainUiPreset,
+    type PlaystylePreset,
     QUICK_MENU_SHORTCUTS,
     QUICK_MENU_SHORTCUT_LIMIT,
     DEFAULT_SHORTCUT_BINDINGS,
@@ -836,6 +838,7 @@ type UseOptionsControllerArgs = {
     onAfterSelfRename: () => void | Promise<void>;
     onEditCredentials: () => void | Promise<void>;
     onOpenSetupProfiles: () => void | Promise<void>;
+    onOpenPlaystylePresets: () => void | Promise<void>;
     onAddUser: () => void | Promise<void>;
     onSwitchUser: () => void | Promise<void>;
     onOpenLanguage: () => void | Promise<void>;
@@ -1351,6 +1354,7 @@ export function buildOptionsController({
     onAfterSelfRename,
     onEditCredentials,
     onOpenSetupProfiles,
+    onOpenPlaystylePresets,
     onAddUser,
     onSwitchUser,
     onOpenLanguage,
@@ -3434,6 +3438,23 @@ export function buildOptionsController({
 
     const onCycleScalePreset = () => onApplyScalePreset(nextScalePreset(lastScalePreset));
 
+    const onApplyPlaystylePreset = async (preset: PlaystylePreset, honorPastAnswer: boolean) => {
+        setError(null);
+        try {
+            const result = await applyPlaystylePreset(preset, honorPastAnswer);
+            if (!mountedRef.current) {
+                return;
+            }
+            setShowPlayButtonMain(result.showPlayButtonMain);
+            setShowPlayButtonGameOverview(result.showPlayButtonGameOverview);
+            setShowPlayButtonSearchGames(result.showPlayButtonSearchGames);
+            setShowPlayTogether(result.showPlayTogether);
+            setMpFriendsEnabled(result.mpFriendsEnabled);
+        } catch (e) {
+            logError("apply the Playstyle preset", e);
+        }
+    };
+
     const onApplyMainUiPreset = async (preset: MainUiPreset) => {
         const target = MAIN_UI_PRESETS[preset];
         const previous: MainUiButtons = {
@@ -4329,6 +4350,7 @@ export function buildOptionsController({
         onRefreshNow,
         onEditCredentials,
         onOpenSetupProfiles,
+        onOpenPlaystylePresets,
         onAddUser,
         onSwitchUser,
         onOpenLanguage,
@@ -4523,6 +4545,7 @@ export function buildOptionsController({
         onApplyScalePreset,
         onCycleScalePreset,
         onApplyMainUiPreset,
+        onApplyPlaystylePreset,
         onToggleQuickMenuShortcut,
         onCycleShortcutBinding,
         onCycleShortcutBindingBack,

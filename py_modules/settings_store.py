@@ -3196,6 +3196,22 @@ class SettingsStore:
             cfg = self.ensure_display_settings(cfg)
             self.save_config(cfg)
 
+    def apply_playstyle_preset(self, preset: str, honor_past_answer: bool) -> dict:
+        front_end = preset == "frontend"
+        with self._config_lock:
+            cfg = self.ensure_display_settings(self.load_config())
+            declined = (honor_past_answer and self.get_play_together_intro_seen(cfg)
+                        and not bool(cfg.get("mpFriendsEnabled", False)))
+            cfg["showPlayButtonMain"] = front_end
+            cfg["showPlayButtonGameOverview"] = front_end
+            cfg["showPlayButtonSearchGames"] = front_end
+            cfg["showPlayTogether"] = front_end
+            cfg["mpFriendsEnabled"] = front_end and not declined
+            cfg = self.ensure_display_settings(cfg)
+            self.save_config(cfg)
+
+        return cfg
+
     def set_friend_favorite(self, ulid: str, favorite: bool) -> list[str]:
         target_ulid = str(ulid or "").strip()
         with self._favorites_lock:
