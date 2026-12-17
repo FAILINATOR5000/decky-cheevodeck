@@ -1919,6 +1919,7 @@ class PatchService:
             template_vars=values,
             settings_store=self._settings_store,
             event_loop=self._event_loop,
+            after_press=True,
         )
 
 

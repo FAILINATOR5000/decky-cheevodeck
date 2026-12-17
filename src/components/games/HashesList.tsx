@@ -1,4 +1,3 @@
-import { toaster } from "@decky/api";
 import { useLayoutEffect, useRef } from "react";
 
 import { t, type LanguageCode } from "../../locales";
@@ -12,8 +11,10 @@ import { achievementBodySize } from "../../utils/scale";
 import { achievementUiMetrics } from "../../utils/style";
 import { cachedConsoles, loadConsoles } from "../../utils/consoleCatalog";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
+import { showToastAfter } from "../../utils/delayedToast";
 import { logError } from "../../utils/errors";
 import { BUTTON_SECONDARY } from "../../utils/gamepadButtons";
+import { PRESS_TOAST_DELAY_MS } from "../../utils/navSound";
 import { usePatchJobs } from "../../utils/patchJobs";
 import { type GameHashRow } from "../../api";
 import { gameHashRows } from "../../hooks/useGameHashesController";
@@ -118,7 +119,7 @@ export function HashesList(props: HashesListProps) {
             return;
         }
         if (jobs.job && jobs.job.targetMd5 !== row.md5) {
-            toaster.toast({ title: t(language, "Make Patched Copy"), body: t(language, "Another patch is still running.") });
+            showToastAfter({ title: t(language, "Make Patched Copy"), body: t(language, "Another patch is still running.") }, PRESS_TOAST_DELAY_MS);
             return;
         }
         if (openingRef.current) {
@@ -137,7 +138,7 @@ export function HashesList(props: HashesListProps) {
         void consoleIdFor(consoleName)
             .then((consoleId) => {
                 if (consoleId <= 0) {
-                    toaster.toast({ title: t(language, "Make Patched Copy"), body: t(language, "This patch can't be opened here.") });
+                    showToastAfter({ title: t(language, "Make Patched Copy"), body: t(language, "This patch can't be opened here.") }, PRESS_TOAST_DELAY_MS);
                     return;
                 }
                 const discSet = results.filter((entry) => entry.patchUrl && entry.patchUrl === row.patchUrl).map((entry) => entry.name);
