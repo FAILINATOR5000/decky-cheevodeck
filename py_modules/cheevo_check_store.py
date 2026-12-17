@@ -92,6 +92,7 @@ class CheevoCheckStore:
         self._base_dir = base_dir
         self._lock = threading.Lock()
         self._read_lock = threading.Lock()
+        self._results_lock = threading.Lock()
         self._results_cache = (None, None)
         self._verify_cache = (None, None)
         self._summary_cache = (None, None)
@@ -182,6 +183,10 @@ class CheevoCheckStore:
         return raw
 
     def save_results(self, results: dict) -> None:
+        with self._results_lock:
+            self._write_results(results)
+
+    def _write_results(self, results: dict) -> None:
         payload = dict(results)
         payload["schemaVersion"] = CURRENT_SCHEMA_VERSION
         for section, cap in self._SECTIONS:
@@ -207,7 +212,8 @@ class CheevoCheckStore:
         self._unlink(self._verify_results_path())
 
     def clear_results(self) -> list:
-        return self._unlink(self._results_path()) + self._unlink(self._verify_results_path())
+        with self._results_lock:
+            return self._unlink(self._results_path()) + self._unlink(self._verify_results_path())
 
     def clear_picked(self) -> list:
         return self._unlink(self._picked_path())
