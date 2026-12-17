@@ -430,6 +430,11 @@ class Knob:
     ``default``
         The factory value. Use ``factory`` instead when the default is mutable,
         and ``from_attr`` when the constructor supplies it.
+    ``baseline``
+        What a new setup writes, when that differs from ``default``.
+        ``default`` stays what an install reads for a key it has never saved,
+        so a knob can start off for new installs without turning anything off
+        for an install that is updating.
     ``reset``
         Whether Reset Settings puts it back to the default. True unless the
         value is a credential, a has-this-happened-yet flag, or a preference the
@@ -449,7 +454,7 @@ class Knob:
     hand-written, and mixin call sites depend on them by name.
     """
 
-    __slots__ = ("default", "factory", "from_attr", "key", "normalize", "read", "reset", "ship")
+    __slots__ = ("baseline", "default", "factory", "from_attr", "key", "normalize", "read", "reset", "ship")
 
     def __init__(
         self,
@@ -458,6 +463,7 @@ class Knob:
         default=_MISSING,
         factory=None,
         from_attr: str | None = None,
+        baseline=_MISSING,
         reset: bool = True,
         ship: bool = True,
         normalize=False,
@@ -470,6 +476,7 @@ class Knob:
         self.default = default
         self.factory = factory
         self.from_attr = from_attr
+        self.baseline = baseline
         self.reset = reset
         self.ship = ship
         self.normalize = normalize
@@ -571,10 +578,10 @@ _KNOBS = (
     Knob("showAllToggleFriend", default=False, normalize=True),
     Knob("showTrackedNotesMain", default=False, normalize=True),
     Knob("showRichPresence", default=True),
-    Knob("showPlayButtonMain", default=True),
-    Knob("showPlayButtonGameOverview", default=True),
-    Knob("showPlayButtonSearchGames", default=True),
-    Knob("showPlayTogether", default=True),
+    Knob("showPlayButtonMain", default=True, baseline=False, reset=False),
+    Knob("showPlayButtonGameOverview", default=True, baseline=False, reset=False),
+    Knob("showPlayButtonSearchGames", default=True, baseline=False, reset=False),
+    Knob("showPlayTogether", default=True, baseline=False, reset=False),
     Knob("showRetroPoints", default=False, normalize=True),
     Knob("achievementStyle", default="left", normalize=True),
     Knob("trackedColor", default="default", normalize=True),
@@ -3169,6 +3176,9 @@ class SettingsStore:
     def _note_intro_viewed(self, cfg: dict) -> None:
         if not self.get_viewed_intro(cfg):
             cfg["setupStepsVersion"] = SETUP_STEPS_VERSION
+            for knob in _KNOBS:
+                if knob.baseline is not _MISSING:
+                    cfg[knob.key] = knob.baseline
         cfg["viewedIntro"] = True
 
     def get_setup_steps_version(self, cfg: dict) -> int:

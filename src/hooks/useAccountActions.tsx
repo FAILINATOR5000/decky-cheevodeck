@@ -198,6 +198,19 @@ export function useAccountActions({
         }, WELCOME_TOAST_DELAY_MS);
     }
 
+    function openSetupPlaystyleModal() {
+        showManagedModal((close) => (
+            <WelcomePlaystyleModal
+                language={language}
+                initial="hunter"
+                onPick={(preset) => onApplyPlaystylePreset(preset, false)}
+                onDone={openScaleProfileModal}
+                onCancel={() => endSetup(close)}
+                close={close}
+            />
+        ));
+    }
+
     function openScaleProfileModal() {
         showManagedModal((close) => (
             <WelcomeFollowupModal
@@ -240,7 +253,7 @@ export function useAccountActions({
             <WelcomeGlobalButtonsModal
                 language={language}
                 onApplyGlobalButtons={onApplyGlobalButtons}
-                onDone={catchUp ? undefined : () => openPlayTogetherModal(false, openCheevoCheckModal)}
+                onDone={catchUp ? undefined : openCheevoCheckModal}
                 onCancel={catchUp ? close : () => endSetup(close)}
                 close={close}
             />
@@ -289,9 +302,9 @@ export function useAccountActions({
                     await onApplySetupProfile(profile, preserveOtherSettings);
                     if (!alreadyViewed) {
                         try {
-                            openScaleProfileModal();
+                            openSetupPlaystyleModal();
                         } catch (e) {
-                            logError("openScaleProfileModal", e);
+                            logError("open the Playstyle step after Social Presets", e);
                         }
                     }
                 }}
