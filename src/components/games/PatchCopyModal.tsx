@@ -29,6 +29,7 @@ import { DolphinInstallLine } from "../cheevocheck/DolphinInstallLine";
 import { openPathPicker } from "../pickers/FilePickerModal";
 import { FocusableItem } from "../ui/FocusableItem";
 import { FocusTarget } from "../ui/FocusTarget";
+import { HeadingStop } from "../ui/HeadingStop";
 import { ProgressBar } from "../ui/ProgressBar";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
@@ -163,7 +164,6 @@ function PatchCopyModal(props: PatchCopyProps) {
     const floor = useModalFloor(frameRef, true);
     const keyRef = useRef(key);
     keyRef.current = key;
-    const createRef = useRef<HTMLDivElement | null>(null);
     const installedHereRef = useRef(false);
 
     const fetch = key ? jobs.fetches[key] : undefined;
@@ -294,14 +294,6 @@ function PatchCopyModal(props: PatchCopyProps) {
     const singleUnfit = options.length === 1 && probedFile === file && fits[options[0].id] === false;
     const knownUnfit = chosen !== null && probedFile === file && fits[chosen.id] === false;
     const canCreate = phase === "ready" && file !== "" && dest !== "" && chosen !== null && !knownUnfit && !needsDolphin;
-    const landOnCreate = file !== "" && dest !== "" && chosen !== null && !needsDolphin
-        && (fits[chosen.id] === true || (probedFile === file && fits[chosen.id] == null));
-
-    useLayoutEffect(() => {
-        if (phase === "ready" && landOnCreate) {
-            createRef.current?.querySelector("button")?.focus();
-        }
-    }, [phase === "ready"]);
 
     useLayoutEffect(() => {
         if (!dolphinInstalled || !installedHereRef.current) {
@@ -450,7 +442,6 @@ function PatchCopyModal(props: PatchCopyProps) {
                     <FocusableItem
                         focusKey="patchcopy:file"
                         focusFallback={["patchcopy:create", "patchcopy:close"]}
-                        autoFocus={!landOnCreate && !needsDolphin && file === ""}
                         outerStyle={{ width: "100%", minWidth: 0 }}
                         onClick={chooseFile}
                         bottomSeparator="none"
@@ -473,7 +464,6 @@ function PatchCopyModal(props: PatchCopyProps) {
                     <FocusableItem
                         focusKey="patchcopy:patchpick"
                         focusFallback={["patchcopy:file"]}
-                        autoFocus={!landOnCreate && !needsDolphin && file !== ""}
                         outerStyle={{ width: "100%", minWidth: 0 }}
                         onClick={choosePatch}
                         bottomSeparator="none"
@@ -509,7 +499,6 @@ function PatchCopyModal(props: PatchCopyProps) {
                         textKey="Dolphin (Flatpak): needed to read GameCube and Wii games · Press to install"
                         textStyle={{ ...body, lineHeight: 1.4 }}
                         promptSize={modalSize(12)}
-                        autoFocus={!landOnCreate}
                         onInstalled={() => {
                             installedHereRef.current = true;
                             setDolphinInstalled(true);
@@ -563,8 +552,8 @@ function PatchCopyModal(props: PatchCopyProps) {
         return (
             <Focusable flow-children="row" style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
                 {phase === "ready" && (
-                    <FocusTarget ref={createRef} focusKey="patchcopy:create" focusFallback={["patchcopy:close"]} style={{ display: "flex", flex: 1, minWidth: 0 }}>
-                        <DialogButton onClick={create} disabled={!canCreate} autoFocus={landOnCreate} style={{ width: "100%" }}>
+                    <FocusTarget focusKey="patchcopy:create" focusFallback={["patchcopy:close"]} style={{ display: "flex", flex: 1, minWidth: 0 }}>
+                        <DialogButton onClick={create} disabled={!canCreate} style={{ width: "100%" }}>
                             {t(language, "Create")}
                         </DialogButton>
                     </FocusTarget>
@@ -586,7 +575,7 @@ function PatchCopyModal(props: PatchCopyProps) {
                     </FocusTarget>
                 )}
                 <FocusTarget focusKey="patchcopy:close" style={{ display: "flex", flex: 1, minWidth: 0 }}>
-                    <DialogButton onClick={close} autoFocus={phase !== "ready"} style={{ width: "100%" }}>{t(language, "Close")}</DialogButton>
+                    <DialogButton onClick={close} style={{ width: "100%" }}>{t(language, "Close")}</DialogButton>
                 </FocusTarget>
             </Focusable>
         );
@@ -600,11 +589,11 @@ function PatchCopyModal(props: PatchCopyProps) {
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
             <Focusable ref={frameRef} style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: floor }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
-                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
-                    {t(language, "Make Patched Copy")}
-                </div>
-                <div style={{ ...body, opacity: 0.8, overflowWrap: "anywhere" }}>{row.name || row.md5}</div>
                 <Focusable key={phase} style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, flex: 1 }}>
+                    <HeadingStop focusKey="patchcopy:title" autoFocus style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
+                        {t(language, "Make Patched Copy")}
+                    </HeadingStop>
+                    <div style={{ ...body, opacity: 0.8, overflowWrap: "anywhere" }}>{row.name || row.md5}</div>
                     {(phase === "downloading" || phase === "making") && (
                         <div style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "8px 0" }}>
                             {phase === "making" && job && job.m > 1 && (
@@ -652,15 +641,16 @@ function PatchOptionPickerModal(props: PatchOptionPickerProps) {
         fullSteps: true,
         prefetchDistance: 4,
         sentinelRootMarginPx: 600,
-        resetKey: options.map((entry) => entry.id).join(","),
-        openFirst: current ? pickKey(current) : undefined
+        resetKey: options.map((entry) => entry.id).join(",")
     });
 
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
             <Focusable style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }} scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
-                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>{t(language, "Patch to Use")}</div>
+                <HeadingStop focusKey="patchcopy:pick:title" autoFocus style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
+                    {t(language, "Patch to Use")}
+                </HeadingStop>
                 <Focusable
                     flow-children="column"
                     resetNavOnEntry
@@ -680,7 +670,6 @@ function PatchOptionPickerModal(props: PatchOptionPickerProps) {
                                         ...(options[at - 1] ? [pickKey(options[at - 1].id)] : []),
                                         "patchcopy:pick:close"
                                     ]}
-                                    autoFocus={picked}
                                     outerStyle={{
                                         width: "100%",
                                         minWidth: 0,
