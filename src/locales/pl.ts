@@ -1332,7 +1332,7 @@ const PL: LocaleTable = {
     "Publisher": "Wydawca",
     "Genre": "Gatunek",
     "Released": "Premiera",
-    "Supported Hashes": "Obsługiwane hashe",
+    "Hashes & Patches": "Hashe i łatki",
     "Download": "Pobierz",
     "Make Patched Copy": "Utwórz załataną kopię",
     "Patch": "Łatka",

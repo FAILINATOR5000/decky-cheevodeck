@@ -1175,7 +1175,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                     )}
                 </>
             ) : subView === "hashes" ? (
-                <PanelSection title={t(language, "Supported Hashes")}>
+                <PanelSection title={t(language, "Hashes & Patches")}>
                     {hashesLoading ? (
                         <PanelSectionRow>
                             <InlineSpinner label={t(language, "Loading...")} />

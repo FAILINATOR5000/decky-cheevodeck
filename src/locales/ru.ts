@@ -1303,7 +1303,7 @@ const RU: LocaleTable = {
     "Publisher": "Издатель",
     "Genre": "Жанр",
     "Released": "Вышла",
-    "Supported Hashes": "Поддерживаемые хеши",
+    "Hashes & Patches": "Хеши и патчи",
     "Download": "Скачать",
     "Make Patched Copy": "Создать копию с патчем",
     "Patch": "Патч",

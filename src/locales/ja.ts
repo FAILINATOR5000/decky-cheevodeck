@@ -1294,7 +1294,7 @@ const JA: LocaleTable = {
     "Publisher": "発売",
     "Genre": "ジャンル",
     "Released": "発売日",
-    "Supported Hashes": "対応ハッシュ",
+    "Hashes & Patches": "ハッシュとパッチ",
     "Download": "ダウンロード",
     "Make Patched Copy": "パッチ適用コピーを作成",
     "Patch": "パッチ",

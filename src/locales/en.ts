@@ -1298,7 +1298,7 @@ export const EN: LocaleTable = {
     "Publisher": "Publisher",
     "Genre": "Genre",
     "Released": "Released",
-    "Supported Hashes": "Supported Hashes",
+    "Hashes & Patches": "Hashes & Patches",
     "Download": "Download",
     "Make Patched Copy": "Make Patched Copy",
     "Patch": "Patch",

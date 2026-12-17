@@ -1304,7 +1304,7 @@ const DE: LocaleTable = {
     "Publisher": "Publisher",
     "Genre": "Genre",
     "Released": "Veröffentlicht",
-    "Supported Hashes": "Unterstützte Hashes",
+    "Hashes & Patches": "Hashes & Patches",
     "Download": "Herunterladen",
     "Make Patched Copy": "Gepatchte Kopie erstellen",
     "Patch": "Patch",
