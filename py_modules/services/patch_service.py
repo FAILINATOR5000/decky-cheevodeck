@@ -77,6 +77,7 @@ DOLPHIN_SYSTEMS = (16, 19)
 RVZ_OPTIONS = ("-f", "rvz", "-b", "131072", "-c", "zstd", "-l", "5")
 WII_DUAL_LAYER = 8_511_160_320
 CHD_SYSTEMS = (12, 21, 41, 39, 9, 76, 40, 56, 49, 43)
+ZIP_SYSTEMS = (1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 25, 28, 44, 51, 69, 81)
 DVD_SYSTEMS = (21, 41)
 MAX_SHEET_BYTES = 64 * 1024
 MAX_TRACKS = 99
@@ -332,7 +333,7 @@ class PatchService:
             if not usable[parent] or not os.path.isfile(path):
                 continue
             digest = entry["hash"] or self._cheevo_check.cached_room_hash(path, console_id)
-            if not digest and _is_small_cart(path):
+            if not digest and _is_small_cart(path, console_id):
                 digest = self._ra_hash(Path(path), console_id, threading.Event())
             if digest in wanted:
                 found.append({"path": path, "proven": True, "name": wanted[digest]})
@@ -685,7 +686,7 @@ class PatchService:
 
     def _probe_source(self, fetch, path: str, st):
         suffix = Path(path).suffix.lower()
-        if suffix in DISC_SUFFIXES:
+        if suffix in DISC_SUFFIXES and not _cart_image(suffix, fetch.console_id):
             return None
         if suffix not in ARCHIVE_SUFFIXES:
             return path if stat.S_ISREG(st.st_mode) else None
@@ -877,14 +878,16 @@ class PatchService:
             raise PatchJobError("wbfs")
         job.dir_fd = _subdir(fetch.dir_fd, f"job-{job.id}")
         job.pinned = self._pin(job.dir_fd, job.folder)
-        if suffix in DISC_SOURCES:
+        cart_image = _cart_image(suffix, console_id)
+        if suffix in DISC_SOURCES and not cart_image:
             return self._make_disc(job, source_path, identity, mount, dest_real)
-        if suffix in DISC_SUFFIXES:
+        if suffix in DISC_SUFFIXES and not cart_image:
             raise PatchJobError("cant_patch", f"{suffix} can't be patched")
         if len(job.option["members"]) != 1:
             raise PatchJobError("cant_patch", "a track set needs a disc")
         member = fetch.members[job.option["members"][0]]
-        steps = ["apply", "check", "save"]
+        save_zip = job.save_as and console_id in ZIP_SYSTEMS
+        steps = ["apply", "check", "zip", "save"] if save_zip else ["apply", "check", "save"]
         if suffix in ARCHIVE_SUFFIXES:
             steps.insert(0, "extract")
         job.steps = steps
@@ -914,11 +917,12 @@ class PatchService:
         source_size = os.fstat(work_fd).st_size
         total = rom_patcher.target_size(member["kind"], member["path"], source_size)
         total = min(total, rom_patcher.output_limit(source_size))
-        self._check_space(job, mount, temp=total, dest=total, largest=total)
+        self._check_space(job, mount, temp=total * 2 if save_zip else total, dest=total, largest=total)
 
-        name = _output_name(fetch.target_name, member["name"], extension)
-        stem, _extension = _split_name(name)
-        found = _already_here(job, [name, *(stem + ending for ending in ARCHIVE_SUFFIXES)], identity, source_path)
+        rom_name = _output_name(fetch.target_name, member["name"], extension)
+        stem, _extension = _split_name(rom_name)
+        name = stem + ".zip" if save_zip else rom_name
+        found = _already_here(job, [rom_name, *(stem + ending for ending in ARCHIVE_SUFFIXES)], identity, source_path)
         if found:
             return {"ok": True, "already": True, "name": found, "folder": job.dest_dir}
         name, already = self._free_name(job, name, identity, console_id)
@@ -937,6 +941,8 @@ class PatchService:
         if digest != fetch.target_md5:
             raise PatchJobError("mismatch")
         self._check_unchanged(job, source_path, identity)
+        if save_zip:
+            built = self._zip_copy(job, built, rom_name, console_id)
 
         self._step(job, "save", total=os.stat(built).st_size)
         final = self._place(job, job.dir_fd, built.name, name, mount)
@@ -1445,6 +1451,29 @@ class PatchService:
             raise PatchJobError("changed")
         if job.cancel.is_set():
             raise _Stopped()
+
+    def _zip_copy(self, job, built: Path, member: str, console_id: int) -> Path:
+        size = os.stat(built).st_size
+        self._step(job, "zip", total=size)
+        zipped = job.pinned / "built.zip"
+        info = zipfile.ZipInfo(member, date_time=time.localtime()[:6])
+        info.compress_type = zipfile.ZIP_DEFLATED
+        with _new_file(zipped) as handle, zipfile.ZipFile(handle, "w") as archive:
+            with open(built, "rb") as reader, archive.open(info, "w") as out:
+                done = 0
+                while True:
+                    if job.cancel.is_set():
+                        raise _Stopped()
+                    block = reader.read(rom_patcher.CHUNK)
+                    if not block:
+                        break
+                    out.write(block)
+                    done += len(block)
+                    self._progress(job, done, size)
+        if self._ra_hash(zipped, console_id, job.cancel) != job.fetch.target_md5:
+            raise PatchJobError("check_failed", "the zipped copy doesn't match")
+        _unlink_quietly(built)
+        return zipped
 
     def _free_name(self, job, name: str, identity, console_id: int):
         stem, extension = _split_name(name)
@@ -2497,8 +2526,13 @@ def _family(name: str) -> str:
     return _TRACK_SUFFIX.sub("", Path(name).stem).casefold()
 
 
-def _is_small_cart(path: str) -> bool:
-    if Path(path).suffix.lower() in DISC_SUFFIXES + ARCHIVE_SUFFIXES:
+def _cart_image(suffix: str, console_id: int) -> bool:
+    return suffix in (".bin", ".img") and console_id in ZIP_SYSTEMS
+
+
+def _is_small_cart(path: str, console_id: int) -> bool:
+    suffix = Path(path).suffix.lower()
+    if suffix in ARCHIVE_SUFFIXES or (suffix in DISC_SUFFIXES and not _cart_image(suffix, console_id)):
         return False
     try:
         return os.path.getsize(path) <= PROBE_SOURCE_BYTES

@@ -42,6 +42,7 @@ const ROWS_STEP = 30;
 const NAV_ENTER_MAINTAIN_Y = 3;
 const CHD_SYSTEMS = [9, 12, 21, 39, 40, 41, 43, 49, 56, 76];
 const DOLPHIN_SYSTEMS = [16, 19];
+const ZIP_SYSTEMS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 25, 28, 44, 51, 69, 81];
 const DOLPHIN_SOURCES = [".rvz", ".gcz", ".wia"];
 
 const NOTES: Record<string, string> = {
@@ -121,6 +122,9 @@ function patchStepText(language: LanguageCode, step: string, pct: number | null,
     }
     if (step === "convert_rvz") {
         return t(language, "Compressing to RVZ… {{pct}}%", { pct: pct ?? 0 });
+    }
+    if (step === "zip") {
+        return t(language, "Compressing to ZIP… {{pct}}%", { pct: pct ?? 0 });
     }
     return t(language, "Saving…");
 }
@@ -289,7 +293,7 @@ function PatchCopyModal(props: PatchCopyProps) {
     const suffix = suffixOf(file);
     const chdLabel = suffix === ".chd" || (CHD_SYSTEMS.includes(consoleId) && [".cue", ".gdi", ".iso", ".bin"].includes(suffix));
     const rvzLabel = DOLPHIN_SYSTEMS.includes(consoleId);
-    const saveAsLabel = chdLabel ? "Save as CHD" : rvzLabel ? "Save as RVZ" : null;
+    const saveAsLabel = chdLabel ? "Save as CHD" : rvzLabel ? "Save as RVZ" : ZIP_SYSTEMS.includes(consoleId) ? "Save as ZIP" : null;
     const needsDolphin = !dolphinInstalled && (DOLPHIN_SOURCES.includes(suffix) || (rvzLabel && saveAs));
     const singleUnfit = options.length === 1 && probedFile === file && fits[options[0].id] === false;
     const knownUnfit = chosen !== null && probedFile === file && fits[chosen.id] === false;
