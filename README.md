@@ -247,7 +247,15 @@ An example of Steam library badges in action.
 
     The above three profiles can each be tweaked manually in the **Options** page, where you can fine-tune options such as the frequency of activity, which notifications & toasts you want on/off, and much more.
 
-4. After selecting a settings profile, you will be asked to choose a view size preset.
+4. You will now be asked to select a playstyle for using CheevoDeck. Choose whichever best suits your needs.
+
+    <a href="docs/images/welcome-playstyle.webp"><img src="docs/images/welcome-playstyle.webp" width="560"></a>
+
+    - **Achievement Hunter** — Just achievement tracking without the bells and the whistles! Hides the Play buttons for launching games, as well as per-game settings and other launching methods. Also disables Play Together (multiplayer), so you won't see the banner in Notifications. No front-end features are enabled, so launching games from within CheevoDeck is disabled.
+
+    - **Achievements + Front-End** — All the stuff that Achievement Hunter has plus front-end stuff, so you are able to launch and manage your games from CheevoDeck, as well as play online multiplayer through Play Together.
+
+5. After selecting a playstyle, you will be asked to choose a view size preset.
 
     <a href="docs/images/getting-started-view-size.webp"><img src="docs/images/getting-started-view-size.webp" width="560"></a>
 
@@ -259,21 +267,17 @@ An example of Steam library badges in action.
 
     Nothing here is locked in — you can later further tweak the UI and accessibility settings in the **Options** page.
 
-5. Next, you will be asked to pick the **Main Menu** layout, choosing between the **Default View** and **Compact View**. This isn't locked in and can be changed anytime in **Options**.
+6. Next, you will be asked to pick the **Main Menu** layout, choosing between the **Default View** and **Compact View**. This isn't locked in and can be changed anytime in **Options**.
 
     <a href="docs/images/getting-started-view-style.webp"><img src="docs/images/getting-started-view-style.webp" width="560"></a>
 
-6. You will now be asked about where you would like the **Milestones** feature button to be located. It can be located either at the top of the **Main Menu** or located in the bottom of your **Quick Menu** drawer.
+7. You will now be asked about where you would like the **Milestones** feature button to be located. It can be located either at the top of the **Main Menu** or located in the bottom of your **Quick Menu** drawer.
 
     <a href="docs/images/getting-started-milestones.webp"><img src="docs/images/getting-started-milestones.webp" width="560"></a>
 
-7. Next, select whether or not you would like to enable the **Global Buttons** feature. This allows you to summon powerful tools like the Guides Viewer, the custom web browser, notifications, and much more using a button combo and/or your back buttons anywhere, even outside of the CheevoDeck plugin.
+8. Next, select whether or not you would like to enable the **Global Buttons** feature. This allows you to summon powerful tools like the Guides Viewer, the custom web browser, notifications, and much more using a button combo and/or your back buttons anywhere, even outside of the CheevoDeck plugin.
 
     <a href="docs/images/getting-started-global-buttons.webp"><img src="docs/images/getting-started-global-buttons.webp" width="560"></a>
-
-8. You will now be shown the **Play Together** window, where you can choose to either keep the **Friends Service** on or turn it off. It's recommended to keep it on so your Play Together (multiplayer) friends list works as it should.
-
-    <a href="docs/images/play-together-welcome.webp"><img src="docs/images/play-together-welcome.webp" width="560"></a>
 
 9. The final step is setting up a **Cheevo Check** scan, which is a scan of your entire game library, which allows CheevoDeck to know what games are in your library and how they can be launched. Many features like Play Together, Steam Library Badges, Save Backups, and launching games from within CheevoDeck rely on this, but it's not required.
 
