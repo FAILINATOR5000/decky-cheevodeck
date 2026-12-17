@@ -1309,7 +1309,6 @@ export const EN: LocaleTable = {
     "Couldn't save there. Pick another folder.": "Couldn't save there. Pick another folder.",
     "That patch link doesn't look right.": "That patch link doesn't look right.",
     "There's already a file with that name in that folder.": "There's already a file with that name in that folder.",
-    "That patch is bigger than expected, so it was left alone.": "That patch is bigger than expected, so it was left alone.",
     "No supported hashes found for this game.": "No supported hashes found for this game.",
     "Couldn't load supported hashes.": "Couldn't load supported hashes.",
     "Credentials are missing. Set them up under Options.": "Credentials are missing. Set them up under Options.",

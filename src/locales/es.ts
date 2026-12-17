@@ -1326,7 +1326,6 @@ const ES: LocaleTable = {
     "Couldn't save there. Pick another folder.": "No se pudo guardar ahí. Elige otra carpeta.",
     "That patch link doesn't look right.": "Ese enlace del parche no tiene buena pinta.",
     "There's already a file with that name in that folder.": "Ya hay un archivo con ese nombre en esa carpeta.",
-    "That patch is bigger than expected, so it was left alone.": "Ese parche es más grande de lo esperado, así que se dejó tal cual.",
     "No supported hashes found for this game.": "No se encontraron hashes compatibles para este juego.",
     "Couldn't load supported hashes.": "No se pudieron cargar los hashes compatibles.",
     "Credentials are missing. Set them up under Options.": "Faltan las credenciales. Configúralas en Opciones.",

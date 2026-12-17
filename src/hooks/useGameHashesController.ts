@@ -157,8 +157,8 @@ function patchErrorKey(code: string | null | undefined): string {
     if (code === "bad_folder") {
         return "Couldn't save there. Pick another folder.";
     }
-    if (code === "too_big") {
-        return "That patch is bigger than expected, so it was left alone.";
+    if (code === "no_space") {
+        return "Not enough free space.";
     }
     if (code === "bad_link") {
         return "That patch link doesn't look right.";

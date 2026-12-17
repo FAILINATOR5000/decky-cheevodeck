@@ -1305,7 +1305,6 @@ const JA: LocaleTable = {
     "Couldn't save there. Pick another folder.": "そこには保存できませんでした。別のフォルダーを選んでください。",
     "That patch link doesn't look right.": "そのパッチのリンクは正しくないようです。",
     "There's already a file with that name in that folder.": "そのフォルダーには同じ名前のファイルがすでにあります。",
-    "That patch is bigger than expected, so it was left alone.": "そのパッチは想定より大きかったので、そのままになっています。",
     "No supported hashes found for this game.": "このゲームの対応ハッシュは見つかりませんでした。",
     "Couldn't load supported hashes.": "対応ハッシュを読み込めませんでした。",
     "Credentials are missing. Set them up under Options.": "認証情報がありません。設定から登録してください。",

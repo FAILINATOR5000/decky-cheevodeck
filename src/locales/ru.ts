@@ -1314,7 +1314,6 @@ const RU: LocaleTable = {
     "Couldn't save there. Pick another folder.": "Туда сохранить не вышло. Выбери другую папку.",
     "That patch link doesn't look right.": "Ссылка на патч выглядит неправильной.",
     "There's already a file with that name in that folder.": "В этой папке уже есть файл с таким именем.",
-    "That patch is bigger than expected, so it was left alone.": "Патч оказался больше, чем ожидалось, так что он остался нетронутым.",
     "No supported hashes found for this game.": "Для этой игры поддерживаемых хешей не найдено.",
     "Couldn't load supported hashes.": "Не удалось загрузить поддерживаемые хеши.",
     "Credentials are missing. Set them up under Options.": "Учётные данные не заданы. Настрой их в настройках.",
