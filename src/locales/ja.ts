@@ -1343,6 +1343,7 @@ const JA: LocaleTable = {
     "WBFS files are not supported for this operation.": "WBFSファイルはこの操作に対応していません。",
     "This file can't be patched.": "このファイルにはパッチを当てられません。",
     "Can't save to that folder.": "そのフォルダには保存できません。",
+    "Use Source Location": "元の場所を使用",
     "That folder is read-only.": "そのフォルダは読み取り専用です。",
     "Make Writable": "書き込み可能にする",
     "Make Writable lets CheevoDeck save there. A synced folder passes the change on to your other devices.": "「書き込み可能にする」でCheevoDeckがそこに保存できるようになります。同期フォルダの場合、この変更は他のデバイスにも反映されます。",

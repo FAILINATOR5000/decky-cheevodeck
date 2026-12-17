@@ -62,6 +62,17 @@ function folderOf(path: string): string {
     return path.slice(0, path.lastIndexOf("/")) || "/";
 }
 
+type Folders = { file?: string; dest?: string; m3uUp?: boolean; makeM3u?: boolean; saveAs?: boolean };
+
+const foldersByGame = new Map<number, Folders>();
+let lastFolders: Folders = {};
+const saveAsByFormat = new Map<string, boolean>();
+
+function rememberFolders(gameId: number, seen: Folders) {
+    foldersByGame.set(gameId, { ...foldersByGame.get(gameId), ...seen });
+    lastFolders = { ...lastFolders, ...seen };
+}
+
 function nameOf(path: string): string {
     return path.slice(path.lastIndexOf("/") + 1);
 }
@@ -154,7 +165,6 @@ function PatchCopyModal(props: PatchCopyProps) {
     const [startError, setStartError] = useState("");
     const [file, setFile] = useState("");
     const [dest, setDest] = useState("");
-    const [destPicked, setDestPicked] = useState(false);
     const [startFolder, setStartFolder] = useState("");
     const [option, setOption] = useState<string | null>(null);
     const [optionPicked, setOptionPicked] = useState(false);
@@ -188,8 +198,9 @@ function PatchCopyModal(props: PatchCopyProps) {
     useEffect(() => {
         bases.then((rows) => patchCopyDefaults(consoleId, row.name, rows))
             .then((found) => {
+                const known = foldersByGame.get(gameId);
                 setFile(found?.file ?? "");
-                setDest(found?.dest || found?.start || "");
+                setDest(known?.dest || found?.dest || lastFolders.dest || found?.start || "");
                 setStartFolder(found?.start ?? "");
                 setDolphinInstalled(found?.dolphinInstalled !== false);
             })
@@ -305,6 +316,12 @@ function PatchCopyModal(props: PatchCopyProps) {
     const chdLabel = suffix === ".chd" || (CHD_SYSTEMS.includes(consoleId) && [".cue", ".gdi", ".iso", ".bin"].includes(suffix));
     const rvzLabel = DOLPHIN_SYSTEMS.includes(consoleId);
     const saveAsLabel = chdLabel ? "Save as CHD" : rvzLabel ? "Save as RVZ" : ZIP_SYSTEMS.includes(consoleId) ? "Save as ZIP" : null;
+
+    useEffect(() => {
+        if (saveAsLabel) {
+            setSaveAs(foldersByGame.get(gameId)?.saveAs ?? saveAsByFormat.get(saveAsLabel) ?? true);
+        }
+    }, [saveAsLabel]);
     const needsDolphin = !dolphinInstalled && (DOLPHIN_SOURCES.includes(suffix) || (rvzLabel && saveAs));
     const singleUnfit = options.length === 1 && probedFile === file && fits[options[0].id] === false;
     const knownUnfit = chosen !== null && probedFile === file && fits[chosen.id] === false;
@@ -316,7 +333,7 @@ function PatchCopyModal(props: PatchCopyProps) {
         setMakeWritable(false);
         setWritableFailed(false);
         setM3uPlan(null);
-        setM3uUp(false);
+        setM3uUp(foldersByGame.get(gameId)?.m3uUp ?? lastFolders.m3uUp ?? false);
         m3uTouchedRef.current = false;
     }, [dest]);
 
@@ -330,7 +347,7 @@ function PatchCopyModal(props: PatchCopyProps) {
                 if (live) {
                     setM3uPlan(found?.m3u ?? null);
                     if (!m3uTouchedRef.current) {
-                        setMakeM3u(found?.m3u?.suggest ?? false);
+                        setMakeM3u(foldersByGame.get(gameId)?.makeM3u ?? found?.m3u?.suggest ?? false);
                     }
                 }
             })
@@ -340,7 +357,8 @@ function PatchCopyModal(props: PatchCopyProps) {
         };
     }, [dest, phase === "ready"]);
 
-    const m3uTaken = m3uPlan !== null && (m3uUp ? m3uPlan.parentHas : m3uPlan.here);
+    const m3uToParent = m3uUp && m3uPlan !== null && m3uPlan.parent !== "";
+    const m3uTaken = m3uPlan !== null && (m3uToParent ? m3uPlan.parentHas : m3uPlan.here);
 
     useEffect(() => {
         if (!dest || phase !== "ready") {
@@ -383,7 +401,7 @@ function PatchCopyModal(props: PatchCopyProps) {
     }, [dolphinInstalled]);
 
     function chooseFile() {
-        const from = file ? folderOf(file) : startFolder;
+        const from = file ? folderOf(file) : foldersByGame.get(gameId)?.file || lastFolders.file || startFolder;
         const start = from
             ? Promise.resolve(from)
             : multiplayerPickStartFolder().then((found) => found?.folder ?? HOME).catch(() => HOME);
@@ -400,11 +418,17 @@ function PatchCopyModal(props: PatchCopyProps) {
                     return;
                 }
                 setFile(next);
-                if (!destPicked) {
-                    setDest(folderOf(next));
-                }
+                rememberFolders(gameId, { file: folderOf(next) });
             })
             .catch(() => { });
+    }
+
+    function pickSourceFolder() {
+        const folder = folderOf(file);
+        const target = frameRef.current?.querySelector<HTMLElement>('[data-focus-key="patchcopy:dest"]');
+        (target?.querySelector<HTMLElement>("button, [tabindex]") ?? target)?.focus();
+        setDest(folder);
+        rememberFolders(gameId, { dest: folder });
     }
 
     function chooseDest() {
@@ -419,7 +443,7 @@ function PatchCopyModal(props: PatchCopyProps) {
                 const next = picked.realpath || picked.path;
                 if (next) {
                     setDest(next);
-                    setDestPicked(true);
+                    rememberFolders(gameId, { dest: next });
                 }
             })
             .catch(() => { });
@@ -441,6 +465,16 @@ function PatchCopyModal(props: PatchCopyProps) {
     function create() {
         if (!key || !chosen || !canCreate) {
             return;
+        }
+        rememberFolders(gameId, {
+            file: folderOf(file),
+            dest,
+            ...(m3uPlan ? { makeM3u } : {}),
+            ...(m3uPlan && makeM3u && m3uPlan.parent !== "" ? { m3uUp } : {}),
+            ...(saveAsLabel ? { saveAs } : {})
+        });
+        if (saveAsLabel) {
+            saveAsByFormat.set(saveAsLabel, saveAs);
         }
         setCreating(true);
         setResult(null);
@@ -468,7 +502,7 @@ function PatchCopyModal(props: PatchCopyProps) {
     }
 
     function start(fetchKey: string, optionId: string) {
-        const m3u = m3uPlan && makeM3u && !m3uTaken ? { discs: discSet, up: m3uUp && m3uPlan.parent !== "" } : null;
+        const m3u = m3uPlan && makeM3u && !m3uTaken ? { discs: discSet, up: m3uToParent } : null;
         patchCreate(fetchKey, optionId, file, dest, saveAsLabel !== null ? saveAs : true, m3u)
             .then((started) => {
                 if (started?.job) {
@@ -607,6 +641,13 @@ function PatchCopyModal(props: PatchCopyProps) {
                         </div>
                     </FocusableItem>
                 ))}
+                {file !== "" && folderOf(file) !== dest && (
+                    <FocusTarget focusKey="patchcopy:usesource" focusFallback={["patchcopy:dest", "patchcopy:close"]} style={{ display: "flex", width: "100%" }}>
+                        <DialogButton onClick={pickSourceFolder} style={{ width: "100%" }}>
+                            {t(language, "Use Source Location")}
+                        </DialogButton>
+                    </FocusTarget>
+                )}
                 {destWritable === false && (
                     <>
                         <div style={{ ...body, color: errorRed, fontWeight: 700 }}>
@@ -654,7 +695,7 @@ function PatchCopyModal(props: PatchCopyProps) {
                             <div style={{ ...dim, overflowWrap: "anywhere", color: m3uTaken ? warnAmber : undefined }}>
                                 {m3uTaken
                                     ? t(language, "That playlist is already there.")
-                                    : t(language, "Playlist: {{path}}", { path: shortPath(`${m3uUp ? m3uPlan.parent : dest}/${m3uPlan.name}`) })}
+                                    : t(language, "Playlist: {{path}}", { path: shortPath(`${m3uToParent ? m3uPlan.parent : dest}/${m3uPlan.name}`) })}
                             </div>
                         )}
                     </>

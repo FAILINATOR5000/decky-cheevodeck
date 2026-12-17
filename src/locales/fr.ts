@@ -1353,6 +1353,7 @@ const FR: LocaleTable = {
     "WBFS files are not supported for this operation.": "Les fichiers WBFS ne sont pas pris en charge pour cette opération.",
     "This file can't be patched.": "Ce fichier ne peut pas être patché.",
     "Can't save to that folder.": "Impossible d'enregistrer dans ce dossier.",
+    "Use Source Location": "Utiliser l'emplacement source",
     "That folder is read-only.": "Ce dossier est en lecture seule.",
     "Make Writable": "Rendre modifiable",
     "Make Writable lets CheevoDeck save there. A synced folder passes the change on to your other devices.": "« Rendre modifiable » permet à CheevoDeck d'y enregistrer. Un dossier synchronisé transmet ce changement à vos autres appareils.",
