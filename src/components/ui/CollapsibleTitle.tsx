@@ -17,7 +17,7 @@ export type CollapsibleTitleProps = {
 
 export function CollapsibleTitle(props: CollapsibleTitleProps) {
     return (
-        <div style={{ display: "flex", width: "100%", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", width: "100%", alignItems: "flex-start", gap: "8px" }}>
             <div
                 style={{
                     flex: 1,
