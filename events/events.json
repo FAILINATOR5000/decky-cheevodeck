@@ -18745,6 +18745,15 @@
      "obfuscated": false,
      "points": 5
     },
+    "571400": {
+     "achievementId": 91502,
+     "consoleId": 18,
+     "consoleName": "Nintendo DS",
+     "gameId": 1200,
+     "gameTitle": "Wario: Master of Disguise",
+     "obfuscated": false,
+     "points": 5
+    },
     "571403": {
      "achievementId": 365954,
      "consoleId": 21,
@@ -30392,14 +30401,14 @@
   },
   "45033": {
    "activeFrom": "2026-10-01T00:00:00+00:00",
-   "activeThrough": "2026-11-13T00:00:00+00:00",
-   "activeUntil": "2026-11-14T00:00:00+00:00",
-   "badgeUrl": "https://media.retroachievements.org/Images/163459.png",
+   "activeThrough": null,
+   "activeUntil": null,
+   "badgeUrl": "https://media.retroachievements.org/Images/175794.png",
    "eventId": 233,
-   "evergreen": false,
-   "forumTopicId": 37802,
+   "evergreen": true,
+   "forumTopicId": 25332,
    "gameId": 45033,
-   "imageIcon": "/Images/163459.png",
+   "imageIcon": "/Images/175794.png",
    "kind": "automated",
    "sources": {
     "639815": {
@@ -30609,30 +30618,12 @@
      "obfuscated": false,
      "points": 5
     },
-    "639838": {
-     "achievementId": 13074,
-     "consoleId": 5,
-     "consoleName": "Game Boy Advance",
-     "gameId": 2509,
-     "gameTitle": "River City Ransom EX",
-     "obfuscated": false,
-     "points": 10
-    },
     "639839": {
      "achievementId": 13027,
      "consoleId": 5,
      "consoleName": "Game Boy Advance",
      "gameId": 2509,
      "gameTitle": "River City Ransom EX",
-     "obfuscated": false,
-     "points": 5
-    },
-    "639840": {
-     "achievementId": 66672,
-     "consoleId": 25,
-     "consoleName": "Atari 2600",
-     "gameId": 13278,
-     "gameTitle": "Halloween",
      "obfuscated": false,
      "points": 5
     },
@@ -30645,15 +30636,6 @@
      "obfuscated": false,
      "points": 5
     },
-    "639842": {
-     "achievementId": 3408,
-     "consoleId": 7,
-     "consoleName": "NES/Famicom",
-     "gameId": 1448,
-     "gameTitle": "Mega Man",
-     "obfuscated": false,
-     "points": 5
-    },
     "639843": {
      "achievementId": 3474,
      "consoleId": 7,
@@ -30662,15 +30644,6 @@
      "gameTitle": "Mega Man",
      "obfuscated": false,
      "points": 10
-    },
-    "639844": {
-     "achievementId": 502059,
-     "consoleId": 6,
-     "consoleName": "Game Boy Color",
-     "gameId": 16090,
-     "gameTitle": "Medarot 3: Kuwagata Version",
-     "obfuscated": false,
-     "points": 2
     },
     "639845": {
      "achievementId": 502025,
@@ -30681,15 +30654,6 @@
      "obfuscated": false,
      "points": 10
     },
-    "639846": {
-     "achievementId": 537885,
-     "consoleId": 29,
-     "consoleName": "MSX",
-     "gameId": 3287,
-     "gameTitle": "Aleste 2",
-     "obfuscated": false,
-     "points": 3
-    },
     "639847": {
      "achievementId": 537904,
      "consoleId": 29,
@@ -30698,15 +30662,6 @@
      "gameTitle": "Aleste 2",
      "obfuscated": false,
      "points": 3
-    },
-    "639848": {
-     "achievementId": 146066,
-     "consoleId": 12,
-     "consoleName": "PlayStation",
-     "gameId": 11290,
-     "gameTitle": "Brave Fencer Musashi",
-     "obfuscated": false,
-     "points": 5
     },
     "639849": {
      "achievementId": 146086,
@@ -30717,15 +30672,6 @@
      "obfuscated": false,
      "points": 5
     },
-    "639850": {
-     "achievementId": 10517,
-     "consoleId": 3,
-     "consoleName": "SNES/Super Famicom",
-     "gameId": 4737,
-     "gameTitle": "The Firemen",
-     "obfuscated": false,
-     "points": 10
-    },
     "639851": {
      "achievementId": 10523,
      "consoleId": 3,
@@ -30734,15 +30680,6 @@
      "gameTitle": "The Firemen",
      "obfuscated": false,
      "points": 10
-    },
-    "639852": {
-     "achievementId": 4253,
-     "consoleId": 7,
-     "consoleName": "NES/Famicom",
-     "gameId": 1509,
-     "gameTitle": "Battletoads",
-     "obfuscated": false,
-     "points": 5
     },
     "639853": {
      "achievementId": 4257,
@@ -30753,15 +30690,6 @@
      "obfuscated": false,
      "points": 10
     },
-    "639854": {
-     "achievementId": 62604,
-     "consoleId": 11,
-     "consoleName": "Master System",
-     "gameId": 10004,
-     "gameTitle": "Golden Axe Warrior",
-     "obfuscated": false,
-     "points": 5
-    },
     "639855": {
      "achievementId": 62645,
      "consoleId": 11,
@@ -30770,15 +30698,6 @@
      "gameTitle": "Golden Axe Warrior",
      "obfuscated": false,
      "points": 10
-    },
-    "639856": {
-     "achievementId": 140692,
-     "consoleId": 5,
-     "consoleName": "Game Boy Advance",
-     "gameId": 4853,
-     "gameTitle": "Harvest Moon: Friends of Mineral Town",
-     "obfuscated": false,
-     "points": 1
     },
     "639857": {
      "achievementId": 140732,
@@ -30789,15 +30708,6 @@
      "obfuscated": false,
      "points": 3
     },
-    "639858": {
-     "achievementId": 4507,
-     "consoleId": 7,
-     "consoleName": "NES/Famicom",
-     "gameId": 2175,
-     "gameTitle": "Dig Dug",
-     "obfuscated": false,
-     "points": 5
-    },
     "639859": {
      "achievementId": 4510,
      "consoleId": 7,
@@ -30806,15 +30716,6 @@
      "gameTitle": "Dig Dug",
      "obfuscated": false,
      "points": 10
-    },
-    "639860": {
-     "achievementId": 534130,
-     "consoleId": 29,
-     "consoleName": "MSX",
-     "gameId": 34126,
-     "gameTitle": "~Homebrew~ Cube Droid Saves the Galaxy",
-     "obfuscated": false,
-     "points": 3
     },
     "639861": {
      "achievementId": 534131,
@@ -30825,15 +30726,6 @@
      "obfuscated": false,
      "points": 5
     },
-    "639862": {
-     "achievementId": 68670,
-     "consoleId": 8,
-     "consoleName": "PC Engine/TurboGrafx-16",
-     "gameId": 5515,
-     "gameTitle": "Ninja Ryuuken Den",
-     "obfuscated": false,
-     "points": 10
-    },
     "639863": {
      "achievementId": 68672,
      "consoleId": 8,
@@ -30842,15 +30734,6 @@
      "gameTitle": "Ninja Ryuuken Den",
      "obfuscated": false,
      "points": 10
-    },
-    "639864": {
-     "achievementId": 120880,
-     "consoleId": 1,
-     "consoleName": "Genesis/Mega Drive",
-     "gameId": 79,
-     "gameTitle": "Mortal Kombat",
-     "obfuscated": false,
-     "points": 5
     },
     "639865": {
      "achievementId": 1667,
@@ -30861,15 +30744,6 @@
      "obfuscated": false,
      "points": 10
     },
-    "639866": {
-     "achievementId": 26998,
-     "consoleId": 3,
-     "consoleName": "SNES/Super Famicom",
-     "gameId": 253,
-     "gameTitle": "Super Mario All-Stars",
-     "obfuscated": false,
-     "points": 2
-    },
     "639867": {
      "achievementId": 27000,
      "consoleId": 3,
@@ -30878,15 +30752,6 @@
      "gameTitle": "Super Mario All-Stars",
      "obfuscated": false,
      "points": 10
-    },
-    "639868": {
-     "achievementId": 49900,
-     "consoleId": 2,
-     "consoleName": "Nintendo 64",
-     "gameId": 10277,
-     "gameTitle": "Pilotwings 64",
-     "obfuscated": false,
-     "points": 2
     },
     "639869": {
      "achievementId": 49906,
@@ -30897,15 +30762,6 @@
      "obfuscated": false,
      "points": 25
     },
-    "639870": {
-     "achievementId": 10098,
-     "consoleId": 3,
-     "consoleName": "SNES/Super Famicom",
-     "gameId": 1343,
-     "gameTitle": "X-Kaliber 2097",
-     "obfuscated": false,
-     "points": 5
-    },
     "639871": {
      "achievementId": 478107,
      "consoleId": 3,
@@ -30914,15 +30770,6 @@
      "gameTitle": "X-Kaliber 2097",
      "obfuscated": false,
      "points": 10
-    },
-    "639872": {
-     "achievementId": 2948,
-     "consoleId": 1,
-     "consoleName": "Genesis/Mega Drive",
-     "gameId": 209,
-     "gameTitle": "Dr. Robotnik's Mean Bean Machine",
-     "obfuscated": false,
-     "points": 5
     },
     "639873": {
      "achievementId": 2961,
@@ -30933,30 +30780,12 @@
      "obfuscated": false,
      "points": 10
     },
-    "639874": {
-     "achievementId": 410673,
-     "consoleId": 12,
-     "consoleName": "PlayStation",
-     "gameId": 29024,
-     "gameTitle": "Le Concert",
-     "obfuscated": false,
-     "points": 3
-    },
     "639875": {
      "achievementId": 410660,
      "consoleId": 12,
      "consoleName": "PlayStation",
      "gameId": 29024,
      "gameTitle": "Le Concert",
-     "obfuscated": false,
-     "points": 5
-    },
-    "639876": {
-     "achievementId": 477460,
-     "consoleId": 7,
-     "consoleName": "NES/Famicom",
-     "gameId": 2092,
-     "gameTitle": "Wurm: Journey to the Center of the Earth",
      "obfuscated": false,
      "points": 5
     },
@@ -30969,30 +30798,12 @@
      "obfuscated": false,
      "points": 5
     },
-    "639878": {
-     "achievementId": 237699,
-     "consoleId": 71,
-     "consoleName": "Arduboy",
-     "gameId": 19855,
-     "gameTitle": "ArduGolf: 18-Hole Mini Golf",
-     "obfuscated": false,
-     "points": 1
-    },
     "639879": {
      "achievementId": 237715,
      "consoleId": 71,
      "consoleName": "Arduboy",
      "gameId": 19855,
      "gameTitle": "ArduGolf: 18-Hole Mini Golf",
-     "obfuscated": false,
-     "points": 5
-    },
-    "639880": {
-     "achievementId": 77334,
-     "consoleId": 7,
-     "consoleName": "NES/Famicom",
-     "gameId": 1816,
-     "gameTitle": "Magic Darts",
      "obfuscated": false,
      "points": 5
     },
@@ -31005,30 +30816,12 @@
      "obfuscated": false,
      "points": 25
     },
-    "639882": {
-     "achievementId": 11236,
-     "consoleId": 3,
-     "consoleName": "SNES/Super Famicom",
-     "gameId": 1302,
-     "gameTitle": "Ys III: Wanderers from Ys",
-     "obfuscated": false,
-     "points": 1
-    },
     "639883": {
      "achievementId": 11237,
      "consoleId": 3,
      "consoleName": "SNES/Super Famicom",
      "gameId": 1302,
      "gameTitle": "Ys III: Wanderers from Ys",
-     "obfuscated": false,
-     "points": 3
-    },
-    "639884": {
-     "achievementId": 438172,
-     "consoleId": 16,
-     "consoleName": "GameCube",
-     "gameId": 25431,
-     "gameTitle": "Chibi-Robo!",
      "obfuscated": false,
      "points": 3
     },
@@ -31194,30 +30987,12 @@
      "obfuscated": false,
      "points": 3
     },
-    "645939": {
-     "achievementId": 513806,
-     "consoleId": 21,
-     "consoleName": "PlayStation 2",
-     "gameId": 20549,
-     "gameTitle": "Gungrave",
-     "obfuscated": false,
-     "points": 2
-    },
     "645940": {
      "achievementId": 513814,
      "consoleId": 21,
      "consoleName": "PlayStation 2",
      "gameId": 20549,
      "gameTitle": "Gungrave",
-     "obfuscated": false,
-     "points": 5
-    },
-    "645941": {
-     "achievementId": 165126,
-     "consoleId": 27,
-     "consoleName": "Arcade",
-     "gameId": 13250,
-     "gameTitle": "Night Slashers",
      "obfuscated": false,
      "points": 5
     },
@@ -31230,30 +31005,12 @@
      "obfuscated": false,
      "points": 10
     },
-    "645943": {
-     "achievementId": 358432,
-     "consoleId": 5,
-     "consoleName": "Game Boy Advance",
-     "gameId": 6953,
-     "gameTitle": "The Legend of Spyro: The Eternal Night",
-     "obfuscated": false,
-     "points": 3
-    },
     "645944": {
      "achievementId": 358435,
      "consoleId": 5,
      "consoleName": "Game Boy Advance",
      "gameId": 6953,
      "gameTitle": "The Legend of Spyro: The Eternal Night",
-     "obfuscated": false,
-     "points": 5
-    },
-    "645945": {
-     "achievementId": 608919,
-     "consoleId": 19,
-     "consoleName": "Wii",
-     "gameId": 34663,
-     "gameTitle": "Excitebike: World Rally",
      "obfuscated": false,
      "points": 5
     },
@@ -31392,30 +31149,12 @@
      "obfuscated": false,
      "points": 10
     },
-    "647794": {
-     "achievementId": 6099,
-     "consoleId": 4,
-     "consoleName": "Game Boy",
-     "gameId": 2548,
-     "gameTitle": "Nail 'n Scale",
-     "obfuscated": false,
-     "points": 5
-    },
     "647795": {
      "achievementId": 6109,
      "consoleId": 4,
      "consoleName": "Game Boy",
      "gameId": 2548,
      "gameTitle": "Nail 'n Scale",
-     "obfuscated": false,
-     "points": 5
-    },
-    "647796": {
-     "achievementId": 499678,
-     "consoleId": 21,
-     "consoleName": "PlayStation 2",
-     "gameId": 19028,
-     "gameTitle": "Fallout: Brotherhood of Steel",
      "obfuscated": false,
      "points": 5
     },
@@ -31427,15 +31166,6 @@
      "gameTitle": "Fallout: Brotherhood of Steel",
      "obfuscated": false,
      "points": 5
-    },
-    "647798": {
-     "achievementId": 314357,
-     "consoleId": 78,
-     "consoleName": "Nintendo DSi",
-     "gameId": 23795,
-     "gameTitle": "Plants vs. Zombies",
-     "obfuscated": false,
-     "points": 10
     },
     "647799": {
      "achievementId": 314359,
@@ -31690,8 +31420,8 @@
      "points": 5
     }
    },
-   "state": "concluded",
-   "title": "Halloween 2026 - Camp RAvenge [Tracking]"
+   "state": "evergreen",
+   "title": "Halloween 2026 - Camp RAvenge - Evergreen"
   },
   "45050": {
    "activeFrom": "2026-10-03T00:00:00+00:00",
@@ -33058,6 +32788,1903 @@
    },
    "state": "active",
    "title": "Christmas 2026"
+  },
+  "50056": {
+   "activeFrom": "2017-12-01T00:00:00+00:00",
+   "activeThrough": null,
+   "activeUntil": null,
+   "badgeUrl": "https://media.retroachievements.org/Images/175793.png",
+   "eventId": 239,
+   "evergreen": true,
+   "forumTopicId": 25332,
+   "gameId": 50056,
+   "imageIcon": "/Images/175793.png",
+   "kind": "automated",
+   "sources": {
+    "659837": {
+     "achievementId": 17822,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 857,
+     "gameTitle": "Clay Fighter",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659838": {
+     "achievementId": 37680,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 867,
+     "gameTitle": "Cybernator",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659839": {
+     "achievementId": 357,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 255,
+     "gameTitle": "Daffy Duck: The Marvin Missions",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659840": {
+     "achievementId": 38157,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 2802,
+     "gameTitle": "Do-Re-Mi Fantasy: Milon no Dokidoki Daibouken",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659841": {
+     "achievementId": 2503,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 337,
+     "gameTitle": "Donkey Kong Country",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659842": {
+     "achievementId": 40607,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 8249,
+     "gameTitle": "~Hack~ Donkey Kong Country: Competition Edition [10 Minutes]",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659843": {
+     "achievementId": 4807,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 473,
+     "gameTitle": "Donkey Kong Country 3: Dixie Kong's Double Trouble!",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659844": {
+     "achievementId": 45885,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 881,
+     "gameTitle": "Dragon View",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659845": {
+     "achievementId": 22121,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 887,
+     "gameTitle": "E.V.O.: Search for Eden",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659846": {
+     "achievementId": 8586,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 909,
+     "gameTitle": "Final Fantasy: Mystic Quest",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659847": {
+     "achievementId": 4960,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 341,
+     "gameTitle": "Final Fantasy VI",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659848": {
+     "achievementId": 17015,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1386,
+     "gameTitle": "Final Fantasy V",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659849": {
+     "achievementId": 14655,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 940,
+     "gameTitle": "Hook",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659850": {
+     "achievementId": 7350,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 979,
+     "gameTitle": "Kid Klown in Crazy Chase",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659851": {
+     "achievementId": 45023,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 3135,
+     "gameTitle": "Kidou Senshi Gundam F91: Formula Senki 0122",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659852": {
+     "achievementId": 6590,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 814,
+     "gameTitle": "Kirby Super Star",
+     "obfuscated": false,
+     "points": 1
+    },
+    "659853": {
+     "achievementId": 7706,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 813,
+     "gameTitle": "Kirby's Dream Land 3",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659854": {
+     "achievementId": 26200,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 3225,
+     "gameTitle": "Mario & Wario",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659855": {
+     "achievementId": 34739,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1016,
+     "gameTitle": "Marvel Super Heroes: War of the Gems",
+     "obfuscated": false,
+     "points": 4
+    },
+    "659856": {
+     "achievementId": 4628,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 469,
+     "gameTitle": "Mega Man 7",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659857": {
+     "achievementId": 13512,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 986,
+     "gameTitle": "Kirby's Dream Course",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659858": {
+     "achievementId": 2204,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 637,
+     "gameTitle": "Mega Man X",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659859": {
+     "achievementId": 30802,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 6997,
+     "gameTitle": "~Hack~ Mega Man X: Hard-Type",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659860": {
+     "achievementId": 4675,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 629,
+     "gameTitle": "Mega Man X2",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659861": {
+     "achievementId": 12070,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 624,
+     "gameTitle": "Mega Man X3",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659862": {
+     "achievementId": 38603,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 8463,
+     "gameTitle": "~Hack~ Mega Man X3: Zero Project",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659863": {
+     "achievementId": 37521,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 296,
+     "gameTitle": "Mickey to Donald: Magical Adventure 3",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659864": {
+     "achievementId": 34852,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1041,
+     "gameTitle": "Mr. Nutz",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659865": {
+     "achievementId": 12555,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1082,
+     "gameTitle": "Pierre le Chef is... Out to Lunch",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659866": {
+     "achievementId": 39320,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 2610,
+     "gameTitle": "Parodius: Non-Sense Fantasy",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659867": {
+     "achievementId": 9602,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 3438,
+     "gameTitle": "Rockman & Forte",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659868": {
+     "achievementId": 26126,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 6212,
+     "gameTitle": "~Hack~ Romancing Mario",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659869": {
+     "achievementId": 18197,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 3248,
+     "gameTitle": "Run Saber",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659870": {
+     "achievementId": 18031,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 400,
+     "gameTitle": "Secret of Mana",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659871": {
+     "achievementId": 29212,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1391,
+     "gameTitle": "Trials of Mana",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659872": {
+     "achievementId": 17312,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 3496,
+     "gameTitle": "Shin Megami Tensei II",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659873": {
+     "achievementId": 31451,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1168,
+     "gameTitle": "Soul Blazer",
+     "obfuscated": false,
+     "points": 2
+    },
+    "659874": {
+     "achievementId": 112153,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 261,
+     "gameTitle": "Speedy Gonzales: Los Gatos Bandidos",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659875": {
+     "achievementId": 20201,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1392,
+     "gameTitle": "Star Ocean",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659876": {
+     "achievementId": 29905,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1198,
+     "gameTitle": "Super Adventure Island",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659877": {
+     "achievementId": 36979,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1197,
+     "gameTitle": "Super Adventure Island II",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659878": {
+     "achievementId": 8428,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 500,
+     "gameTitle": "Super Bomberman 2",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659879": {
+     "achievementId": 30995,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 3594,
+     "gameTitle": "Super Bomberman 3",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659880": {
+     "achievementId": 37771,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1444,
+     "gameTitle": "Super Bomberman 5",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659881": {
+     "achievementId": 19956,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 4049,
+     "gameTitle": "~Hack~ Super Demo World: The Legend Continues",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659882": {
+     "achievementId": 26977,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 253,
+     "gameTitle": "Super Mario All-Stars",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659883": {
+     "achievementId": 37042,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1508,
+     "gameTitle": "~Hack~ Super Mario Bros. Enhanced",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659884": {
+     "achievementId": 309025,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 7943,
+     "gameTitle": "~Hack~ Super Mario RPG: Armageddon",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659885": {
+     "achievementId": 5973,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 558,
+     "gameTitle": "Super Mario World 2: Yoshi's Island",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659886": {
+     "achievementId": 1849,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 236,
+     "gameTitle": "Super Metroid",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659887": {
+     "achievementId": 14338,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 242,
+     "gameTitle": "Terranigma",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659888": {
+     "achievementId": 2900,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 815,
+     "gameTitle": "Tetris Attack",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659889": {
+     "achievementId": 120806,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 6647,
+     "gameTitle": "~Hack~ The 7th Annual Vanilla Level Design Contest",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659890": {
+     "achievementId": 1414,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 573,
+     "gameTitle": "The Great Circus Mystery Starring Mickey & Minnie",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659891": {
+     "achievementId": 2282,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 355,
+     "gameTitle": "The Legend of Zelda: A Link to the Past",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659892": {
+     "achievementId": 1383,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 467,
+     "gameTitle": "The Magical Quest Starring Mickey Mouse",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659893": {
+     "achievementId": 26312,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1287,
+     "gameTitle": "The Twisted Tales of Spike McFang",
+     "obfuscated": false,
+     "points": 1
+    },
+    "659894": {
+     "achievementId": 10414,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1354,
+     "gameTitle": "Tiny Toon Adventures: Wacky Sports Challenge",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659895": {
+     "achievementId": 23360,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 2620,
+     "gameTitle": "Skyblazer",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659896": {
+     "achievementId": 8468,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1305,
+     "gameTitle": "Wario's Woods",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659897": {
+     "achievementId": 29940,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 1326,
+     "gameTitle": "Wizardry V: Heart of the Maelstrom",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659898": {
+     "achievementId": 34012,
+     "consoleId": 3,
+     "consoleName": "SNES/Super Famicom",
+     "gameId": 5994,
+     "gameTitle": "~Hack~ The Legend of Zelda: Goddess of Wisdom",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659899": {
+     "achievementId": 48118,
+     "consoleId": 11,
+     "consoleName": "Master System",
+     "gameId": 10014,
+     "gameTitle": "Ninja Gaiden",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659900": {
+     "achievementId": 4790,
+     "consoleId": 8,
+     "consoleName": "PC Engine/TurboGrafx-16",
+     "gameId": 2242,
+     "gameTitle": "Dragon Spirit",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659901": {
+     "achievementId": 53796,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1510,
+     "gameTitle": "Kid Dracula [Subset - Bonus]",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659902": {
+     "achievementId": 20557,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 2361,
+     "gameTitle": "~Unlicensed~ Action 52",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659903": {
+     "achievementId": 40658,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1524,
+     "gameTitle": "Adventure Island II",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659904": {
+     "achievementId": 15805,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1525,
+     "gameTitle": "Adventure Island III",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659905": {
+     "achievementId": 53743,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 2863,
+     "gameTitle": "Kid Dracula",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659906": {
+     "achievementId": 21882,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 4559,
+     "gameTitle": "Batman: Return of the Joker",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659907": {
+     "achievementId": 4256,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1509,
+     "gameTitle": "Battletoads",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659908": {
+     "achievementId": 23839,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 4694,
+     "gameTitle": "Bio Miracle: Bokutte Upa",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659909": {
+     "achievementId": 7597,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 2360,
+     "gameTitle": "Bucky O'Hare",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659910": {
+     "achievementId": 38982,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1616,
+     "gameTitle": "Chip 'n Dale: Rescue Rangers 2",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659911": {
+     "achievementId": 24623,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 5300,
+     "gameTitle": "Cocoron",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659912": {
+     "achievementId": 4270,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1447,
+     "gameTitle": "Contra",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659913": {
+     "achievementId": 8040,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1636,
+     "gameTitle": "Crystalis",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659914": {
+     "achievementId": 36960,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 8092,
+     "gameTitle": "Digital Devil Story: Megami Tensei",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659915": {
+     "achievementId": 44888,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1666,
+     "gameTitle": "Dragon Spirit: The New Legend",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659916": {
+     "achievementId": 3497,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1472,
+     "gameTitle": "DuckTales",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659917": {
+     "achievementId": 8361,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1683,
+     "gameTitle": "Felix the Cat",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659918": {
+     "achievementId": 37265,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1700,
+     "gameTitle": "G.I. Joe: A Real American Hero",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659919": {
+     "achievementId": 13341,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 5001,
+     "gameTitle": "Kaiketsu Yanchamaru 3: Taiketsu! Zouringen",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659920": {
+     "achievementId": 6738,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1479,
+     "gameTitle": "Kirby's Adventure",
+     "obfuscated": false,
+     "points": 1
+    },
+    "659921": {
+     "achievementId": 24075,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1784,
+     "gameTitle": "Kiwi Kraze: A Bird-Brained Adventure!",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659922": {
+     "achievementId": 7089,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1803,
+     "gameTitle": "Little Nemo: The Dream Master",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659923": {
+     "achievementId": 3407,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1448,
+     "gameTitle": "Mega Man",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659924": {
+     "achievementId": 7247,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1485,
+     "gameTitle": "Mega Man 6",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659925": {
+     "achievementId": 3511,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1487,
+     "gameTitle": "Metroid",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659926": {
+     "achievementId": 46974,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 9597,
+     "gameTitle": "~Hack~ Metroid: Rogue Dawn",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659927": {
+     "achievementId": 18380,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 5175,
+     "gameTitle": "~Hack~ Mother: 25th Anniversary Edition",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659928": {
+     "achievementId": 4815,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1871,
+     "gameTitle": "Panic Restaurant",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659929": {
+     "achievementId": 32678,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 5473,
+     "gameTitle": "Parodius",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659930": {
+     "achievementId": 42557,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 8723,
+     "gameTitle": "~Hack~ Rockman Gaiden",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659931": {
+     "achievementId": 29879,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1925,
+     "gameTitle": "Rollergames",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659932": {
+     "achievementId": 18403,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1958,
+     "gameTitle": "Snake Rattle N Roll",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659933": {
+     "achievementId": 39683,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1446,
+     "gameTitle": "Super Mario Bros.",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659934": {
+     "achievementId": 41337,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1994,
+     "gameTitle": "Super Mario Bros. 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659935": {
+     "achievementId": 4214,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1995,
+     "gameTitle": "Super Mario Bros. 3",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659936": {
+     "achievementId": 54435,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 6429,
+     "gameTitle": "Takahashi Meijin no Bouken Jima IV",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659937": {
+     "achievementId": 8061,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 2009,
+     "gameTitle": "TaleSpin",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659938": {
+     "achievementId": 11946,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 1802,
+     "gameTitle": "The Little Mermaid",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659939": {
+     "achievementId": 6653,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 3578,
+     "gameTitle": "The Smurfs",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659940": {
+     "achievementId": 12499,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 2034,
+     "gameTitle": "Toki",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659941": {
+     "achievementId": 40296,
+     "consoleId": 7,
+     "consoleName": "NES/Famicom",
+     "gameId": 4105,
+     "gameTitle": "Tatakae! Chou Robot Seimeitai Transformers: Convoy no Nazo",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659942": {
+     "achievementId": 53620,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10962,
+     "gameTitle": "F-Zero X [Subset - Expansion Kit]",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659943": {
+     "achievementId": 54884,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10148,
+     "gameTitle": "Army Men: Sarge's Heroes",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659944": {
+     "achievementId": 50940,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10210,
+     "gameTitle": "Banjo-Kazooie",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659945": {
+     "achievementId": 49428,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10330,
+     "gameTitle": "Bomberman 64: The Second Attack!",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659946": {
+     "achievementId": 53239,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10283,
+     "gameTitle": "Chameleon Twist 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659947": {
+     "achievementId": 48477,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10202,
+     "gameTitle": "Diddy Kong Racing",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659948": {
+     "achievementId": 53633,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10133,
+     "gameTitle": "F-Zero X",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659949": {
+     "achievementId": 48903,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10246,
+     "gameTitle": "Kirby 64: The Crystal Shards",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659950": {
+     "achievementId": 50772,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10263,
+     "gameTitle": "Mario Party",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659951": {
+     "achievementId": 53052,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10108,
+     "gameTitle": "Mario Party 3",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659952": {
+     "achievementId": 49545,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10154,
+     "gameTitle": "Paper Mario",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659953": {
+     "achievementId": 49885,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10277,
+     "gameTitle": "Pilotwings 64",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659954": {
+     "achievementId": 48647,
+     "consoleId": 2,
+     "consoleName": "Nintendo 64",
+     "gameId": 10003,
+     "gameTitle": "Super Mario 64",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659955": {
+     "achievementId": 325,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 168,
+     "gameTitle": "The Adventures of Batman & Robin",
+     "obfuscated": false,
+     "points": 25
+    },
+    "659956": {
+     "achievementId": 7172,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 13,
+     "gameTitle": "Aero the Acro-Bat 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659957": {
+     "achievementId": 1441,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 109,
+     "gameTitle": "After Burner II",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659958": {
+     "achievementId": 4803,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 53,
+     "gameTitle": "Comix Zone",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659959": {
+     "achievementId": 5697,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 8,
+     "gameTitle": "Ecco the Dolphin",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659960": {
+     "achievementId": 40621,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 2413,
+     "gameTitle": "Mazin Saga: Mutant Fighter",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659961": {
+     "achievementId": 42432,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 494,
+     "gameTitle": "Mega Bomberman",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659962": {
+     "achievementId": 53650,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 1435,
+     "gameTitle": "Phantasy Star III: Generations of Doom",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659963": {
+     "achievementId": 44561,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 1436,
+     "gameTitle": "Phantasy Star II",
+     "obfuscated": false,
+     "points": 3
+    },
+    "659964": {
+     "achievementId": 1344,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 83,
+     "gameTitle": "Ristar",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659965": {
+     "achievementId": 19367,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 4874,
+     "gameTitle": "Sonic 3 & Knuckles",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659966": {
+     "achievementId": 4179,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 326,
+     "gameTitle": "Sonic 3D Blast",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659967": {
+     "achievementId": 291,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 21,
+     "gameTitle": "Sonic the Hedgehog 3",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659968": {
+     "achievementId": 1363,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 250,
+     "gameTitle": "Strider",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659969": {
+     "achievementId": 26413,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 4483,
+     "gameTitle": "True Lies",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659970": {
+     "achievementId": 5226,
+     "consoleId": 1,
+     "consoleName": "Genesis/Mega Drive",
+     "gameId": 2367,
+     "gameTitle": "Valis",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659971": {
+     "achievementId": 280790,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 5105,
+     "gameTitle": "Dragon Quest Monsters 2: Cobi's Journey",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659972": {
+     "achievementId": 28893,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 6791,
+     "gameTitle": "Gex 3: Deep Pocket Gecko",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659973": {
+     "achievementId": 17712,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 5155,
+     "gameTitle": "Harvest Moon 2 GBC",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659974": {
+     "achievementId": 17406,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 5143,
+     "gameTitle": "Harvest Moon 3 GBC",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659975": {
+     "achievementId": 6960,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 3650,
+     "gameTitle": "Mr. Nutz",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659976": {
+     "achievementId": 5643,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 810,
+     "gameTitle": "Pok\u00e9mon Crystal Version",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659977": {
+     "achievementId": 13242,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 4922,
+     "gameTitle": "Warlocked",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659978": {
+     "achievementId": 37350,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 8239,
+     "gameTitle": "~Unlicensed~ Zook Hero 2",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659979": {
+     "achievementId": 37377,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 8228,
+     "gameTitle": "~Unlicensed~ Zook Hero Z",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659980": {
+     "achievementId": 11433,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 506,
+     "gameTitle": "Advance Wars",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659981": {
+     "achievementId": 15519,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5068,
+     "gameTitle": "Alien Hominid",
+     "obfuscated": false,
+     "points": 1
+    },
+    "659982": {
+     "achievementId": 257802,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 744,
+     "gameTitle": "Banjo-Kazooie: Grunty's Revenge",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659983": {
+     "achievementId": 38696,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 4072,
+     "gameTitle": "Banjo-Pilot",
+     "obfuscated": false,
+     "points": 2
+    },
+    "659984": {
+     "achievementId": 12728,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 509,
+     "gameTitle": "Bomberman Tournament",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659985": {
+     "achievementId": 13112,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 2353,
+     "gameTitle": "Castlevania: Harmony of Dissonance",
+     "obfuscated": false,
+     "points": 2
+    },
+    "659986": {
+     "achievementId": 22792,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 526,
+     "gameTitle": "Crash Bandicoot: The Huge Adventure",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659987": {
+     "achievementId": 17519,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5127,
+     "gameTitle": "Crash Nitro Kart",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659988": {
+     "achievementId": 28166,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 3618,
+     "gameTitle": "Crash Bandicoot Purple: Ripto's Rampage",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659989": {
+     "achievementId": 47149,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 6759,
+     "gameTitle": "Denki Blocks!",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659990": {
+     "achievementId": 27263,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5619,
+     "gameTitle": "Densetsu no Stafy",
+     "obfuscated": false,
+     "points": 5
+    },
+    "659991": {
+     "achievementId": 30590,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 7092,
+     "gameTitle": "Disney Princess",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659992": {
+     "achievementId": 39953,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 8679,
+     "gameTitle": "Magical Quest Starring Mickey & Minnie",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659993": {
+     "achievementId": 40922,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5008,
+     "gameTitle": "DK: King of Swing",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659994": {
+     "achievementId": 2695,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 750,
+     "gameTitle": "Donkey Kong Country",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659995": {
+     "achievementId": 21974,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 751,
+     "gameTitle": "Donkey Kong Country 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659996": {
+     "achievementId": 28323,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 752,
+     "gameTitle": "Donkey Kong Country 3",
+     "obfuscated": false,
+     "points": 10
+    },
+    "659997": {
+     "achievementId": 7301,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 769,
+     "gameTitle": "Kirby & The Amazing Mirror",
+     "obfuscated": false,
+     "points": 1
+    },
+    "659998": {
+     "achievementId": 11895,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 770,
+     "gameTitle": "Kirby: Nightmare in Dream Land",
+     "obfuscated": false,
+     "points": 1
+    },
+    "659999": {
+     "achievementId": 21276,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5377,
+     "gameTitle": "Kuru Kuru Kururin",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660000": {
+     "achievementId": 18840,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 2445,
+     "gameTitle": "Mario Pinball Land",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660001": {
+     "achievementId": 38218,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 2179,
+     "gameTitle": "Mega Man & Bass",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660002": {
+     "achievementId": 8499,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 575,
+     "gameTitle": "Mega Man Battle Network",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660003": {
+     "achievementId": 43735,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 773,
+     "gameTitle": "Mega Man Battle Network 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660004": {
+     "achievementId": 10539,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 782,
+     "gameTitle": "Mega Man Zero",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660005": {
+     "achievementId": 25032,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 783,
+     "gameTitle": "Mega Man Zero 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660006": {
+     "achievementId": 22702,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 625,
+     "gameTitle": "Mega Man Zero 3",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660007": {
+     "achievementId": 26467,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 784,
+     "gameTitle": "Mega Man Zero 4",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660008": {
+     "achievementId": 4660,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 785,
+     "gameTitle": "Metroid Fusion",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660009": {
+     "achievementId": 5769,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 534,
+     "gameTitle": "Metroid: Zero Mission",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660010": {
+     "achievementId": 468871,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 677,
+     "gameTitle": "Mother 3",
+     "obfuscated": false,
+     "points": 3
+    },
+    "660011": {
+     "achievementId": 39072,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5245,
+     "gameTitle": "~Hack~ Pok\u00e9mon AshGray Version",
+     "obfuscated": false,
+     "points": 3
+    },
+    "660012": {
+     "achievementId": 11800,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 2816,
+     "gameTitle": "Pok\u00e9mon Mystery Dungeon: Red Rescue Team",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660013": {
+     "achievementId": 36110,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 4881,
+     "gameTitle": "DemiKids: Dark Version",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660014": {
+     "achievementId": 36392,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5913,
+     "gameTitle": "DemiKids: Light Version",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660015": {
+     "achievementId": 43929,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5179,
+     "gameTitle": "Sigma Star Saga",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660016": {
+     "achievementId": 32763,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 793,
+     "gameTitle": "Sonic Advance",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660017": {
+     "achievementId": 1327,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 557,
+     "gameTitle": "Sonic Advance 2",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660018": {
+     "achievementId": 19265,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 794,
+     "gameTitle": "Sonic Advance 3",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660019": {
+     "achievementId": 35120,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 4204,
+     "gameTitle": "Spyro: Attack of the Rhynocs",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660020": {
+     "achievementId": 22700,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 796,
+     "gameTitle": "Spyro 2: Season of Flame",
+     "obfuscated": false,
+     "points": 25
+    },
+    "660021": {
+     "achievementId": 28117,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 4205,
+     "gameTitle": "Spyro Orange: The Cortex Conspiracy",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660022": {
+     "achievementId": 38410,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 5234,
+     "gameTitle": "Super Mario Advance 3: Yoshi's Island",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660023": {
+     "achievementId": 33438,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 7442,
+     "gameTitle": "Super Mario Advance 4: Super Mario Bros. 3 [Subset - World-e]",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660024": {
+     "achievementId": 35661,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 4206,
+     "gameTitle": "Sword of Mana",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660025": {
+     "achievementId": 2568,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 580,
+     "gameTitle": "The Legend of Zelda: A Link to the Past & Four Swords",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660026": {
+     "achievementId": 10001,
+     "consoleId": 5,
+     "consoleName": "Game Boy Advance",
+     "gameId": 800,
+     "gameTitle": "Wario Land 4",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660027": {
+     "achievementId": 9019,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 2265,
+     "gameTitle": "Adventure Island",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660028": {
+     "achievementId": 7998,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 4089,
+     "gameTitle": "Baby T-Rex",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660029": {
+     "achievementId": 4592,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 2184,
+     "gameTitle": "Balloon Kid",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660030": {
+     "achievementId": 47983,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 6447,
+     "gameTitle": "Buster Bros.",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660031": {
+     "achievementId": 4609,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 692,
+     "gameTitle": "Donkey Kong",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660032": {
+     "achievementId": 34492,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 693,
+     "gameTitle": "Donkey Kong Land",
+     "obfuscated": false,
+     "points": 2
+    },
+    "660033": {
+     "achievementId": 8811,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 695,
+     "gameTitle": "Donkey Kong Land III",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660034": {
+     "achievementId": 28686,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 522,
+     "gameTitle": "DuckTales",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660035": {
+     "achievementId": 6688,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 3606,
+     "gameTitle": "Felix the Cat",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660036": {
+     "achievementId": 34915,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 5045,
+     "gameTitle": "Kaeru no Tame ni Kane wa Naru",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660037": {
+     "achievementId": 5734,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 707,
+     "gameTitle": "Kirby's Dream Land 2",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660038": {
+     "achievementId": 388006,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 713,
+     "gameTitle": "Mega Man Xtreme",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660039": {
+     "achievementId": 13805,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 2253,
+     "gameTitle": "Mega Man: Dr. Wily's Revenge",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660040": {
+     "achievementId": 1940,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 521,
+     "gameTitle": "Metroid II: Return of Samus",
+     "obfuscated": false,
+     "points": 5
+    },
+    "660041": {
+     "achievementId": 23523,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 2477,
+     "gameTitle": "Mole Mania",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660042": {
+     "achievementId": 7400,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 727,
+     "gameTitle": "Pok\u00e9mon Trading Card Game",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660043": {
+     "achievementId": 33116,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 6484,
+     "gameTitle": "The Little Mermaid",
+     "obfuscated": false,
+     "points": 4
+    },
+    "660044": {
+     "achievementId": 27773,
+     "consoleId": 4,
+     "consoleName": "Game Boy",
+     "gameId": 6263,
+     "gameTitle": "Tintin in Tibet",
+     "obfuscated": false,
+     "points": 10
+    },
+    "660045": {
+     "achievementId": 5617,
+     "consoleId": 6,
+     "consoleName": "Game Boy Color",
+     "gameId": 741,
+     "gameTitle": "Wario Land 3",
+     "obfuscated": false,
+     "points": 5
+    }
+   },
+   "state": "evergreen",
+   "title": "Christmas 2017 - Evergreen"
   },
   "5982": {
    "activeFrom": null,
@@ -35213,6 +36840,12 @@
    "imageIcon": "/Images/071854.png",
    "title": "007: The World Is Not Enough"
   },
+  "10148": {
+   "consoleId": 2,
+   "consoleName": "Nintendo 64",
+   "imageIcon": "/Images/107432.png",
+   "title": "Army Men: Sarge's Heroes"
+  },
   "10153": {
    "consoleId": 2,
    "consoleName": "Nintendo 64",
@@ -35699,6 +37332,12 @@
    "imageIcon": "/Images/053073.png",
    "title": "Zipball"
   },
+  "1082": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/073089.png",
+   "title": "Pierre le Chef is... Out to Lunch"
+  },
   "10850": {
    "consoleId": 40,
    "consoleName": "Dreamcast",
@@ -35717,6 +37356,12 @@
    "imageIcon": "/Images/054332.png",
    "title": "Pac-Man 2: The New Adventures"
   },
+  "109": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/038433.png",
+   "title": "After Burner II"
+  },
   "10900": {
    "consoleId": 2,
    "consoleName": "Nintendo 64",
@@ -35734,6 +37379,12 @@
    "consoleName": "Nintendo 64",
    "imageIcon": "/Images/073192.png",
    "title": "Hot Wheels: Turbo Racing"
+  },
+  "10962": {
+   "consoleId": 2,
+   "consoleName": "Nintendo 64",
+   "imageIcon": "/Images/046980.png",
+   "title": "F-Zero X [Subset - Expansion Kit]"
   },
   "10969": {
    "consoleId": 11,
@@ -36617,11 +38268,23 @@
    "imageIcon": "/Images/022304.png",
    "title": "Stunt Race FX"
   },
+  "1197": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/028586.png",
+   "title": "Super Adventure Island II"
+  },
   "11975": {
    "consoleId": 27,
    "consoleName": "Arcade",
    "imageIcon": "/Images/126354.png",
    "title": "Altered Beast"
+  },
+  "1198": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/106432.png",
+   "title": "Super Adventure Island"
   },
   "11989": {
    "consoleId": 27,
@@ -37145,6 +38808,12 @@
    "imageIcon": "/Images/104980.png",
    "title": "Captain America and the Avengers"
   },
+  "1326": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/006541.png",
+   "title": "Wizardry V: Heart of the Maelstrom"
+  },
   "13278": {
    "consoleId": 25,
    "consoleName": "Atari 2600",
@@ -37391,6 +39060,12 @@
    "imageIcon": "/Images/062840.png",
    "title": "Goofy's Fun House"
   },
+  "1391": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/104864.png",
+   "title": "Trials of Mana"
+  },
   "13913": {
    "consoleId": 12,
    "consoleName": "PlayStation",
@@ -37402,6 +39077,12 @@
    "consoleName": "PlayStation",
    "imageIcon": "/Images/072189.png",
    "title": "Skullmonkeys"
+  },
+  "1392": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/064813.png",
+   "title": "Star Ocean"
   },
   "13937": {
    "consoleId": 47,
@@ -38093,6 +39774,12 @@
    "imageIcon": "/Images/105529.png",
    "title": "Spider-Man vs. The Kingpin"
   },
+  "1485": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/082511.png",
+   "title": "Mega Man 6"
+  },
   "14851": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -38159,11 +39846,35 @@
    "imageIcon": "/Images/156007.png",
    "title": "Trojan"
   },
+  "1508": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/073508.png",
+   "title": "~Hack~ Super Mario Bros. Enhanced"
+  },
   "1509": {
    "consoleId": 7,
    "consoleName": "NES/Famicom",
    "imageIcon": "/Images/103430.png",
    "title": "Battletoads"
+  },
+  "1510": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/105479.png",
+   "title": "Kid Dracula [Subset - Bonus]"
+  },
+  "1524": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/157552.png",
+   "title": "Adventure Island II"
+  },
+  "1525": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/157541.png",
+   "title": "Adventure Island III"
   },
   "1533": {
    "consoleId": 7,
@@ -38807,6 +40518,12 @@
    "imageIcon": "/Images/158211.png",
    "title": "Buzz Lightyear of Star Command"
   },
+  "1666": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/062622.png",
+   "title": "Dragon Spirit: The New Legend"
+  },
   "16664": {
    "consoleId": 18,
    "consoleName": "Nintendo DS",
@@ -38873,6 +40590,12 @@
    "imageIcon": "/Images/051124.png",
    "title": "~Hack~ SimpleFlips' 5th Hacking Competition: Christmas 2018"
   },
+  "168": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/061855.png",
+   "title": "The Adventures of Batman & Robin"
+  },
   "1680": {
    "consoleId": 7,
    "consoleName": "NES/Famicom",
@@ -38932,6 +40655,12 @@
    "consoleName": "PlayStation",
    "imageIcon": "/Images/122267.png",
    "title": "Rayman: Brain Games"
+  },
+  "1700": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/063165.png",
+   "title": "G.I. Joe: A Real American Hero"
   },
   "17000": {
    "consoleId": 12,
@@ -39268,6 +40997,12 @@
    "consoleName": "Dreamcast",
    "imageIcon": "/Images/052398.png",
    "title": "Cannon Spike"
+  },
+  "1784": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/040065.png",
+   "title": "Kiwi Kraze: A Bird-Brained Adventure!"
   },
   "17841": {
    "consoleId": 18,
@@ -40085,6 +41820,12 @@
    "imageIcon": "/Images/122564.png",
    "title": "Jak X: Combat Racing"
   },
+  "1925": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/077452.png",
+   "title": "Rollergames"
+  },
   "19259": {
    "consoleId": 21,
    "consoleName": "PlayStation 2",
@@ -40529,6 +42270,12 @@
    "imageIcon": "/Images/060015.png",
    "title": "~Hack~ Dragoon X Omega I - Gold Edition: Amnethen Apocalypse"
   },
+  "2009": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/102645.png",
+   "title": "TaleSpin"
+  },
   "20090": {
    "consoleId": 21,
    "consoleName": "PlayStation 2",
@@ -40624,6 +42371,12 @@
    "consoleName": "NES/Famicom",
    "imageIcon": "/Images/126960.png",
    "title": "Tiny Toon Adventures"
+  },
+  "2034": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/113966.png",
+   "title": "Toki"
   },
   "20344": {
    "consoleId": 21,
@@ -41195,6 +42948,12 @@
    "imageIcon": "/Images/079555.png",
    "title": "Harry Potter and the Prisoner of Azkaban"
   },
+  "21": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/110369.png",
+   "title": "Sonic the Hedgehog 3"
+  },
   "21002": {
    "consoleId": 21,
    "consoleName": "PlayStation 2",
@@ -41501,6 +43260,12 @@
    "imageIcon": "/Images/114267.png",
    "title": "Trip World"
   },
+  "2184": {
+   "consoleId": 4,
+   "consoleName": "Game Boy",
+   "imageIcon": "/Images/080416.png",
+   "title": "Balloon Kid"
+  },
   "21860": {
    "consoleId": 21,
    "consoleName": "PlayStation 2",
@@ -41704,6 +43469,12 @@
    "consoleName": "NES/Famicom",
    "imageIcon": "/Images/127688.png",
    "title": "Pin Bot"
+  },
+  "2242": {
+   "consoleId": 8,
+   "consoleName": "PC Engine/TurboGrafx-16",
+   "imageIcon": "/Images/042730.png",
+   "title": "Dragon Spirit"
   },
   "22423": {
    "consoleId": 21,
@@ -41927,6 +43698,18 @@
    "imageIcon": "/Images/162576.png",
    "title": "Super Metroid"
   },
+  "2360": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/053969.png",
+   "title": "Bucky O'Hare"
+  },
+  "2361": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/071673.png",
+   "title": "~Unlicensed~ Action 52"
+  },
   "2367": {
    "consoleId": 1,
    "consoleName": "Genesis/Mega Drive",
@@ -42071,6 +43854,12 @@
    "imageIcon": "/Images/123773.png",
    "title": "~Hack~ Sonic the Hedgehog: Megamix"
   },
+  "2413": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/064349.png",
+   "title": "Mazin Saga: Mutant Fighter"
+  },
   "2416": {
    "consoleId": 39,
    "consoleName": "Saturn",
@@ -42191,6 +43980,12 @@
    "imageIcon": "/Images/099105.png",
    "title": "Joyrider"
   },
+  "2477": {
+   "consoleId": 4,
+   "consoleName": "Game Boy",
+   "imageIcon": "/Images/049671.png",
+   "title": "Mole Mania"
+  },
   "2479": {
    "consoleId": 4,
    "consoleName": "Game Boy",
@@ -42232,6 +44027,12 @@
    "consoleName": "GameCube",
    "imageIcon": "/Images/097533.png",
    "title": "Egg Mania: Eggstreme Madness"
+  },
+  "250": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/056792.png",
+   "title": "Strider"
   },
   "2500": {
    "consoleId": 6,
@@ -42562,6 +44363,12 @@
    "consoleName": "GameCube",
    "imageIcon": "/Images/123976.png",
    "title": "Kururin Squash!"
+  },
+  "255": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/040397.png",
+   "title": "Daffy Duck: The Marvin Missions"
   },
   "25567": {
    "consoleId": 100,
@@ -43048,6 +44855,12 @@
    "consoleName": "Dreamcast",
    "imageIcon": "/Images/113372.png",
    "title": "Garou: Mark of the Wolves"
+  },
+  "2802": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/055045.png",
+   "title": "Do-Re-Mi Fantasy: Milon no Dokidoki Daibouken"
   },
   "2805": {
    "consoleId": 21,
@@ -44057,6 +45870,12 @@
    "imageIcon": "/Images/124081.png",
    "title": "Ys: The Oath in Felghana"
   },
+  "3135": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/010048.png",
+   "title": "Kidou Senshi Gundam F91: Formula Senki 0122"
+  },
   "3146": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
@@ -44248,6 +46067,12 @@
    "consoleName": "Game Boy Color",
    "imageIcon": "/Images/122118.png",
    "title": "~Hack~ Digimon Adventure TCG Remastered"
+  },
+  "3248": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/110732.png",
+   "title": "Run Saber"
   },
   "32531": {
    "consoleId": 21,
@@ -45425,6 +47250,12 @@
    "imageIcon": "/Images/065096.png",
    "title": "Rayman 2: The Great Escape"
   },
+  "3496": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/109155.png",
+   "title": "Shin Megami Tensei II"
+  },
   "3503": {
    "consoleId": 40,
    "consoleName": "Dreamcast",
@@ -45874,6 +47705,12 @@
    "consoleName": "Wii",
    "imageIcon": "/Images/119801.png",
    "title": "Castle of Shikigami III [Subset - All Dramatic Combinations]"
+  },
+  "3578": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/029517.png",
+   "title": "The Smurfs"
   },
   "3581": {
    "consoleId": 46,
@@ -46697,6 +48534,12 @@
    "imageIcon": "/Images/120020.png",
    "title": "Link's Crossbow Training"
   },
+  "4072": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/136244.png",
+   "title": "Banjo-Pilot"
+  },
   "4080": {
    "consoleId": 6,
    "consoleName": "Game Boy Color",
@@ -46709,6 +48552,12 @@
    "imageIcon": "/Images/120411.png",
    "title": "Ayakashi no Shiro"
   },
+  "4089": {
+   "consoleId": 4,
+   "consoleName": "Game Boy",
+   "imageIcon": "/Images/043338.png",
+   "title": "Baby T-Rex"
+  },
   "4092": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -46720,6 +48569,12 @@
    "consoleName": "Genesis/Mega Drive",
    "imageIcon": "/Images/039587.png",
    "title": "Aero the Acro-Bat"
+  },
+  "4105": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/064821.png",
+   "title": "Tatakae! Chou Robot Seimeitai Transformers: Convoy no Nazo"
   },
   "4106": {
    "consoleId": 5,
@@ -46943,6 +48798,12 @@
    "imageIcon": "/Images/033257.png",
    "title": "Trampoline Terror!"
   },
+  "4483": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/089907.png",
+   "title": "True Lies"
+  },
   "4486": {
    "consoleId": 4,
    "consoleName": "Game Boy",
@@ -47051,6 +48912,12 @@
    "imageIcon": "/Images/092667.png",
    "title": "Virtua Fighter 3tb"
   },
+  "4559": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/127686.png",
+   "title": "Batman: Return of the Joker"
+  },
   "4594": {
    "consoleId": 40,
    "consoleName": "Dreamcast",
@@ -47147,6 +49014,12 @@
    "imageIcon": "/Images/105305.png",
    "title": "Mega Man 7"
   },
+  "4694": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/053889.png",
+   "title": "Bio Miracle: Bokutte Upa"
+  },
   "4697": {
    "consoleId": 4,
    "consoleName": "Game Boy",
@@ -47182,6 +49055,12 @@
    "consoleName": "SNES/Super Famicom",
    "imageIcon": "/Images/086674.png",
    "title": "Ranma \u00bd: Hard Battle"
+  },
+  "473": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/107030.png",
+   "title": "Donkey Kong Country 3: Dixie Kong's Double Trouble!"
   },
   "4737": {
    "consoleId": 3,
@@ -47249,6 +49128,12 @@
    "imageIcon": "/Images/110373.png",
    "title": "Sonic 3 & Knuckles"
   },
+  "4881": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/082326.png",
+   "title": "DemiKids: Dark Version"
+  },
   "4882": {
    "consoleId": 4,
    "consoleName": "Game Boy",
@@ -47297,6 +49182,12 @@
    "imageIcon": "/Images/126562.png",
    "title": "Hamtaro: Ham-Hams Unite!"
   },
+  "4922": {
+   "consoleId": 6,
+   "consoleName": "Game Boy Color",
+   "imageIcon": "/Images/002782.png",
+   "title": "Warlocked"
+  },
   "4933": {
    "consoleId": 6,
    "consoleName": "Game Boy Color",
@@ -47308,6 +49199,12 @@
    "consoleName": "Game Boy",
    "imageIcon": "/Images/048742.png",
    "title": "~Prototype~ The Adventures of Pinocchio"
+  },
+  "494": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/114059.png",
+   "title": "Mega Bomberman"
   },
   "4953": {
    "consoleId": 7,
@@ -47356,6 +49253,12 @@
    "consoleName": "SNES/Super Famicom",
    "imageIcon": "/Images/043552.png",
    "title": "Super Bomberman 2"
+  },
+  "5001": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/053902.png",
+   "title": "Kaiketsu Yanchamaru 3: Taiketsu! Zouringen"
   },
   "5004": {
    "consoleId": 5,
@@ -47447,6 +49350,12 @@
    "imageIcon": "/Images/021495.png",
    "title": "Pong: The Next Level"
   },
+  "5068": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/067756.png",
+   "title": "Alien Hominid"
+  },
   "507": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -47464,6 +49373,12 @@
    "consoleName": "NES/Famicom",
    "imageIcon": "/Images/064499.png",
    "title": "~Unlicensed~ Micro Machines"
+  },
+  "509": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/052576.png",
+   "title": "Bomberman Tournament"
   },
   "5091": {
    "consoleId": 7,
@@ -47501,6 +49416,12 @@
    "imageIcon": "/Images/098755.png",
    "title": "Ghost Rider"
   },
+  "5127": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/081321.png",
+   "title": "Crash Nitro Kart"
+  },
   "5133": {
    "consoleId": 6,
    "consoleName": "Game Boy Color",
@@ -47536,6 +49457,12 @@
    "consoleName": "NES/Famicom",
    "imageIcon": "/Images/165197.png",
    "title": "Dragon Scroll"
+  },
+  "5155": {
+   "consoleId": 6,
+   "consoleName": "Game Boy Color",
+   "imageIcon": "/Images/059691.png",
+   "title": "Harvest Moon 2 GBC"
   },
   "5175": {
    "consoleId": 7,
@@ -47591,6 +49518,12 @@
    "imageIcon": "/Images/115970.png",
    "title": "Metroid II: Return of Samus"
   },
+  "522": {
+   "consoleId": 4,
+   "consoleName": "Game Boy",
+   "imageIcon": "/Images/112156.png",
+   "title": "DuckTales"
+  },
   "5228": {
    "consoleId": 6,
    "consoleName": "Game Boy Color",
@@ -47602,6 +49535,12 @@
    "consoleName": "Game Boy Advance",
    "imageIcon": "/Images/121554.png",
    "title": "Super Mario Advance 3: Yoshi's Island"
+  },
+  "5245": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/090474.png",
+   "title": "~Hack~ Pok\u00e9mon AshGray Version"
   },
   "5255": {
    "consoleId": 5,
@@ -47638,6 +49577,18 @@
    "consoleName": "Game Boy Advance",
    "imageIcon": "/Images/024372.png",
    "title": "Mario vs. Donkey Kong"
+  },
+  "53": {
+   "consoleId": 1,
+   "consoleName": "Genesis/Mega Drive",
+   "imageIcon": "/Images/111299.png",
+   "title": "Comix Zone"
+  },
+  "5300": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/064505.png",
+   "title": "Cocoron"
   },
   "5310": {
    "consoleId": 3,
@@ -47735,6 +49686,12 @@
    "imageIcon": "/Images/081279.png",
    "title": "Wizardry Empire"
   },
+  "5473": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/124730.png",
+   "title": "Parodius"
+  },
   "5512": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -47801,6 +49758,12 @@
    "imageIcon": "/Images/061921.png",
    "title": "Guitar Hero III: Legends of Rock"
   },
+  "558": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/164804.png",
+   "title": "Super Mario World 2: Yoshi's Island"
+  },
   "559": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -47836,6 +49799,12 @@
    "consoleName": "PlayStation 2",
    "imageIcon": "/Images/107045.png",
    "title": "Need for Speed: Underground 2"
+  },
+  "5619": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/112588.png",
+   "title": "Densetsu no Stafy"
   },
   "562": {
    "consoleId": 3,
@@ -48053,6 +50022,12 @@
    "imageIcon": "/Images/110362.png",
    "title": "Flicky"
   },
+  "5913": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/082325.png",
+   "title": "DemiKids: Light Version"
+  },
   "594": {
    "consoleId": 3,
    "consoleName": "SNES/Super Famicom",
@@ -48064,6 +50039,12 @@
    "consoleName": "NES/Famicom",
    "imageIcon": "/Images/117089.png",
    "title": "Majou Densetsu II: Daimashikyou Galious"
+  },
+  "5994": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/043530.png",
+   "title": "~Hack~ The Legend of Zelda: Goddess of Wisdom"
   },
   "6": {
    "consoleId": 1,
@@ -48161,6 +50142,12 @@
    "imageIcon": "/Images/121878.png",
    "title": "Gunpey"
   },
+  "6212": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/113706.png",
+   "title": "~Hack~ Romancing Mario"
+  },
   "6215": {
    "consoleId": 7,
    "consoleName": "NES/Famicom",
@@ -48179,11 +50166,29 @@
    "imageIcon": "/Images/129101.png",
    "title": "Donkey Kong Jungle Beat"
   },
+  "624": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/173382.png",
+   "title": "Mega Man X3"
+  },
+  "625": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/042926.png",
+   "title": "Mega Man Zero 3"
+  },
   "6253": {
    "consoleId": 16,
    "consoleName": "GameCube",
    "imageIcon": "/Images/089484.png",
    "title": "Super Monkey Ball 2"
+  },
+  "6263": {
+   "consoleId": 4,
+   "consoleName": "Game Boy",
+   "imageIcon": "/Images/064497.png",
+   "title": "Tintin in Tibet"
   },
   "628": {
    "consoleId": 3,
@@ -48305,6 +50310,12 @@
    "imageIcon": "/Images/048259.png",
    "title": "Yu-Gi-Oh! ARC-V Tag Force Special"
   },
+  "6429": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/157542.png",
+   "title": "Takahashi Meijin no Bouken Jima IV"
+  },
   "6433": {
    "consoleId": 4,
    "consoleName": "Game Boy",
@@ -48407,6 +50418,12 @@
    "imageIcon": "/Images/107693.png",
    "title": "Scribblenauts"
   },
+  "6647": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/123948.png",
+   "title": "~Hack~ The 7th Annual Vanilla Level Design Contest"
+  },
   "6648": {
    "consoleId": 40,
    "consoleName": "Dreamcast",
@@ -48473,6 +50490,12 @@
    "imageIcon": "/Images/123872.png",
    "title": "The Smurfs"
   },
+  "6759": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/116149.png",
+   "title": "Denki Blocks!"
+  },
   "676": {
    "consoleId": 6,
    "consoleName": "Game Boy Color",
@@ -48502,6 +50525,12 @@
    "consoleName": "Game Boy Advance",
    "imageIcon": "/Images/108665.png",
    "title": "Scooby-Doo and the Cyber Chase"
+  },
+  "6791": {
+   "consoleId": 6,
+   "consoleName": "Game Boy Color",
+   "imageIcon": "/Images/045851.png",
+   "title": "Gex 3: Deep Pocket Gecko"
   },
   "68": {
    "consoleId": 1,
@@ -48623,6 +50652,12 @@
    "imageIcon": "/Images/096559.png",
    "title": "Scrabble Blast!"
   },
+  "695": {
+   "consoleId": 4,
+   "consoleName": "Game Boy",
+   "imageIcon": "/Images/160321.png",
+   "title": "Donkey Kong Land III"
+  },
   "6953": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -48646,6 +50681,12 @@
    "consoleName": "GameCube",
    "imageIcon": "/Images/092333.png",
    "title": "Tales of Symphonia"
+  },
+  "6997": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/056198.png",
+   "title": "~Hack~ Mega Man X: Hard-Type"
   },
   "7": {
    "consoleId": 1,
@@ -48808,6 +50849,12 @@
    "consoleName": "Game Boy Advance",
    "imageIcon": "/Images/049698.png",
    "title": "Elf: The Movie"
+  },
+  "713": {
+   "consoleId": 6,
+   "consoleName": "Game Boy Color",
+   "imageIcon": "/Images/023366.png",
+   "title": "Mega Man Xtreme"
   },
   "7146": {
    "consoleId": 6,
@@ -49379,11 +51426,29 @@
    "imageIcon": "/Images/053637.png",
    "title": "~Hack~ Final Fantasy ++"
   },
+  "793": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/163507.png",
+   "title": "Sonic Advance"
+  },
   "7936": {
    "consoleId": 19,
    "consoleName": "Wii",
    "imageIcon": "/Images/121199.png",
    "title": "Elebits"
+  },
+  "794": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/163946.png",
+   "title": "Sonic Advance 3"
+  },
+  "7943": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/054709.png",
+   "title": "~Hack~ Super Mario RPG: Armageddon"
   },
   "796": {
    "consoleId": 5,
@@ -49444,6 +51509,12 @@
    "consoleName": "Genesis/Mega Drive",
    "imageIcon": "/Images/129036.png",
    "title": "ToeJam & Earl in Panic on Funkotron"
+  },
+  "8092": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/076386.png",
+   "title": "Digital Devil Story: Megami Tensei"
   },
   "81": {
    "consoleId": 1,
@@ -49516,6 +51587,18 @@
    "consoleName": "GameCube",
    "imageIcon": "/Images/100081.png",
    "title": "Fire Emblem: Path of Radiance"
+  },
+  "8239": {
+   "consoleId": 6,
+   "consoleName": "Game Boy Color",
+   "imageIcon": "/Images/050333.png",
+   "title": "~Unlicensed~ Zook Hero 2"
+  },
+  "8249": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/116327.png",
+   "title": "~Hack~ Donkey Kong Country: Competition Edition [10 Minutes]"
   },
   "826": {
    "consoleId": 12,
@@ -49613,6 +51696,12 @@
    "imageIcon": "/Images/089351.png",
    "title": "Captain Novolin"
   },
+  "8463": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/056191.png",
+   "title": "~Hack~ Mega Man X3: Zero Project"
+  },
   "8489": {
    "consoleId": 16,
    "consoleName": "GameCube",
@@ -49649,6 +51738,12 @@
    "imageIcon": "/Images/066139.png",
    "title": "Onimusha 3: Demon Siege"
   },
+  "857": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/040396.png",
+   "title": "Clay Fighter"
+  },
   "8571": {
    "consoleId": 6,
    "consoleName": "Game Boy Color",
@@ -49679,11 +51774,23 @@
    "imageIcon": "/Images/164960.png",
    "title": "MadWorld"
   },
+  "867": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/113702.png",
+   "title": "Cybernator"
+  },
   "8677": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
    "imageIcon": "/Images/115153.png",
    "title": "Classic NES Series: Donkey Kong"
+  },
+  "8679": {
+   "consoleId": 5,
+   "consoleName": "Game Boy Advance",
+   "imageIcon": "/Images/123873.png",
+   "title": "Magical Quest Starring Mickey & Minnie"
   },
   "8708": {
    "consoleId": 8,
@@ -49696,6 +51803,12 @@
    "consoleName": "PlayStation",
    "imageIcon": "/Images/048352.png",
    "title": "Command & Conquer: Red Alert"
+  },
+  "8723": {
+   "consoleId": 7,
+   "consoleName": "NES/Famicom",
+   "imageIcon": "/Images/017410.png",
+   "title": "~Hack~ Rockman Gaiden"
   },
   "8742": {
    "consoleId": 8,
@@ -49714,6 +51827,12 @@
    "consoleName": "SNES/Super Famicom",
    "imageIcon": "/Images/034930.png",
    "title": "The Lion King"
+  },
+  "881": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/054338.png",
+   "title": "Dragon View"
   },
   "8810": {
    "consoleId": 7,
@@ -49967,6 +52086,12 @@
    "imageIcon": "/Images/072086.png",
    "title": "The Revenge of Shinobi"
   },
+  "940": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/111494.png",
+   "title": "Hook"
+  },
   "9404": {
    "consoleId": 18,
    "consoleName": "Nintendo DS",
@@ -50177,6 +52302,12 @@
    "imageIcon": "/Images/039068.png",
    "title": "Might & Magic: Clash of Heroes"
   },
+  "979": {
+   "consoleId": 3,
+   "consoleName": "SNES/Super Famicom",
+   "imageIcon": "/Images/038810.png",
+   "title": "Kid Klown in Crazy Chase"
+  },
   "9802": {
    "consoleId": 5,
    "consoleName": "Game Boy Advance",
@@ -50298,6 +52429,6 @@
    "title": "Phantasy Star"
   }
  },
- "generatedAt": "2026-12-12T19:24:05Z",
+ "generatedAt": "2026-12-18T16:21:59Z",
  "schemaVersion": 1
 }
