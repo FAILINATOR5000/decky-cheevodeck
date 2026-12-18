@@ -1,5 +1,6 @@
 import { Focusable } from "@decky/ui";
 import { useState, type ReactNode } from "react";
+import { FocusTarget } from "./FocusTarget";
 
 type ActionLinkProps = {
     onActivate: () => void;
@@ -14,6 +15,9 @@ type ActionLinkProps = {
     onGamepadBlur?: () => void;
     block?: boolean;
     fontSize?: number;
+    focusKey?: string;
+    focusFallback?: string[];
+    fnScrollIntoViewHandler?: (focused: { m_element?: HTMLElement }) => boolean;
     children: ReactNode;
 };
 
@@ -31,6 +35,9 @@ export function ActionLink(props: ActionLinkProps) {
         onGamepadBlur,
         block,
         fontSize,
+        focusKey,
+        focusFallback,
+        fnScrollIntoViewHandler,
         children
     } = props;
 
@@ -39,7 +46,9 @@ export function ActionLink(props: ActionLinkProps) {
     const focused = reactFocused || gpFocused;
 
     return (
-        <div
+        <FocusTarget
+            focusKey={focusKey}
+            focusFallback={focusFallback}
             onFocusCapture={() => setReactFocused(true)}
             onBlurCapture={() => setReactFocused(false)}
             style={{
@@ -56,6 +65,7 @@ export function ActionLink(props: ActionLinkProps) {
                 onSecondaryActionDescription={onSecondaryActionDescription}
                 onButtonDown={onButtonDown}
                 actionDescriptionMap={actionDescriptionMap}
+                fnScrollIntoViewHandler={fnScrollIntoViewHandler}
                 onGamepadFocus={() => {
                     setGpFocused(true);
                     onGamepadFocus?.();
@@ -80,6 +90,6 @@ export function ActionLink(props: ActionLinkProps) {
             >
                 {children}
             </Focusable>
-        </div>
+        </FocusTarget>
     );
 }
