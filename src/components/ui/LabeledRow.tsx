@@ -20,6 +20,8 @@ export type LabeledRowProps = {
     labelStyle?: React.CSSProperties;
     onMenuButton?: () => void;
     onButtonDown?: (evt: { detail?: { button?: number } }) => void;
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
     actionDescriptionMap?: Record<number, React.ReactNode>;
     help?: React.ReactNode;
     modalHelp?: boolean;
@@ -48,6 +50,8 @@ export function LabeledRow(props: LabeledRowProps) {
         <FocusableItem
             onMenuButton={props.onMenuButton}
             onButtonDown={props.onButtonDown}
+            onGamepadFocus={props.onGamepadFocus}
+            onGamepadDirection={props.onGamepadDirection}
             actionDescriptionMap={props.actionDescriptionMap}
             outerStyle={outerStyle}
             focusKey={focusKey}

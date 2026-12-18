@@ -32,6 +32,7 @@ type PageRegistration = {
     defaultKey: string | null;
     timing: Partial<LandingTiming> | null;
     curtainOnSubPop: boolean;
+    holds: ((key: string) => boolean) | null;
 };
 
 type LandingKind = "pop" | "remount" | "forward" | "recover";
@@ -46,6 +47,7 @@ type PendingLanding = {
     record: FocusRecord;
     echo: Echo;
     placeholderKey: string | null;
+    noPlaceholder: boolean;
     claimedKey: string | null;
     claimToken: number | null;
     claimSpent: boolean;
@@ -329,13 +331,14 @@ function recentPress(): Echo {
     return { ...lastPress };
 }
 
-function startLanding(entry: TrailEntry, kind: LandingKind, record: FocusRecord, echo: Echo) {
+function startLanding(entry: TrailEntry, kind: LandingKind, record: FocusRecord, echo: Echo, options?: { placeholder?: boolean }) {
     if (pending) {
         endLanding(pending.entryId, "dropped", "superseded");
     }
-    const placeholderKey = kind === "recover" ? null : pages.get(entry.view)?.placeholderKey ?? null;
+    const noPlaceholder = options?.placeholder === false;
+    const placeholderKey = kind === "recover" || noPlaceholder ? null : pages.get(entry.view)?.placeholderKey ?? null;
     landingSeq += 1;
-    pending = { seq: landingSeq, entryId: entry.id, view: entry.view, kind, record, echo, placeholderKey, claimedKey: null, claimToken: null, claimSpent: false, revealedEarly: false, steamKey: null };
+    pending = { seq: landingSeq, entryId: entry.id, view: entry.view, kind, record, echo, placeholderKey, noPlaceholder, claimedKey: null, claimToken: null, claimSpent: false, revealedEarly: false, steamKey: null };
     ownedEntryId = entry.id;
     lastOutcome = null;
     logFocusDebug("landing", "pending", `${kind} ${nameEntry(entry)} ${describeRecord(record)} placeholder=${placeholderKey ?? "(none)"}`
@@ -712,12 +715,17 @@ export function landOnArrival(view: ViewKey, focusKey: string) {
     landOnArrivalAt = { view, focusKey };
 }
 
-export function landOnTop(view: ViewKey, focusKey: string) {
+export function landOnTop(view: ViewKey, focusKey: string, options?: { placeholder?: boolean; onlyIfHeld?: boolean }): boolean {
     const top = topEntry();
     if (!top || top.view !== view || !LANDING_VIEWS.has(view)) {
-        return;
+        return false;
     }
-    startLanding(top, "forward", { accountUlid, subject: null, tabPath: [], focusKey, fallbacks: [] }, recentPress());
+    if (options?.onlyIfHeld && (pending !== null || (!keyedElement(focusKey) && !pages.get(view)?.holds?.(focusKey)))) {
+        logFocusDebug("landing", pending !== null ? "busy" : "not-held", `${nameEntry(top)} ${focusKey}`);
+        return false;
+    }
+    startLanding(top, "forward", { accountUlid, subject: null, tabPath: [], focusKey, fallbacks: [] }, recentPress(), { placeholder: options?.placeholder });
+    return true;
 }
 
 export function overrideRecord(
@@ -1238,7 +1246,8 @@ export function usePageLanding(registration: {
             placeholderKey: adopted ? placeholderKey : null,
             defaultKey: defaultKey ?? null,
             timing: timing ?? null,
-            curtainOnSubPop
+            curtainOnSubPop,
+            holds: holds ?? null
         });
         if (sub) {
             syncSubViews(view, sub);
@@ -1313,7 +1322,7 @@ export function usePageLanding(registration: {
         active.commits += 1;
         const landing: PendingLanding = pending;
 
-        if (!active.claimed && placeholderKey && landing.kind !== "recover" && landing.placeholderKey !== placeholderKey) {
+        if (!active.claimed && placeholderKey && landing.kind !== "recover" && !landing.noPlaceholder && landing.placeholderKey !== placeholderKey) {
             logFocusDebug("landing", "placeholder", `${active.entryId} ${placeholderKey} was=${landing.placeholderKey ?? "(none)"}`);
             landing.placeholderKey = placeholderKey;
             armKeyClaim(placeholderKey, active.entryId);

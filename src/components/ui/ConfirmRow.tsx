@@ -6,6 +6,8 @@ import { regularButtonSpacingStyle, confirmAmber } from "../../utils/style";
 export type ConfirmRowProps = {
     focusKey: string;
     focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
     idleLabel: string;
     armedLabel: string;
     disabled: boolean;
@@ -19,7 +21,7 @@ export type ConfirmRowProps = {
 };
 
 export function ConfirmRow(props: ConfirmRowProps) {
-    const { focusKey, focusFallback, idleLabel, armedLabel, disabled, onConfirm, buttonSpacing, bottomSeparator, labelStyle, skipWhenDisabled, help, modalHelp } = props;
+    const { focusKey, focusFallback, onGamepadFocus, onGamepadDirection, idleLabel, armedLabel, disabled, onConfirm, buttonSpacing, bottomSeparator, labelStyle, skipWhenDisabled, help, modalHelp } = props;
     const [armed, setArmed] = useState(false);
 
     useEffect(() => {
@@ -54,6 +56,8 @@ export function ConfirmRow(props: ConfirmRowProps) {
             onClick={handleClick}
             onBlur={handleBlur}
             onGamepadBlur={handleBlur}
+            onGamepadFocus={onGamepadFocus}
+            onGamepadDirection={onGamepadDirection}
             bottomSeparator={bottomSeparator}
             help={help}
             modalHelp={modalHelp}

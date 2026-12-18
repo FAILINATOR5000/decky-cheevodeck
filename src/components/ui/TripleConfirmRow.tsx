@@ -5,6 +5,9 @@ import { regularButtonSpacingStyle, confirmAmber } from "../../utils/style";
 
 export type TripleConfirmRowProps = {
     focusKey: string;
+    focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
     idleLabel: string;
     armedLabel2: string;
     armedLabel3: string;
@@ -19,7 +22,7 @@ export type TripleConfirmRowProps = {
 };
 
 export function TripleConfirmRow(props: TripleConfirmRowProps) {
-    const { focusKey, idleLabel, armedLabel2, armedLabel3, disabled, onConfirm, busy, busyLabel, buttonSpacing, bottomSeparator, labelStyle, help } = props;
+    const { focusKey, focusFallback, onGamepadFocus, onGamepadDirection, idleLabel, armedLabel2, armedLabel3, disabled, onConfirm, busy, busyLabel, buttonSpacing, bottomSeparator, labelStyle, help } = props;
     const [step, setStep] = useState(0);
 
     const locked = disabled || Boolean(busy);
@@ -55,10 +58,13 @@ export function TripleConfirmRow(props: TripleConfirmRowProps) {
         <FocusableItem
             outerStyle={buttonSpacing ? regularButtonSpacingStyle(buttonSpacing) : undefined}
             focusKey={focusKey}
+            focusFallback={focusFallback}
             disabled={locked}
             onClick={handleClick}
             onBlur={handleBlur}
             onGamepadBlur={handleBlur}
+            onGamepadFocus={onGamepadFocus}
+            onGamepadDirection={onGamepadDirection}
             bottomSeparator={bottomSeparator}
             help={help}
         >

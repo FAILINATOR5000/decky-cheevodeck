@@ -19,6 +19,15 @@ function separatorFor(separator: boolean | undefined): "standard" | "none" {
     return separator ? "standard" : "none";
 }
 
+type DirectionHandler = (evt: { detail?: { button?: number } }) => boolean | void;
+
+export type WindowRowProps = {
+    focusKey: string;
+    focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: DirectionHandler;
+};
+
 export type OptionButtonProps = {
     focusKey: string;
     focusFallback?: string[];
@@ -29,10 +38,11 @@ export type OptionButtonProps = {
     disabled?: boolean;
     outerStyle?: React.CSSProperties;
     onGamepadFocus?: () => void;
+    onGamepadDirection?: DirectionHandler;
 };
 
 export function OptionButton(props: OptionButtonProps) {
-    const { focusKey, focusFallback, label, help, separator, onClick, disabled, outerStyle, onGamepadFocus } = props;
+    const { focusKey, focusFallback, label, help, separator, onClick, disabled, outerStyle, onGamepadFocus, onGamepadDirection } = props;
 
     return (
         <PanelSectionRow>
@@ -43,6 +53,7 @@ export function OptionButton(props: OptionButtonProps) {
                 focusFallback={focusFallback}
                 onClick={onClick}
                 onGamepadFocus={onGamepadFocus}
+                onGamepadDirection={onGamepadDirection}
                 disabled={disabled}
                 help={help}
             >
@@ -63,10 +74,12 @@ export type OptionToggleProps = {
     outerStyle?: React.CSSProperties;
     controlled?: boolean;
     focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: DirectionHandler;
 };
 
 export function OptionToggle(props: OptionToggleProps) {
-    const { focusKey, label, help, separator, value, onChange, disabled, outerStyle, controlled, focusFallback } = props;
+    const { focusKey, label, help, separator, value, onChange, disabled, outerStyle, controlled, focusFallback, onGamepadFocus, onGamepadDirection } = props;
 
     return (
         <PanelSectionRow>
@@ -81,6 +94,8 @@ export function OptionToggle(props: OptionToggleProps) {
                 controlled={controlled}
                 onChange={onChange}
                 disabled={disabled}
+                onGamepadFocus={onGamepadFocus}
+                onGamepadDirection={onGamepadDirection}
             />
         </PanelSectionRow>
     );
@@ -97,16 +112,22 @@ export type OptionValueRowProps = {
     outerStyle?: React.CSSProperties;
     accentColor?: string;
     onButtonDown?: (evt: { detail?: { button?: number } }) => void;
+    focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: DirectionHandler;
 };
 
 export function OptionValueRow(props: OptionValueRowProps) {
-    const { focusKey, label, help, separator, value, onClick, disabled, outerStyle, accentColor, onButtonDown } = props;
+    const { focusKey, label, help, separator, value, onClick, disabled, outerStyle, accentColor, onButtonDown, focusFallback, onGamepadFocus, onGamepadDirection } = props;
 
     return (
         <LabeledRow
             outerStyle={outerStyle}
             bottomSeparator={separatorFor(separator)}
             focusKey={focusKey}
+            focusFallback={focusFallback}
+            onGamepadFocus={onGamepadFocus}
+            onGamepadDirection={onGamepadDirection}
             onClick={onClick}
             onButtonDown={onButtonDown}
             disabled={disabled}
@@ -128,10 +149,13 @@ export type OptionConfirmProps = {
     onConfirm: () => void | Promise<void>;
     disabled: boolean;
     buttonSpacing: ButtonSpacing;
+    focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: DirectionHandler;
 };
 
 export function OptionConfirm(props: OptionConfirmProps) {
-    const { focusKey, idleLabel, armedLabel, help, separator, onConfirm, disabled, buttonSpacing } = props;
+    const { focusKey, idleLabel, armedLabel, help, separator, onConfirm, disabled, buttonSpacing, focusFallback, onGamepadFocus, onGamepadDirection } = props;
 
     return (
         <PanelSectionRow>
@@ -140,6 +164,9 @@ export function OptionConfirm(props: OptionConfirmProps) {
                 bottomSeparator={separatorFor(separator)}
                 help={help}
                 focusKey={focusKey}
+                focusFallback={focusFallback}
+                onGamepadFocus={onGamepadFocus}
+                onGamepadDirection={onGamepadDirection}
                 idleLabel={idleLabel}
                 armedLabel={armedLabel}
                 onConfirm={onConfirm}
@@ -162,10 +189,13 @@ export type OptionTripleConfirmProps = {
     buttonSpacing: ButtonSpacing;
     busy?: boolean;
     busyLabel?: string;
+    focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: DirectionHandler;
 };
 
 export function OptionTripleConfirm(props: OptionTripleConfirmProps) {
-    const { focusKey, idleLabel, armedLabel2, armedLabel3, help, separator, onConfirm, disabled, buttonSpacing, busy, busyLabel } = props;
+    const { focusKey, idleLabel, armedLabel2, armedLabel3, help, separator, onConfirm, disabled, buttonSpacing, busy, busyLabel, focusFallback, onGamepadFocus, onGamepadDirection } = props;
 
     return (
         <PanelSectionRow>
@@ -174,6 +204,9 @@ export function OptionTripleConfirm(props: OptionTripleConfirmProps) {
                 bottomSeparator={separatorFor(separator)}
                 help={help}
                 focusKey={focusKey}
+                focusFallback={focusFallback}
+                onGamepadFocus={onGamepadFocus}
+                onGamepadDirection={onGamepadDirection}
                 idleLabel={idleLabel}
                 armedLabel2={armedLabel2}
                 armedLabel3={armedLabel3}

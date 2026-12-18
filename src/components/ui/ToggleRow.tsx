@@ -16,10 +16,12 @@ export type ToggleRowProps = {
     controlled?: boolean;
     focusKey?: string;
     focusFallback?: string[];
+    onGamepadFocus?: () => void;
+    onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
 };
 
 export function ToggleRow(props: ToggleRowProps) {
-    const { label, value, onChange, disabled, outerStyle, bottomSeparator = "standard", help, modalHelp, controlled, focusKey, focusFallback } = props;
+    const { label, value, onChange, disabled, outerStyle, bottomSeparator = "standard", help, modalHelp, controlled, focusKey, focusFallback, onGamepadFocus, onGamepadDirection } = props;
 
     function handleChange(nextValue: boolean) {
         if (disabled) {
@@ -39,6 +41,8 @@ export function ToggleRow(props: ToggleRowProps) {
                 disabled={disabled}
                 bottomSeparator={bottomSeparator}
                 onChange={handleChange}
+                onGamepadFocus={onGamepadFocus}
+                onGamepadDirection={onGamepadDirection}
             />
         </FocusTarget>
     );

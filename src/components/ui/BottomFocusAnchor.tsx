@@ -9,11 +9,12 @@ export type BottomFocusAnchorProps = {
     focusKey: string;
     focusFallback?: string[];
     onClick?: () => void;
+    onGamepadFocus?: () => void;
     headroomPx?: number;
 };
 
 export function BottomFocusAnchor(props: BottomFocusAnchorProps) {
-    const { focusKey, focusFallback, onClick, headroomPx = DECKY_BAR_HEADROOM_PX } = props;
+    const { focusKey, focusFallback, onClick, onGamepadFocus, headroomPx = DECKY_BAR_HEADROOM_PX } = props;
     return (
         <>
             <PanelSectionRow>
@@ -24,6 +25,7 @@ export function BottomFocusAnchor(props: BottomFocusAnchorProps) {
                 >
                     <DialogButton
                         onClick={() => onClick?.()}
+                        onGamepadFocus={onGamepadFocus}
                         style={{
                             minWidth: 0,
                             minHeight: 0,

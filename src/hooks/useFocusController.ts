@@ -10,7 +10,7 @@ import {
 } from "react";
 import { logFocusDebug } from "../api";
 import { isCovered, useCovered } from "../covers";
-import { landingOwnsTop, useLandingPendingEntry } from "../focusRecords";
+import { landOnTop, landingOwnsTop, useLandingPendingEntry } from "../focusRecords";
 import { ROUTES } from "../routes";
 import type { ViewKey } from "../types";
 
@@ -196,7 +196,8 @@ export function useFocusController({
             pendingFocusKey === "fileWatcher:back" ||
             pendingFocusKey === "memories:back" ||
             pendingFocusKey === "guides:back" ||
-            pendingFocusKey === "comparepicker:back";
+            pendingFocusKey === "comparepicker:back" ||
+            pendingFocusKey === "options:back";
         if (!isFastPathKey || landingEntry !== null || keysWhileLandingRef.current.has(pendingFocusKey)) {
             return;
         }
@@ -236,6 +237,12 @@ export function useFocusController({
             const targetExists = Boolean(
                 rootRef.current?.querySelector(`[data-focus-key="${escapeAttrValue(pendingFocusKey)}"]`)
             );
+            if (!targetExists && pendingFocusKey.startsWith("options:")) {
+                const handed = landOnTop("options", pendingFocusKey, { placeholder: false, onlyIfHeld: true });
+                logFocusDebug("raf", pendingFocusKey, handed ? "handed to landing" : "not held, dropped");
+                setPendingFocusKey((current) => (current === pendingFocusKey ? null : current));
+                return;
+            }
             const claimed = focusByKey(pendingFocusKey);
             const landed = currentFocusKeyInRoot();
             logFocusDebug(

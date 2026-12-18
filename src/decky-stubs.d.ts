@@ -108,6 +108,8 @@ declare module "@decky/ui" {
         highlightOnFocus?: boolean;
         controlled?: boolean;
         onChange?: (checked: boolean) => void;
+        onGamepadFocus?: () => void;
+        onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
     }) => JSX.Element;
 
     export const Field: (props: {
