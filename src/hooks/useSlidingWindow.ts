@@ -27,6 +27,7 @@ type HeightCache = { heights: Map<string, number>; total: number };
 const heightCaches = new Map<string, HeightCache>();
 const lastWidthByWindow = new Map<string, number>();
 const lastScreenRowsByWindow = new Map<string, number>();
+const lastScreenPxByWindow = new Map<string, number>();
 
 type Place = { items: readonly unknown[]; start: number; end: number; focusKey: string };
 const lastPlaceByWindow = new Map<string, Place>();
@@ -278,8 +279,27 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
         if (!dynamicLoading || fullSteps) {
             return null;
         }
-        const screen = lastScreenRowsByWindow.get(windowId) ?? SCREEN_ROWS_GUESS;
-        const head = target < 0 ? start + screen : Math.max(start + screen, target + 1 + Math.ceil(screen / 2));
+        const cache = cacheFor(scope);
+        const estimate = meanHeight(cache);
+        const screenPx = lastScreenPxByWindow.get(windowId);
+        if (!estimate || !screenPx) {
+            const screen = lastScreenRowsByWindow.get(windowId) ?? SCREEN_ROWS_GUESS;
+            const head = target < 0 ? start + screen : Math.max(start + screen, target + 1 + Math.ceil(screen / 2));
+            return head < end ? head : null;
+        }
+        const stop = Math.min(end, items.length);
+        const rowsToFill = (from: number, px: number) => {
+            let filled = 0;
+            let i = from;
+            while (i < stop && filled < px) {
+                filled += cache.heights.get(itemKey(items[i])) ?? estimate;
+                i += 1;
+            }
+            return Math.max(1, i - from);
+        };
+        const head = target < 0
+            ? start + rowsToFill(start, screenPx)
+            : Math.max(start + rowsToFill(start, screenPx), target + 1 + rowsToFill(target + 1, screenPx / 2));
         return head < end ? head : null;
     }
 
@@ -864,6 +884,7 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
         if (mean) {
             screenRowsRef.current = Math.ceil(scroller.clientHeight / mean);
             lastScreenRowsByWindow.set(windowId, screenRowsRef.current);
+            lastScreenPxByWindow.set(windowId, scroller.clientHeight);
         }
 
         geometryRef.current = {
