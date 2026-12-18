@@ -3218,6 +3218,9 @@ export const savePutUpdaterOnDesktop = callable<[boolean], { ok: boolean; putUpd
 export const saveShowOptionsButton = callable<[boolean], { ok: boolean; showOptionsButton: boolean }>(
     "save_show_options_button"
 );
+export const saveShowEventsButton = callable<[boolean], { ok: boolean; showEventsButton: boolean }>(
+    "save_show_events_button"
+);
 export const saveShowMilestonesButton = callable<[boolean], { ok: boolean; showMilestonesButton: boolean }>(
     "save_show_milestones_button"
 );

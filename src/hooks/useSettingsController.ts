@@ -124,6 +124,7 @@ export function useSettingsController({
     const [showTrackedSetsButton, setShowTrackedSetsButton] = useState(true);
     const [putUpdaterOnDesktop, setPutUpdaterOnDesktop] = useState(true);
     const [showOptionsButton, setShowOptionsButton] = useState(false);
+    const [showEventsButton, setShowEventsButton] = useState(false);
     const [showMilestonesButton, setShowMilestonesButton] = useState(false);
     const [quickMenuShortcuts, setQuickMenuShortcuts] = useState<QuickMenuShortcut[]>([]);
     const [shortcutBindings, setShortcutBindings] = useState<Record<ShortcutButton, ShortcutAction>>(DEFAULT_SHORTCUT_BINDINGS);
@@ -435,6 +436,7 @@ export function useSettingsController({
             setShowTrackedSetsButton(source.showTrackedSetsButton);
             setPutUpdaterOnDesktop(source.putUpdaterOnDesktop);
             setShowOptionsButton(source.showOptionsButton);
+            setShowEventsButton(source.showEventsButton);
             setShowMilestonesButton(source.showMilestonesButton);
             setQuickMenuShortcuts(source.quickMenuShortcuts);
             setShortcutBindings(source.shortcutBindings);
@@ -736,6 +738,7 @@ export function useSettingsController({
         showTrackedSetsButton,
         putUpdaterOnDesktop,
         showOptionsButton,
+        showEventsButton,
         showMilestonesButton,
         quickMenuShortcuts,
         shortcutBindings,
@@ -1013,6 +1016,7 @@ export function useSettingsController({
         setShowTrackedSetsButton,
         setPutUpdaterOnDesktop,
         setShowOptionsButton,
+        setShowEventsButton,
         setShowMilestonesButton,
         setQuickMenuShortcuts,
         setShortcutBindings,

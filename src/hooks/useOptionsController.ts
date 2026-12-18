@@ -191,6 +191,7 @@ import {
     saveShowTrackedSetsButton,
     savePutUpdaterOnDesktop,
     saveShowOptionsButton,
+    saveShowEventsButton,
     saveShowMilestonesButton,
     saveQuickMenuShortcuts,
     saveLastScalePreset,
@@ -579,6 +580,7 @@ type UseOptionsControllerArgs = {
     showTrackedSetsButton: boolean;
     putUpdaterOnDesktop: boolean;
     showOptionsButton: boolean;
+    showEventsButton: boolean;
     showMilestonesButton: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
     quickMenuShortcutRefused: QuickMenuShortcut | null;
@@ -682,6 +684,7 @@ type UseOptionsControllerArgs = {
     setShowTrackedSetsButton: Dispatch<SetStateAction<boolean>>;
     setPutUpdaterOnDesktop: Dispatch<SetStateAction<boolean>>;
     setShowOptionsButton: Dispatch<SetStateAction<boolean>>;
+    setShowEventsButton: Dispatch<SetStateAction<boolean>>;
     setShowMilestonesButton: Dispatch<SetStateAction<boolean>>;
     setQuickMenuShortcuts: Dispatch<SetStateAction<QuickMenuShortcut[]>>;
     setQuickMenuShortcutRefused: Dispatch<SetStateAction<QuickMenuShortcut | null>>;
@@ -1095,6 +1098,7 @@ export function buildOptionsController({
     showTrackedSetsButton,
     putUpdaterOnDesktop,
     showOptionsButton,
+    showEventsButton,
     showMilestonesButton,
     quickMenuShortcuts,
     quickMenuShortcutRefused,
@@ -1198,6 +1202,7 @@ export function buildOptionsController({
     setShowTrackedSetsButton,
     setPutUpdaterOnDesktop,
     setShowOptionsButton,
+    setShowEventsButton,
     setShowMilestonesButton,
     setQuickMenuShortcuts,
     setQuickMenuShortcutRefused,
@@ -1476,6 +1481,7 @@ export function buildOptionsController({
         setShowTrackedSetsButton(Boolean(result.showTrackedSetsButton ?? true));
         setPutUpdaterOnDesktop(Boolean(result.putUpdaterOnDesktop ?? true));
         setShowOptionsButton(Boolean(result.showOptionsButton ?? false));
+        setShowEventsButton(Boolean(result.showEventsButton ?? false));
         setShowMilestonesButton(Boolean(result.showMilestonesButton ?? false));
         setQuickMenuShortcuts(result.quickMenuShortcuts ?? []);
         setShortcutBindings(result.shortcutBindings ?? DEFAULT_SHORTCUT_BINDINGS);
@@ -3913,6 +3919,15 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.showOptionsButton ?? fallbackValue),
         });
 
+    const onToggleShowEventsButton = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showEventsButton,
+            applyValue: setShowEventsButton,
+            saveCall: saveShowEventsButton,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showEventsButton ?? fallbackValue),
+        });
+
     const onToggleShowMilestonesButton = (nextValue: boolean) =>
         saveSettingWithRollback<boolean>({
             nextValue,
@@ -4314,6 +4329,7 @@ export function buildOptionsController({
         showSocialHubButton,
         showTrackedSetsButton,
         showOptionsButton,
+        showEventsButton,
         showMilestonesButton,
         quickMenuShortcuts,
         quickMenuShortcutRefused,
@@ -4609,6 +4625,7 @@ export function buildOptionsController({
         onToggleShowTrackedSetsButton,
         onTogglePutUpdaterOnDesktop,
         onToggleShowOptionsButton,
+        onToggleShowEventsButton,
         onToggleShowMilestonesButton,
         onToggleShowAllToggleMain,
         onToggleShowAllToggleFriend,

@@ -606,6 +606,7 @@ type MainAchievementsPageProps = {
         showSocialHubButton: boolean;
         showTrackedSetsButton: boolean;
         showOptionsButton: boolean;
+        showEventsButton: boolean;
         showMilestonesButton: boolean;
         quickMenuShortcuts: QuickMenuShortcut[];
         achievementStyle: AchievementStyle;
@@ -929,6 +930,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             showSocialHubButton,
             showTrackedSetsButton,
             showOptionsButton,
+            showEventsButton,
             showMilestonesButton,
             quickMenuShortcuts,
             achievementStyle,
@@ -2571,6 +2573,18 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 ? t(language, "{{count}} followed", { count: friendsPayload.count })
                                 : t(language, "Open")
                         }
+                        gap={metrics.iconGap}
+                        bottomSeparator="none"
+                    />
+                )}
+                {showEventsButton && (
+                    <LabeledRow
+                        outerStyle={buttonOuterStyle}
+                        focusKey="action:eventsmain"
+                        onClick={() => void goToSocialEvents()}
+                        disabled={saving || loading}
+                        label={t(language, "Events")}
+                        value={t(language, "Open")}
                         gap={metrics.iconGap}
                         bottomSeparator="none"
                     />

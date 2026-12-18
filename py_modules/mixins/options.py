@@ -1036,6 +1036,14 @@ class OptionsMixin(PluginContext):
             "showOptionsButton": value,
         }
 
+    async def save_show_events_button(self, show_events_button: bool):
+        value = self.settings_store.update_show_events_button(show_events_button)
+
+        return {
+            "ok": True,
+            "showEventsButton": value,
+        }
+
     async def save_show_milestones_button(self, show_milestones_button: bool):
         value = self.settings_store.update_show_milestones_button(show_milestones_button)
 

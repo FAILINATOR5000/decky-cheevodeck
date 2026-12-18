@@ -568,6 +568,7 @@ _KNOBS = (
     Knob("showTrackedSetsButton", default=True, normalize=True),
     Knob("putUpdaterOnDesktop", default=True, normalize=True),
     Knob("showOptionsButton", default=False, normalize=True),
+    Knob("showEventsButton", default=False, normalize=True),
     Knob("showMilestonesButton", default=False, normalize=True),
     Knob("quickMenuShortcuts", factory=_default_quick_menu_shortcuts, normalize=True),
     Knob("quickMenuShortcutsVersion", default=QUICK_MENU_SHORTCUTS_VERSION, reset=False, ship=False),
@@ -2698,6 +2699,11 @@ class SettingsStore:
 
         return self.get_show_options_button(cfg)
 
+    def update_show_events_button(self, value: bool) -> bool:
+        cfg = self._update_config("showEventsButton", bool(value))
+
+        return self.get_show_events_button(cfg)
+
     def update_show_milestones_button(self, value: bool) -> bool:
         cfg = self._update_config("showMilestonesButton", bool(value))
 
@@ -4698,6 +4704,9 @@ class SettingsStore:
 
     def get_show_options_button(self, cfg: dict) -> bool:
         return bool(cfg.get("showOptionsButton", False))
+
+    def get_show_events_button(self, cfg: dict) -> bool:
+        return bool(cfg.get("showEventsButton", False))
 
     def get_show_milestones_button(self, cfg: dict) -> bool:
         return bool(cfg.get("showMilestonesButton", False))

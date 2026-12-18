@@ -1143,6 +1143,7 @@ export type SettingsResponse = {
     showTrackedSetsButton: boolean;
     putUpdaterOnDesktop: boolean;
     showOptionsButton: boolean;
+    showEventsButton: boolean;
     showMilestonesButton: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
     shortcutBindings: Record<ShortcutButton, ShortcutAction>;

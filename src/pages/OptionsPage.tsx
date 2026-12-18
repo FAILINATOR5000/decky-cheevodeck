@@ -405,6 +405,7 @@ type OptionsPageState = {
     showSocialHubButton: boolean;
     showTrackedSetsButton: boolean;
     showOptionsButton: boolean;
+    showEventsButton: boolean;
     showMilestonesButton: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
     quickMenuShortcutRefused: QuickMenuShortcut | null;
@@ -681,6 +682,7 @@ type OptionsPageActions = {
     onToggleShowSocialHubButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowTrackedSetsButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowOptionsButton: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowEventsButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowMilestonesButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowAllToggleMain: (nextValue: boolean) => void | Promise<void>;
     onToggleShowAllToggleFriend: (nextValue: boolean) => void | Promise<void>;
@@ -1721,6 +1723,15 @@ function GuiTab(props: TabContentProps) {
                 onChange={actions.onToggleShowSocialHubButton}
                 disabled={disabled}
                 help={t(state.language, "help_show_social_hub_button")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showEventsButton"
+                label={t(state.language, "Show Events Button")}
+                value={state.showEventsButton}
+                onChange={actions.onToggleShowEventsButton}
+                disabled={disabled}
+                help={t(state.language, "help_show_events_button")}
             />
             <OptionToggle
                 outerStyle={buttonOuterStyle}
