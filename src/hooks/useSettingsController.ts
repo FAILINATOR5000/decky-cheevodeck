@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { DEFAULT_LANGUAGE, ensureLanguageLoaded, type LanguageCode } from "../locales";
+import { knownSectionIds, type OptionsSectionId } from "../components/options/optionsSections";
 import type {
     AchievementSort,
     AchievementStyle,
@@ -127,6 +128,7 @@ export function useSettingsController({
     const [showOptionsButton, setShowOptionsButton] = useState(false);
     const [showEventsButton, setShowEventsButton] = useState(false);
     const [hiddenGameButtons, setHiddenGameButtons] = useState<HideableGameButton[]>([]);
+    const [optionsCollapsedSections, setOptionsCollapsedSections] = useState<OptionsSectionId[]>([]);
     const [showMilestonesButton, setShowMilestonesButton] = useState(false);
     const [showMilestones, setShowMilestones] = useState(true);
     const [quickMenuShortcuts, setQuickMenuShortcuts] = useState<QuickMenuShortcut[]>([]);
@@ -147,6 +149,7 @@ export function useSettingsController({
     const [generalHeaderStyle, setGeneralHeaderStyle] = useState<HeaderStyle>("capitalized");
     const [trackedEventsHeaderStyle, setTrackedEventsHeaderStyle] = useState<HeaderStyle>("typed");
     const [milestonesHeaderStyle, setMilestonesHeaderStyle] = useState<HeaderStyle>("typed");
+    const [optionsHeaderStyle, setOptionsHeaderStyle] = useState<HeaderStyle>("typed");
     const [trackedColor, setTrackedColor] = useState<TrackedColor>("default");
     const [mainAchievementFilter, setMainAchievementFilter] = useState<MainAchievementFilter>("all");
     const [mainAchievementSort, setMainAchievementSort] = useState<AchievementSort>("upNext");
@@ -441,6 +444,7 @@ export function useSettingsController({
             setShowOptionsButton(source.showOptionsButton);
             setShowEventsButton(source.showEventsButton);
             setHiddenGameButtons(source.hiddenGameButtons);
+            setOptionsCollapsedSections(knownSectionIds(source.optionsCollapsedSections));
             setShowMilestonesButton(source.showMilestonesButton);
             setShowMilestones(source.showMilestones);
             setQuickMenuShortcuts(source.quickMenuShortcuts);
@@ -462,6 +466,7 @@ export function useSettingsController({
         setGeneralHeaderStyle(source.generalHeaderStyle);
         setTrackedEventsHeaderStyle(source.trackedEventsHeaderStyle);
         setMilestonesHeaderStyle(source.milestonesHeaderStyle);
+        setOptionsHeaderStyle(source.optionsHeaderStyle);
         setTrackedColor(source.trackedColor);
         setMainAchievementFilter(source.mainAchievementFilter);
         setMainAchievementSort(source.mainAchievementSort);
@@ -745,6 +750,7 @@ export function useSettingsController({
         showOptionsButton,
         showEventsButton,
         hiddenGameButtons,
+        optionsCollapsedSections,
         showMilestonesButton,
         showMilestones,
         quickMenuShortcuts,
@@ -765,6 +771,7 @@ export function useSettingsController({
         generalHeaderStyle,
         trackedEventsHeaderStyle,
         milestonesHeaderStyle,
+        optionsHeaderStyle,
         trackedColor,
         mainAchievementFilter,
         mainAchievementSort,
@@ -1025,6 +1032,7 @@ export function useSettingsController({
         setShowOptionsButton,
         setShowEventsButton,
         setHiddenGameButtons,
+        setOptionsCollapsedSections,
         setShowMilestonesButton,
         setShowMilestones,
         setQuickMenuShortcuts,
@@ -1045,6 +1053,7 @@ export function useSettingsController({
         setGeneralHeaderStyle,
         setTrackedEventsHeaderStyle,
         setMilestonesHeaderStyle,
+        setOptionsHeaderStyle,
         setTrackedColor,
         setMainAchievementFilter,
         setMainAchievementSort,

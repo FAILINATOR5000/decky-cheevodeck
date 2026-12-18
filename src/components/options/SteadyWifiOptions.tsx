@@ -22,11 +22,10 @@ type LeverToggleProps = {
     language: LanguageCode;
     disabled: boolean;
     outerStyle: React.CSSProperties;
-    separator: boolean;
 };
 
 export function LeverToggle(props: LeverToggleProps) {
-    const { row, windowRow, language, disabled, outerStyle, separator } = props;
+    const { row, windowRow, language, disabled, outerStyle } = props;
     const on = useSteadyWifiOption(row.key);
     return (
         <OptionToggle
@@ -37,7 +36,6 @@ export function LeverToggle(props: LeverToggleProps) {
             onChange={(next: boolean) => void changeSteadyWifiOption(row.key, next)}
             disabled={disabled}
             help={t(language, row.help)}
-            separator={separator}
         />
     );
 }

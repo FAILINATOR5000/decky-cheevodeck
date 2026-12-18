@@ -3231,6 +3231,8 @@ const PT: LocaleTable = {
     },
     "Milestones Header Style": "Estilo de cabeçalho de marcos",
     "help_milestones_header_style": "Como digitado mostra os cabeçalhos das categorias de marcos com a escrita normal. Maiúsculas exibe tudo em maiúsculas.",
+    "Options Header Style": "Estilo de cabeçalho de opções",
+    "help_options_header_style": "Como digitado mostra os cabeçalhos de seção desta página com a escrita normal. Maiúsculas exibe tudo em maiúsculas.",
     "Play Together": "Play Together",
     "Link Play": "Jogo em link",
     "Couch Play": "Jogo no sofá",

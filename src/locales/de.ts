@@ -3198,6 +3198,8 @@ const DE: LocaleTable = {
     },
     "Milestones Header Style": "Überschriftstil für Meilensteine",
     "help_milestones_header_style": "Wie getippt zeigt die Kategorieüberschriften der Meilensteine in normaler Schreibweise. Großbuchstaben schreibt sie durchgehend groß.",
+    "Options Header Style": "Überschriftstil für Optionen",
+    "help_options_header_style": "Wie getippt zeigt die Abschnittsüberschriften auf dieser Seite in normaler Schreibweise. Großbuchstaben schreibt sie durchgehend groß.",
     "Play Together": "Play Together",
     "Link Play": "Link-Spiel",
     "Couch Play": "Couch-Spiel",

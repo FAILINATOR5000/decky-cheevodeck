@@ -3231,6 +3231,8 @@ const FR: LocaleTable = {
     },
     "Milestones Header Style": "Style des en-têtes des jalons",
     "help_milestones_header_style": "Tel quel affiche les en-têtes des catégories de jalons dans leur casse normale. Majuscules les affiche entièrement en capitales.",
+    "Options Header Style": "Style des en-têtes des options",
+    "help_options_header_style": "Tel quel affiche les en-têtes de section de cette page dans leur casse normale. Majuscules les affiche entièrement en capitales.",
     "Play Together": "Play Together",
     "Link Play": "Jeu en liaison",
     "Couch Play": "Jeu sur canapé",

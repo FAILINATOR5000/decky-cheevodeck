@@ -3207,6 +3207,8 @@ export const EN: LocaleTable = {
     "{{count}} Milestones Complete": "{{count}} Milestones Complete",
     "Milestones Header Style": "Milestones Header Style",
     "help_milestones_header_style": "Typed shows the Milestones category headers in their normal case, while Capitalized puts them in all caps.",
+    "Options Header Style": "Options Header Style",
+    "help_options_header_style": "Typed shows the section headers on this page in their normal case, while Capitalized puts them in all caps.",
     "Play Together": "Play Together",
     "Link Play": "Link Play",
     "Couch Play": "Couch Play",

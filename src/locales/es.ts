@@ -3242,6 +3242,8 @@ const ES: LocaleTable = {
     },
     "Milestones Header Style": "Estilo de encabezado de hitos",
     "help_milestones_header_style": "Tal cual muestra los encabezados de las categorías de hitos con su escritura normal. Mayúsculas los muestra todo en mayúsculas.",
+    "Options Header Style": "Estilo de encabezado de opciones",
+    "help_options_header_style": "Tal cual muestra los encabezados de sección de esta página con su escritura normal. Mayúsculas los muestra todo en mayúsculas.",
     "Play Together": "Play Together",
     "Link Play": "Juego enlazado",
     "Couch Play": "Juego en el sofá",

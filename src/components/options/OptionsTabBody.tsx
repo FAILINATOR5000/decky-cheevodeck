@@ -13,9 +13,9 @@ import { useInputProfile } from "../../utils/steamInputProfile";
 import { useSteadyWifiOption } from "../../utils/steadyWifiOptions";
 import { useFramePacing, useStreamOverlay, useVsync } from "../../utils/streamPlay";
 import { BottomFocusAnchor } from "../ui/BottomFocusAnchor";
-import { SectionTitle } from "../ui/SectionTitle";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { OPTIONS_SECTIONS, type OptionsSection, type OptionsSectionId } from "./optionsSections";
+import { OptionsSectionHeader } from "./OptionsSectionHeader";
 import type { WindowRowProps } from "./OptionRows";
 
 const NAV_ENTER_MAINTAIN_Y = 3;
@@ -47,15 +47,17 @@ export type RowSpec = {
 
 type BodyItem = { kind: "header"; section: OptionsSection } | { kind: "row"; spec: RowSpec } | { kind: "anchor" };
 
+export type OptionsLandingWindows = LandingWindows & { reveal: (key: string) => boolean };
+
 type OptionsTabBodyProps = {
     tab: OptionsTab;
-    specs: RowSpec[];
+    tabSpecs: Record<OptionsTab, RowSpec[]>;
     state: OptionsPageState;
     actions: OptionsPageActions;
     buttonOuterStyle: CSSProperties;
     disabled: boolean;
     clearCacheDisabled: boolean;
-    landingWindowsRef: MutableRefObject<LandingWindows | null>;
+    landingWindowsRef: MutableRefObject<OptionsLandingWindows | null>;
 };
 
 function isStatic(spec: RowSpec): boolean {
@@ -66,11 +68,15 @@ function itemFocusKey(item: BodyItem): string {
     if (item.kind === "anchor") {
         return ANCHOR_KEY;
     }
-    return item.kind === "header" ? `static:options:section:${item.section.id}` : item.spec.key;
+    return item.kind === "header" ? headerKey(item.section.id) : item.spec.key;
+}
+
+function headerKey(id: OptionsSectionId): string {
+    return `options:section:${id}`;
 }
 
 function focusable(item: BodyItem): boolean {
-    return item.kind === "anchor" || (item.kind === "row" && !isStatic(item.spec));
+    return item.kind !== "row" || !isStatic(item.spec);
 }
 
 function sectionNeighbor(items: BodyItem[], from: number, step: number, section: OptionsSectionId): string | null {
@@ -87,7 +93,9 @@ function sectionNeighbor(items: BodyItem[], from: number, step: number, section:
 }
 
 export function OptionsTabBody(props: OptionsTabBodyProps) {
-    const { tab, specs, state, actions, buttonOuterStyle, disabled, clearCacheDisabled, landingWindowsRef } = props;
+    const { tab, tabSpecs, state, actions, buttonOuterStyle, disabled, clearCacheDisabled, landingWindowsRef } = props;
+    const specs = tabSpecs[tab];
+    const collapsed = state.optionsCollapsedSections;
     const unreadyStartWarning = useUnreadyStartWarning();
     const vsync = useVsync();
     const framePacing = useFramePacing();
@@ -114,11 +122,14 @@ export function OptionsTabBody(props: OptionsTabBodyProps) {
     const sections = OPTIONS_SECTIONS.filter((section) => section.tab === tab && (!section.devOnly || state.showDeveloperOptions));
     const shown = new Set(sections.map((section) => section.id));
     const visible = specs.filter((spec) => shown.has(spec.section) && (!spec.when || spec.when(ctx)));
-    const signature = `${sections.map((section) => section.id).join("|")}#${visible.map((spec) => spec.key).join("|")}`;
+    const signature = `${sections.map((section) => section.id).join("|")}#${visible.map((spec) => spec.key).join("|")}#${[...collapsed].sort().join("|")}`;
     const items = useMemo(() => {
         const out: BodyItem[] = [];
         for (const section of sections) {
             out.push({ kind: "header", section });
+            if (collapsed.includes(section.id)) {
+                continue;
+            }
             for (const spec of visible) {
                 if (spec.section === section.id) {
                     out.push({ kind: "row", spec });
@@ -135,7 +146,7 @@ export function OptionsTabBody(props: OptionsTabBodyProps) {
         itemKey: itemFocusKey,
         focusKeyFor: itemFocusKey,
         windowId: `options:${tab}`,
-        heightScope: [`options:${tab}`, state.language, textSize(12), titleSize(12), String(buttonOuterStyle.marginBottom), state.controllerGlyphStyle].join("|"),
+        heightScope: [`options:${tab}`, state.language, textSize(12), titleSize(12), String(buttonOuterStyle.marginBottom), state.controllerGlyphStyle, state.optionsHeaderStyle].join("|"),
         dynamicLoading: true,
         initialRows: 14,
         rowStep: 14,
@@ -147,6 +158,13 @@ export function OptionsTabBody(props: OptionsTabBodyProps) {
 
     const chains = useMemo(() => {
         const out = new Map<string, string[]>();
+        const headers = items.filter((item) => item.kind === "header");
+        headers.forEach((item, index) => {
+            const chain = [headers[index + 1], headers[index - 1]]
+                .filter((neighbor) => neighbor !== undefined)
+                .map((neighbor) => itemFocusKey(neighbor));
+            out.set(itemFocusKey(item), [...chain, `options:tab:${tab}`]);
+        });
         items.forEach((item, index) => {
             if (item.kind !== "row" || isStatic(item.spec)) {
                 return;
@@ -157,15 +175,47 @@ export function OptionsTabBody(props: OptionsTabBodyProps) {
                     chain.push(key);
                 }
             }
-            chain.push(`options:tab:${tab}`);
+            chain.push(headerKey(item.spec.section), `options:tab:${tab}`);
             out.set(item.spec.key, chain);
         });
         return out;
     }, [items, tab]);
 
-    const windows: LandingWindows = {
+    const homes = useMemo(() => {
+        const out = new Map<string, { section: OptionsSection; spec: RowSpec | null }>();
+        for (const section of OPTIONS_SECTIONS) {
+            out.set(headerKey(section.id), { section, spec: null });
+        }
+        for (const spec of Object.values(tabSpecs).flat()) {
+            const section = OPTIONS_SECTIONS.find((entry) => entry.id === spec.section);
+            if (section && !isStatic(spec)) {
+                out.set(spec.key, { section, spec });
+            }
+        }
+        return out;
+    }, [tabSpecs]);
+
+    function reveal(key: string): boolean {
+        const home = homes.get(key);
+        if (!home || (home.section.devOnly && !state.showDeveloperOptions) || (home.spec?.when && !home.spec.when(ctx))) {
+            return false;
+        }
+        let changed = false;
+        if (home.section.tab !== tab) {
+            actions.onSelectOptionsTab(home.section.tab);
+            changed = true;
+        }
+        if (home.spec && collapsed.includes(home.section.id)) {
+            actions.onSetOptionsSectionCollapsed(home.section.id, false);
+            changed = true;
+        }
+        return changed;
+    }
+
+    const windows: OptionsLandingWindows = {
         holds: (key) => items.some((item) => focusable(item) && itemFocusKey(item) === key),
-        open: (key) => list.openAt(key)
+        open: (key) => list.openAt(key),
+        reveal
     };
     landingWindowsRef.current = windows;
     const windowsRef = useRef(windows);
@@ -197,15 +247,27 @@ export function OptionsTabBody(props: OptionsTabBodyProps) {
                 </div>
             );
         }
-        if (item.kind === "header") {
-            return <SectionTitle key={itemFocusKey(item)} label={t(state.language, item.section.titleKey)} />;
-        }
+        const key = itemFocusKey(item);
         const row: WindowRowProps = {
-            focusKey: item.spec.key,
-            focusFallback: chains.get(item.spec.key),
+            focusKey: key,
+            focusFallback: chains.get(key),
             onGamepadFocus: () => list.onItemFocus(at),
             onGamepadDirection: at === guardAt ? list.guardTopRow(list.start) : undefined
         };
+        if (item.kind === "header") {
+            const { id, titleKey } = item.section;
+            const folded = collapsed.includes(id);
+            return (
+                <OptionsSectionHeader
+                    key={key}
+                    label={t(state.language, titleKey)}
+                    collapsed={folded}
+                    preserveCase={state.optionsHeaderStyle === "typed"}
+                    row={row}
+                    onToggle={() => actions.onSetOptionsSectionCollapsed(id, !folded)}
+                />
+            );
+        }
         return <Fragment key={item.spec.key}>{item.spec.render({ ...ctx, row })}</Fragment>;
     }
 

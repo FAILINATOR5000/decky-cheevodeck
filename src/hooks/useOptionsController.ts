@@ -142,6 +142,7 @@ import {
     saveGeneralHeaderStyle,
     saveTrackedEventsHeaderStyle,
     saveMilestonesHeaderStyle,
+    saveOptionsHeaderStyle,
     saveTrackedColor,
     saveShowIcons,
     saveDeferModalCleanup,
@@ -193,6 +194,7 @@ import {
     saveShowOptionsButton,
     saveShowEventsButton,
     saveHiddenGameButtons,
+    saveOptionsCollapsedSections,
     saveShowMilestonesButton,
     saveShowMilestones,
     saveQuickMenuShortcuts,
@@ -362,6 +364,7 @@ import { setCurrentColoredGlyphs, setCurrentControllerGlyphStyle } from "../util
 import { setWebBrowserForLinks } from "../utils/navigation";
 import { openLobbyServer } from "../components/options/LobbyServerModal";
 import { openShortcutActionPicker } from "../components/options/ShortcutActionPickerModal";
+import { knownSectionIds, OPTIONS_SECTIONS, type OptionsSectionId } from "../components/options/optionsSections";
 import { applyFrontendSettings } from "../utils/frontendSettings";
 import { setVoiceSettings } from "../utils/voiceChat";
 import { reloadRoomVolumes } from "../utils/gameVolume";
@@ -586,6 +589,7 @@ type UseOptionsControllerArgs = {
     showOptionsButton: boolean;
     showEventsButton: boolean;
     hiddenGameButtons: HideableGameButton[];
+    optionsCollapsedSections: OptionsSectionId[];
     showMilestonesButton: boolean;
     showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
@@ -607,6 +611,7 @@ type UseOptionsControllerArgs = {
     generalHeaderStyle: HeaderStyle;
     trackedEventsHeaderStyle: HeaderStyle;
     milestonesHeaderStyle: HeaderStyle;
+    optionsHeaderStyle: HeaderStyle;
     trackedColor: TrackedColor;
     socialEntryDefault: SocialEntryDefault;
     activityCardAction: ActivityCardAction;
@@ -692,6 +697,7 @@ type UseOptionsControllerArgs = {
     setShowOptionsButton: Dispatch<SetStateAction<boolean>>;
     setShowEventsButton: Dispatch<SetStateAction<boolean>>;
     setHiddenGameButtons: Dispatch<SetStateAction<HideableGameButton[]>>;
+    setOptionsCollapsedSections: Dispatch<SetStateAction<OptionsSectionId[]>>;
     setShowMilestonesButton: Dispatch<SetStateAction<boolean>>;
     setShowMilestones: Dispatch<SetStateAction<boolean>>;
     setQuickMenuShortcuts: Dispatch<SetStateAction<QuickMenuShortcut[]>>;
@@ -713,6 +719,7 @@ type UseOptionsControllerArgs = {
     setGeneralHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
     setTrackedEventsHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
     setMilestonesHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
+    setOptionsHeaderStyle: Dispatch<SetStateAction<HeaderStyle>>;
     setTrackedColor: Dispatch<SetStateAction<TrackedColor>>;
     setSocialEntryDefault: Dispatch<SetStateAction<SocialEntryDefault>>;
     setActivityCardAction: Dispatch<SetStateAction<ActivityCardAction>>;
@@ -1108,6 +1115,7 @@ export function buildOptionsController({
     showOptionsButton,
     showEventsButton,
     hiddenGameButtons,
+    optionsCollapsedSections,
     showMilestonesButton,
     showMilestones,
     quickMenuShortcuts,
@@ -1129,6 +1137,7 @@ export function buildOptionsController({
     generalHeaderStyle,
     trackedEventsHeaderStyle,
     milestonesHeaderStyle,
+    optionsHeaderStyle,
     trackedColor,
     socialEntryDefault,
     activityCardAction,
@@ -1214,6 +1223,7 @@ export function buildOptionsController({
     setShowOptionsButton,
     setShowEventsButton,
     setHiddenGameButtons,
+    setOptionsCollapsedSections,
     setShowMilestonesButton,
     setShowMilestones,
     setQuickMenuShortcuts,
@@ -1235,6 +1245,7 @@ export function buildOptionsController({
     setGeneralHeaderStyle,
     setTrackedEventsHeaderStyle,
     setMilestonesHeaderStyle,
+    setOptionsHeaderStyle,
     setTrackedColor,
     setSocialEntryDefault,
     setActivityCardAction,
@@ -1495,6 +1506,7 @@ export function buildOptionsController({
         setShowOptionsButton(Boolean(result.showOptionsButton ?? false));
         setShowEventsButton(Boolean(result.showEventsButton ?? false));
         setHiddenGameButtons(result.hiddenGameButtons ?? []);
+        setOptionsCollapsedSections(knownSectionIds(result.optionsCollapsedSections ?? []));
         setShowMilestonesButton(Boolean(result.showMilestonesButton ?? false));
         setShowMilestones(Boolean(result.showMilestones ?? true));
         setQuickMenuShortcuts(result.quickMenuShortcuts ?? []);
@@ -1515,6 +1527,7 @@ export function buildOptionsController({
         setGeneralHeaderStyle(result.generalHeaderStyle ?? "capitalized");
         setTrackedEventsHeaderStyle(result.trackedEventsHeaderStyle ?? "typed");
         setMilestonesHeaderStyle(result.milestonesHeaderStyle ?? "typed");
+        setOptionsHeaderStyle(result.optionsHeaderStyle ?? "typed");
         setTrackedColor(result.trackedColor ?? "default");
         setSocialEntryDefault(result.socialEntryDefault ?? "friends");
         setActivityCardAction(result.activityCardAction ?? "achievement");
@@ -2018,6 +2031,26 @@ export function buildOptionsController({
             saveCall: saveMilestonesHeaderStyle,
             getSavedValue: (result, fallbackValue) => result.milestonesHeaderStyle ?? fallbackValue,
         });
+    };
+
+    const onCycleOptionsHeaderStyle = () => {
+        const previousValue = optionsHeaderStyle;
+        const nextValue = nextHeaderStyle(optionsHeaderStyle);
+        return saveSettingWithRollback<HeaderStyle>({
+            nextValue,
+            previousValue,
+            applyValue: setOptionsHeaderStyle,
+            saveCall: saveOptionsHeaderStyle,
+            getSavedValue: (result, fallbackValue) => result.optionsHeaderStyle ?? fallbackValue,
+        });
+    };
+
+    const onSetOptionsSectionCollapsed = (id: OptionsSectionId, collapsed: boolean) => {
+        const next = OPTIONS_SECTIONS
+            .filter((section) => section.id === id ? collapsed : optionsCollapsedSections.includes(section.id))
+            .map((section) => section.id);
+        setOptionsCollapsedSections(next);
+        void saveOptionsCollapsedSections(next).catch((e) => logError("options: saving collapsed sections", e));
     };
 
     const onCycleUnlockLookback = () => {
@@ -4368,6 +4401,7 @@ export function buildOptionsController({
         showOptionsButton,
         showEventsButton,
         hiddenGameButtons,
+        optionsCollapsedSections,
         showMilestonesButton,
         showMilestones,
         quickMenuShortcuts,
@@ -4389,6 +4423,7 @@ export function buildOptionsController({
         generalHeaderStyle,
         trackedEventsHeaderStyle,
         milestonesHeaderStyle,
+        optionsHeaderStyle,
         trackedColor,
         socialEntryDefault,
         activityCardAction,
@@ -4583,6 +4618,7 @@ export function buildOptionsController({
         onCycleGeneralHeaderStyle,
         onCycleTrackedEventsHeaderStyle,
         onCycleMilestonesHeaderStyle,
+        onCycleOptionsHeaderStyle,
         onCycleTrackedColor,
         onCycleSocialEntryDefault,
         onCycleActivityCardAction,
@@ -4666,6 +4702,7 @@ export function buildOptionsController({
         onToggleShowOptionsButton,
         onToggleShowEventsButton,
         onToggleGameButton,
+        onSetOptionsSectionCollapsed,
         onToggleShowMilestonesButton,
         onToggleShowMilestones,
         onToggleShowAllToggleMain,

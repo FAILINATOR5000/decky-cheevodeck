@@ -67,3 +67,12 @@ export const OPTIONS_SECTIONS: OptionsSection[] = [
     { id: "adv-diagnostics", tab: "advanced", titleKey: "Diagnostics", devOnly: true },
     { id: "adv-test-hooks", tab: "advanced", titleKey: "Test Hooks", devOnly: true }
 ];
+
+const KNOWN_SECTION_IDS = new Set<string>(OPTIONS_SECTIONS.map((section) => section.id));
+
+export function knownSectionIds(values: string[]): OptionsSectionId[] {
+    if (!Array.isArray(values)) {
+        return [];
+    }
+    return values.filter((value): value is OptionsSectionId => KNOWN_SECTION_IDS.has(value));
+}

@@ -89,12 +89,13 @@ import { armMainListOpenAt, type MainListOpenTarget } from "../utils/mainListOpe
 import { changeUnreadyStartWarning } from "../utils/multiplayerRoomState";
 import { changeInputProfile } from "../utils/steamInputProfile";
 import { LeverToggle, LEVER_ROWS } from "../components/options/SteadyWifiOptions";
-import { OptionsTabBody, type RowSpec } from "../components/options/OptionsTabBody";
+import { OptionsTabBody, type OptionsLandingWindows, type RowSpec } from "../components/options/OptionsTabBody";
+import type { OptionsSectionId } from "../components/options/optionsSections";
 import { changeSteadyWifiOption, getWifiDriver, LCD_WIFI_DRIVER } from "../utils/steadyWifiOptions";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_SECONDARY } from "../utils/gamepadButtons";
 import { playOkSound } from "../utils/navSound";
 import { bodyTextStyle, regularButtonSpacingStyle, smallTextStyle } from "../utils/style";
-import { usePageLanding, type LandingWindows } from "../focusRecords";
+import { usePageLanding } from "../focusRecords";
 import {
     changeFramePacing,
     changeStreamOverlay,
@@ -423,6 +424,8 @@ export type OptionsPageState = {
     generalHeaderStyle: HeaderStyle;
     trackedEventsHeaderStyle: HeaderStyle;
     milestonesHeaderStyle: HeaderStyle;
+    optionsHeaderStyle: HeaderStyle;
+    optionsCollapsedSections: OptionsSectionId[];
     trackedColor: TrackedColor;
     socialEntryDefault: SocialEntryDefault;
     activityCardAction: ActivityCardAction;
@@ -652,6 +655,8 @@ export type OptionsPageActions = {
     onCycleGeneralHeaderStyle: () => void | Promise<void>;
     onCycleTrackedEventsHeaderStyle: () => void | Promise<void>;
     onCycleMilestonesHeaderStyle: () => void | Promise<void>;
+    onCycleOptionsHeaderStyle: () => void | Promise<void>;
+    onSetOptionsSectionCollapsed: (id: OptionsSectionId, collapsed: boolean) => void;
     onCycleTrackedColor: () => void | Promise<void>;
     onCycleSocialEntryDefault: () => void | Promise<void>;
     onCycleActivityCardAction: () => void | Promise<void>;
@@ -706,7 +711,7 @@ type OptionsPageProps = {
 
 function OptionsPage(props: OptionsPageProps) {
     const { state, actions } = props;
-    const landingWindowsRef = useRef<LandingWindows | null>(null);
+    const landingWindowsRef = useRef<OptionsLandingWindows | null>(null);
     usePageLanding({
         view: "options",
         tabPath: [state.activeOptionsTab],
@@ -720,7 +725,8 @@ function OptionsPage(props: OptionsPageProps) {
         },
         defaultKey: "options:back",
         holds: (key) => Boolean(landingWindowsRef.current?.holds(key)),
-        open: (key) => landingWindowsRef.current?.open(key)
+        open: (key) => landingWindowsRef.current?.open(key),
+        reveal: (key) => Boolean(landingWindowsRef.current?.reveal(key))
     });
     const disabled = state.loading || state.saving || state.clearingAllCache;
     const clearCacheDisabled = disabled || state.clearingCache;
@@ -875,7 +881,7 @@ function OptionsPage(props: OptionsPageProps) {
             <Focusable key={`options:tab:${state.activeOptionsTab}`} resetNavOnEntry>
                 <OptionsTabBody
                     tab={state.activeOptionsTab}
-                    specs={TAB_SPECS[state.activeOptionsTab]}
+                    tabSpecs={TAB_SPECS}
                     state={state}
                     actions={actions}
                     buttonOuterStyle={buttonOuterStyle}
@@ -981,7 +987,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             disabled={disabled || state.checkingGame}
             label={t(state.language, "Playstyle Presets")}
             help={t(state.language, "help_playstyle_presets")}
-            separator
         />
     ) },
     { key: "options:refresh", section: "system-general", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1046,7 +1051,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             disabled={disabled}
             label={t(state.language, "Reset Settings")}
             help={t(state.language, "help_reset_settings")}
-            separator
         />
     ) },
     { key: "options:toggle:memoriesAutoCapture", section: "system-memories", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1207,7 +1211,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             onChange={actions.onToggleTrackedSetsAutoCheck}
             disabled={disabled}
             help={t(state.language, "help_tracked_sets_auto_check")}
-            separator
         />
     ) },
     { key: "options:toggle:milestonesServiceEnabled", section: "system-milestones", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1219,7 +1222,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             onChange={actions.onToggleMilestonesServiceEnabled}
             disabled={disabled}
             help={t(state.language, "help_milestones_service")}
-            separator
         />
     ) },
     { key: "static:options:dnd-info", section: "system-dnd", render: ({ state }) => (
@@ -1247,7 +1249,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             onChange={actions.onToggleDoNotDisturbDisablesToast}
             disabled={disabled}
             help={t(state.language, "help_do_not_disturb_toast")}
-            separator
         />
     ) },
     { key: "options:night-mode-intensity", section: "system-night-mode", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1259,7 +1260,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             label={t(state.language, "Night Mode Intensity")}
             value={nightModeBrightnessLabel(state.nightModeBrightness)}
             help={t(state.language, "help_night_mode_intensity")}
-            separator
         />
     ) },
     { key: "static:options:standby-info", section: "system-standby", render: ({ state }) => (
@@ -1364,7 +1364,6 @@ const SYSTEM_SPECS: RowSpec[] = [
             onChange={actions.onToggleBatterySaverDisablesMemories}
             disabled={disabled}
             help={t(state.language, "help_battery_saver_memories")}
-            separator
         />
     ) },
     { key: "static:options:shortcuts-info", section: "system-mapped-shortcuts", render: ({ state }) => (
@@ -1439,10 +1438,10 @@ const SYSTEM_SPECS: RowSpec[] = [
             />
         </PanelSectionRow>
     ) },
-    ...SHORTCUT_BUTTONS.map((entry, index): RowSpec => ({
+    ...SHORTCUT_BUTTONS.map((entry): RowSpec => ({
         key: shortcutRowFocusKey(entry.id),
         section: "system-mapped-shortcuts",
-        render: ({ state, actions, buttonOuterStyle, disabled, glyphStyle, showGlobalFootnote, row }) => (
+        render: ({ state, actions, buttonOuterStyle, disabled, glyphStyle, row }) => (
             <OptionValueRow
                 {...row}
                 outerStyle={buttonOuterStyle}
@@ -1475,13 +1474,12 @@ const SYSTEM_SPECS: RowSpec[] = [
                 value={shortcutActionLabel(state.shortcutBindings[entry.id], state.language)
                     + (worksOutsidePanel(entry.id, state.shortcutBindings[entry.id]) ? "*" : "")}
                 help={t(state.language, entry.helpKey)}
-                separator={index === SHORTCUT_BUTTONS.length - 1 && !showGlobalFootnote}
             />
         )
     })),
     { key: "static:options:shortcut-footnote", section: "system-mapped-shortcuts", when: ({ showGlobalFootnote }) => showGlobalFootnote, render: ({ state }) => (
         <PanelSectionRow>
-            <InfoText separator>{t(state.language, "*Supported for Global Buttons")}</InfoText>
+            <InfoText>{t(state.language, "*Supported for Global Buttons")}</InfoText>
         </PanelSectionRow>
     ) },
     { key: "options:toggle:showDeveloperOptions", section: "system-developer", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1526,7 +1524,6 @@ const GUI_SPECS: RowSpec[] = [
             disabled={disabled}
             label={t(state.language, "Big Text")}
             help={t(state.language, "help_preset_big_text")}
-            separator
         />
     ) },
     { key: "options:main-ui-default", section: "gui-main-ui-presets", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1547,7 +1544,6 @@ const GUI_SPECS: RowSpec[] = [
             disabled={disabled}
             label={t(state.language, "Compact View")}
             help={t(state.language, "help_preset_compact_view")}
-            separator
         />
     ) },
     { key: "static:options:quick-menu-info", section: "gui-quick-menu", render: ({ state }) => (
@@ -1555,7 +1551,7 @@ const GUI_SPECS: RowSpec[] = [
             <InfoText>{t(state.language, "help_quick_menu_shortcuts")}</InfoText>
         </PanelSectionRow>
     ) },
-    ...QUICK_MENU_SHORTCUTS.flatMap((entry, index): RowSpec[] => [
+    ...QUICK_MENU_SHORTCUTS.flatMap((entry): RowSpec[] => [
         {
             key: `options:toggle:quickMenuShortcuts:${entry.id}`,
             section: "gui-quick-menu",
@@ -1569,7 +1565,6 @@ const GUI_SPECS: RowSpec[] = [
                     onChange={(nextValue) => actions.onToggleQuickMenuShortcut(entry.id, nextValue)}
                     disabled={disabled}
                     help={t(state.language, entry.helpKey)}
-                    separator={index === QUICK_MENU_SHORTCUTS.length - 1}
                 />
             )
         },
@@ -1703,7 +1698,6 @@ const GUI_SPECS: RowSpec[] = [
             onChange={actions.onToggleColoredGlyphs}
             disabled={disabled}
             help={t(state.language, "help_colored_glyphs")}
-            separator
         />
     ) },
     { key: "options:toggle:showRetroPoints", section: "gui-appearance", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1749,7 +1743,6 @@ const GUI_SPECS: RowSpec[] = [
             label={t(state.language, "Unlock History")}
             value={unlockHistoryDaysLabel(state.unlockHistoryDays, state.language)}
             help={t(state.language, "help_unlock_history")}
-            separator
         />
     ) },
     { key: "options:tracked-header-style", section: "gui-formatting", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1796,6 +1789,17 @@ const GUI_SPECS: RowSpec[] = [
             help={t(state.language, "help_milestones_header_style")}
         />
     ) },
+    { key: "options:options-header-style", section: "gui-formatting", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
+        <OptionValueRow
+            {...row}
+            outerStyle={buttonOuterStyle}
+            onClick={actions.onCycleOptionsHeaderStyle}
+            disabled={disabled}
+            label={t(state.language, "Options Header Style")}
+            value={headerStyleLabel(state.optionsHeaderStyle, state.language)}
+            help={t(state.language, "help_options_header_style")}
+        />
+    ) },
     { key: "options:general-header-style", section: "gui-formatting", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
         <OptionValueRow
             {...row}
@@ -1805,7 +1809,6 @@ const GUI_SPECS: RowSpec[] = [
             label={t(state.language, "General Header Style")}
             value={headerStyleLabel(state.generalHeaderStyle, state.language)}
             help={t(state.language, "help_general_header_style")}
-            separator
         />
     ) },
     { key: "options:toggle:showMilestones", section: "gui-main-menu", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -1949,7 +1952,6 @@ const GUI_SPECS: RowSpec[] = [
             onChange={actions.onToggleShowPlayButtonSearchGames}
             disabled={disabled}
             help={t(state.language, "help_show_play_button_search_games")}
-            separator
         />
     ) },
     ...GAME_BUTTON_TOGGLES.map((entry): RowSpec => ({
@@ -2252,7 +2254,6 @@ const SOCIAL_SPECS: RowSpec[] = [
             label={t(state.language, "Default Social Hub Tab")}
             value={socialEntryDefaultLabel(state.socialEntryDefault, state.language)}
             help={t(state.language, "help_social_entry_default")}
-            separator
         />
     ) },
     { key: "options:toggle:friendAutoRefresh", section: "social-friends", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2306,7 +2307,6 @@ const SOCIAL_SPECS: RowSpec[] = [
             onConfirm={actions.onDeepRosterRefresh}
             disabled={disabled || state.deepRefreshingFriends}
             help={t(state.language, "help_deep_roster_refresh")}
-            separator
         />
     ) },
     { key: "options:toggle:friendImageService", section: "social-roster", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2362,7 +2362,6 @@ const SOCIAL_SPECS: RowSpec[] = [
             onChange={actions.onToggleFisVerifyAllAvatars}
             disabled={disabled}
             help={t(state.language, "help_roster_verify_all")}
-            separator
         />
     ) },
     { key: "options:toggle:socialActivityTrickleService", section: "social-activity-feed", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2418,7 +2417,6 @@ const SOCIAL_SPECS: RowSpec[] = [
             label={t(state.language, "Activity Per Tick")}
             value={activityFriendsPerTickLabel(state.activityFriendsPerTick)}
             help={t(state.language, "help_activity_per_tick")}
-            separator
         />
     ) },
     { key: "options:toggle:commentsServiceWallCheck", section: "social-comments", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2430,7 +2428,6 @@ const SOCIAL_SPECS: RowSpec[] = [
             onChange={actions.onToggleCommentsServiceWallCheck}
             disabled={disabled}
             help={t(state.language, "help_comments_service_wall_check")}
-            separator
         />
     ) },
     { key: "options:toggle:playersNearYouEnabled", section: "social-players-near-you", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2486,7 +2483,6 @@ const SOCIAL_SPECS: RowSpec[] = [
             label={t(state.language, "Players Near You - Max Tick")}
             value={playersNearYouMaxTickMinutesLabel(state.playersNearYouMaxTickMinutes, state.language)}
             help={t(state.language, "help_players_near_you_max_tick")}
-            separator
         />
     ) },
     { key: "options:toggle:showPlayTogether", section: "social-play-together", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2644,7 +2640,6 @@ const CACHE_SPECS: RowSpec[] = [
             label={t(state.language, "Activity cache")}
             value={activityCacheMonthsLabel(state.activityCacheMonths, state.language)}
             help={t(state.language, "help_activity_cache")}
-            separator
         />
     ) },
     { key: "options:clear-game-data", section: "cache-clear", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
@@ -2834,7 +2829,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onClearSavedComments}
             disabled={disabled}
             help={t(state.language, "help_clear_saved_comments")}
-            separator
         />
     ) },
     { key: "options:clear-tracked", section: "cache-tracked-notes", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2867,7 +2861,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onDeleteAllNotes}
             disabled={disabled}
             help={t(state.language, "help_delete_all_notes")}
-            separator
         />
     ) },
     { key: "options:toggle:keepGuidesOffline", section: "cache-guides", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2900,7 +2893,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onDeleteAllGuideData}
             disabled={disabled}
             help={t(state.language, "help_delete_all_guide_data")}
-            separator
         />
     ) },
     { key: "options:clear-sets-cache", section: "cache-mastery-goals", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
@@ -2922,7 +2914,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onClearAllTrackedSets}
             disabled={disabled}
             help={t(state.language, "help_delete_all_tracked_sets")}
-            separator
         />
     ) },
     { key: "options:clear-activity-cache", section: "cache-milestones-activity", render: ({ state, actions, disabled, row }) => (
@@ -2946,7 +2937,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onClearMilestoneProgress}
             disabled={disabled}
             help={t(state.language, "help_clear_milestone_progress")}
-            separator
         />
     ) },
     { key: "options:toggle:playBackups", section: "cache-save-backups", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -2980,7 +2970,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onClearAllSaveBackups}
             disabled={disabled}
             help={t(state.language, "help_clear_all_save_backups")}
-            separator
         />
     ) },
     { key: "options:clear-cheevo-check-results", section: "cache-cheevo-check", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
@@ -3031,7 +3020,6 @@ const CACHE_SPECS: RowSpec[] = [
             onClick={actions.onUpdateCheevoCheckReferenceData}
             label={t(state.language, "Update Dump Lists")}
             help={t(state.language, "help_update_cheevo_check_reference_data")}
-            separator
         />
     ) },
     { key: "options:clear-file-watcher-run-times", section: "cache-file-watcher", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
@@ -3075,7 +3063,6 @@ const CACHE_SPECS: RowSpec[] = [
             disabled={clearCacheDisabled}
             buttonSpacing={state.buttonSpacing}
             help={t(state.language, "help_clear_file_watcher_everything")}
-            separator
         />
     ) },
     { key: "options:clear-dolphin-mappings", section: "cache-dolphin", render: ({ state, actions, disabled, row }) => (
@@ -3098,7 +3085,6 @@ const CACHE_SPECS: RowSpec[] = [
             disabled={disabled}
             buttonSpacing={state.buttonSpacing}
             help={t(state.language, "help_reset_dolphin_mappings")}
-            separator
         />
     ) },
     { key: "options:delete-all-memories", section: "cache-memories", render: ({ state, actions, disabled, row }) => (
@@ -3111,7 +3097,6 @@ const CACHE_SPECS: RowSpec[] = [
             onConfirm={actions.onDeleteAllMemories}
             disabled={disabled}
             help={t(state.language, "help_delete_all_memories")}
-            separator
         />
     ) },
     { key: "options:clear-all-cache", section: "cache-maintenance", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
@@ -3263,7 +3248,6 @@ const ADVANCED_SPECS: RowSpec[] = [
             label={t(state.language, "Game Icon Workers")}
             value={gameIconWorkersLabel(state.gameIconWorkers)}
             help={t(state.language, "help_game_icon_workers")}
-            separator
         />
     ) },
     { key: "options:toggle:mpInputProfile", section: "adv-controls", render: ({ state, buttonOuterStyle, disabled, inputProfile, row }) => (
@@ -3275,7 +3259,6 @@ const ADVANCED_SPECS: RowSpec[] = [
             onChange={(next: boolean) => void changeInputProfile(next)}
             disabled={disabled}
             help={t(state.language, "help_mp_input_profile")}
-            separator
         />
     ) },
     { key: "options:comments-check-frequency", section: "adv-background-services", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -3353,7 +3336,6 @@ const ADVANCED_SPECS: RowSpec[] = [
             label={t(state.language, "Want to Play Cache Time")}
             value={wantToPlayCacheMinutesLabel(state.wantToPlayCacheMinutes, state.language)}
             help={t(state.language, "help_want_to_play_cache_minutes")}
-            separator
         />
     ) },
     { key: "options:toggle:mpSteadyWifi", section: "adv-steady-wifi", render: ({ state, buttonOuterStyle, disabled, steadyWifiOn, row }) => (
@@ -3367,7 +3349,7 @@ const ADVANCED_SPECS: RowSpec[] = [
             help={t(state.language, "help_mp_steady_wifi")}
         />
     ) },
-    ...LEVER_ROWS.map((lever, index): RowSpec => ({
+    ...LEVER_ROWS.map((lever): RowSpec => ({
         key: `options:toggle:${lever.key}`,
         section: "adv-steady-wifi",
         fallbacks: lever.key === "steadyWifiDriver" ? ["options:toggle:steadyWifiPcie"] : undefined,
@@ -3379,7 +3361,6 @@ const ADVANCED_SPECS: RowSpec[] = [
                 language={state.language}
                 disabled={disabled || !steadyWifiOn}
                 outerStyle={buttonOuterStyle}
-                separator={index === LEVER_ROWS.length - 1 && state.showDeveloperOptions}
             />
         )
     })),
@@ -3503,7 +3484,6 @@ const ADVANCED_SPECS: RowSpec[] = [
             label={t(state.language, "Button Spacing")}
             value={buttonSpacingLabel(state.buttonSpacingValue, state.language)}
             help={t(state.language, "help_button_spacing")}
-            separator
         />
     ) },
     { key: "options:toggle:dynamicLoading", section: "adv-dynamic-loading", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -3939,7 +3919,6 @@ const ADVANCED_SPECS: RowSpec[] = [
             onChange={(next: boolean) => void changeStreamOverlay(next)}
             disabled={disabled}
             help={t(state.language, "help_mp_stream_overlay")}
-            separator
         />
     ) },
     { key: "options:toggle:debugLogging", section: "adv-diagnostics", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
@@ -3984,7 +3963,6 @@ const ADVANCED_SPECS: RowSpec[] = [
             label={t(state.language, "Slow Call Threshold")}
             value={ipcSlowThresholdMsLabel(state.ipcSlowThresholdMs)}
             help={t(state.language, "help_slow_call_threshold")}
-            separator
         />
     ) },
     { key: "options:fire-test-notification", section: "adv-test-hooks", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { CollapseToggleButton } from "./CollapseToggleButton";
 
 export type CollapsibleTitleProps = {
@@ -8,6 +9,7 @@ export type CollapsibleTitleProps = {
     disabled?: boolean;
     preserveCase?: boolean;
     bold?: boolean;
+    labelStyle?: CSSProperties;
     onToggle: () => void;
     onGamepadFocus?: () => void;
     onGamepadDirection?: (evt: { detail?: { button?: number } }) => boolean | void;
@@ -22,7 +24,8 @@ export function CollapsibleTitle(props: CollapsibleTitleProps) {
                     minWidth: 0,
                     overflowWrap: "break-word",
                     fontWeight: props.bold ? 700 : undefined,
-                    textTransform: props.preserveCase ? "none" : "uppercase"
+                    textTransform: props.preserveCase ? "none" : "uppercase",
+                    ...props.labelStyle
                 }}
             >
                 {props.label}

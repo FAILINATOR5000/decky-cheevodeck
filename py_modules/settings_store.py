@@ -273,6 +273,9 @@ QUICK_MENU_SHORTCUT_LIMIT = 8
 
 _HIDEABLE_GAME_BUTTONS = ("tracked", "notes", "guides", "history", "leaderboards")
 
+_OPTIONS_SECTION_ID_RE = re.compile(r"^[a-z0-9-]{1,48}$")
+OPTIONS_COLLAPSED_SECTIONS_LIMIT = 128
+
 QUICK_MENU_SHORTCUTS_VERSION = 2
 
 SHORTCUT_BINDINGS_VERSION = 2
@@ -598,6 +601,8 @@ _KNOBS = (
     Knob("mainAchievementSort", default="upNext", normalize=True),
     Knob("milestonesSort", default="list", normalize=True),
     Knob("milestonesHeaderStyle", default="typed", normalize=True),
+    Knob("optionsHeaderStyle", default="typed", normalize=True),
+    Knob("optionsCollapsedSections", factory=list, normalize=True),
     Knob("mainAchievementAction", default="track", normalize=True),
     Knob("trackedAchievementAction", default="editNote", normalize=True),
     Knob("eventsClickAction", default="open", normalize=True),
@@ -1448,6 +1453,10 @@ class SettingsStore:
     def update_milestones_header_style(self, value: str) -> str:
         cfg = self._update_config("milestonesHeaderStyle", str(value or "typed").strip().lower())
         return self.get_milestones_header_style(cfg)
+
+    def update_options_header_style(self, value: str) -> str:
+        cfg = self._update_config("optionsHeaderStyle", str(value or "typed").strip().lower())
+        return self.get_options_header_style(cfg)
 
     def update_milestones_sort(self, value: str) -> str:
         value = str(value or "list").strip()
@@ -2715,6 +2724,14 @@ class SettingsStore:
         cfg = self._update_config("hiddenGameButtons", values)
 
         return self.get_hidden_game_buttons(cfg)
+
+    def update_options_collapsed_sections(self, values) -> list:
+        if not isinstance(values, list):
+            values = []
+
+        cfg = self._update_config("optionsCollapsedSections", values)
+
+        return self.get_options_collapsed_sections(cfg)
 
     def update_show_milestones_button(self, value: bool) -> bool:
         cfg = self._update_config("showMilestonesButton", bool(value))
@@ -4731,6 +4748,18 @@ class SettingsStore:
 
         return [key for key in _HIDEABLE_GAME_BUTTONS if key in stored]
 
+    def get_options_collapsed_sections(self, cfg: dict) -> list:
+        raw = cfg.get("optionsCollapsedSections")
+        out = []
+        for item in raw if isinstance(raw, list) else []:
+            if not isinstance(item, str):
+                continue
+            value = item.strip()
+            if _OPTIONS_SECTION_ID_RE.match(value) and value not in out:
+                out.append(value)
+
+        return out[:OPTIONS_COLLAPSED_SECTIONS_LIMIT]
+
     def get_show_milestones_button(self, cfg: dict) -> bool:
         return bool(cfg.get("showMilestonesButton", False))
 
@@ -4944,6 +4973,10 @@ class SettingsStore:
 
     def get_milestones_header_style(self, cfg: dict) -> str:
         value = str(cfg.get("milestonesHeaderStyle", "typed") or "typed").strip().lower()
+        return value if value in ("typed", "capitalized") else "typed"
+
+    def get_options_header_style(self, cfg: dict) -> str:
+        value = str(cfg.get("optionsHeaderStyle", "typed") or "typed").strip().lower()
         return value if value in ("typed", "capitalized") else "typed"
 
     def get_milestones_sort(self, cfg: dict) -> str:

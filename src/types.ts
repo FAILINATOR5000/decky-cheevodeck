@@ -1145,6 +1145,7 @@ export type SettingsResponse = {
     showOptionsButton: boolean;
     showEventsButton: boolean;
     hiddenGameButtons: HideableGameButton[];
+    optionsCollapsedSections: string[];
     showMilestonesButton: boolean;
     showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
@@ -1166,6 +1167,7 @@ export type SettingsResponse = {
     generalHeaderStyle: HeaderStyle;
     trackedEventsHeaderStyle: HeaderStyle;
     milestonesHeaderStyle: HeaderStyle;
+    optionsHeaderStyle: HeaderStyle;
     mainAchievementFilter: MainAchievementFilter;
     mainAchievementSort: AchievementSort;
     gameOverviewAchievementFilter: MainAchievementFilter;

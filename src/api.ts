@@ -528,6 +528,10 @@ export const saveTrackedEventsHeaderStyle = callable<
     [HeaderStyle],
     { ok: boolean; trackedEventsHeaderStyle: HeaderStyle }
 >("save_tracked_events_header_style");
+export const saveOptionsHeaderStyle = callable<
+    [HeaderStyle],
+    { ok: boolean; optionsHeaderStyle: HeaderStyle }
+>("save_options_header_style");
 export const saveMilestonesHeaderStyle = callable<
     [HeaderStyle],
     { ok: boolean; milestonesHeaderStyle: HeaderStyle }
@@ -3226,6 +3230,10 @@ export const saveHiddenGameButtons = callable<
     [HideableGameButton[]],
     { ok: boolean; hiddenGameButtons: HideableGameButton[] }
 >("save_hidden_game_buttons");
+export const saveOptionsCollapsedSections = callable<
+    [string[]],
+    { ok: boolean; optionsCollapsedSections: string[] }
+>("save_options_collapsed_sections");
 export const saveShowMilestonesButton = callable<[boolean], { ok: boolean; showMilestonesButton: boolean }>(
     "save_show_milestones_button"
 );

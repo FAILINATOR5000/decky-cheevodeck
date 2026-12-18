@@ -1052,6 +1052,22 @@ class OptionsMixin(PluginContext):
             "hiddenGameButtons": value,
         }
 
+    async def save_options_collapsed_sections(self, options_collapsed_sections=None):
+        value = self.settings_store.update_options_collapsed_sections(options_collapsed_sections or [])
+
+        return {
+            "ok": True,
+            "optionsCollapsedSections": value,
+        }
+
+    async def save_options_header_style(self, options_header_style: str = "typed"):
+        value = self.settings_store.update_options_header_style(options_header_style)
+
+        return {
+            "ok": True,
+            "optionsHeaderStyle": value,
+        }
+
     async def save_show_milestones_button(self, show_milestones_button: bool):
         value = self.settings_store.update_show_milestones_button(show_milestones_button)
 

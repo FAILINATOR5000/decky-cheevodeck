@@ -3279,6 +3279,8 @@ const RU: LocaleTable = {
     "{{count}} Milestones Complete": "Выполнено вех: {{count}}",
     "Milestones Header Style": "Стиль заголовков вех",
     "help_milestones_header_style": "«Как введено» показывает заголовки категорий вех в обычном написании. «Прописные» выводят их целиком прописными буквами.",
+    "Options Header Style": "Стиль заголовков настроек",
+    "help_options_header_style": "«Как введено» показывает заголовки разделов на этой странице в обычном написании. «Прописные» выводят их целиком прописными буквами.",
     "Play Together": "Play Together",
     "Link Play": "Связанная игра",
     "Couch Play": "Игра на диване",

@@ -3310,6 +3310,8 @@ const PL: LocaleTable = {
     },
     "Milestones Header Style": "Styl nagłówków kamieni milowych",
     "help_milestones_header_style": "Jak wpisano pokazuje nagłówki kategorii kamieni milowych w zwykłej pisowni. Wielkie litery zapisują je w całości wielkimi literami.",
+    "Options Header Style": "Styl nagłówków opcji",
+    "help_options_header_style": "Jak wpisano pokazuje nagłówki sekcji na tej stronie w zwykłej pisowni. Wielkie litery zapisują je w całości wielkimi literami.",
     "Play Together": "Play Together",
     "Link Play": "Gra połączona",
     "Couch Play": "Gra na kanapie",
