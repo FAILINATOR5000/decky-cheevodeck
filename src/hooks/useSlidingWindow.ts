@@ -115,7 +115,7 @@ export interface SlidingWindow<T> {
     downMarkerRef: MutableRefObject<HTMLDivElement | null>;
     onItemFocus: (absoluteIndex: number) => void;
     guardTopRow: (absoluteIndex: number) => DirectionHandler | undefined;
-    openAt: (focusKey: string) => void;
+    openAt: (focusKey: string, options?: { fillAbove?: boolean }) => void;
 }
 
 type WindowState<T> = {
@@ -131,6 +131,7 @@ type WindowState<T> = {
     estimateProvisional: boolean;
     epoch: number;
     pendingOpen: string | null;
+    pendingOpenFills: boolean;
     openTarget: string | null;
     rebase: number;
     upBlocked: boolean;
@@ -303,11 +304,24 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
         return head < end ? head : null;
     }
 
-    function rampStart(start: number, target: number, from: WindowState<T>): number | null {
+    function rampStart(start: number, target: number, from: WindowState<T>, fill: boolean): number | null {
         if (!dynamicLoading || fullSteps) {
             return null;
         }
-        const head = target - HEAD_LEAD;
+        let head = target - HEAD_LEAD;
+        if (fill) {
+            const screenPx = lastScreenPxByWindow.get(windowId);
+            if (!screenPx) {
+                return null;
+            }
+            const cache = cacheFor(scope);
+            let px = 0;
+            head = target;
+            while (head > start && px < screenPx) {
+                head -= 1;
+                px += cache.heights.get(itemKey(items[head])) ?? from.estimate;
+            }
+        }
         if (head <= start || from.estimateProvisional) {
             return null;
         }
@@ -332,6 +346,7 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
             estimateProvisional: mean === null,
             epoch: 0,
             pendingOpen: moved?.to ?? first,
+            pendingOpenFills: false,
             openTarget: null,
             rebase: 0,
             upBlocked: false,
@@ -418,6 +433,7 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
         const base: WindowState<T> = {
             ...from,
             pendingOpen: null,
+            pendingOpenFills: false,
             openTarget: itemKey(items[index]),
             movedTarget: moved ?? from.movedTarget,
             residual: 0,
@@ -429,12 +445,12 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
         };
         if (index < WINDOW_MAX_ROWS - OPEN_TRAIL) {
             const end = Math.min(count, Math.max(openRows, index + OPEN_TRAIL));
-            const shownFrom = rampStart(0, index, base);
+            const shownFrom = rampStart(0, index, base, from.pendingOpenFills);
             return { ...base, start: 0, end, shown: rampEnd(shownFrom ?? 0, end, index), shownFrom };
         }
         const start = Math.max(0, index - OPEN_LEAD);
         const end = Math.min(count, index + OPEN_TRAIL);
-        const shownFrom = rampStart(start, index, base);
+        const shownFrom = rampStart(start, index, base, from.pendingOpenFills);
         return { ...base, start, end, shown: rampEnd(shownFrom ?? start, end, index), shownFrom };
     }
 
@@ -808,9 +824,9 @@ export function useSlidingWindow<T>(options: SlidingWindowOptions<T>): SlidingWi
         return shownStart > 0 || topSpacerPx > 0.5 ? stableGuardRef.current : undefined;
     }
 
-    function openAt(focusKey: string) {
+    function openAt(focusKey: string, options?: { fillAbove?: boolean }) {
         setState(function requestOpen(from) {
-            return { ...from, pendingOpen: focusKey };
+            return { ...from, pendingOpen: focusKey, pendingOpenFills: options?.fillAbove === true };
         });
     }
 
