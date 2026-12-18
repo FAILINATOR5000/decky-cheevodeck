@@ -1,7 +1,7 @@
 import { DEFAULT_LANGUAGE, type LanguageCode, t } from "../locales";
 import type { GlyphButton } from "./controllerGlyphs";
 import { getDeviceIsSteamMachine } from "./scale";
-import type { AchievementStyle, ActivityCardAction, BrowserHistoryRetention, BrowserNewTabPage, BrowserSearchEngine, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, MemoriesEncodePriority, MemoriesShareQuality, MpSubscribeRooms, PlayersNearYouMode, PlayersNearYouTapMode, QuickMenuShortcut, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault } from "../types";
+import type { AchievementStyle, ActivityCardAction, BrowserHistoryRetention, BrowserNewTabPage, BrowserSearchEngine, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, HideableGameButton, MemoriesEncodePriority, MemoriesShareQuality, MpSubscribeRooms, PlayersNearYouMode, PlayersNearYouTapMode, QuickMenuShortcut, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault } from "../types";
 
 
 const UNLOCK_LOOKBACK_OPTIONS = [60, 120, 360, 720, 1440];
@@ -273,6 +273,14 @@ export const QUICK_MENU_SHORTCUTS: { id: QuickMenuShortcut; labelKey: string; he
 ];
 
 export const QUICK_MENU_SHORTCUT_LIMIT = 8;
+
+export const GAME_BUTTON_TOGGLES: { id: HideableGameButton; labelKey: string; helpKey: string }[] = [
+    { id: "tracked", labelKey: "Show Tracked", helpKey: "help_show_game_button_tracked" },
+    { id: "notes", labelKey: "Show Notes", helpKey: "help_show_game_button_notes" },
+    { id: "guides", labelKey: "Show Guides", helpKey: "help_show_game_button_guides" },
+    { id: "history", labelKey: "Show Unlock History", helpKey: "help_show_game_button_history" },
+    { id: "leaderboards", labelKey: "Show Leaderboards", helpKey: "help_show_game_button_leaderboards" }
+];
 
 export const SHORTCUT_BUTTONS: { id: ShortcutButton; helpKey: string }[] = [
     { id: "menu", helpKey: "help_shortcut_menu" },

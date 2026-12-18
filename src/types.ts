@@ -1144,6 +1144,7 @@ export type SettingsResponse = {
     putUpdaterOnDesktop: boolean;
     showOptionsButton: boolean;
     showEventsButton: boolean;
+    hiddenGameButtons: HideableGameButton[];
     showMilestonesButton: boolean;
     showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
@@ -3663,3 +3664,5 @@ export type SaveBackupsInfo = {
 };
 
 export type MultiplayerGuestGame = { gameId: number; title: string; systemId: number; system: string; imageIcon: string };
+
+export type HideableGameButton = "tracked" | "notes" | "guides" | "history" | "leaderboards";

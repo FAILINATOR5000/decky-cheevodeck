@@ -19,6 +19,7 @@ import type {
     EventsClickAction,
     EventsPrefs,
     EventsTabResponse,
+    HideableGameButton,
     TrackedEventsClickAction,
     TrackedEventsState,
     HeaderStyle,
@@ -3221,6 +3222,10 @@ export const saveShowOptionsButton = callable<[boolean], { ok: boolean; showOpti
 export const saveShowEventsButton = callable<[boolean], { ok: boolean; showEventsButton: boolean }>(
     "save_show_events_button"
 );
+export const saveHiddenGameButtons = callable<
+    [HideableGameButton[]],
+    { ok: boolean; hiddenGameButtons: HideableGameButton[] }
+>("save_hidden_game_buttons");
 export const saveShowMilestonesButton = callable<[boolean], { ok: boolean; showMilestonesButton: boolean }>(
     "save_show_milestones_button"
 );

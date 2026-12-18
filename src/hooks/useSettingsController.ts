@@ -9,6 +9,7 @@ import type {
     ControllerGlyphStyle,
     FriendAchievementFilter,
     GameNoteAButtonMode,
+    HideableGameButton,
     MainAchievementAction,
     MainAchievementFilter,
     NoteColor,
@@ -125,6 +126,7 @@ export function useSettingsController({
     const [putUpdaterOnDesktop, setPutUpdaterOnDesktop] = useState(true);
     const [showOptionsButton, setShowOptionsButton] = useState(false);
     const [showEventsButton, setShowEventsButton] = useState(false);
+    const [hiddenGameButtons, setHiddenGameButtons] = useState<HideableGameButton[]>([]);
     const [showMilestonesButton, setShowMilestonesButton] = useState(false);
     const [showMilestones, setShowMilestones] = useState(true);
     const [quickMenuShortcuts, setQuickMenuShortcuts] = useState<QuickMenuShortcut[]>([]);
@@ -438,6 +440,7 @@ export function useSettingsController({
             setPutUpdaterOnDesktop(source.putUpdaterOnDesktop);
             setShowOptionsButton(source.showOptionsButton);
             setShowEventsButton(source.showEventsButton);
+            setHiddenGameButtons(source.hiddenGameButtons);
             setShowMilestonesButton(source.showMilestonesButton);
             setShowMilestones(source.showMilestones);
             setQuickMenuShortcuts(source.quickMenuShortcuts);
@@ -741,6 +744,7 @@ export function useSettingsController({
         putUpdaterOnDesktop,
         showOptionsButton,
         showEventsButton,
+        hiddenGameButtons,
         showMilestonesButton,
         showMilestones,
         quickMenuShortcuts,
@@ -1020,6 +1024,7 @@ export function useSettingsController({
         setPutUpdaterOnDesktop,
         setShowOptionsButton,
         setShowEventsButton,
+        setHiddenGameButtons,
         setShowMilestonesButton,
         setShowMilestones,
         setQuickMenuShortcuts,

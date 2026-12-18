@@ -192,6 +192,7 @@ import {
     savePutUpdaterOnDesktop,
     saveShowOptionsButton,
     saveShowEventsButton,
+    saveHiddenGameButtons,
     saveShowMilestonesButton,
     saveShowMilestones,
     saveQuickMenuShortcuts,
@@ -234,6 +235,7 @@ import type {
     ActivityCardAction,
     ControllerGlyphStyle,
     GameNoteAButtonMode,
+    HideableGameButton,
     MainAchievementAction,
     MainAchievementFilter,
     OptionsTab,
@@ -262,6 +264,7 @@ import { setModalAutoCleanup, setQamReturnDelay } from "../utils/modalRegistry";
 import { setSnapshotHotkey } from "../utils/snapshotHotkey";
 import { setStormbreakerCatchClosed, setStormbreakerEnabled } from "../utils/stormbreaker";
 import {
+    GAME_BUTTON_TOGGLES,
     nextActivityCacheMinutes,
     nextAchievementStyle,
     nextHeaderStyle,
@@ -582,6 +585,7 @@ type UseOptionsControllerArgs = {
     putUpdaterOnDesktop: boolean;
     showOptionsButton: boolean;
     showEventsButton: boolean;
+    hiddenGameButtons: HideableGameButton[];
     showMilestonesButton: boolean;
     showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
@@ -687,6 +691,7 @@ type UseOptionsControllerArgs = {
     setPutUpdaterOnDesktop: Dispatch<SetStateAction<boolean>>;
     setShowOptionsButton: Dispatch<SetStateAction<boolean>>;
     setShowEventsButton: Dispatch<SetStateAction<boolean>>;
+    setHiddenGameButtons: Dispatch<SetStateAction<HideableGameButton[]>>;
     setShowMilestonesButton: Dispatch<SetStateAction<boolean>>;
     setShowMilestones: Dispatch<SetStateAction<boolean>>;
     setQuickMenuShortcuts: Dispatch<SetStateAction<QuickMenuShortcut[]>>;
@@ -1102,6 +1107,7 @@ export function buildOptionsController({
     putUpdaterOnDesktop,
     showOptionsButton,
     showEventsButton,
+    hiddenGameButtons,
     showMilestonesButton,
     showMilestones,
     quickMenuShortcuts,
@@ -1207,6 +1213,7 @@ export function buildOptionsController({
     setPutUpdaterOnDesktop,
     setShowOptionsButton,
     setShowEventsButton,
+    setHiddenGameButtons,
     setShowMilestonesButton,
     setShowMilestones,
     setQuickMenuShortcuts,
@@ -1487,6 +1494,7 @@ export function buildOptionsController({
         setPutUpdaterOnDesktop(Boolean(result.putUpdaterOnDesktop ?? true));
         setShowOptionsButton(Boolean(result.showOptionsButton ?? false));
         setShowEventsButton(Boolean(result.showEventsButton ?? false));
+        setHiddenGameButtons(result.hiddenGameButtons ?? []);
         setShowMilestonesButton(Boolean(result.showMilestonesButton ?? false));
         setShowMilestones(Boolean(result.showMilestones ?? true));
         setQuickMenuShortcuts(result.quickMenuShortcuts ?? []);
@@ -3934,6 +3942,20 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.showEventsButton ?? fallbackValue),
         });
 
+    const onToggleGameButton = (id: HideableGameButton, shown: boolean) => {
+        const nextHidden = GAME_BUTTON_TOGGLES
+            .filter((entry) => entry.id === id ? !shown : hiddenGameButtons.includes(entry.id))
+            .map((entry) => entry.id);
+
+        return saveSettingWithRollback<HideableGameButton[]>({
+            nextValue: nextHidden,
+            previousValue: hiddenGameButtons,
+            applyValue: setHiddenGameButtons,
+            saveCall: saveHiddenGameButtons,
+            getSavedValue: (result, fallbackValue) => result.hiddenGameButtons ?? fallbackValue,
+        });
+    };
+
     const onToggleShowMilestonesButton = (nextValue: boolean) =>
         saveSettingWithRollback<boolean>({
             nextValue,
@@ -4345,6 +4367,7 @@ export function buildOptionsController({
         showTrackedSetsButton,
         showOptionsButton,
         showEventsButton,
+        hiddenGameButtons,
         showMilestonesButton,
         showMilestones,
         quickMenuShortcuts,
@@ -4642,6 +4665,7 @@ export function buildOptionsController({
         onTogglePutUpdaterOnDesktop,
         onToggleShowOptionsButton,
         onToggleShowEventsButton,
+        onToggleGameButton,
         onToggleShowMilestonesButton,
         onToggleShowMilestones,
         onToggleShowAllToggleMain,

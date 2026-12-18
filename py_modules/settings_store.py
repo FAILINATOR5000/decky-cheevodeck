@@ -271,6 +271,8 @@ _ALLOWED_QUICK_MENU_SHORTCUTS = (
 
 QUICK_MENU_SHORTCUT_LIMIT = 8
 
+_HIDEABLE_GAME_BUTTONS = ("tracked", "notes", "guides", "history", "leaderboards")
+
 QUICK_MENU_SHORTCUTS_VERSION = 2
 
 SHORTCUT_BINDINGS_VERSION = 2
@@ -569,6 +571,7 @@ _KNOBS = (
     Knob("putUpdaterOnDesktop", default=True, normalize=True),
     Knob("showOptionsButton", default=False, normalize=True),
     Knob("showEventsButton", default=False, normalize=True),
+    Knob("hiddenGameButtons", factory=list, normalize=True),
     Knob("showMilestonesButton", default=False, normalize=True),
     Knob("showMilestones", default=True, normalize=True),
     Knob("quickMenuShortcuts", factory=_default_quick_menu_shortcuts, normalize=True),
@@ -2705,6 +2708,14 @@ class SettingsStore:
 
         return self.get_show_events_button(cfg)
 
+    def update_hidden_game_buttons(self, values) -> list:
+        if not isinstance(values, list):
+            values = []
+
+        cfg = self._update_config("hiddenGameButtons", values)
+
+        return self.get_hidden_game_buttons(cfg)
+
     def update_show_milestones_button(self, value: bool) -> bool:
         cfg = self._update_config("showMilestonesButton", bool(value))
 
@@ -4713,6 +4724,12 @@ class SettingsStore:
 
     def get_show_events_button(self, cfg: dict) -> bool:
         return bool(cfg.get("showEventsButton", False))
+
+    def get_hidden_game_buttons(self, cfg: dict) -> list:
+        raw = cfg.get("hiddenGameButtons")
+        stored = raw if isinstance(raw, list) else []
+
+        return [key for key in _HIDEABLE_GAME_BUTTONS if key in stored]
 
     def get_show_milestones_button(self, cfg: dict) -> bool:
         return bool(cfg.get("showMilestonesButton", False))

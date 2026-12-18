@@ -23,9 +23,10 @@ import {
     t,
     type LanguageCode
 } from "../locales";
-import type { AchievementStyle, ActivityCardAction, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, MemoriesEncodePriority, MemoriesShareQuality, MemoriesVideoMoveStatus, MpSubscribeRooms, OptionsTab, Payload, QuickMenuShortcut, SavedUser, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault, TrackedColor, UiSize } from "../types";
+import type { AchievementStyle, ActivityCardAction, ButtonSpacing, ControllerGlyphStyle, HeaderStyle, HideableGameButton, MemoriesEncodePriority, MemoriesShareQuality, MemoriesVideoMoveStatus, MpSubscribeRooms, OptionsTab, Payload, QuickMenuShortcut, SavedUser, ScalePreset, ScaleStep, ShortcutAction, ShortcutButton, SocialEntryDefault, TrackedColor, UiSize } from "../types";
 import {
     achievementStyleLabel,
+    GAME_BUTTON_TOGGLES,
     headerStyleLabel,
     controllerGlyphStyleLabel,
     activityCacheMinutesLabel,
@@ -406,6 +407,7 @@ type OptionsPageState = {
     showTrackedSetsButton: boolean;
     showOptionsButton: boolean;
     showEventsButton: boolean;
+    hiddenGameButtons: HideableGameButton[];
     showMilestonesButton: boolean;
     showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
@@ -684,6 +686,7 @@ type OptionsPageActions = {
     onToggleShowTrackedSetsButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowOptionsButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowEventsButton: (nextValue: boolean) => void | Promise<void>;
+    onToggleGameButton: (id: HideableGameButton, shown: boolean) => void | Promise<void>;
     onToggleShowMilestonesButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowMilestones: (nextValue: boolean) => void | Promise<void>;
     onToggleShowAllToggleMain: (nextValue: boolean) => void | Promise<void>;
@@ -1826,6 +1829,19 @@ function GuiTab(props: TabContentProps) {
                 help={t(state.language, "help_show_play_button_search_games")}
                 separator
             />
+            <SectionTitle label={t(state.language, "Current Game Visibility")} />
+            {GAME_BUTTON_TOGGLES.map((entry) => (
+                <OptionToggle
+                    key={entry.id}
+                    outerStyle={buttonOuterStyle}
+                    focusKey={`options:toggle:gameButton:${entry.id}`}
+                    label={t(state.language, entry.labelKey)}
+                    value={!state.hiddenGameButtons.includes(entry.id)}
+                    onChange={(shown) => actions.onToggleGameButton(entry.id, shown)}
+                    disabled={disabled}
+                    help={t(state.language, entry.helpKey)}
+                />
+            ))}
             <SectionTitle label={t(state.language, "Notifications")} />
             <OptionToggle
                 outerStyle={buttonOuterStyle}

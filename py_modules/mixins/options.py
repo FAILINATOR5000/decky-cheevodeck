@@ -1044,6 +1044,14 @@ class OptionsMixin(PluginContext):
             "showEventsButton": value,
         }
 
+    async def save_hidden_game_buttons(self, hidden_game_buttons=None):
+        value = self.settings_store.update_hidden_game_buttons(hidden_game_buttons or [])
+
+        return {
+            "ok": True,
+            "hiddenGameButtons": value,
+        }
+
     async def save_show_milestones_button(self, show_milestones_button: bool):
         value = self.settings_store.update_show_milestones_button(show_milestones_button)
 

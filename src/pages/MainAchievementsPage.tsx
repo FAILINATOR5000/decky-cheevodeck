@@ -45,6 +45,7 @@ import type {
     GameNoteReminderFiring,
     GameSetRow,
     GameTickerEvent,
+    HideableGameButton,
     MainAchievementAction,
     MainAchievementFilter,
     MainAchievementsTab,
@@ -124,6 +125,13 @@ const QUICK_ACTION_ABOVE_TAB: Record<MainAchievementsTab, QuickActionId> = {
     compare: "leaderboards"
 };
 const NAV_ENTER_MAINTAIN_X = 2;
+
+function quickActionFallback(id: QuickActionId): string[] {
+    const at = QUICK_ACTIONS.findIndex((action) => action.id === id);
+    const others = QUICK_ACTIONS.filter((action) => action.id !== id);
+    others.sort((a, b) => Math.abs(QUICK_ACTIONS.indexOf(a) - at) - Math.abs(QUICK_ACTIONS.indexOf(b) - at));
+    return [...others.map((action) => action.focusKey), "main:tab:achievements"];
+}
 
 const QUICK_MENU_ROW_GAP = "6px";
 
@@ -607,6 +615,7 @@ type MainAchievementsPageProps = {
         showTrackedSetsButton: boolean;
         showOptionsButton: boolean;
         showEventsButton: boolean;
+        hiddenGameButtons: HideableGameButton[];
         showMilestonesButton: boolean;
         showMilestones: boolean;
         quickMenuShortcuts: QuickMenuShortcut[];
@@ -932,6 +941,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             showTrackedSetsButton,
             showOptionsButton,
             showEventsButton,
+            hiddenGameButtons,
             showMilestonesButton,
             showMilestones,
             quickMenuShortcuts,
@@ -1263,6 +1273,9 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                 && !(nowPlayingBody.commentsCardClaim ?? nowPlayingBody.commentsPostClaim)?.armed
         }
     });
+
+    const visibleQuickActions = QUICK_ACTIONS.filter((action) => !hiddenGameButtons.some((id) => id === action.id));
+    const gridByPosition = visibleQuickActions.length < QUICK_ACTIONS.length;
 
     // Quick action handlers
     function handleQuickActionClick(id: QuickActionId) {
@@ -2812,7 +2825,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     <style>{QUICK_ACTION_REFRESH_SPIN}</style>
                                     <Focusable
                                         flow-children="row"
-                                        navEntryPreferPosition={focusedMainTab ? NAV_ENTER_PREFERRED_CHILD : undefined}
+                                        navEntryPreferPosition={focusedMainTab ? (gridByPosition ? NAV_ENTER_MAINTAIN_X : NAV_ENTER_PREFERRED_CHILD) : undefined}
                                         style={{
                                             display: "flex",
                                             gap: "8px",
@@ -2820,7 +2833,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                             justifyContent: "flex-start"
                                         }}
                                     >
-                                        {QUICK_ACTIONS.map((action) => {
+                                        {visibleQuickActions.map((action) => {
                                             const previewed = (hoveredQuickAction ?? focusedQuickAction) === action.id;
                                             const buttonDisabled = loading || saving;
                                             const Icon = action.Icon;
@@ -2829,6 +2842,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                                 <FocusTarget
                                                     key={action.focusKey}
                                                     focusKey={action.focusKey}
+                                                    focusFallback={quickActionFallback(action.id)}
                                                     onMouseEnter={() => handleQuickActionHover(action.id)}
                                                     onMouseLeave={() => handleQuickActionUnhover(action.id)}
                                                     style={{
@@ -2842,7 +2856,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                                 >
                                                     <DialogButton
                                                         onClick={() => handleQuickActionClick(action.id)}
-                                                        preferredFocus={(focusedMainTab && QUICK_ACTION_ABOVE_TAB[focusedMainTab] === action.id) || undefined}
+                                                        preferredFocus={(!gridByPosition && focusedMainTab && QUICK_ACTION_ABOVE_TAB[focusedMainTab] === action.id) || undefined}
                                                         onGamepadFocus={() => handleQuickActionFocus(action.id)}
                                                         onGamepadBlur={() => handleQuickActionBlur(action.id)}
                                                         disabled={buttonDisabled}
@@ -2905,7 +2919,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                     {payload?.gameId && (
                         <Focusable
                             flow-children="row"
-                            navEntryPreferPosition={focusedQuickAction ? NAV_ENTER_PREFERRED_CHILD : undefined}
+                            navEntryPreferPosition={focusedQuickAction ? (gridByPosition ? NAV_ENTER_MAINTAIN_X : NAV_ENTER_PREFERRED_CHILD) : undefined}
                             style={{
                                 display: "flex",
                                 width: "100%",
@@ -2939,7 +2953,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                                 holdBodyHeightThroughTabChange(tab.value);
                                                 onChangeMainTab(tab.value);
                                             }}
-                                            preferredFocus={(focusedQuickAction && TAB_UNDER_QUICK_ACTION[focusedQuickAction] === tab.value) || undefined}
+                                            preferredFocus={(!gridByPosition && focusedQuickAction && TAB_UNDER_QUICK_ACTION[focusedQuickAction] === tab.value) || undefined}
                                             onGamepadFocus={() => handleMainTabFocus(tab.value)}
                                             onGamepadBlur={() => handleMainTabBlur(tab.value)}
                                             style={{
