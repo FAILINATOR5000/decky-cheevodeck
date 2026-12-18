@@ -19,7 +19,7 @@ export function OptionsSectionHeader(props: OptionsSectionHeaderProps) {
             <div style={{ padding: "8px 0 4px" }}>
                 <CollapsibleTitle
                     label={label}
-                    labelStyle={{ fontSize: `${scaleMultiplier(getCurrentTitleScale())}em` }}
+                    labelStyle={{ fontSize: `${scaleMultiplier(getCurrentTitleScale())}em`, textDecoration: "underline", textUnderlineOffset: "0.3em", textDecorationSkipInk: "none" }}
                     collapsed={collapsed}
                     focusKey={row.focusKey}
                     focusFallback={row.focusFallback}
