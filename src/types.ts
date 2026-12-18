@@ -1145,6 +1145,7 @@ export type SettingsResponse = {
     showOptionsButton: boolean;
     showEventsButton: boolean;
     showMilestonesButton: boolean;
+    showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
     shortcutBindings: Record<ShortcutButton, ShortcutAction>;
     lastScalePreset: ScalePreset;

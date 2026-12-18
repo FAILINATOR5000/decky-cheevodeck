@@ -570,6 +570,7 @@ _KNOBS = (
     Knob("showOptionsButton", default=False, normalize=True),
     Knob("showEventsButton", default=False, normalize=True),
     Knob("showMilestonesButton", default=False, normalize=True),
+    Knob("showMilestones", default=True, normalize=True),
     Knob("quickMenuShortcuts", factory=_default_quick_menu_shortcuts, normalize=True),
     Knob("quickMenuShortcutsVersion", default=QUICK_MENU_SHORTCUTS_VERSION, reset=False, ship=False),
     Knob("shortcutBindings", factory=_default_shortcut_bindings, normalize=True),
@@ -2709,6 +2710,11 @@ class SettingsStore:
 
         return self.get_show_milestones_button(cfg)
 
+    def update_show_milestones(self, value: bool) -> bool:
+        cfg = self._update_config("showMilestones", bool(value))
+
+        return self.get_show_milestones(cfg)
+
     def update_remember_last_page(self, value: bool) -> bool:
         with self._config_lock:
             cfg = self.ensure_display_settings(self.load_config())
@@ -4710,6 +4716,9 @@ class SettingsStore:
 
     def get_show_milestones_button(self, cfg: dict) -> bool:
         return bool(cfg.get("showMilestonesButton", False))
+
+    def get_show_milestones(self, cfg: dict) -> bool:
+        return bool(cfg.get("showMilestones", True))
 
     def get_quick_menu_shortcuts(self, cfg: dict) -> list:
         raw = cfg.get("quickMenuShortcuts")

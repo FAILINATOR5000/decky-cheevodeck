@@ -193,6 +193,7 @@ import {
     saveShowOptionsButton,
     saveShowEventsButton,
     saveShowMilestonesButton,
+    saveShowMilestones,
     saveQuickMenuShortcuts,
     saveLastScalePreset,
     saveShortcutBinding,
@@ -582,6 +583,7 @@ type UseOptionsControllerArgs = {
     showOptionsButton: boolean;
     showEventsButton: boolean;
     showMilestonesButton: boolean;
+    showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
     quickMenuShortcutRefused: QuickMenuShortcut | null;
     shortcutBindings: Record<ShortcutButton, ShortcutAction>;
@@ -686,6 +688,7 @@ type UseOptionsControllerArgs = {
     setShowOptionsButton: Dispatch<SetStateAction<boolean>>;
     setShowEventsButton: Dispatch<SetStateAction<boolean>>;
     setShowMilestonesButton: Dispatch<SetStateAction<boolean>>;
+    setShowMilestones: Dispatch<SetStateAction<boolean>>;
     setQuickMenuShortcuts: Dispatch<SetStateAction<QuickMenuShortcut[]>>;
     setQuickMenuShortcutRefused: Dispatch<SetStateAction<QuickMenuShortcut | null>>;
     setShortcutBindings: Dispatch<SetStateAction<Record<ShortcutButton, ShortcutAction>>>;
@@ -1100,6 +1103,7 @@ export function buildOptionsController({
     showOptionsButton,
     showEventsButton,
     showMilestonesButton,
+    showMilestones,
     quickMenuShortcuts,
     quickMenuShortcutRefused,
     shortcutBindings,
@@ -1204,6 +1208,7 @@ export function buildOptionsController({
     setShowOptionsButton,
     setShowEventsButton,
     setShowMilestonesButton,
+    setShowMilestones,
     setQuickMenuShortcuts,
     setQuickMenuShortcutRefused,
     setShortcutBindings,
@@ -1483,6 +1488,7 @@ export function buildOptionsController({
         setShowOptionsButton(Boolean(result.showOptionsButton ?? false));
         setShowEventsButton(Boolean(result.showEventsButton ?? false));
         setShowMilestonesButton(Boolean(result.showMilestonesButton ?? false));
+        setShowMilestones(Boolean(result.showMilestones ?? true));
         setQuickMenuShortcuts(result.quickMenuShortcuts ?? []);
         setShortcutBindings(result.shortcutBindings ?? DEFAULT_SHORTCUT_BINDINGS);
         setLastScalePreset(result.lastScalePreset ?? "portable");
@@ -3937,6 +3943,15 @@ export function buildOptionsController({
             getSavedValue: (result, fallbackValue) => Boolean(result.showMilestonesButton ?? fallbackValue),
         });
 
+    const onToggleShowMilestones = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: showMilestones,
+            applyValue: setShowMilestones,
+            saveCall: saveShowMilestones,
+            getSavedValue: (result, fallbackValue) => Boolean(result.showMilestones ?? fallbackValue),
+        });
+
     const onToggleShowRichPresence = (nextValue: boolean) =>
         saveSettingWithRollback<boolean>({
             nextValue,
@@ -4331,6 +4346,7 @@ export function buildOptionsController({
         showOptionsButton,
         showEventsButton,
         showMilestonesButton,
+        showMilestones,
         quickMenuShortcuts,
         quickMenuShortcutRefused,
         shortcutBindings,
@@ -4627,6 +4643,7 @@ export function buildOptionsController({
         onToggleShowOptionsButton,
         onToggleShowEventsButton,
         onToggleShowMilestonesButton,
+        onToggleShowMilestones,
         onToggleShowAllToggleMain,
         onToggleShowAllToggleFriend,
         onToggleShowTrackedNotesMain,

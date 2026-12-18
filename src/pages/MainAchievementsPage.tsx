@@ -608,6 +608,7 @@ type MainAchievementsPageProps = {
         showOptionsButton: boolean;
         showEventsButton: boolean;
         showMilestonesButton: boolean;
+        showMilestones: boolean;
         quickMenuShortcuts: QuickMenuShortcut[];
         achievementStyle: AchievementStyle;
         trackedColor: TrackedColor;
@@ -932,6 +933,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             showOptionsButton,
             showEventsButton,
             showMilestonesButton,
+            showMilestones,
             quickMenuShortcuts,
             achievementStyle,
             trackedColor,
@@ -2480,7 +2482,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     {pillRows.length > 1 && renderQuickMenuCaption(lowerRowMenuLabel, "4px", "4px")}
                                 </div>
                             </Focusable>
-                            {!showMilestonesButton && (
+                            {showMilestones && !showMilestonesButton && (
                                 <PanelSectionRow>
                                     <MilestonesQuickMenuButton
                                         language={language}
@@ -2552,7 +2554,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                         )}
                     </>
                 )}
-                {showMilestonesButton && (
+                {showMilestones && showMilestonesButton && (
                     <MilestonesQuickMenuButton
                         language={language}
                         focusKey="action:milestones"

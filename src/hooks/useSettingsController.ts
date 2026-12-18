@@ -126,6 +126,7 @@ export function useSettingsController({
     const [showOptionsButton, setShowOptionsButton] = useState(false);
     const [showEventsButton, setShowEventsButton] = useState(false);
     const [showMilestonesButton, setShowMilestonesButton] = useState(false);
+    const [showMilestones, setShowMilestones] = useState(true);
     const [quickMenuShortcuts, setQuickMenuShortcuts] = useState<QuickMenuShortcut[]>([]);
     const [shortcutBindings, setShortcutBindings] = useState<Record<ShortcutButton, ShortcutAction>>(DEFAULT_SHORTCUT_BINDINGS);
     const [lastScalePreset, setLastScalePreset] = useState<ScalePreset>("portable");
@@ -438,6 +439,7 @@ export function useSettingsController({
             setShowOptionsButton(source.showOptionsButton);
             setShowEventsButton(source.showEventsButton);
             setShowMilestonesButton(source.showMilestonesButton);
+            setShowMilestones(source.showMilestones);
             setQuickMenuShortcuts(source.quickMenuShortcuts);
             setShortcutBindings(source.shortcutBindings);
             setLastScalePreset(source.lastScalePreset);
@@ -740,6 +742,7 @@ export function useSettingsController({
         showOptionsButton,
         showEventsButton,
         showMilestonesButton,
+        showMilestones,
         quickMenuShortcuts,
         shortcutBindings,
         lastScalePreset,
@@ -1018,6 +1021,7 @@ export function useSettingsController({
         setShowOptionsButton,
         setShowEventsButton,
         setShowMilestonesButton,
+        setShowMilestones,
         setQuickMenuShortcuts,
         setShortcutBindings,
         setLastScalePreset,

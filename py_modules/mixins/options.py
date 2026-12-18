@@ -1052,6 +1052,14 @@ class OptionsMixin(PluginContext):
             "showMilestonesButton": value,
         }
 
+    async def save_show_milestones(self, show_milestones: bool):
+        value = self.settings_store.update_show_milestones(show_milestones)
+
+        return {
+            "ok": True,
+            "showMilestones": value,
+        }
+
     async def save_show_rich_presence(self, show_rich_presence: bool):
         value = self.settings_store.update_show_rich_presence(show_rich_presence)
 

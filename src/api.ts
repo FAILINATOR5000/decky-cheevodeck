@@ -3224,6 +3224,9 @@ export const saveShowEventsButton = callable<[boolean], { ok: boolean; showEvent
 export const saveShowMilestonesButton = callable<[boolean], { ok: boolean; showMilestonesButton: boolean }>(
     "save_show_milestones_button"
 );
+export const saveShowMilestones = callable<[boolean], { ok: boolean; showMilestones: boolean }>(
+    "save_show_milestones"
+);
 export const saveQuickMenuShortcuts = callable<
     [QuickMenuShortcut[]],
     { ok: boolean; quickMenuShortcuts: QuickMenuShortcut[] }

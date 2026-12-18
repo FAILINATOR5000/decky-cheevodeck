@@ -407,6 +407,7 @@ type OptionsPageState = {
     showOptionsButton: boolean;
     showEventsButton: boolean;
     showMilestonesButton: boolean;
+    showMilestones: boolean;
     quickMenuShortcuts: QuickMenuShortcut[];
     quickMenuShortcutRefused: QuickMenuShortcut | null;
     showAllToggleMain: boolean;
@@ -684,6 +685,7 @@ type OptionsPageActions = {
     onToggleShowOptionsButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowEventsButton: (nextValue: boolean) => void | Promise<void>;
     onToggleShowMilestonesButton: (nextValue: boolean) => void | Promise<void>;
+    onToggleShowMilestones: (nextValue: boolean) => void | Promise<void>;
     onToggleShowAllToggleMain: (nextValue: boolean) => void | Promise<void>;
     onToggleShowAllToggleFriend: (nextValue: boolean) => void | Promise<void>;
     onToggleShowTrackedNotesMain: (nextValue: boolean) => void | Promise<void>;
@@ -1708,12 +1710,21 @@ function GuiTab(props: TabContentProps) {
             <SectionTitle label={t(state.language, "Main Menu / Profile")} />
             <OptionToggle
                 outerStyle={buttonOuterStyle}
-                focusKey="options:toggle:showMilestonesButton"
+                focusKey="options:toggle:showMilestones"
                 label={t(state.language, "Show Milestones Button")}
-                value={state.showMilestonesButton}
-                onChange={actions.onToggleShowMilestonesButton}
+                value={state.showMilestones}
+                onChange={actions.onToggleShowMilestones}
                 disabled={disabled}
                 help={t(state.language, "help_show_milestones_button")}
+            />
+            <OptionToggle
+                outerStyle={buttonOuterStyle}
+                focusKey="options:toggle:showMilestonesButton"
+                label={t(state.language, "Show Milestones on Main Menu")}
+                value={state.showMilestonesButton}
+                onChange={actions.onToggleShowMilestonesButton}
+                disabled={disabled || !state.showMilestones}
+                help={t(state.language, "help_milestones_on_main_menu")}
             />
             <OptionToggle
                 outerStyle={buttonOuterStyle}
