@@ -1,6 +1,6 @@
 import asyncio
 
-from utils import norm_game_id
+from utils import is_ra_game, norm_game_id
 
 from mixins._context import PluginContext
 
@@ -49,7 +49,7 @@ class TrackedAchievementsMixin(PluginContext):
 
     async def get_tracked_achievements(self, game_id=None):
         game_id_int = norm_game_id(game_id)
-        tracked = self.settings_store.load_tracked_for_game(game_id_int)
+        tracked = self.settings_store.load_tracked_for_game(game_id_int if is_ra_game(game_id_int) else None)
         return {
             "gameId": game_id_int,
             "viewOpen": bool(tracked.get("viewOpen", False)),
@@ -126,6 +126,8 @@ class TrackedAchievementsMixin(PluginContext):
         }
 
     async def get_recent_tags_for_game(self, game_id=None):
+        if not is_ra_game(norm_game_id(game_id)):
+            return {"ok": True, "recentTags": [], "tagVocabulary": []}
         tags = self.settings_store.get_recent_tags_for_game(game_id)
         tracked = self.settings_store.load_tracked_for_game(game_id)
         return {

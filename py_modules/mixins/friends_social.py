@@ -2,7 +2,7 @@ import asyncio
 
 import decky
 
-from utils import frontend_error, norm_game_id, to_int
+from utils import frontend_error, is_ra_game, norm_game_id, to_int
 
 from mixins._context import PluginContext
 
@@ -272,7 +272,7 @@ class FriendsSocialMixin(PluginContext):
         feed.
         """
         normalised_game_id = norm_game_id(game_id)
-        if normalised_game_id is None:
+        if not is_ra_game(normalised_game_id):
             return {"ok": True, "events": []}
 
         try:
@@ -404,6 +404,9 @@ class FriendsSocialMixin(PluginContext):
         return self.friends_service.refresh_friend_row(username, web_api_key, friend_username)
 
     async def get_friend_game_progress(self, user: str, game_id=None, force: bool = False):
+        normalized = norm_game_id(game_id)
+        if normalized and not is_ra_game(normalized):
+            return {"needsSettings": False, "payload": None, "changed": False, "error": "Missing game id."}
         async with self._friend_fetch_lock:
             async with self._ra_slot():
                 return await self.run_ra(self._get_friend_game_progress_sync, user, game_id, bool(force))
@@ -439,6 +442,9 @@ class FriendsSocialMixin(PluginContext):
         return norm_game_id(rows[0]["gameId"]) if rows else game_id
 
     async def get_user_game_payload(self, user: str, game_id=None, force: bool = False):
+        normalized = norm_game_id(game_id)
+        if normalized and not is_ra_game(normalized):
+            return {"payload": None, "error": "Missing game id."}
         async with self._ra_slot():
             return await self.run_ra(self._get_user_game_payload_sync, user, game_id, bool(force))
 

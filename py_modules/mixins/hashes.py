@@ -1,5 +1,5 @@
 import asyncio
-from utils import norm_game_id
+from utils import is_ra_game, norm_game_id
 
 from mixins._context import PluginContext
 
@@ -7,6 +7,8 @@ from mixins._context import PluginContext
 class GameHashesMixin(PluginContext):
 
     async def get_game_hashes(self, game_id=None):
+        if not is_ra_game(norm_game_id(game_id)):
+            return {"results": []}
         async with self._ra_slot():
             return await self.run_ra(self._get_game_hashes_sync, game_id)
 

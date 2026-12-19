@@ -565,6 +565,37 @@ def norm_game_id(value: Any) -> Optional[int]:
             return None
 
 
+NON_RA_ID_MIN = -((1 << 48) - 1)
+NON_RA_ID_MAX = -(1 << 47)
+
+
+def is_ra_game(game_id: Any) -> bool:
+    return type(game_id) is int and 0 < game_id < 1 << 31
+
+
+def is_non_ra_game(game_id: Any) -> bool:
+    return type(game_id) is int and NON_RA_ID_MIN <= game_id <= NON_RA_ID_MAX
+
+
+def is_game_id(game_id: Any) -> bool:
+    return is_ra_game(game_id) or is_non_ra_game(game_id)
+
+
+def game_id_from_key(key: Any) -> Optional[int]:
+    if not isinstance(key, str):
+        return None
+    if key.isdigit():
+        try:
+            return int(key)
+        except ValueError:
+            return None
+    try:
+        game_id = int(key)
+    except ValueError:
+        return None
+    return game_id if is_non_ra_game(game_id) and str(game_id) == key else None
+
+
 def to_int(value: Any, default: int = 0) -> int:
     try:
         return int(value)

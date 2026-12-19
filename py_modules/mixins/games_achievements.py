@@ -3,7 +3,7 @@ import time
 
 import decky
 
-from utils import frontend_error, norm_game_id, to_int
+from utils import frontend_error, is_ra_game, norm_game_id, to_int
 
 from mixins._context import PluginContext
 
@@ -353,6 +353,11 @@ class GamesAchievementsMixin(PluginContext):
             return {"ok": True, "due": False}
 
     async def get_game_payload(self, game_id=None, force: bool = False, cache_only: bool = False):
+        normalized = norm_game_id(game_id)
+        if normalized and not is_ra_game(normalized):
+            if cache_only and not force:
+                return {"payload": None, "miss": True}
+            return {"payload": None, "error": "Missing game id."}
         ulid = self._active_ulid()
         if cache_only and not force:
             result = await asyncio.to_thread(self._cached_game_payload_sync, game_id)
@@ -428,6 +433,19 @@ class GamesAchievementsMixin(PluginContext):
                 lookback_minutes = 99999999
             else:
                 lookback_minutes = history_days * 24 * 60
+
+            if not is_ra_game(norm_game_id(game_id)):
+                return {
+                    "needsSettings": False,
+                    "payload": {
+                        "gameId": norm_game_id(game_id),
+                        "minutes": lookback_minutes,
+                        "count": 0,
+                        "results": [],
+                        "refreshedAt": int(time.time()),
+                    },
+                    "changed": True,
+                }
 
             async with self._ra_slot():
                 payload = await self.run_ra(

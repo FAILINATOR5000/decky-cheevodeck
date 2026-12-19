@@ -1,4 +1,5 @@
 import asyncio
+from utils import is_ra_game, norm_game_id
 
 from mixins._context import PluginContext
 
@@ -6,6 +7,8 @@ from mixins._context import PluginContext
 class LeaderboardsMixin(PluginContext):
 
     async def get_game_leaderboards(self, game_id, force=False):
+        if not is_ra_game(norm_game_id(game_id)):
+            return {"error": "No game selected.", "payload": None, "changed": False}
         if not force:
             cached = await asyncio.to_thread(self._cached_game_leaderboards_sync, game_id)
             if cached is not None:

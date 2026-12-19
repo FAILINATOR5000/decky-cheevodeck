@@ -1,5 +1,5 @@
 import time
-from utils import norm_game_id
+from utils import is_ra_game, norm_game_id, to_int
 
 from mixins._context import PluginContext
 
@@ -111,6 +111,8 @@ class CommentsMixin(PluginContext):
                 del self._comments_cache[soonest]
 
     async def get_game_comments(self, game_id, sort: str = "newest", offset: int = 0, count: int = 10):
+        if not is_ra_game(norm_game_id(game_id)):
+            return {"comments": [], "total": 0, "nextOffset": max(0, to_int(offset, 0)), "hasMore": False, "rowsSeen": 0}
         async with self._ra_slot():
             return await self.run_ra(
                 self._get_game_comments_sync, game_id, sort, offset, count

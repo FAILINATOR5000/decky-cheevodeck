@@ -1,5 +1,5 @@
 from players_near_you_store import PLAYERS_NEAR_YOU_DEFAULT_MODE, normalise_mode
-from utils import frontend_error, norm_game_id
+from utils import frontend_error, is_ra_game, norm_game_id
 
 from mixins._context import PluginContext
 
@@ -26,7 +26,7 @@ class PlayersNearYouMixin(PluginContext):
 
     async def save_players_near_you_mode(self, game_id, value: str):
         normalised_game_id = norm_game_id(game_id)
-        if normalised_game_id is None:
+        if not is_ra_game(normalised_game_id):
             return {"ok": False, "mode": None}
         stored = self.players_near_you_store.set_mode_for_game(normalised_game_id, value)
         return {
@@ -64,7 +64,7 @@ class PlayersNearYouMixin(PluginContext):
 
     async def get_players_near_you(self, game_id=None):
         normalised_game_id = norm_game_id(game_id)
-        if normalised_game_id is None:
+        if not is_ra_game(normalised_game_id):
             return {"items": [], "lastRefreshAt": None, "mode": PLAYERS_NEAR_YOU_DEFAULT_MODE}
         try:
             cache = self.players_near_you_store.load_for_game(normalised_game_id)

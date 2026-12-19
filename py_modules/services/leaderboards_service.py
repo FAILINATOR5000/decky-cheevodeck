@@ -1,6 +1,6 @@
 import time
 
-from utils import frontend_error, norm_game_id, to_int
+from utils import frontend_error, is_ra_game, norm_game_id, to_int
 
 
 LEADERBOARDS_CACHE_MAX_GAMES = 50
@@ -139,7 +139,7 @@ class LeaderboardsService:
         game_id_int = norm_game_id(game_id)
         if leaderboard_id_int is None:
             return {"error": "No leaderboard selected.", "payload": None, "changed": False}
-        if game_id_int is None:
+        if not is_ra_game(game_id_int):
             return {"error": "No game selected.", "payload": None, "changed": False}
         try:
             raw_user_list = self._ra.get_user_game_leaderboards(user, game_id_int, web_api_key, count=500, offset=0)

@@ -5,7 +5,7 @@ import decky
 import retroarch_menu_hotkey as menu_hotkey
 import retroarch_quit_hotkey as quit_hotkey
 from mixins._context import PluginContext
-from utils import to_int
+from utils import is_ra_game, to_int
 
 
 class MultiplayerMixin(PluginContext):
@@ -43,7 +43,7 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_pick_game_file(self, game_id: int = 0, path: str = ""):
         game_id, path = to_int(game_id, 0), str(path or "")
-        if game_id <= 0 or not path.startswith("/"):
+        if not is_ra_game(game_id) or not path.startswith("/"):
             return {"ok": False, "error": "unreadable"}
         web_api_key = str(self.settings_store.load_config().get("webApiKey", "")).strip()
         if not web_api_key:
@@ -305,7 +305,7 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_version_labels(self, game_id: int = 0, base_id=None):
         game_id, base_id = to_int(game_id, 0), to_int(base_id, 0) or None
-        if game_id <= 0 or not await asyncio.to_thread(self.multiplayer_service.version_labels_needed, game_id):
+        if not is_ra_game(game_id) or not await asyncio.to_thread(self.multiplayer_service.version_labels_needed, game_id):
             return await asyncio.to_thread(self.multiplayer_service.play_info, game_id, None, "", base_id)
         fetched = await self._fetch_version_labels(game_id)
         if fetched is not True:
@@ -314,7 +314,7 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_version_name(self, game_id: int = 0, version: str = ""):
         game_id, version = to_int(game_id, 0), str(version or "").lower()
-        if game_id <= 0:
+        if not is_ra_game(game_id):
             return {"ok": False, "name": ""}
         name = await asyncio.to_thread(self.multiplayer_service.version_name, game_id, version)
         if name is None and await asyncio.to_thread(self.multiplayer_service.version_labels_due, game_id):

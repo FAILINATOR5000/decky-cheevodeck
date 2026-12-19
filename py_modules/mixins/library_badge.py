@@ -4,7 +4,7 @@ import decky
 import steam_shortcuts
 
 from mixins._context import PluginContext
-from utils import is_network_error, to_int
+from utils import is_network_error, is_ra_game, to_int
 
 
 PROGRESS_TIMEOUT_SECONDS = 8.0
@@ -67,7 +67,7 @@ class LibraryBadgeMixin(PluginContext):
 
     def _library_badge_progress_sync(self, game_id):
         wanted = to_int(game_id, 0)
-        if not wanted:
+        if not is_ra_game(wanted):
             return {}
 
         cfg = self.settings_store.ensure_display_settings(self.settings_store.load_config())

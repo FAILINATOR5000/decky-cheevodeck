@@ -8,6 +8,7 @@ from settings_store import _NOTE_COLOR_OPTIONS
 from utils import (
     ensure_dir,
     is_newer_schema,
+    is_ra_game,
     load_json_file,
     norm_game_id,
     refuse_newer_file,
@@ -405,7 +406,7 @@ class TrackedSetsStore:
             return {"ok": False, "error": "invalid_game"}
 
         game_id = norm_game_id(game.get("gameId"))
-        if game_id is None:
+        if not is_ra_game(game_id):
             return {"ok": False, "error": "invalid_game_id"}
 
         with self._lock:

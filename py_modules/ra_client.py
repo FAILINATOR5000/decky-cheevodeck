@@ -17,12 +17,22 @@ import urllib.parse
 import urllib.request
 from typing import Any, Optional
 
-from utils import to_int
+from utils import is_ra_game, norm_game_id, to_int
 from decky import DECKY_PLUGIN_NAME, DECKY_PLUGIN_VERSION
 
 
 DEFAULT_FRIENDS_PAGE_SIZE = 500
 DEFAULT_RECENT_GAMES_COUNT = 25
+
+
+class NotAnRaGame(ValueError):
+    pass
+
+
+def _ra_game_param(game_id):
+    if not is_ra_game(norm_game_id(game_id)):
+        raise NotAnRaGame(f"not a RetroAchievements game id: {game_id!r}")
+    return game_id
 
 
 def build_user_agent() -> str:
@@ -236,6 +246,7 @@ class RetroAchievementsClient:
         web_api_key: str,
         timeout: Optional[float] = None,
     ) -> Any:
+        game_id = _ra_game_param(game_id)
         return self._get_json(
             "API_GetGameInfoAndUserProgress.php",
             {
@@ -248,6 +259,7 @@ class RetroAchievementsClient:
         )
 
     def get_game(self, game_id, web_api_key: str) -> Any:
+        game_id = _ra_game_param(game_id)
         return self._get_json(
             "API_GetGame.php",
             {
@@ -296,6 +308,7 @@ class RetroAchievementsClient:
         count: int = 500,
         offset: int = 0,
     ) -> Any:
+        game_id = _ra_game_param(game_id)
         return self._get_json(
             "API_GetGameLeaderboards.php",
             {
@@ -331,6 +344,7 @@ class RetroAchievementsClient:
         count: int = 500,
         offset: int = 0,
     ) -> Any:
+        game_id = _ra_game_param(game_id)
         return self._get_json(
             "API_GetUserGameLeaderboards.php",
             {
@@ -378,6 +392,8 @@ class RetroAchievementsClient:
         sort: str = "-submitted",
     ) -> Any:
         kind_codes = {"game": 1, "achievement": 2, "user": 3}
+        if kind == "game":
+            target_id = _ra_game_param(target_id)
         return self._get_json(
             "API_GetComments.php",
             {
@@ -410,6 +426,7 @@ class RetroAchievementsClient:
         )
 
     def get_game_hashes(self, game_id, web_api_key: str) -> Any:
+        game_id = _ra_game_param(game_id)
         return self._get_json(
             "API_GetGameHashes.php",
             {

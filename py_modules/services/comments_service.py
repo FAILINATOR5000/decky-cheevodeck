@@ -14,6 +14,7 @@ from notifications import (
     is_type_toast,
     push_debug_notification,
 )
+from utils import is_ra_game, norm_game_id
 
 
 COMMENTS_DEFAULT_TICK_MINUTES = 5
@@ -382,6 +383,8 @@ class CommentsService(TickServiceBase):
                 return section_toasts, False
             if not self._generation_fence.is_live(self._generation):
                 return section_toasts, False
+            if subscription.get("kind") == "game" and not is_ra_game(norm_game_id(subscription.get("id"))):
+                continue
 
             if index > 0:
                 delay = random.uniform(

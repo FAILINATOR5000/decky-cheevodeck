@@ -9,6 +9,7 @@ import decky
 from utils import (
     ensure_dir,
     is_newer_schema,
+    is_ra_game,
     load_json_file,
     norm_game_id,
     refuse_newer_file,
@@ -169,7 +170,7 @@ class SubscriptionsStore:
     @refuses_newer_schema
     def add(self, entry: Any) -> dict:
         normalized = self._normalize_entry(entry)
-        if normalized is None:
+        if normalized is None or (normalized["kind"] == "game" and not is_ra_game(normalized["id"])):
             return {"ok": False, "error": "invalid_entry"}
 
         with self._lock:

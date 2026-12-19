@@ -15,7 +15,7 @@ from notifications import (
     is_type_toast,
     push_debug_notification,
 )
-from utils import is_network_error, to_int
+from utils import is_network_error, is_ra_game, norm_game_id, to_int
 
 
 PNY_STARTUP_DELAY_MIN_SECONDS = 45.0
@@ -296,7 +296,7 @@ class PlayersNearYouService(TickServiceBase):
 
         cached_payload = (self._cache_store.load_payload() or {}).get("payload") or {}
         game_id = cached_payload.get("gameId")
-        if game_id in (None, "", 0):
+        if not is_ra_game(norm_game_id(game_id)):
             self._debug_log("players near you: no current game, skipping tick")
             return
 

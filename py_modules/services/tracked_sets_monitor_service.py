@@ -13,7 +13,7 @@ from notifications import (
     is_type_enabled,
     push_debug_notification,
 )
-from utils import WalkBusy, WalkYieldedForClear, norm_game_id, to_int
+from utils import WalkBusy, WalkYieldedForClear, is_ra_game, norm_game_id, to_int
 
 
 WALK_DEBOUNCE_MIN_SECONDS = 1.5
@@ -134,7 +134,7 @@ class TrackedSetsMonitorService:
         if not self._service_enabled():
             return
         normalized = norm_game_id(game_id)
-        if normalized is None or (counts is None and not candidates):
+        if not is_ra_game(normalized) or (counts is None and not candidates):
             return
         ulid = str(ulid or "").strip()
         data_at = to_int(data_at, 0)

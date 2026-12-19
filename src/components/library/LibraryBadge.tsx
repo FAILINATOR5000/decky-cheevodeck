@@ -9,6 +9,7 @@ import { highestAwardLabel } from "../../pages/AllGamesPage";
 import { FADE_IN_KEYFRAMES } from "../../utils/style";
 import { loadProgress, readCachedProgress } from "./libraryBadgeProgress";
 import { openGameOverviewForGame } from "./openGameOverview";
+import { isRaGame } from "../../utils/raGame";
 
 type Settled = {
     appId: number;
@@ -39,7 +40,7 @@ export function LibraryBadge({ appId }: LibraryBadgeProps) {
         void Promise.all([getLibraryBadgeIdentity(appId), ensureLanguageLoaded(getCurrentLanguage())])
             .then(async ([found]) => {
                 const gameId = Number(found?.gameId ?? 0);
-                if (cancelled || !live.current || !gameId) {
+                if (cancelled || !live.current || !isRaGame(gameId)) {
                     return;
                 }
                 const activeUlid = String(found?.activeUlid ?? "");
