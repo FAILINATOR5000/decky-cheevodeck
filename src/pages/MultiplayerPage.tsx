@@ -2551,6 +2551,31 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                     onStatus={openModeReason}
                                     streamNav={streamModeNav}
                                 />
+                                {fixHere !== null && (fixHere.running || fixHere.failed) && (
+                                    <PanelSectionRow>
+                                        <FixRunLine language={language} run={fixHere} streamProgress={stream.progress} />
+                                    </PanelSectionRow>
+                                )}
+                                {gameFilePick !== null && gameFilePick.gameId === mp.gameId && gameFilePick.state !== "done" && (
+                                    <PanelSectionRow>
+                                        <div style={{ width: "100%", paddingTop: "4px" }}>
+                                            {gameFilePick.state === "running" ? (
+                                                <>
+                                                    <div style={bodyTextStyle()}>
+                                                        {t(language, "Checking {{file}} with RetroAchievements...", { file: gameFilePick.fileName })}
+                                                    </div>
+                                                    <div style={{ marginTop: "6px" }}>
+                                                        <ProgressBar fraction={null} />
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <div style={{ ...bodyTextStyle(), color: errorRed, opacity: 1 }}>
+                                                    {gameFilePickFailure(language, gameFilePick)}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </PanelSectionRow>
+                                )}
                                 <PanelSectionRow>
                                     <ModeSummaryCard language={language} mode={mp.mode} onDirection={upIntoChart} />
                                 </PanelSectionRow>
@@ -2579,31 +2604,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                                 {t(language, "Set Up Streaming")}
                                             </div>
                                         </FocusableItem>
-                                    </PanelSectionRow>
-                                )}
-                                {fixHere !== null && (fixHere.running || fixHere.failed) && (
-                                    <PanelSectionRow>
-                                        <FixRunLine language={language} run={fixHere} streamProgress={stream.progress} />
-                                    </PanelSectionRow>
-                                )}
-                                {gameFilePick !== null && gameFilePick.gameId === mp.gameId && gameFilePick.state !== "done" && (
-                                    <PanelSectionRow>
-                                        <div style={{ width: "100%", paddingTop: "4px" }}>
-                                            {gameFilePick.state === "running" ? (
-                                                <>
-                                                    <div style={bodyTextStyle()}>
-                                                        {t(language, "Checking {{file}} with RetroAchievements...", { file: gameFilePick.fileName })}
-                                                    </div>
-                                                    <div style={{ marginTop: "6px" }}>
-                                                        <ProgressBar fraction={null} />
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                <div style={{ ...bodyTextStyle(), color: errorRed, opacity: 1 }}>
-                                                    {gameFilePickFailure(language, gameFilePick)}
-                                                </div>
-                                            )}
-                                        </div>
                                     </PanelSectionRow>
                                 )}
                                 {needsSetup && installing && !fixRun?.running && (
