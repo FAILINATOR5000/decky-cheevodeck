@@ -7,6 +7,7 @@ import socket
 import nearby_protocol
 from milestones_defs import RANK_TIERS
 from nearby_protocol import canonical, is_device_id, is_nonce, is_tag, sign, verify
+from utils import is_game_id
 
 PORT = 49732
 
@@ -325,6 +326,7 @@ def room_body(room: dict, reveal: bool = False) -> dict:
         "max": room["max"],
         "state": "lobby" if room["state"] == "lobby" else "playing",
         "pv": room["pv"],
+        "nra": True,
     }
 
 
@@ -375,8 +377,7 @@ def _room_fields(message):
         not is_room_id(message.get("room"))
         or not user
         or title is None
-        or type(game_id) is not int
-        or not 0 < game_id < 2 ** 31
+        or not is_game_id(game_id)
         or type(system_id) is not int
         or not 0 < system_id < 1000
         or message.get("mode") not in MODES
@@ -429,6 +430,7 @@ def _room_fields(message):
         "max": count,
         "state": message["state"],
         "pv": _clean(message.get("pv"), _VERSION_MAX) or "",
+        "nra": message.get("nra") is True,
     }
 
 
@@ -460,13 +462,15 @@ def clean_model(value) -> str:
 
 
 def join_params(user: str, hash_: str, crc: str, core: str, emu_version: str, device: str, ulid: str,
-                pic: str, model: str, rank=None, psp_local: bool = False) -> dict:
+                pic: str, model: str, rank=None, psp_local: bool = False, nra: bool = False) -> dict:
     params = {"user": user, "hash": hash_, "crc": crc, "core": core, "emuVersion": emu_version, "device": device,
               "ulid": ulid, "pic": pic, "model": model}
     if rank is not None:
         params["rank"] = rank
     if psp_local:
         params["pspLocal"] = True
+    if nra:
+        params["nra"] = True
     return params
 
 
@@ -497,6 +501,7 @@ def read_join_params(raw):
         "rank": clean_rank(raw.get("rank")),
         "model": clean_model(raw.get("model")),
         "pspLocal": raw.get("pspLocal") is True,
+        "nra": raw.get("nra") is True,
     }
 
 
@@ -625,10 +630,12 @@ def _chat_ok(message) -> bool:
 def read_report(raw):
     if not isinstance(raw, dict) or not raw:
         return None
-    numbers = ("seq", "rev", "round", "gameId")
+    numbers = ("seq", "rev", "round")
     flags = ("ready", "can", "launched", "hardcore")
     if (
         any(type(raw.get(name)) is not int or not 0 <= raw[name] < 2 ** 31 for name in numbers)
+        or type(raw.get("gameId")) is not int
+        or not (raw["gameId"] == 0 or is_game_id(raw["gameId"]))
         or any(type(raw.get(name)) is not bool for name in flags)
         or not isinstance(raw.get("reason"), str)
         or _REASON.fullmatch(raw["reason"]) is None
@@ -638,6 +645,7 @@ def read_report(raw):
         return None
     kb = raw.get("kb", 0)
     return {**{name: raw[name] for name in (*numbers, *flags, "reason", "seatState")},
+            "gameId": raw["gameId"],
             "title": _clean(raw["title"], _TITLE_MAX),
             "st": stream_state(raw.get("st")), "kb": kb if type(kb) is int and 0 <= kb <= 100000 else 0,
             "rank": clean_rank(raw.get("rank")), "uhd": raw.get("uhd") is True, "pads": clean_pads(raw.get("pads")),
@@ -999,7 +1007,7 @@ def _vote_game(raw):
     icon = raw.get("icon")
     if (
         not title
-        or not _small_int(raw.get("gameId"), 1, 2 ** 31 - 1)
+        or not is_game_id(raw.get("gameId"))
         or not _small_int(raw.get("systemId"), 1, 999)
         or not isinstance(icon, str)
         or (icon and _ICON.fullmatch(icon) is None)

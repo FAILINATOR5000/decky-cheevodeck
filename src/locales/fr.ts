@@ -3702,6 +3702,7 @@ const FR: LocaleTable = {
     "Invite sent to {{name}}": "Invitation envoyée à {{name}}",
     "No friends to invite yet.": "Pas encore d'amis à inviter.",
     "Update CheevoDeck to use Play Together.": "Mets CheevoDeck à jour pour utiliser Play Together.",
+    "{{name}} needs to update CheevoDeck to play this game.": "{{name}} doit mettre CheevoDeck à jour pour jouer à ce jeu.",
     "That request isn't there anymore": "Cette demande n'existe plus",
     "Someone else is in that seat now": "Quelqu'un d'autre occupe cette place",
     "Pick a friend to invite to your room.": "Choisis un ami à inviter dans ta salle.",

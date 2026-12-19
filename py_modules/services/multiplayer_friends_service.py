@@ -20,6 +20,7 @@ from multiplayer_friends_store import (
     is_ulid,
 )
 from multiplayer_messages_store import MAX_MESSAGES
+from utils import is_non_ra_game
 from nearby_protocol import FrameError, canonical
 from notifications import emit_notification, is_type_enabled
 from services import lobby_client
@@ -2527,7 +2528,7 @@ class MultiplayerFriendsService:
                 "title": offer["title"][:64], "where": offer["where"], "exp": offer["exp"],
                 "k": proto.wrap(bytes.fromhex(friend["pairKey"]), "invite", iid, key) if key else "",
                 "addr": offer["address"] if proto.is_ipv4(offer["address"]) else ""}
-        tag = _sign(friend["pairKey"], "invite", body)
+        tag = _sign(friend["pairKey"], "invite-nra" if is_non_ra_game(offer.get("gameId")) else "invite", body)
         heard = asyncio.get_running_loop().create_future()
         self._invite_acks[iid] = (friend["pairKey"], heard)
         try:
@@ -2558,7 +2559,8 @@ class MultiplayerFriendsService:
     def _take_invite(self, sender, body, tag, addr=None) -> None:
         data = self._data()
         friend = self._find(data, sender) if data is not None and is_ulid(sender) else None
-        if friend is None or not _signed(friend["pairKey"], "invite", body, tag):
+        if friend is None or not (_signed(friend["pairKey"], "invite", body, tag)
+                                  or _signed(friend["pairKey"], "invite-nra", body, tag)):
             return
         iid = body.get("id")
         at = body.get("at")

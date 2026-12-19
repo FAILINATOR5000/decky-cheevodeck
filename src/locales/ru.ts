@@ -3755,6 +3755,7 @@ const RU: LocaleTable = {
     "Invite sent to {{name}}": "Приглашение отправлено: {{name}}",
     "No friends to invite yet.": "Пока некого позвать.",
     "Update CheevoDeck to use Play Together.": "Обнови CheevoDeck, чтобы пользоваться Play Together.",
+    "{{name}} needs to update CheevoDeck to play this game.": "Игроку {{name}} нужно обновить CheevoDeck, чтобы играть в эту игру.",
     "That request isn't there anymore": "Этой заявки больше нет",
     "Someone else is in that seat now": "Это место уже занял другой игрок",
     "Pick a friend to invite to your room.": "Выбери друга, чтобы позвать в свою комнату.",

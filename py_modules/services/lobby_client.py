@@ -10,7 +10,7 @@ import decky
 import multiplayer_protocol as proto
 import nearby_protocol
 from nearby_protocol import FrameError
-from utils import ssl_context
+from utils import is_game_id, ssl_context
 
 DEFAULT_PORT = 49733
 CONNECT_SECONDS = 5
@@ -199,7 +199,7 @@ async def _list_rooms(server, ulid: str, page, census) -> dict:
             if op == "games":
                 found = message.get("ids")
                 if isinstance(found, list):
-                    ids.extend(game for game in found if type(game) is int and 0 < game < 2 ** 31)
+                    ids.extend(game for game in found if is_game_id(game))
                 continue
             if op == "end":
                 if type(message.get("total")) is int and message["total"] >= 0:

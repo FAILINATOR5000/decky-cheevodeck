@@ -124,7 +124,7 @@ export function GameVoteTab(props: {
         showMultiplayerProblem(language, titleKey, roomGameWhy(language, code, vars));
     }
 
-    async function send(titleKey: string, task: () => Promise<{ ok: boolean; error?: string }>) {
+    async function send(titleKey: string, task: () => Promise<{ ok: boolean; error?: string; gate?: string; detail?: Record<string, string> }>) {
         if (pressing.current) {
             return;
         }
@@ -132,7 +132,7 @@ export function GameVoteTab(props: {
         try {
             const result = await task();
             if (!result.ok) {
-                explain(titleKey, result.error ?? "unavailable");
+                explain(titleKey, result.gate ?? result.error ?? "unavailable", result.detail);
             }
         }
         catch (e) {

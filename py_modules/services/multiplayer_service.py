@@ -47,7 +47,7 @@ from services.file_watcher_service import steam_game_running
 from services.round_saves import _write_real
 from services.stream_host import graphics_drivers, has_amd_graphics
 from services.update_checker_service import parse_version
-from utils import atomic_file, child_owner, chown_to_data_owner, ensure_dir, is_ra_game, load_json_file, to_int, user_file_target
+from utils import atomic_file, child_owner, chown_to_data_owner, ensure_dir, is_non_ra_game, is_ra_game, load_json_file, to_int, user_file_target
 from version_labels_store import VersionLabelsStore
 
 LEASE_SECONDS = 30
@@ -274,6 +274,7 @@ ERROR_VOTE_LOBBY = "vote_wait_lobby"
 ERROR_SWITCHING = "room_switching"
 ERROR_ROOM_LOCKED = "room_locked"
 ERROR_UPDATE_REQUIRED = "update_required"
+GUEST_NEEDS_UPDATE = "guest_needs_update"
 
 CHAT_GAP_SECONDS = 1
 
@@ -4558,6 +4559,10 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_VOTE_GAMES}
         if self._room is not room or room["state"] != "lobby" or (room["vote"] is not current):
             return {"ok": False, "error": ERROR_VOTE_OPEN}
+        if any(is_non_ra_game(game) for game in ids):
+            flagless = _flagless_guest(room)
+            if flagless is not None:
+                return {"ok": False, "error": ERROR_GATE, "gate": GUEST_NEEDS_UPDATE, "detail": {"name": flagless["name"]}}
         games = [{"gameId": game, "systemId": library[game]["systemId"],
                   "title": proto.clean_title(library[game]["title"]) or str(game),
                   "icon": proto.clean_icon(library[game].get("imageIcon"))} for game in ids]
@@ -4829,6 +4834,7 @@ class MultiplayerService:
                 "carried": {},
                 "vote": None,
                 "switching": False,
+                "nraChange": False,
                 "lounge": lounge.new_lounge(),
                 "countedRound": 0,
                 "give": None,
@@ -5089,49 +5095,58 @@ class MultiplayerService:
                     room["notice"] = None
                     self._announce()
                 return {"ok": True, "room": self._host_view(room)}
-            local, gate, detail, state = await asyncio.to_thread(self._host_answer, mode, game_id, core,
-                                                                 room["where"] == "online")
-            if local is not None:
-                described = await asyncio.to_thread(self._describe, mode, local)
-            else:
-                described = await asyncio.to_thread(self._describe_unsettled, game_id)
-            if described is None:
-                return {"ok": False, "error": ERROR_NO_GAME}
-            if self._room is not room or room["state"] != "lobby":
-                return {"ok": False, "error": ERROR_SEATED}
-            if mode == "stream" and room.get("streams") is None and local is not None:
-                failed = await self._open_streams(room, self._lobby_server() if room["where"] == "online" else None)
-                if self._room is not room:
-                    return {"ok": False, "error": ERROR_NO_ROOM}
-                if failed:
-                    decky.logger.info("multiplayer: the host's change to %s, stream was refused (%s)", game_id, failed)
-                    room["notice"] = {"code": failed, "detail": {}}
-                    self._announce()
-                    return {"ok": False, "error": ERROR_GATE, "gate": failed, "detail": {}}
-            elif mode != "stream" and room.get("streams") is not None:
-                room["streams"].close()
-                room["streams"] = None
-                self._release_game_sink()
-                if self._stream_host is not None:
-                    unpaired = await asyncio.to_thread(self._stream_host.unpair_quietly, SWITCH_UNPAIR_SECONDS)
-                    if unpaired and self._room is room:
-                        self._park_sunshine()
-                    else:
-                        wanted = self._sunshine_wanted
-                        self._spawn(asyncio.to_thread(
-                            self._stream_host.stop, True, lambda: self._sunshine_wanted != wanted))
-            if game_id != room["gameId"]:
-                saved = await asyncio.to_thread(self._game_options.get, game_id)
+            if is_non_ra_game(game_id):
+                flagless = _flagless_guest(room)
+                if flagless is not None:
+                    return {"ok": False, "error": ERROR_GATE, "gate": GUEST_NEEDS_UPDATE,
+                            "detail": {"name": flagless["name"]}}
+            room["nraChange"] = is_non_ra_game(game_id)
+            try:
+                local, gate, detail, state = await asyncio.to_thread(self._host_answer, mode, game_id, core,
+                                                                     room["where"] == "online")
+                if local is not None:
+                    described = await asyncio.to_thread(self._describe, mode, local)
+                else:
+                    described = await asyncio.to_thread(self._describe_unsettled, game_id)
+                if described is None:
+                    return {"ok": False, "error": ERROR_NO_GAME}
                 if self._room is not room or room["state"] != "lobby":
                     return {"ok": False, "error": ERROR_SEATED}
-                self._take_game_options(room, mode, described, saved)
-            room.update(described, mode=mode, local=local, hostState=state, hostGate=gate or "", hostDetail=detail)
-            if state:
-                decky.logger.info("multiplayer: the host changed to %s, %s, and isn't set up for it (%s)", game_id, mode, gate)
-            else:
-                decky.logger.info("multiplayer: the host changed to %s, %s on %s", game_id, mode, local["core"])
-            self._changed(room)
-            return {"ok": True, "room": self._host_view(room)}
+                if mode == "stream" and room.get("streams") is None and local is not None:
+                    failed = await self._open_streams(room, self._lobby_server() if room["where"] == "online" else None)
+                    if self._room is not room:
+                        return {"ok": False, "error": ERROR_NO_ROOM}
+                    if failed:
+                        decky.logger.info("multiplayer: the host's change to %s, stream was refused (%s)", game_id, failed)
+                        room["notice"] = {"code": failed, "detail": {}}
+                        self._announce()
+                        return {"ok": False, "error": ERROR_GATE, "gate": failed, "detail": {}}
+                elif mode != "stream" and room.get("streams") is not None:
+                    room["streams"].close()
+                    room["streams"] = None
+                    self._release_game_sink()
+                    if self._stream_host is not None:
+                        unpaired = await asyncio.to_thread(self._stream_host.unpair_quietly, SWITCH_UNPAIR_SECONDS)
+                        if unpaired and self._room is room:
+                            self._park_sunshine()
+                        else:
+                            wanted = self._sunshine_wanted
+                            self._spawn(asyncio.to_thread(
+                                self._stream_host.stop, True, lambda: self._sunshine_wanted != wanted))
+                if game_id != room["gameId"]:
+                    saved = await asyncio.to_thread(self._game_options.get, game_id)
+                    if self._room is not room or room["state"] != "lobby":
+                        return {"ok": False, "error": ERROR_SEATED}
+                    self._take_game_options(room, mode, described, saved)
+                room.update(described, mode=mode, local=local, hostState=state, hostGate=gate or "", hostDetail=detail)
+                if state:
+                    decky.logger.info("multiplayer: the host changed to %s, %s, and isn't set up for it (%s)", game_id, mode, gate)
+                else:
+                    decky.logger.info("multiplayer: the host changed to %s, %s on %s", game_id, mode, local["core"])
+                self._changed(room)
+                return {"ok": True, "room": self._host_view(room)}
+            finally:
+                room["nraChange"] = False
 
     def _take_game_options(self, room: dict, mode: str, described: dict, saved: dict) -> None:
         room["adapter"] = _saved_adapter(saved, described)
@@ -6169,6 +6184,11 @@ class MultiplayerService:
             self._bad_tag(room, peer, now)
             await conversation.say({"ok": False, "error": "friends_only" if pair is not None else "bad_code"})
             return
+        if not params["nra"] and (is_non_ra_game(room["gameId"]) or room["nraChange"] or (
+                _lists_non_ra(room["vote"]) and (not room["vote"]["ended"] or room["switching"]))):
+            decky.logger.info("multiplayer: a guest without non-RA support was refused while the room is on, or moving to, a non-RA game")
+            await conversation.say({"ok": False, "error": "update_required"})
+            return
         if (
             (door == "lan" and peer in room["bannedPeers"])
             or params["user"].lower() in room["bannedNames"]
@@ -6202,6 +6222,7 @@ class MultiplayerService:
             "rank": params["rank"],
             "model": params["model"],
             "pspLocal": params["pspLocal"],
+            "nra": params["nra"],
             "pads": 0,
             "rj": False,
             "ip": address,
@@ -6728,7 +6749,7 @@ class MultiplayerService:
             address = next((seat["ip"] for seat in _guests(room) if seat["door"] == "lan"), "") \
                 or _route_address() or room["address"]
             return {"room": room["id"], "name": room["name"], "title": room["title"], "where": room["where"],
-                    "exp": expires, "key": key, "address": address}
+                    "exp": expires, "key": key, "address": address, "gameId": room["gameId"]}
         joined = self._joined
         if joined is None:
             return None
@@ -6742,7 +6763,8 @@ class MultiplayerService:
             if key is None:
                 return None
         return {"room": row["room"], "name": row["name"], "title": row["title"], "where": row["where"],
-                "exp": reply["exp"], "key": key, "address": row["address"] if row["door"] == "lan" else ""}
+                "exp": reply["exp"], "key": key, "address": row["address"] if row["door"] == "lan" else "",
+                "gameId": row["gameId"]}
 
     def current_room(self):
         room = self._room
@@ -6855,7 +6877,8 @@ class MultiplayerService:
                     if taken else {"ulid": "", "pic": "", "rank": None}
                     for position, taken in enumerate(room["seats"])],
             "inbox": list(seat["inbox"]),
-            "vote": lounge.vote_view(room["vote"], lounge.voter_key(seat)),
+            "vote": None if not seat.get("nra") and _lists_non_ra(room["vote"])
+            else lounge.vote_view(room["vote"], lounge.voter_key(seat)),
             "lounge": lounge.lounge_view(room["lounge"]),
         }
         for position, taken in enumerate(room["seats"]):
@@ -7329,6 +7352,7 @@ class MultiplayerService:
                 self._model,
                 rank=self._rank(),
                 psp_local=True,
+                nra=True,
             )
             friend = ""
             if invite is not None:
@@ -7878,8 +7902,11 @@ class MultiplayerService:
         local = joined["local"]
         reason = joined["reason"] if proto.is_reason(joined["reason"]) else "unsupported_emulator"
         rank = self._rank()
+        game_id = local["gameId"] if local else 0
+        if is_non_ra_game(game_id) and not joined["row"].get("nra"):
+            game_id = 0
         said = (joined["ready"], joined["readyRev"], joined["readyRound"], joined["can"], reason,
-                local["gameId"] if local else 0, local["title"] if local else "", joined["launched"], joined["hardcore"],
+                game_id, local["title"] if local else "", joined["launched"], joined["hardcore"],
                 joined["seatState"], rank, joined["uhd"], self._pads, joined["rejoining"])
         if said != joined["said"]:
             joined["said"] = said
@@ -7897,7 +7924,7 @@ class MultiplayerService:
                 joined["seq"] += 1
         return proto.report(
             seq=joined["seq"], ready=joined["ready"], rev=joined["readyRev"], round_=joined["readyRound"],
-            can=joined["can"], reason=reason, game_id=local["gameId"] if local else 0,
+            can=joined["can"], reason=reason, game_id=game_id,
             title=local["title"] if local else "", launched=joined["launched"], hardcore=joined["hardcore"],
             seat_state=joined["seatState"], st=state, kb=kb, rank=rank,
             uhd=joined["uhd"] and joined["row"]["mode"] == "stream", pads=self._pads, rj=joined["rejoining"],
@@ -10646,6 +10673,14 @@ def _processes_naming(needle: str, environ: bool = False) -> list:
 
 def _guests(room: dict) -> list:
     return [seat for index, seat in enumerate(room["seats"]) if index > 0 and seat is not None]
+
+
+def _flagless_guest(room: dict):
+    return next((seat for seat in _guests(room) if not seat.get("nra")), None)
+
+
+def _lists_non_ra(vote) -> bool:
+    return vote is not None and any(is_non_ra_game(game["gameId"]) for game in vote["games"])
 
 
 def _listening(port: int, udp: bool = False) -> bool:

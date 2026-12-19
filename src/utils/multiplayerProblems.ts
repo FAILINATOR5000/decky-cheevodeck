@@ -95,6 +95,7 @@ const PROBLEM_TEXT: Record<string, string> = {
     unavailable: "Couldn't open a room on this network",
     lobby_unreachable: "Couldn't reach the online lobby",
     update_required: "Update CheevoDeck to use Play Together.",
+    guest_needs_update: "{{name}} needs to update CheevoDeck to play this game.",
     no_lobby: "Set a lobby server in Options first",
     lan_only: "This game links over LAN, so it plays Local only.",
     invite_expired: "That invite expired",
@@ -208,5 +209,5 @@ const ROOM_GAME_WHY: Record<string, string> = {
 
 export function roomGameWhy(language: LanguageCode, code: string, vars?: Record<string, string>): string {
     const text = ROOM_GAME_WHY[code];
-    return text ? t(language, text, vars) : problemText(language, code);
+    return text ? t(language, text, vars) : problemText(language, code, vars);
 }

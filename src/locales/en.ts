@@ -3678,6 +3678,7 @@ export const EN: LocaleTable = {
     "Invite sent to {{name}}": "Invite sent to {{name}}",
     "No friends to invite yet.": "No friends to invite yet.",
     "Update CheevoDeck to use Play Together.": "Update CheevoDeck to use Play Together.",
+    "{{name}} needs to update CheevoDeck to play this game.": "{{name}} needs to update CheevoDeck to play this game.",
     "That request isn't there anymore": "That request isn't there anymore",
     "Someone else is in that seat now": "Someone else is in that seat now",
     "Pick a friend to invite to your room.": "Pick a friend to invite to your room.",

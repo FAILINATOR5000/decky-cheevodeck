@@ -3536,6 +3536,7 @@ const JA: LocaleTable = {
     "Invite sent to {{name}}": "{{name}}に招待を送りました",
     "No friends to invite yet.": "招待できるフレンドがまだいません。",
     "Update CheevoDeck to use Play Together.": "Play Togetherを使うにはCheevoDeckを更新してください。",
+    "{{name}} needs to update CheevoDeck to play this game.": "このゲームを遊ぶには、{{name}}がCheevoDeckを更新する必要があります。",
     "That request isn't there anymore": "その申請はもうありません",
     "Someone else is in that seat now": "その席には別の人が座っています",
     "Pick a friend to invite to your room.": "ルームに招待するフレンドを選んでください。",
