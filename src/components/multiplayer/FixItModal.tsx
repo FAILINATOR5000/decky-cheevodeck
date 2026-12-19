@@ -31,6 +31,7 @@ import { DesktopToolButtons } from "../game/DesktopToolButtons";
 import { FocusTarget } from "../ui/FocusTarget";
 import { HeadingStop } from "../ui/HeadingStop";
 import { ProgressBar } from "../ui/ProgressBar";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { STATE_LOOKS } from "./ModeChart";
 import { showMultiplayerProblem } from "./ProblemModal";
 
@@ -523,62 +524,64 @@ function FixItModal(props: { language: LanguageCode; request: FixItRequest; clos
 
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
-            <HeadingStop focusKey="fix:title" autoFocus={briefing} outerStyle={{ marginBottom: "12px" }}
-                style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, display: "flex", alignItems: "center", gap: "10px" }}>
-                <look.Icon style={{ color: look.color, flexShrink: 0 }} />
-                {title}
-            </HeadingStop>
-            {needsDolphin && (
-                <Line color={errorRed}>{t(language, "Scan failed because you do not have Dolphin's Flatpak. New fix plan proposed.")}</Line>
-            )}
-            {phase === "running" && live ? (
-                <div>
-                    <div style={{ ...smallTextStyle(), marginBottom: "8px" }}>
-                        {t(language, "Step {{step}} of {{count}}", { step: live.current + 1, count: live.steps.length })}
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <HeadingStop focusKey="fix:title" autoFocus={briefing} outerStyle={{ marginBottom: "12px" }}
+                    style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, display: "flex", alignItems: "center", gap: "10px" }}>
+                    <look.Icon style={{ color: look.color, flexShrink: 0 }} />
+                    {title}
+                </HeadingStop>
+                {needsDolphin && (
+                    <Line color={errorRed}>{t(language, "Scan failed because you do not have Dolphin's Flatpak. New fix plan proposed.")}</Line>
+                )}
+                {phase === "running" && live ? (
+                    <div>
+                        <div style={{ ...smallTextStyle(), marginBottom: "8px" }}>
+                            {t(language, "Step {{step}} of {{count}}", { step: live.current + 1, count: live.steps.length })}
+                        </div>
+                        {live.steps.map((row, index) => renderProgress(live, row, index))}
                     </div>
-                    {live.steps.map((row, index) => renderProgress(live, row, index))}
-                </div>
-            ) : live?.failed ? (
-                <div>{renderFailure(live)}</div>
-            ) : phase === "done" && ended !== null ? (
-                <div>{renderOutcome(ended)}</div>
-            ) : renderPlan()}
-            <Focusable key={`fix:buttons:${phase}`} style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "16px" }}
-                flow-children="column">
-                {(phase === "running" || (phase === "ready" && plan.steps.length > 0)) && (
-                    <FocusTarget focusKey="fix:run">
-                        <DialogButton disabled={phase === "running"} onClick={start}>
-                            {phase === "running" ? t(language, "Working...") : t(language, "Fix It")}
+                ) : live?.failed ? (
+                    <div>{renderFailure(live)}</div>
+                ) : phase === "done" && ended !== null ? (
+                    <div>{renderOutcome(ended)}</div>
+                ) : renderPlan()}
+                <Focusable key={`fix:buttons:${phase}`} style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "16px" }}
+                    flow-children="column">
+                    {(phase === "running" || (phase === "ready" && plan.steps.length > 0)) && (
+                        <FocusTarget focusKey="fix:run">
+                            <DialogButton disabled={phase === "running"} onClick={start}>
+                                {phase === "running" ? t(language, "Working...") : t(language, "Fix It")}
+                            </DialogButton>
+                        </FocusTarget>
+                    )}
+                    {heldFile && request.forget && (
+                        <FocusTarget focusKey="fix:repick">
+                            <DialogButton onClick={pickAnother}>
+                                {t(language, "Pick a Different File")}
+                            </DialogButton>
+                        </FocusTarget>
+                    )}
+                    {phase === "ready" && request.forget && answer.detail.picked && (
+                        <FocusTarget focusKey="fix:forget">
+                            <DialogButton
+                                onClick={() => {
+                                    close();
+                                    void request.forget?.();
+                                }}
+                            >
+                                {t(language, "Forget This File")}
+                            </DialogButton>
+                        </FocusTarget>
+                    )}
+                    {phase === "ready" && noPlanForShortcut && request.tools && (
+                        <DesktopToolButtons language={language} tools={request.tools} close={close} />
+                    )}
+                    <FocusTarget focusKey="fix:close">
+                        <DialogButton autoFocus={phase !== "ready" || plan.steps.length === 0} onClick={close}>
+                            {t(language, "Close")}
                         </DialogButton>
                     </FocusTarget>
-                )}
-                {heldFile && request.forget && (
-                    <FocusTarget focusKey="fix:repick">
-                        <DialogButton onClick={pickAnother}>
-                            {t(language, "Pick a Different File")}
-                        </DialogButton>
-                    </FocusTarget>
-                )}
-                {phase === "ready" && request.forget && answer.detail.picked && (
-                    <FocusTarget focusKey="fix:forget">
-                        <DialogButton
-                            onClick={() => {
-                                close();
-                                void request.forget?.();
-                            }}
-                        >
-                            {t(language, "Forget This File")}
-                        </DialogButton>
-                    </FocusTarget>
-                )}
-                {phase === "ready" && noPlanForShortcut && request.tools && (
-                    <DesktopToolButtons language={language} tools={request.tools} close={close} />
-                )}
-                <FocusTarget focusKey="fix:close">
-                    <DialogButton autoFocus={phase !== "ready" || plan.steps.length === 0} onClick={close}>
-                        {t(language, "Close")}
-                    </DialogButton>
-                </FocusTarget>
+                </Focusable>
             </Focusable>
         </ModalRoot>
     );
