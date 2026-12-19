@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { logError } from "./errors";
 import { multiplayerRoomMarker, subscribeMultiplayerRoom } from "./multiplayerRoomState";
+import { isGameId } from "./raGame";
 import { setDucking, setIncomingVolume } from "./voiceChat";
 
 type Stream = { id: number; app: string };
@@ -283,7 +284,7 @@ async function pass() {
 
 function save() {
     saveTimer = null;
-    if (game > 0 && output) {
+    if (isGameId(game) && output) {
         void multiplayerRoomVolumesSet(game, level, incoming, output, duck, duckStrength)
             .catch((e) => logError("game volume: saving the room volumes", e));
     }

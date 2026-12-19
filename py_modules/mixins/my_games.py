@@ -4,7 +4,7 @@ import time
 import decky
 from mixins._context import PluginContext
 from services.friends_service import _parse_ra_utc_timestamp
-from utils import norm_game_id, to_int
+from utils import is_ra_game, norm_game_id, to_int
 
 
 MY_GAMES_STALE_SECONDS = 6 * 60 * 60
@@ -63,7 +63,7 @@ class MyGamesMixin(PluginContext):
         if not ulid or not current or self._active_ulid() != ulid:
             return
         if current == norm_game_id(result.get("cachedGameId")):
-            if await asyncio.to_thread(self.recent_games_store.list_ids):
+            if any(is_ra_game(game_id) for game_id in await asyncio.to_thread(self.recent_games_store.list_ids)):
                 return
         await self.note_game_played(current)
         if self._debug_logging:

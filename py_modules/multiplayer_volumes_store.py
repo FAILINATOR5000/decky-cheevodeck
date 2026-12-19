@@ -7,7 +7,10 @@ from multiplayer_protocol import is_ulid
 
 from utils import (
     NewerSchemaFile,
+    game_id_from_key,
+    is_game_id,
     is_newer_schema,
+    is_non_ra_game,
     load_json_file,
     refuse_newer_file,
     report_newer_schema,
@@ -17,6 +20,7 @@ from utils import (
 
 CURRENT_SCHEMA_VERSION = 1
 FILENAME = "multiplayer_volumes.json"
+NRA_FILENAME = "multiplayer_volumes_nra.json"
 
 DEFAULT_GAMES = {"speaker": 60, "headset": 90, "external": 60}
 DEFAULT_INCOMING = 100
@@ -58,17 +62,26 @@ class MultiplayerVolumesStore:
     def _path(self) -> Path:
         return self._base_dir / FILENAME
 
-    def _games(self) -> dict:
-        raw = load_json_file(self._path(), {})
+    def _nra_path(self) -> Path:
+        return self._base_dir / NRA_FILENAME
+
+    def _games(self, nra: bool = False) -> dict:
+        path = self._nra_path() if nra else self._path()
+        raw = load_json_file(path, {})
         if is_newer_schema(raw, CURRENT_SCHEMA_VERSION):
-            report_newer_schema(self._path())
+            report_newer_schema(path)
             return {}
         games = raw.get("games") if isinstance(raw, dict) else None
         if not isinstance(games, dict):
             return {}
         kept = {}
         for key, row in games.items():
-            if not isinstance(key, str) or not key.isdigit() or not isinstance(row, dict):
+            if nra:
+                if not is_non_ra_game(game_id_from_key(key)):
+                    continue
+            elif not isinstance(key, str) or not key.isdigit():
+                continue
+            if not isinstance(row, dict):
                 continue
             levels = {}
             for output in OUTPUTS:
@@ -84,10 +97,11 @@ class MultiplayerVolumesStore:
             kept[key] = {**levels, "used": used if type(used) is int else 0}
         return kept
 
-    def _save(self, games: dict) -> bool:
+    def _save(self, games: dict, nra: bool = False) -> bool:
+        path = self._nra_path() if nra else self._path()
         try:
-            refuse_newer_file(self._path(), CURRENT_SCHEMA_VERSION)
-            save_json_file(self._path(), {"schemaVersion": CURRENT_SCHEMA_VERSION, "games": games}, compact=True)
+            refuse_newer_file(path, CURRENT_SCHEMA_VERSION)
+            save_json_file(path, {"schemaVersion": CURRENT_SCHEMA_VERSION, "games": games}, compact=True)
         except NewerSchemaFile:
             return False
         except OSError as e:
@@ -97,8 +111,9 @@ class MultiplayerVolumesStore:
 
     def get(self, game_id: int, output: str = "speaker") -> dict:
         output = output if output in OUTPUTS else "speaker"
+        nra = is_non_ra_game(game_id)
         with self._lock:
-            row = self._games().get(str(game_id)) if self._ulid and game_id > 0 else None
+            row = self._games(nra).get(str(game_id)) if self._ulid and is_game_id(game_id) else None
         pair = row.get(output) if row is not None else None
         if pair is None:
             return {"game": DEFAULT_GAMES[output], "incoming": DEFAULT_INCOMING, **_duck(output, {})}
@@ -107,26 +122,31 @@ class MultiplayerVolumesStore:
     def set(self, game_id: int, game, incoming, output: str = "speaker", duck=None, duck_strength=None) -> bool:
         game = _level(game)
         incoming = _level(incoming)
-        if game is None or incoming is None or game_id <= 0 or output not in OUTPUTS:
+        if game is None or incoming is None or not is_game_id(game_id) or output not in OUTPUTS:
             return False
+        nra = is_non_ra_game(game_id)
         if output in DEFAULT_DUCKS and (type(duck) is not bool or duck_strength not in DUCK_STRENGTHS
                                         or type(duck_strength) is not int):
             duck, duck_strength = DEFAULT_DUCKS[output], DEFAULT_DUCK_STRENGTH
         with self._lock:
             if not self._ulid:
                 return False
-            games = self._games()
+            games = self._games(nra)
             row = games.get(str(game_id), {})
             row[output] = {"game": game, "incoming": incoming}
             if output in DEFAULT_DUCKS:
                 row[output].update(duck=duck, duckStrength=duck_strength)
             row["used"] = int(time.time())
             games[str(game_id)] = row
-            return self._save(games)
+            return self._save(games, nra)
 
     def clear(self) -> None:
         with self._lock:
             try:
                 self._path().unlink(missing_ok=True)
+            except OSError as e:
+                decky.logger.warning("multiplayer: couldn't clear the room volumes (%s)", type(e).__name__)
+            try:
+                self._nra_path().unlink(missing_ok=True)
             except OSError as e:
                 decky.logger.warning("multiplayer: couldn't clear the room volumes (%s)", type(e).__name__)

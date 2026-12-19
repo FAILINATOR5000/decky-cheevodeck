@@ -6,7 +6,10 @@ from typing import Any, Optional
 
 from utils import (
     ensure_dir,
+    is_game_id,
     is_newer_schema,
+    is_non_ra_game,
+    is_ra_game,
     load_json_file,
     norm_game_id,
     refuse_newer_file,
@@ -19,6 +22,8 @@ from utils import (
 
 CURRENT_SCHEMA_VERSION = 1
 FILENAME = "game_collections.json"
+NRA_SCHEMA_VERSION = 1
+NRA_FILENAME = "game_collections_nra.json"
 
 FAVORITES_ID = "favorites"
 
@@ -40,7 +45,7 @@ def clean_game(raw: Any) -> Optional[dict]:
         return None
     game_id = norm_game_id(raw.get("gameId"))
     title = _text(raw.get("title"), TITLE_MAX_LEN)
-    if game_id is None or game_id <= 0 or not title:
+    if not is_game_id(game_id) or not title:
         return None
     return {
         "gameId": game_id,
@@ -66,7 +71,7 @@ def _clean_collection(raw: Any) -> Optional[dict]:
     seen = set()
     for item in raw.get("games") if isinstance(raw.get("games"), list) else []:
         game = clean_game(item)
-        if game is None or game["gameId"] in seen:
+        if game is None or not is_ra_game(game["gameId"]) or game["gameId"] in seen:
             continue
         seen.add(game["gameId"])
         games.append(game)
@@ -83,6 +88,25 @@ def _favorites() -> dict:
     return {"id": FAVORITES_ID, "name": "", "createdAt": int(time.time()), "games": []}
 
 
+def _main_file(data: dict) -> dict:
+    return {
+        "schemaVersion": CURRENT_SCHEMA_VERSION,
+        "collections": [
+            {**collection, "games": [game for game in collection["games"] if is_ra_game(game["gameId"])]}
+            for collection in data["collections"]
+        ],
+    }
+
+
+def _nra_file(data: dict) -> dict:
+    collections = {}
+    for collection in data["collections"]:
+        games = [game for game in collection["games"] if is_non_ra_game(game["gameId"])]
+        if games:
+            collections[collection["id"]] = games
+    return {"schemaVersion": NRA_SCHEMA_VERSION, "collections": collections}
+
+
 class GameCollectionsStore:
     def __init__(self, *, base_dir: Path):
         self._base_dir = base_dir
@@ -96,6 +120,9 @@ class GameCollectionsStore:
 
     def _path(self) -> Path:
         return self._base_dir / FILENAME
+
+    def _nra_path(self) -> Path:
+        return self._base_dir / NRA_FILENAME
 
     def _load(self) -> dict:
         raw = load_json_file(self._path(), {})
@@ -114,11 +141,38 @@ class GameCollectionsStore:
 
         if not any(collection["id"] == FAVORITES_ID for collection in collections):
             collections.insert(0, _favorites())
+        self._merge_nra(collections)
         return {"schemaVersion": CURRENT_SCHEMA_VERSION, "collections": collections}
 
-    def _save(self, data: dict) -> None:
+    def _merge_nra(self, collections: list) -> None:
+        sidecar = self._nra_path()
+        raw = load_json_file(sidecar, {})
+        if is_newer_schema(raw, NRA_SCHEMA_VERSION):
+            report_newer_schema(sidecar)
+            return
+        if not isinstance(raw, dict) or to_int(raw.get("schemaVersion"), 0) != NRA_SCHEMA_VERSION \
+                or not isinstance(raw.get("collections"), dict):
+            return
+        for collection in collections:
+            rows = raw["collections"].get(collection["id"])
+            if not isinstance(rows, list):
+                continue
+            seen = {game["gameId"] for game in collection["games"]}
+            for item in rows:
+                game = clean_game(item)
+                if game is None or not is_non_ra_game(game["gameId"]) or game["gameId"] in seen:
+                    continue
+                seen.add(game["gameId"])
+                collection["games"].append(game)
+
+    def _save(self, data: dict, *, main: bool = True, nra: bool = False) -> None:
         refuse_newer_file(self._path(), CURRENT_SCHEMA_VERSION)
-        save_json_file(self._path(), data, compact=True)
+        if nra:
+            refuse_newer_file(self._nra_path(), NRA_SCHEMA_VERSION)
+        if main:
+            save_json_file(self._path(), _main_file(data), compact=True)
+        if nra:
+            save_json_file(self._nra_path(), _nra_file(data), compact=True)
 
     def _find(self, data: dict, collection_id: Any) -> Optional[dict]:
         for collection in data["collections"]:
@@ -161,7 +215,7 @@ class GameCollectionsStore:
                 first_game["addedAt"] = now
                 collection["games"].append(first_game)
             data["collections"].append(collection)
-            self._save(data)
+            self._save(data, nra=first_game is not None and is_non_ra_game(first_game["gameId"]))
         return {"ok": True, "id": collection["id"], "collections": data["collections"]}
 
     @refuses_newer_schema
@@ -197,8 +251,9 @@ class GameCollectionsStore:
                 error = "notFound" if collection is None else "builtin"
                 return {"ok": False, "error": error, "collections": data["collections"]}
 
+            held_nra = any(is_non_ra_game(game["gameId"]) for game in collection["games"])
             data["collections"].remove(collection)
-            self._save(data)
+            self._save(data, nra=held_nra)
         return {"ok": True, "collections": data["collections"]}
 
     @refuses_newer_schema
@@ -214,7 +269,8 @@ class GameCollectionsStore:
             if all(saved["gameId"] != row["gameId"] for saved in collection["games"]):
                 row["addedAt"] = int(time.time())
                 collection["games"].append(row)
-                self._save(data)
+                nra = is_non_ra_game(row["gameId"])
+                self._save(data, main=not nra, nra=nra)
         return {"ok": True, "collections": data["collections"]}
 
     @refuses_newer_schema
@@ -229,5 +285,6 @@ class GameCollectionsStore:
             kept = [saved for saved in collection["games"] if saved["gameId"] != target]
             if len(kept) != len(collection["games"]):
                 collection["games"] = kept
-                self._save(data)
+                nra = is_non_ra_game(target)
+                self._save(data, main=not nra, nra=nra)
         return {"ok": True, "collections": data["collections"]}
