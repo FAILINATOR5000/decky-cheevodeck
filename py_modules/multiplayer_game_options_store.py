@@ -12,6 +12,7 @@ from play_picks_store import clean_pick
 from utils import (
     NewerSchemaFile,
     ensure_dir,
+    is_game_id,
     is_newer_schema,
     load_json_file,
     refuse_newer_file,
@@ -120,7 +121,7 @@ class MultiplayerGameOptionsStore:
 
     def _path(self, game_id: int):
         ulid = str(self._settings_store.load_config().get("activeUlid") or "")
-        if not is_ulid(ulid) or type(game_id) is not int or not 0 < game_id < 1 << 31:
+        if not is_ulid(ulid) or not is_game_id(game_id):
             return None
         return self._root / ulid / f"{game_id}.json"
 

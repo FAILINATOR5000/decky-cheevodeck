@@ -14,6 +14,7 @@ from utils import (
     TAG_STRIP_PATTERN,
     clean_tag_prefix,
     ensure_dir,
+    game_id_from_key,
     is_newer_schema,
     load_json_file,
     norm_game_id,
@@ -151,7 +152,7 @@ class NotesStore:
         return str(normalized)
 
     def _path_for_game_key(self, key: str, notes_dir: Path) -> Path:
-        if not key or not key.isdigit():
+        if game_id_from_key(key) is None:
             raise ValueError(f"invalid notes game key: {key!r}")
         return notes_dir / f"{key}.json"
 

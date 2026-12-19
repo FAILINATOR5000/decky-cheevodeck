@@ -4,6 +4,8 @@ import json
 import re
 import struct
 
+from utils import is_game_id
+
 PORT = 49731
 
 KIND = "cheevodeck.nearby"
@@ -377,10 +379,6 @@ def make_offer(key: bytes, nonce: str, info: dict) -> bytes:
     return encode(body)
 
 
-def _is_game_id(value) -> bool:
-    return type(value) is int and 0 < value < 2 ** 31
-
-
 def _milestones_summary(value):
     if value is None:
         return None
@@ -420,7 +418,7 @@ def read_offer(key: bytes, message, nonce: str):
         or not 0 < port < 65536
         or model is None
         or host is None
-        or (game_id is not None and not _is_game_id(game_id))
+        or (game_id is not None and not is_game_id(game_id))
         or (title is not None and not isinstance(title, str))
         or not all(value is None or _is_count(value) for value in counts)
         or milestones is False
@@ -464,7 +462,7 @@ def read_fetch_params(raw):
     if not isinstance(raw, dict) or raw.get("kind") not in DATA_KINDS:
         return None
     game_id = raw.get("gameId")
-    if game_id is not None and not _is_game_id(game_id):
+    if game_id is not None and not is_game_id(game_id):
         return None
     model = _clean_text(raw.get("model"), _MODEL_MAX)
     host = _clean_text(raw.get("host"), _HOST_MAX)

@@ -15,6 +15,7 @@ from utils import (
     atomic_file,
     child_owner,
     ensure_dir,
+    is_game_id,
     is_newer_schema,
     load_json_file,
     open_dir,
@@ -63,13 +64,13 @@ class SaveBackups:
 
     def has_backups(self, game_id: int) -> bool:
         try:
-            return game_id > 0 and any(_GROUP.fullmatch(name) for name in os.listdir(self._root / str(game_id)))
+            return is_game_id(game_id) and any(_GROUP.fullmatch(name) for name in os.listdir(self._root / str(game_id)))
         except OSError:
             return False
 
     def _wanted(self, target: dict, trigger: str) -> bool:
         game_id = target["gameId"]
-        if trigger not in TRIGGERS or game_id < 0:
+        if trigger not in TRIGGERS or (game_id != 0 and not is_game_id(game_id)):
             return False
         cfg = self._settings_store.load_config()
         play_on = cfg.get("playBackups", True) is not False
@@ -316,7 +317,7 @@ class SaveBackups:
 
     def restore(self, game_id: int, backup_id: str) -> dict:
         group, _sep, name = str(backup_id).partition("/")
-        if game_id <= 0 or not _GROUP.fullmatch(group) or not _STAMP.fullmatch(name):
+        if not is_game_id(game_id) or not _GROUP.fullmatch(group) or not _STAMP.fullmatch(name):
             return {"ok": False, "error": "gone"}
         if emulator_running():
             return {"ok": False, "error": "running"}
@@ -379,7 +380,7 @@ class SaveBackups:
         return {"ok": True}
 
     def clear_game(self, game_id: int) -> bool:
-        if game_id < 0:
+        if game_id != 0 and not is_game_id(game_id):
             return False
         with self._lock:
             return self._remove(self._root / str(game_id))
@@ -593,4 +594,4 @@ def _sync_dir(folder: Path) -> None:
 
 def clean_game_id(value) -> int:
     game_id = to_int(value, 0)
-    return game_id if 0 < game_id < 1 << 31 else 0
+    return game_id if is_game_id(game_id) else 0

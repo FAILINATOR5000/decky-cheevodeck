@@ -8,6 +8,7 @@ from multiplayer_protocol import is_ulid
 from utils import (
     NewerSchemaFile,
     ensure_dir,
+    is_game_id,
     is_newer_schema,
     load_json_file,
     refuse_newer_file,
@@ -36,7 +37,7 @@ class SaveBackupSettingsStore:
 
     def _path(self, game_id: int):
         ulid = self._account()
-        if not ulid or not 0 < game_id < 1 << 31:
+        if not ulid or not is_game_id(game_id):
             return None
         return self._root / ulid / f"{game_id}.json"
 

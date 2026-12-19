@@ -11,6 +11,7 @@ import data_transfer
 from utils import (
     NewerSchemaFile,
     ensure_dir,
+    game_id_from_key,
     is_newer_schema,
     load_json_file,
     norm_game_id,
@@ -91,12 +92,12 @@ class GuidesStore:
         if normalized is None:
             return None
         key = str(normalized)
-        if not key.isdigit():
+        if game_id_from_key(key) is None:
             return None
         return key
 
     def _path_for_game_key(self, key: str) -> Path:
-        if not key or not key.isdigit():
+        if game_id_from_key(key) is None:
             raise ValueError(f"invalid guides game key: {key!r}")
         return self._guides_dir / f"{key}_guides.json"
 

@@ -14,7 +14,7 @@ import multiplayer_session as session
 from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
 from mixins._context import PluginContext
 from services.dolphin_game_mappings import mapping_system
-from utils import to_int, write_all_or_nothing
+from utils import is_game_id, to_int, write_all_or_nothing
 
 
 STEAMDECK_CONTROLLER_VID = "28de"
@@ -203,13 +203,13 @@ class DolphinMapperMixin(PluginContext):
 
     async def dolphin_game_mappings(self, game_id: int = 0):
         game_id = to_int(game_id, 0)
-        if game_id <= 0:
+        if not is_game_id(game_id):
             return {"ok": False}
         return await asyncio.to_thread(self._dolphin_game_mappings_sync, game_id)
 
     async def set_dolphin_game_passthrough(self, game_id: int = 0, enabled: bool = False):
         game_id = to_int(game_id, 0)
-        if game_id <= 0:
+        if not is_game_id(game_id):
             return {"ok": False}
         saved = await asyncio.to_thread(self.dolphin_launch_mappings.set_passthrough, game_id, enabled is True)
         if saved is None:
@@ -223,7 +223,7 @@ class DolphinMapperMixin(PluginContext):
 
     async def press_dolphin_sync(self, game_id: int = 0):
         game_id = to_int(game_id, 0)
-        if game_id <= 0:
+        if not is_game_id(game_id):
             return {"ok": False}
         return await asyncio.to_thread(self._press_sync_sync, game_id)
 
@@ -253,7 +253,7 @@ class DolphinMapperMixin(PluginContext):
 
     async def set_dolphin_game_mapping(self, game_id: int = 0, slot: str = "", mapping_id: str = ""):
         game_id = to_int(game_id, 0)
-        if game_id <= 0 or not isinstance(slot, str) or not isinstance(mapping_id, str):
+        if not is_game_id(game_id) or not isinstance(slot, str) or not isinstance(mapping_id, str):
             return {"ok": False}
         saved = await asyncio.to_thread(self.dolphin_launch_mappings.set_slot, game_id, slot, mapping_id)
         if saved is None:
@@ -262,7 +262,7 @@ class DolphinMapperMixin(PluginContext):
 
     async def dolphin_mapping_play_started(self, game_id: int = 0, choice=None, pads: int = 0):
         game_id = to_int(game_id, 0)
-        if game_id <= 0:
+        if not is_game_id(game_id):
             return {"ok": False}
         await asyncio.to_thread(self.multiplayer_service.shaders_before_play, game_id,
                                 choice if isinstance(choice, dict) else None)

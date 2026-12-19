@@ -47,7 +47,7 @@ from services.file_watcher_service import steam_game_running
 from services.round_saves import _write_real
 from services.stream_host import graphics_drivers, has_amd_graphics
 from services.update_checker_service import parse_version
-from utils import atomic_file, child_owner, chown_to_data_owner, ensure_dir, load_json_file, to_int, user_file_target
+from utils import atomic_file, child_owner, chown_to_data_owner, ensure_dir, is_ra_game, load_json_file, to_int, user_file_target
 from version_labels_store import VersionLabelsStore
 
 LEASE_SECONDS = 30
@@ -2276,6 +2276,8 @@ class MultiplayerService:
         return {"ok": True}
 
     def version_labels_needed(self, game_id: int) -> bool:
+        if not is_ra_game(game_id):
+            return False
         failed = self._labels_failed.get(game_id)
         if failed is not None and time.monotonic() - failed < LABELS_RETRY_SECONDS:
             return False

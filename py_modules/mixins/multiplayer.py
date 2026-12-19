@@ -5,7 +5,7 @@ import decky
 import retroarch_menu_hotkey as menu_hotkey
 import retroarch_quit_hotkey as quit_hotkey
 from mixins._context import PluginContext
-from utils import is_ra_game, to_int
+from utils import is_game_id, is_ra_game, to_int
 
 
 class MultiplayerMixin(PluginContext):
@@ -240,7 +240,7 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_search_marks(self, game_ids=None):
         wanted = [to_int(value, 0) for value in game_ids] if isinstance(game_ids, list) else []
-        return await asyncio.to_thread(self.multiplayer_service.search_marks, [gid for gid in wanted if gid > 0][:60])
+        return await asyncio.to_thread(self.multiplayer_service.search_marks, [gid for gid in wanted if is_game_id(gid)][:60])
 
     async def multiplayer_prepare_play(self, game_id: int = 0, original: str = "", name: str = "", choice=None,
                                        steam_input=None, pads: int = 0, base_id=None):

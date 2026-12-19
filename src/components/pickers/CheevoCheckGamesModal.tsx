@@ -19,6 +19,7 @@ import { t, type LanguageCode } from "../../locales";
 import type { CheevoCheckBrowseRow, CheevoCheckListKind } from "../../types";
 import { MOSAIC_TILES, todaysAllSystemsGames } from "../../utils/allSystemsMosaic";
 import { logError } from "../../utils/errors";
+import { isGameId } from "../../utils/raGame";
 import { readMyGames, useMyGames } from "../../utils/myGames";
 import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
@@ -126,7 +127,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
     }, [props.recentGames]);
 
     const recentRows = useMemo(() => {
-        const byId = new Map(rows.filter((row) => row.gameId > 0).map((row) => [row.gameId, row]));
+        const byId = new Map(rows.filter((row) => isGameId(row.gameId)).map((row) => [row.gameId, row]));
         const found: CheevoCheckBrowseRow[] = [];
         for (const gameId of recentIds) {
             const row = byId.get(gameId);
@@ -296,7 +297,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
     const handleCancel = useModalBack(stepBack, close);
 
     function handlePickRow(row: CheevoCheckBrowseRow) {
-        if (multi && row.gameId > 0) {
+        if (multi && isGameId(row.gameId)) {
             if (pickedRef.current.includes(row.gameId)) {
                 setPicked(pickedRef.current.filter((gameId) => gameId !== row.gameId));
             }
@@ -308,7 +309,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
             }
             return;
         }
-        if (row.gameId > 0) {
+        if (isGameId(row.gameId)) {
             if (selectedSystem && selectedSystem.id < 0 && row.systemId > 0) {
                 void saveCheevoCheckLastSystemId(row.systemId).catch((e) => {
                     logError("saveCheevoCheckLastSystemId", e);
@@ -843,7 +844,7 @@ const ResultRow = React.memo(function ResultRow(props: ResultRowProps) {
     const { row, consoleIconUrl, list, added } = props;
     const { language, showIcons, metrics } = list;
 
-    const openable = row.gameId > 0;
+    const openable = isGameId(row.gameId);
     const searchable = !openable && row.searchTitle.length > 0;
     const { iconDataUri, cold } = useResilientGameIcon(
         openable ? row.gameId : null,

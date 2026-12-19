@@ -1,5 +1,7 @@
 import json
 
+from utils import is_game_id
+
 KINDS = ("all", "tracked", "notes", "guides", "events", "milestones")
 
 ALL_PARTS = ("tracked", "notes", "guides")
@@ -170,7 +172,7 @@ def notes_payload(game_id: int, entry: dict) -> dict:
 
 def read_notes(raw, game_id: int, schema: int):
     bad = (None, "payload_mismatch")
-    if not isinstance(raw, dict) or not _is_id(raw.get("gameId")) or raw["gameId"] != game_id:
+    if not isinstance(raw, dict) or not is_game_id(raw.get("gameId")) or raw["gameId"] != game_id:
         return bad
     version = raw.get("schemaVersion")
     if type(version) is not int or version < 1:
@@ -393,7 +395,7 @@ def _scroll_value(value) -> bool:
 
 
 def read_guides(raw, game_id: int):
-    if not isinstance(raw, dict) or not _is_id(raw.get("gameId")) or raw["gameId"] != game_id:
+    if not isinstance(raw, dict) or not is_game_id(raw.get("gameId")) or raw["gameId"] != game_id:
         return None
     mapping = raw.get("gamefaqs")
     if mapping is not None and not (isinstance(mapping, dict) and all(_short_text(v) for v in mapping.values())):

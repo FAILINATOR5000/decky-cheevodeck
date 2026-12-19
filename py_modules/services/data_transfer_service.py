@@ -9,7 +9,7 @@ import data_transfer
 import nearby_protocol
 from notifications import emit_notification
 from notes_store import CURRENT_SCHEMA_VERSION as NOTES_SCHEMA
-from utils import ensure_dir, norm_game_id, write_file_atomic
+from utils import ensure_dir, is_ra_game, norm_game_id, write_file_atomic
 
 DATA_EVENT = "cheevodeck_data_imported"
 
@@ -41,7 +41,7 @@ BACKUPS_DIR = "data-transfer-backups"
 BACKUPS_KEPT = 5
 
 _BACKUP_NAME = re.compile(
-    r"^(tracked-\d+|notes-\d+|guides-\d+|events|milestones(?:_sealed)?(?:-moved)?)-(\d+)\.json$"
+    r"^(tracked-\d+|notes--?\d+|guides--?\d+|events|milestones(?:_sealed)?(?:-moved)?)-(\d+)\.json$"
 )
 
 _KIND_TITLES = {
@@ -385,6 +385,8 @@ class DataTransferService:
         if own != game_id:
             return {"ok": False, "error": "different_game"}
         if kind == "tracked":
+            if not is_ra_game(own):
+                return {"ok": False, "error": "nothing"}
             tracked = self._settings_store.load_tracked_for_game(own)
             if not tracked["achievementIds"]:
                 return {"ok": False, "error": "nothing"}
