@@ -22,6 +22,7 @@ import { chunkAnchorHtml, findChunkForLine, spotTarget, type GuideSpot } from ".
 import { getCachedGuidePages, logGuidesDebug } from "../../api";
 import { achievementGreen, bodyTextStyle, regularButtonSpacingStyle, warnAmber } from "../../utils/style";
 import { quickAccessWindow } from "../../utils/quickAccess";
+import { clearOpenReaderFlush, setOpenReaderFlush } from "../../utils/quickGuide";
 import { NETWORK_WAIT_MS, useSlowWait } from "../../hooks/useSlowWait";
 import { InlineSpinner } from "../ui/InlineSpinner";
 
@@ -154,6 +155,12 @@ export function GuidesQamReader(props: GuidesQamReaderProps) {
             }
             void persistRef.current();
         };
+    }, []);
+
+    useEffect(() => {
+        const flush = () => persistRef.current();
+        setOpenReaderFlush(flush);
+        return () => clearOpenReaderFlush(flush);
     }, []);
 
     useEffect(() => {

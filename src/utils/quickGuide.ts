@@ -34,3 +34,19 @@ export function useQuickGuide(): QuickGuideState {
 
     return state;
 }
+
+let openReaderFlush: (() => Promise<void>) | null = null;
+
+export function setOpenReaderFlush(flush: () => Promise<void>) {
+    openReaderFlush = flush;
+}
+
+export function clearOpenReaderFlush(flush: () => Promise<void>) {
+    if (openReaderFlush === flush) {
+        openReaderFlush = null;
+    }
+}
+
+export function flushOpenReader(): Promise<void> {
+    return openReaderFlush ? openReaderFlush() : Promise.resolve();
+}

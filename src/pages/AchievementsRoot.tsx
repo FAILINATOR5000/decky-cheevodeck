@@ -263,7 +263,7 @@ import { useMemoriesController } from "../hooks/useMemoriesController";
 import { useMemoriesVideoController } from "../hooks/useMemoriesVideoController";
 import { notePanelMount, notePanelUnmount, samplePanelEntryFrames } from "../utils/panelLifecycle";
 import { measureCommentWindow } from "../utils/commentGeometry";
-import { currentQuickGuideVisible, setQuickGuide } from "../utils/quickGuide";
+import { currentQuickGuideVisible, flushOpenReader, setQuickGuide } from "../utils/quickGuide";
 import { lastOpenedGuide } from "../utils/guidesResolve";
 import { requestPanelEntry, takePanelEntry, takeRoute, type PanelEntry, type PanelRoute } from "../utils/pendingPanelEntry";
 import { showToggleToast } from "../utils/toggleToast";
@@ -1539,6 +1539,7 @@ function AchievementsRoot() {
         }
 
         try {
+            await flushOpenReader();
             let record: GameGuidesRecord;
             try {
                 record = await loadGameGuides(gid);
