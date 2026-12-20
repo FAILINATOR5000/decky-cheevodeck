@@ -16,6 +16,8 @@ from utils import atomic_file, ensure_dir, game_id_from_key, is_non_ra_game, sav
 
 SCHEMA_VERSION = 1
 
+FIRST_RELEASE_AT = 1792842812
+
 _SHARD_NAME = re.compile(r"[0-9a-f]{2}\.json")
 _SEED = re.compile(r"[^:\s]+:[0-9a-f]{32}")
 _HASH = re.compile(r"[0-9a-f]{32}")
@@ -55,6 +57,22 @@ def _ra_paths(results: dict) -> set:
                 if isinstance(path, str):
                     found.add(path)
     return found
+
+
+def _marker_shape(raw):
+    if not isinstance(raw, dict):
+        return None
+    version = raw.get("schemaVersion", 0)
+    if not _is_int(version):
+        return None
+    if version > SCHEMA_VERSION:
+        return "newer"
+    fingerprint = raw.get("fingerprint")
+    if not isinstance(raw.get("root"), str) or not _is_int(raw.get("completedAt")):
+        return None
+    if not isinstance(fingerprint, list) or len(fingerprint) != 2 or not all(_is_int(part) for part in fingerprint):
+        return None
+    return raw
 
 
 def _clean_id_row(game_id: int, row):
@@ -689,6 +707,14 @@ class NonRaIndexStore:
             compact=True,
         )
 
+    def _read_marker(self):
+        try:
+            with open(self._marker_path(), "rb") as handle:
+                raw = json.loads(handle.read())
+        except (OSError, ValueError):
+            return None
+        return _marker_shape(raw)
+
     def clear_games(self) -> list:
         with self._lock:
             return self._clear_games_unlocked()
@@ -715,3 +741,78 @@ class NonRaIndexStore:
             self._generation += 1
             self._drop_memory()
             self._read_only = False
+
+    def start_bootstrap_if_due(self, settings_store, cheevo_check_store) -> bool:
+        fingerprint = cheevo_check_store.results_fingerprint()
+        has_marker = self._marker_path().exists()
+        if fingerprint is None and not has_marker:
+            return False
+        if not settings_store.front_end_on(settings_store.load_config()):
+            return False
+        marker = self._read_marker() if has_marker else None
+        if marker == "newer":
+            return False
+        if marker is not None and fingerprint is not None and marker["fingerprint"] == list(fingerprint):
+            return False
+        generation = self._generation
+        threading.Thread(
+            target=self._bootstrap,
+            args=(cheevo_check_store, generation),
+            name="non-ra-index",
+            daemon=True,
+        ).start()
+        return True
+
+    def _bootstrap(self, cheevo_check_store, generation: int) -> None:
+        try:
+            with self._lock:
+                if generation != self._generation:
+                    return
+                self._load_unlocked()
+                if self._read_only or self._ids is None or self._games is None:
+                    return
+                self._bootstrap_unlocked(cheevo_check_store)
+        except Exception as exc:
+            decky.logger.warning("non-ra: bootstrap failed: %s", type(exc).__name__)
+
+    def _bootstrap_unlocked(self, cheevo_check_store) -> None:
+        before = cheevo_check_store.results_fingerprint()
+        results = cheevo_check_store.load_results()
+        after = cheevo_check_store.results_fingerprint()
+        if before != after:
+            return
+        if results is None:
+            if self._marker_path().exists():
+                self._clear_games_unlocked()
+            if before is not None:
+                self._skip(None, None, before)
+            return
+        root = results.get("root")
+        completed_at = results.get("completedAt")
+        if not isinstance(root, str) or not root.startswith("/") or not _is_int(completed_at):
+            self._skip(root, completed_at, before)
+            return
+        if completed_at < FIRST_RELEASE_AT:
+            self._skip(root, completed_at, before)
+            return
+        marker = self._read_marker()
+        if isinstance(marker, dict) and marker["root"] == root and marker["completedAt"] == completed_at:
+            self._save_marker(root, completed_at, before)
+            return
+        self._absorb_unlocked(
+            root, completed_at, before, results.get("unsupported") or [], set(),
+            _ra_paths(results), keep_unseen=True,
+        )
+
+    def _skip(self, root, completed_at, fingerprint) -> None:
+        self._save_marker(
+            root if isinstance(root, str) else "",
+            completed_at if _is_int(completed_at) else 0,
+            fingerprint,
+        )
+
+    def _save_marker(self, root, completed_at, fingerprint) -> None:
+        try:
+            self._write_marker(root, completed_at, fingerprint)
+        except OSError as exc:
+            decky.logger.warning("non-ra: writing the index failed: %s", type(exc).__name__)

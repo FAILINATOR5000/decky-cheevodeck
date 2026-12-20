@@ -652,6 +652,8 @@ class Plugin(
             steady_wifi=self.steady_wifi,
             round_saves=self.round_saves,
             game_clock=self.game_clock,
+            non_ra_index=self.non_ra_index,
+            cheevo_check_store=self.cheevo_check_store,
         )
         self.developer_message_service = DeveloperMessageService(
             settings_store=self.settings_store,
