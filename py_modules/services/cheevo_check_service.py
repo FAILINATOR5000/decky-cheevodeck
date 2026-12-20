@@ -192,6 +192,7 @@ class CheevoCheckService:
         ram_scratch_dir: Path,
         user_home: Path,
         debug_logging=None,
+        non_ra_index=None,
     ):
         self._ra = ra
         self._store = store
@@ -211,6 +212,7 @@ class CheevoCheckService:
         self._ram_scratch_dir = ram_scratch_dir
         self._user_home = user_home
         self._debug_logging = debug_logging or (lambda: False)
+        self._non_ra_index = non_ra_index
 
         self._event_loop = None
         self._lock = threading.Lock()
@@ -520,16 +522,21 @@ class CheevoCheckService:
         self._milestone_event = record
 
     def _scan(self, root: Path, offline: bool, web_api_key: str):
-        verifying = self._verify_hashes_enabled()
+        verifying, indexing = self._scan_switches()
+        generation = self._non_ra_index.generation if indexing else 0
         self._indexes = {}
         self._folder_systems = self._store.load_folder_systems()
         walk_started = time.monotonic()
         candidates, verify_only = self._collect(root, verifying)
+        walked = {str(candidate["path"]) for candidate in candidates} if indexing else None
         self._debug("phase walk: %.1fs for %d candidate(s)", time.monotonic() - walk_started, len(candidates))
         if self._cancel.is_set():
             return ABORT_CANCELLED
         if not candidates:
-            return self._empty_results(root, offline), None
+            results = self._empty_results(root, offline)
+            if indexing:
+                self._absorb_non_ra(results, [], set(), generation)
+            return results, None
 
         wanted = set()
         for candidate in candidates:
@@ -592,7 +599,8 @@ class CheevoCheckService:
             verify_results = self._collect_verify(rows, int(time.time()), root)
         self._indexes = {}
 
-        results = self._classify(hashed, stored)
+        copies = [] if indexing else None
+        results = self._classify(hashed, stored, copies)
         results.update({
             "root": str(root),
             "offline": bool(offline),
@@ -607,6 +615,8 @@ class CheevoCheckService:
         self._store.save_results(results)
         if verify_results is not None:
             self._store.save_verify_results(verify_results)
+        if indexing:
+            self._absorb_non_ra(results, copies, walked, generation)
         return results, verify_results
 
     def _empty_results(self, root: Path, offline: bool) -> dict:
@@ -627,6 +637,15 @@ class CheevoCheckService:
         }
         self._store.save_results(results)
         return results
+
+    def _absorb_non_ra(self, results: dict, copies: list, walked: set, generation: int) -> None:
+        try:
+            self._non_ra_index.absorb_scan(results, copies, walked, self._store.results_fingerprint(), generation)
+        except Exception as exc:
+            decky.logger.warning(
+                "cheevocheck: non-RA index update failed: %s",
+                type(exc).__name__,
+            )
 
     def _collect(self, root: Path, verifying: bool = False) -> tuple:
         """Every file worth hashing, with the consoles it might belong to.
@@ -2530,7 +2549,7 @@ class CheevoCheckService:
             return None
         return inner
 
-    def _classify(self, scanned: list, stored: dict) -> dict:
+    def _classify(self, scanned: list, stored: dict, copies=None) -> dict:
         unsupported = []
         no_achievements = []
         failed = []
@@ -2577,6 +2596,8 @@ class CheevoCheckService:
                 if item.get("partial"):
                     failed.append({**row, "reason": FAILED_UNREADABLE})
                     continue
+                if copies is not None:
+                    copies.append(row)
                 if (system.console_id, digest) in seen:
                     continue
                 seen.add((system.console_id, digest))
@@ -2629,6 +2650,21 @@ class CheevoCheckService:
             "noAchievements": sorted(no_achievements, key=lambda r: (r["system"], r["title"].lower())),
             "failed": sorted(failed, key=lambda r: (r["system"], r["file"].lower())),
         }
+
+    def _scan_switches(self) -> tuple:
+        try:
+            cfg = self._settings_store.load_config()
+        except Exception:
+            return False, False
+        try:
+            verifying = self._settings_store.get_cheevo_check_verify_hashes(cfg)
+        except Exception:
+            verifying = False
+        try:
+            indexing = self._non_ra_index is not None and self._settings_store.front_end_on(cfg)
+        except Exception:
+            indexing = False
+        return verifying, indexing
 
     def _verify_hashes_enabled(self) -> bool:
         try:

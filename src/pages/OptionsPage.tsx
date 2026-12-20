@@ -2972,13 +2972,14 @@ const CACHE_SPECS: RowSpec[] = [
             help={t(state.language, "help_clear_all_save_backups")}
         />
     ) },
-    { key: "options:clear-cheevo-check-results", section: "cache-cheevo-check", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
-        <OptionButton
+    { key: "options:clear-cheevo-check-results", section: "cache-cheevo-check", render: ({ state, actions, clearCacheDisabled, row }) => (
+        <OptionConfirm
             {...row}
-            outerStyle={buttonOuterStyle}
-            onClick={actions.onClearCheevoCheckResults}
+            idleLabel={t(state.language, "Clear Last Scan Results")}
+            armedLabel={t(state.language, "Press again to confirm")}
+            onConfirm={actions.onClearCheevoCheckResults}
             disabled={clearCacheDisabled}
-            label={t(state.language, "Clear Last Scan Results")}
+            buttonSpacing={state.buttonSpacing}
             help={t(state.language, "help_clear_cheevo_check_results")}
         />
     ) },

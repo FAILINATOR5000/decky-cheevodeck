@@ -4917,6 +4917,10 @@ class SettingsStore:
     def get_show_play_together(self, cfg: dict) -> bool:
         return bool(cfg.get("showPlayTogether", True))
 
+    def front_end_on(self, cfg: dict) -> bool:
+        return (self.get_show_play_button_main(cfg) or self.get_show_play_button_game_overview(cfg)
+                or self.get_show_play_button_search_games(cfg) or self.get_show_play_together(cfg))
+
     def get_show_retro_points(self, cfg: dict) -> bool:
         return bool(cfg.get("showRetroPoints", False))
 

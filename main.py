@@ -95,6 +95,7 @@ from resolved_avatar_store import ResolvedAvatarStore
 from developer_message_store import DeveloperMessageStore
 from video_filter_store import VideoFilterStore
 from cheevo_check_store import CheevoCheckStore
+from non_ra_index_store import NonRaIndexStore
 from game_sets import GameSets
 from calculator_store import CalculatorStore
 from browser_store import DEFAULT_PAGE_ZOOM, DOWNLOADS_FILENAME, STEAM_MACHINE_PAGE_ZOOM, BrowserStore
@@ -423,6 +424,7 @@ class Plugin(
         self.cheevo_check_store = CheevoCheckStore(
             base_dir=self.cheevo_check_dir,
         )
+        self.non_ra_index = NonRaIndexStore(base_dir=self.cheevo_check_dir)
         self.file_watcher_store = FileWatcherStore(
             base_dir=self.file_watcher_dir,
         )
@@ -764,6 +766,7 @@ class Plugin(
             ram_scratch_dir=self.cheevo_check_ram_scratch_dir,
             user_home=self.user_home,
             debug_logging=lambda: getattr(self, "_debug_logging", False),
+            non_ra_index=self.non_ra_index,
         )
         self.cheevo_check_service.set_milestone_event(self.milestones_service.record_event)
         self.file_watcher_service = FileWatcherService(
@@ -2026,6 +2029,9 @@ class Plugin(
             "cleared": cleared,
         }
 
+    def _clear_scan_results(self) -> list:
+        return self.cheevo_check_store.clear_results() + self.non_ra_index.clear_games()
+
     UNTICKED_CLEAR_GROUPS = frozenset((
         "cheevoCheckResults",
         "pickedGameFiles",
@@ -2052,7 +2058,7 @@ class Plugin(
             "wantToPlayList": self.want_to_play_cache_store.clear_all,
             "events": self.events_cache_store.clear_all,
             "setsList": self.cache_store.clear_sets_list_cache,
-            "cheevoCheckResults": self.cheevo_check_store.clear_results,
+            "cheevoCheckResults": self._clear_scan_results,
             "pickedGameFiles": self.cheevo_check_store.clear_picked,
             "cheevoCheckHashes": self.cheevo_check_store.clear_hash_cache,
             "cheevoCheckRaData": self.cheevo_check_store.clear_ra_data,
@@ -2216,6 +2222,7 @@ class Plugin(
             pending.cancel()
             self._cheevo_check_schedule = None
         await asyncio.to_thread(self.cheevo_check_service.quiesce)
+        await asyncio.to_thread(self.non_ra_index.forget)
         await asyncio.to_thread(self.patch_service.quiesce)
 
         try:
