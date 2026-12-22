@@ -2122,7 +2122,7 @@ class Plugin(
 
         removed = 0
         for entry in self.runtime_dir.iterdir():
-            if not entry.is_dir():
+            if entry.is_symlink() or not entry.is_dir():
                 continue
             if entry.name == GUEST_USER_DIR:
                 continue
