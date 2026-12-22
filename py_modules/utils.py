@@ -581,6 +581,10 @@ def is_game_id(game_id: Any) -> bool:
     return is_ra_game(game_id) or is_non_ra_game(game_id)
 
 
+def keep_game_id(_store, game_id):
+    return game_id
+
+
 def read_store_file(path) -> tuple:
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -595,6 +599,28 @@ def read_store_file(path) -> tuple:
     if to_int(raw.get("schemaVersion", 0), 0) != 1:
         return "unreadable", raw
     return "ok", raw
+
+
+def is_real_dir(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink()
+
+
+def list_port_state(main, sidecar, mapping: dict) -> str:
+    held = read_store_file(main)[0]
+    pending = read_store_file(sidecar)[0]
+    from_main = held != "missing" and any(is_ra_game(old) for old in mapping)
+    from_sidecar = pending != "missing" and any(is_non_ra_game(old) for old in mapping)
+    if not from_main and not from_sidecar:
+        return "none"
+    if held not in ("ok", "missing") or pending not in ("ok", "missing"):
+        return "stuck"
+    return "ok"
+
+
+def split_by_target(mapping: dict) -> list:
+    ra = {old: new for old, new in mapping.items() if is_ra_game(new)}
+    non_ra = {old: new for old, new in mapping.items() if not is_ra_game(new)}
+    return [step for step in (ra, non_ra) if step]
 
 
 def game_id_from_key(key: Any) -> Optional[int]:

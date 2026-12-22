@@ -10,7 +10,10 @@ from utils import (
     ensure_dir,
     is_game_id,
     is_newer_schema,
+    is_real_dir,
+    keep_game_id,
     load_json_file,
+    read_store_file,
     refuse_newer_file,
     report_newer_schema,
     save_json_file,
@@ -34,6 +37,7 @@ class DolphinGameMappingsStore:
         self._root = Path(base_dir) / FOLDER
         self._settings_store = settings_store
         self._lock = threading.Lock()
+        self.touch = keep_game_id
 
     def _path(self, game_id: int):
         ulid = str(self._settings_store.load_config().get("activeUlid") or "")
@@ -46,6 +50,9 @@ class DolphinGameMappingsStore:
         if is_newer_schema(raw, CURRENT_SCHEMA_VERSION):
             report_newer_schema(path)
             return None
+        return self._clean(raw)
+
+    def _clean(self, raw) -> dict:
         if not isinstance(raw, dict):
             return {}
         row = {slot: clean_mapping_id(raw.get(slot)) for slot in SLOTS if clean_mapping_id(raw.get(slot))}
@@ -78,6 +85,7 @@ class DolphinGameMappingsStore:
         return True
 
     def get(self, game_id: int, live_ids) -> dict:
+        game_id = self.touch("dolphin_mappings", game_id)
         path = self._path(game_id)
         if path is None:
             return self._shown({})
@@ -91,6 +99,7 @@ class DolphinGameMappingsStore:
             return self._shown(kept)
 
     def set(self, game_id: int, slot: str, mapping_id: str, live_ids):
+        game_id = self.touch("dolphin_mappings", game_id)
         path = self._path(game_id)
         if path is None or slot not in SLOTS:
             return None
@@ -111,6 +120,7 @@ class DolphinGameMappingsStore:
             return self._shown(row)
 
     def set_passthrough(self, game_id: int, enabled: bool, live_ids):
+        game_id = self.touch("dolphin_mappings", game_id)
         path = self._path(game_id)
         if path is None:
             return None
@@ -138,3 +148,26 @@ class DolphinGameMappingsStore:
             except OSError as e:
                 decky.logger.warning("dolphin mappings: couldn't remove the account's game mappings (%s)",
                                      type(e).__name__)
+
+    def port_game(self, ulid: str, old: int, new: int) -> str:
+        source = self._root / ulid / f"{old}.json"
+        destination = self._root / ulid / f"{new}.json"
+        with self._lock:
+            if not is_real_dir(source.parent):
+                return "none"
+            found, raw = read_store_file(source)
+            if found == "missing":
+                return "none"
+            held, kept = read_store_file(destination)
+            if found != "ok" or held not in ("ok", "missing"):
+                return "stuck"
+            incoming = self._clean(raw)
+            row = self._clean(kept)
+            merged = dict(row)
+            for key in (*SLOTS, PASSTHROUGH):
+                if key not in merged and key in incoming:
+                    merged[key] = incoming[key]
+            if merged and (held != "ok" or merged != row):
+                save_json_file(destination, {"schemaVersion": CURRENT_SCHEMA_VERSION, **merged}, compact=True)
+            source.unlink(missing_ok=True)
+        return "moved"

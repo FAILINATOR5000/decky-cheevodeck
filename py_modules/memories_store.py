@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import math
+import os
 import re
 import secrets
 import shutil
@@ -17,8 +18,12 @@ from utils import (
     add_write_root,
     ensure_dir,
     is_newer_schema,
+    is_non_ra_game,
+    is_real_dir,
+    keep_game_id,
     load_json_file,
     norm_game_id,
+    read_store_file,
     refuse_newer_file,
     refuses_newer_schema,
     report_newer_schema,
@@ -201,6 +206,7 @@ class MemoriesStore:
         self._master_lock = threading.Lock()
         self._game_locks: dict[str, threading.Lock] = {}
         self._index_lock = threading.Lock()
+        self.touch = keep_game_id
 
     def repoint(self, memories_dir: Path, thumbs_dir: Path, account_key: str = "") -> None:
         """Point both trees and the picture folder at a different account.
@@ -232,12 +238,13 @@ class MemoriesStore:
         normalized = norm_game_id(game_id)
         if normalized is None:
             return None
+        normalized = self.touch("memories", normalized)
         return str(normalized)
 
-    def _path_for_game_key(self, key: str) -> Path:
+    def _path_for_game_key(self, key: str, memories_dir: Path | None = None) -> Path:
         if not key or not _GAME_KEY_PATTERN.match(key):
             raise ValueError(f"invalid memories game key: {key!r}")
-        return self._memories_dir / f"{key}.json"
+        return (memories_dir or self._memories_dir) / f"{key}.json"
 
     def _lock_for_game(self, key: str) -> threading.Lock:
         with self._master_lock:
@@ -296,7 +303,10 @@ class MemoriesStore:
         key = self._game_key(game_id)
         if key is None:
             key = str(MISC_GAME_ID)
-        return self._thumbs_dir / key / (Path(relative).stem + ".webp")
+        return self._thumb_file(key, relative)
+
+    def _thumb_file(self, key: str, relative, thumbs_dir: Path | None = None) -> Path:
+        return (thumbs_dir or self._thumbs_dir) / key / (Path(relative).stem + ".webp")
 
     def ensure_thumb_dir(self, game_id) -> Path:
         """Create the per-game thumbnail directory, chowning each level."""
@@ -355,8 +365,8 @@ class MemoriesStore:
         ensure_dir(folder)
         return folder
 
-    def _games_index_path(self) -> Path:
-        return self._memories_dir / GAMES_INDEX_NAME
+    def _games_index_path(self, memories_dir: Path | None = None) -> Path:
+        return (memories_dir or self._memories_dir) / GAMES_INDEX_NAME
 
     def _load_games_index(self) -> dict:
         path = self._games_index_path()
@@ -373,6 +383,9 @@ class MemoriesStore:
             except OSError:
                 pass
             return index
+        return {"schemaVersion": CURRENT_SCHEMA_VERSION, "games": self._index_rows(raw)}
+
+    def _index_rows(self, raw) -> list:
         games = []
         if isinstance(raw, dict) and to_int(raw.get("schemaVersion"), 0) == CURRENT_SCHEMA_VERSION:
             for row in raw.get("games", []) or []:
@@ -388,11 +401,11 @@ class MemoriesStore:
                     "imageIcon": row.get("imageIcon") if isinstance(row.get("imageIcon"), str) else "",
                     "count": to_int(row.get("count"), 0),
                 })
-        return {"schemaVersion": CURRENT_SCHEMA_VERSION, "games": games}
+        return games
 
-    def _save_games_index(self, index: dict) -> None:
-        ensure_dir(self._memories_dir)
-        save_json_file(self._games_index_path(), index, compact=True)
+    def _save_games_index(self, index: dict, memories_dir: Path | None = None) -> None:
+        ensure_dir(memories_dir or self._memories_dir)
+        save_json_file(self._games_index_path(memories_dir), index, compact=True)
 
     def _index_row_from_entry(self, entry: dict) -> dict:
         return {
@@ -518,8 +531,8 @@ class MemoriesStore:
         rows.sort(key=lambda row: (row["gameId"] == MISC_GAME_ID, row["gameTitle"].lower()))
         return rows
 
-    def _view_prefs_path(self) -> Path:
-        return self._memories_dir / VIEW_PREFS_NAME
+    def _view_prefs_path(self, memories_dir: Path | None = None) -> Path:
+        return (memories_dir or self._memories_dir) / VIEW_PREFS_NAME
 
     def load_view_prefs(self) -> dict:
         """What the page opens on: game, tag filter, columns and date order.
@@ -1355,7 +1368,7 @@ class MemoriesStore:
         return {"ok": True, "updated": updated}
 
     def _unlink_memory_files(self, game_id, memory: dict) -> None:
-        targets = [self.thumb_path(game_id, memory["path"]), self.picture_path(memory["path"])]
+        targets = [self._thumb_file(str(game_id), memory["path"]), self.picture_path(memory["path"])]
         for target in targets:
             try:
                 target.unlink()
@@ -1432,7 +1445,7 @@ class MemoriesStore:
     def _unlink_thumb(self, game_id, memory: dict) -> None:
         # Deliberately not _unlink_memory_files, which also takes the picture
         try:
-            self.thumb_path(game_id, memory["path"]).unlink()
+            self._thumb_file(str(game_id), memory["path"]).unlink()
         except OSError:
             pass
 
@@ -1479,7 +1492,7 @@ class MemoriesStore:
                 return {"ok": False, "error": "not_found"}
 
             moved = dict(target)
-            moved["gameId"] = to_int(destination_game_id, 0)
+            moved["gameId"] = int(destination_key)
             moved["gameTitle"] = str(game_title or "")
             moved["consoleName"] = str(console_name or "")
             moved["imageIcon"] = str(image_icon or "")
@@ -1507,11 +1520,11 @@ class MemoriesStore:
 
             self._unlink_thumb(source_key, target)
 
-        return {"ok": True, "gameId": to_int(destination_game_id, 0)}
+        return {"ok": True, "gameId": int(destination_key)}
 
     def _prune_empty_dirs(self, game_id, memory: dict) -> None:
         picture_dir = self.picture_path(memory["path"]).parent
-        thumb_dir = self.thumb_path(game_id, memory["path"]).parent
+        thumb_dir = self._thumb_file(str(game_id), memory["path"]).parent
         folders = [thumb_dir, picture_dir]
         owned = (memory.get("video") or {}).get("path")
         if owned:
@@ -1556,6 +1569,92 @@ class MemoriesStore:
             remaining = len(entry["memories"])
 
         return {"ok": True, "deletedId": memory_id, "remaining": remaining}
+
+    def port_game(self, memories_dir: Path, thumbs_dir: Path, old: int, new: int, identity) -> str:
+        old_key, new_key = str(old), str(new)
+        source = self._path_for_game_key(old_key, memories_dir)
+        destination = self._path_for_game_key(new_key, memories_dir)
+        prefs_path = self._view_prefs_path(memories_dir)
+        index_path = self._games_index_path(memories_dir)
+        old_thumbs = thumbs_dir / old_key
+        first, second = sorted((old_key, new_key))
+        with self._lock_for_game(first), self._lock_for_game(second):
+            if memories_dir.is_symlink() or thumbs_dir.is_symlink():
+                return "none"
+            has_thumbs = is_real_dir(old_thumbs)
+            found, raw = read_store_file(source)
+            held, kept = read_store_file(destination)
+            if found not in ("ok", "missing") or held not in ("ok", "missing"):
+                return "stuck"
+            with self._index_lock:
+                _read, prefs = read_store_file(prefs_path)
+                index = {row["gameId"]: row for row in self._index_rows(read_store_file(index_path)[1])}
+            pointed = isinstance(prefs, dict) and old in (
+                norm_game_id(prefs.get("lastGameId")), norm_game_id(prefs.get("seededForGameId")),
+            )
+            if found == "missing" and not pointed and old not in index and not has_thumbs:
+                return "none"
+
+            entry = self._normalize_entry(kept, new) if held == "ok" else self._empty_entry(new)
+            incoming = self._normalize_entry(raw, new) if found == "ok" else self._empty_entry(new)
+            title, console, icon = identity[:3] if identity is not None else ("", "", "")
+            shown = [entry, index.get(new), incoming, index.get(old)]
+            for field, own in (("gameTitle", title), ("consoleName", console)):
+                entry[field] = own or next((item[field] for item in shown if item and item[field]), "")
+            if identity is not None:
+                shown = shown[:2]
+            entry["imageIcon"] = icon or next((item["imageIcon"] for item in shown if item and item["imageIcon"]), "")
+            if found == "ok":
+                if is_non_ra_game(new):
+                    for memory in incoming["memories"]:
+                        if memory["contextState"] == "pending":
+                            memory["contextState"] = "resolved"
+                if identity is not None:
+                    for memory in incoming["memories"]:
+                        memory["gameTitle"] = title or memory["gameTitle"]
+                        memory["consoleName"] = console or memory["consoleName"]
+                        memory["imageIcon"] = icon
+                have = {memory["id"] for memory in entry["memories"]}
+                entry["memories"] += [memory for memory in incoming["memories"] if memory["id"] not in have]
+                entry["memories"].sort(key=lambda memory: (-memory["capturedAt"], memory["id"]))
+                vocabulary = list(entry["tagVocabulary"])
+                vocabulary += [tag for tag in incoming["tagVocabulary"] if tag not in vocabulary]
+                entry["tagVocabulary"] = vocabulary[:TAG_VOCAB_LIMIT]
+                self._prune_tag_vocab(entry)
+                if entry["memories"]:
+                    ensure_dir(memories_dir)
+                    save_json_file(destination, entry, compact=True)
+
+            with self._index_lock:
+                _read, prefs = read_store_file(prefs_path)
+                if isinstance(prefs, dict):
+                    named = [field for field in ("lastGameId", "seededForGameId")
+                             if norm_game_id(prefs.get(field)) == old]
+                    if named:
+                        prefs.update(dict.fromkeys(named, new))
+                        save_json_file(prefs_path, prefs, compact=True)
+                indexed, listing = read_store_file(index_path)
+                if indexed == "ok":
+                    held_id = norm_game_id(prefs.get("lastGameId")) if isinstance(prefs, dict) else None
+                    listed = self._index_rows(listing)
+                    rows = [row for row in listed if row["gameId"] not in (old, new)]
+                    if entry["memories"] or held_id == new:
+                        rows.append(self._index_row_from_entry(entry))
+                    rows.sort(key=lambda row: (row["gameId"] == MISC_GAME_ID, row["gameTitle"].lower()))
+                    if rows != listed:
+                        self._save_games_index({"schemaVersion": CURRENT_SCHEMA_VERSION, "games": rows}, memories_dir)
+
+            source.unlink(missing_ok=True)
+            new_thumbs = thumbs_dir / new_key
+            if has_thumbs and not new_thumbs.is_symlink():
+                ensure_dir(new_thumbs)
+                for name in sorted(os.listdir(old_thumbs)):
+                    if os.path.lexists(new_thumbs / name):
+                        (old_thumbs / name).unlink(missing_ok=True)
+                    else:
+                        os.rename(old_thumbs / name, new_thumbs / name)
+                old_thumbs.rmdir()
+        return "moved"
 
     def _account_trees(self) -> list:
         with self._master_lock:

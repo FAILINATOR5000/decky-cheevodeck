@@ -16,8 +16,11 @@ from utils import (
     ensure_dir,
     game_id_from_key,
     is_newer_schema,
+    is_real_dir,
+    keep_game_id,
     load_json_file,
     norm_game_id,
+    read_store_file,
     refuse_newer_file,
     refuses_newer_schema,
     report_newer_schema,
@@ -133,6 +136,7 @@ class NotesStore:
         self._notes_master_lock = threading.Lock()
         self._notes_game_locks: dict[str, threading.Lock] = {}
         self._milestone_event = None
+        self.touch = keep_game_id
 
     def set_milestone_event(self, record) -> None:
         self._milestone_event = record
@@ -149,6 +153,7 @@ class NotesStore:
         normalized = norm_game_id(game_id)
         if normalized is None:
             return None
+        normalized = self.touch("notes", normalized)
         return str(normalized)
 
     def _path_for_game_key(self, key: str, notes_dir: Path) -> Path:
@@ -759,7 +764,42 @@ class NotesStore:
         return {"ok": True, "note": target, "collapsedTags": collapsed}
 
     def file_for_game(self, game_id) -> Path:
-        return self._path_for_game_key(str(norm_game_id(game_id)), self._notes_dir)
+        return self._path_for_game_key(str(self._game_key(game_id)), self._notes_dir)
+
+    def port_game(self, notes_dir: Path, old: int, new: int) -> str:
+        old_key, new_key = str(old), str(new)
+        first, second = sorted((old_key, new_key))
+        with self._lock_for_game(first), self._lock_for_game(second):
+            if not is_real_dir(notes_dir):
+                return "none"
+            source = self._path_for_game_key(old_key, notes_dir)
+            found, raw = read_store_file(source)
+            if found == "missing":
+                return "none"
+            held, kept = read_store_file(self._path_for_game_key(new_key, notes_dir))
+            if found != "ok" or held not in ("ok", "missing"):
+                return "stuck"
+
+            incoming = self._normalize_entry(raw, new)
+            entry = self._normalize_entry(kept, new) if held == "ok" else self._empty_entry(new)
+            have = {note["id"] for note in entry["notes"]}
+            notes = entry["notes"] + [note for note in incoming["notes"] if note["id"] not in have]
+            for index, note in enumerate(notes):
+                note["manualOrder"] = index
+            collapsed = entry["collapsedTags"] + [
+                key for key in incoming["collapsedTags"] if key not in entry["collapsedTags"]
+            ]
+            merged = {
+                "gameId": new,
+                "schemaVersion": CURRENT_SCHEMA_VERSION,
+                "sortMode": entry["sortMode"] if held == "ok" else incoming["sortMode"],
+                "tagVocabulary": data_transfer.merge_vocab(entry["tagVocabulary"], incoming["tagVocabulary"]),
+                "collapsedTags": collapsed,
+                "notes": notes,
+            }
+            self._save_raw(new_key, merged, notes_dir)
+            source.unlink(missing_ok=True)
+        return "moved"
 
     def import_notes(self, game_id, incoming, mode, *, now, backup) -> dict:
         key = self._game_key(game_id)

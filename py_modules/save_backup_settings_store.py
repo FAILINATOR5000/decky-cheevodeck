@@ -10,7 +10,10 @@ from utils import (
     ensure_dir,
     is_game_id,
     is_newer_schema,
+    is_real_dir,
+    keep_game_id,
     load_json_file,
+    read_store_file,
     refuse_newer_file,
     report_newer_schema,
     save_json_file,
@@ -30,6 +33,7 @@ class SaveBackupSettingsStore:
         self._root = Path(base_dir) / FOLDER
         self._settings_store = settings_store
         self._lock = threading.Lock()
+        self.touch = keep_game_id
 
     def _account(self) -> str:
         ulid = str(self._settings_store.load_config().get("activeUlid") or "")
@@ -46,6 +50,9 @@ class SaveBackupSettingsStore:
         if is_newer_schema(raw, CURRENT_SCHEMA_VERSION):
             report_newer_schema(path)
             return {}
+        return self._clean(raw)
+
+    def _clean(self, raw) -> dict:
         if not isinstance(raw, dict):
             return {}
         kept = {}
@@ -56,6 +63,7 @@ class SaveBackupSettingsStore:
         return kept
 
     def get(self, game_id: int) -> dict:
+        game_id = self.touch("backup_settings", game_id)
         path = self._path(game_id)
         if path is None:
             return dict(DEFAULTS)
@@ -63,6 +71,7 @@ class SaveBackupSettingsStore:
             return {**DEFAULTS, **self._read(path)}
 
     def set(self, game_id: int, *, interval=None, off=None):
+        game_id = self.touch("backup_settings", game_id)
         path = self._path(game_id)
         if path is None or (interval is not None and (type(interval) is not int or interval not in INTERVALS)):
             return None
@@ -151,3 +160,27 @@ class SaveBackupSettingsStore:
             except OSError as e:
                 decky.logger.warning("save backups: couldn't remove the account's backup settings (%s)",
                                      type(e).__name__)
+
+    def port_game(self, ulid: str, old: int, new: int) -> str:
+        source = self._root / ulid / f"{old}.json"
+        destination = self._root / ulid / f"{new}.json"
+        with self._lock:
+            if not is_real_dir(source.parent):
+                return "none"
+            found, raw = read_store_file(source)
+            if found == "missing":
+                return "none"
+            held, kept = read_store_file(destination)
+            if found != "ok" or held not in ("ok", "missing"):
+                return "stuck"
+            incoming = self._clean(raw)
+            row = self._clean(kept)
+            merged = dict(row)
+            for key in DEFAULTS:
+                if key not in merged and key in incoming:
+                    merged[key] = incoming[key]
+            merged = {key: value for key, value in merged.items() if value != DEFAULTS[key]}
+            if merged and (held != "ok" or merged != row):
+                save_json_file(destination, {"schemaVersion": CURRENT_SCHEMA_VERSION, **merged}, compact=True)
+            source.unlink(missing_ok=True)
+        return "moved"

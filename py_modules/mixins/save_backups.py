@@ -36,6 +36,7 @@ class SaveBackupsMixin(PluginContext):
         return (session is not None and session["state"] != "ended") or emulator_running()
 
     def _backups_info(self, game_id: int) -> dict:
+        game_id = self.save_backups.touch("save_backups", game_id)
         system_id, system_name = self.multiplayer_service.game_system(game_id)
         if not system_id:
             system_id = self.save_backups.system_of(game_id)

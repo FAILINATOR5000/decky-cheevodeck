@@ -17,8 +17,10 @@ from utils import (
     ensure_dir,
     is_game_id,
     is_newer_schema,
+    keep_game_id,
     load_json_file,
     open_dir,
+    read_store_file,
     save_json_file,
     to_int,
     user_file_target,
@@ -53,6 +55,7 @@ class SaveBackups:
         self._game_settings = game_settings
         self._follows = {}
         self._lock = threading.RLock()
+        self.touch = keep_game_id
 
     def _debug(self, message: str, *args) -> None:
         try:
@@ -63,6 +66,7 @@ class SaveBackups:
             decky.logger.info("save backups: " + message, *args)
 
     def has_backups(self, game_id: int) -> bool:
+        game_id = self.touch("save_backups", game_id)
         try:
             return is_game_id(game_id) and any(_GROUP.fullmatch(name) for name in os.listdir(self._root / str(game_id)))
         except OSError:
@@ -89,6 +93,7 @@ class SaveBackups:
         return self._wanted({"gameId": game_id, "systemId": system_id}, "restore")
 
     def back_up(self, target: dict, reason: str, trigger: str, spare: str = "") -> bool:
+        target = {**target, "gameId": self.touch("save_backups", target["gameId"])}
         game_id = target["gameId"]
         group = group_name(target)
         if reason not in REASONS or group is None or not self._wanted(target, trigger):
@@ -316,6 +321,8 @@ class SaveBackups:
         return 0
 
     def restore(self, game_id: int, backup_id: str) -> dict:
+        if self.touch("save_backups", game_id) != game_id:
+            return {"ok": False, "error": "gone"}
         group, _sep, name = str(backup_id).partition("/")
         if not is_game_id(game_id) or not _GROUP.fullmatch(group) or not _STAMP.fullmatch(name):
             return {"ok": False, "error": "gone"}
@@ -380,10 +387,81 @@ class SaveBackups:
         return {"ok": True}
 
     def clear_game(self, game_id: int) -> bool:
+        game_id = self.touch("save_backups", game_id)
         if game_id != 0 and not is_game_id(game_id):
             return False
         with self._lock:
             return self._remove(self._root / str(game_id))
+
+    def port_game(self, old: int, new: int) -> str:
+        source = self._root / str(old)
+        with self._lock:
+            if not os.path.lexists(source):
+                return "none"
+            if not self._inside(source):
+                return "stuck"
+            moved = False
+            left = False
+            for group in sorted(name for name in os.listdir(source) if _GROUP.fullmatch(name)):
+                held = source / group
+                if not self._inside(held):
+                    left = True
+                    continue
+                for name in self._backups_in(held):
+                    stamp = held / name
+                    meta = self._meta(stamp) if self._inside(stamp) else None
+                    if meta is None:
+                        left = True
+                        continue
+                    _found, raw = read_store_file(stamp / META)
+                    if raw["raGameId"] == old:
+                        raw["raGameId"] = new
+                        save_json_file(stamp / META, raw, compact=True)
+                        moved = True
+                    if raw["raGameId"] != new:
+                        left = True
+                        continue
+                    self._move_stamp(held, name, self._root / str(new) / group)
+                    moved = True
+                for name in os.listdir(held):
+                    if name.endswith(TMP_SUFFIX):
+                        self._remove(held / name)
+                try:
+                    os.rmdir(held)
+                except OSError:
+                    left = True
+            try:
+                os.rmdir(source)
+            except OSError:
+                left = True
+        if left:
+            return "stuck"
+        return "moved" if moved else "none"
+
+    def _move_stamp(self, held: Path, name: str, folder: Path) -> None:
+        ensure_dir(folder)
+        if not self._inside(held) or not self._inside(folder):
+            raise wii_saves.Refused("a save-backups folder is a link")
+        mine = self._meta(held / name)
+        target = name
+        source_fd = open_dir(held, trusted=self._root)
+        try:
+            folder_fd = open_dir(folder, trusted=self._root)
+            try:
+                while _exists_at(target, folder_fd):
+                    other = self._meta(folder / target)
+                    if other is not None and _same(other["sources"], mine["sources"]):
+                        leaving = f".{name}{TMP_SUFFIX}"
+                        if self._remove(held / leaving):
+                            os.rename(name, leaving, src_dir_fd=source_fd, dst_dir_fd=source_fd)
+                            self._remove(held / leaving)
+                        return
+                    target = _next_second(target)
+                os.rename(name, target, src_dir_fd=source_fd, dst_dir_fd=folder_fd)
+            finally:
+                os.close(folder_fd)
+        finally:
+            os.close(source_fd)
 
     def clear_all(self) -> bool:
         with self._lock:
@@ -504,6 +582,19 @@ def _gci_names(folder: Path, match: str) -> list:
         if stat.S_ISREG(os.lstat(folder / entry).st_mode):
             names.append(entry)
     return names
+
+
+def _exists_at(name: str, dir_fd: int) -> bool:
+    try:
+        os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _next_second(name: str) -> str:
+    moment = int(time.mktime(time.strptime(name[:14], "%Y%m%d%H%M%S"))) + 1
+    return time.strftime("%Y%m%d%H%M%S", time.localtime(moment)) + name[14:]
 
 
 def _same(kept: list, sources: list) -> bool:

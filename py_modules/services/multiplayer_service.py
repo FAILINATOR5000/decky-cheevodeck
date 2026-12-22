@@ -2853,6 +2853,38 @@ class MultiplayerService:
         self._game_options.remove_account(ulid)
         self._version_gen += 1
 
+    def port_game_options(self, ulid: str, old: int, new: int) -> str:
+        moved = self._game_options.port_game(ulid, old, new)
+        if moved != "none":
+            self._version_gen += 1
+        return moved
+
+    def port_play_picks(self, mapping: dict) -> str:
+        return self._picks.port_ids(mapping)
+
+    def set_touch(self, touch) -> None:
+        self._picks.touch = touch
+        self._game_options.touch = touch
+
+    def games_in_use(self) -> dict:
+        record = self.restore_record()["record"]
+        played = {record["gameId"]} if record is not None and record["play"] else set()
+        rooms = set()
+        current, hosted, joined = self._session, self._room, self._joined
+        if current is not None and not current["exited"]:
+            rooms.add(current["gameId"])
+        if hosted is not None:
+            rooms.add(hosted["gameId"])
+        if joined is not None:
+            rooms.add(joined["row"]["gameId"])
+        state = self._round_saves._state if self._round_saves is not None else None
+        if state is not None:
+            rooms.add(state["game"])
+        follows = set()
+        if self._backups is not None:
+            follows.update(target["gameId"] for target, _trigger, _task in tuple(self._backups._follows.values()))
+        return {"play": played, "rooms": rooms, "follows": follows}
+
     def _stream_local(self, game_id: int, room):
         if room is not None:
             return self._stream_guest_local(room)

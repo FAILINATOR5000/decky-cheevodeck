@@ -13,8 +13,11 @@ from utils import (
     ensure_dir,
     game_id_from_key,
     is_newer_schema,
+    is_real_dir,
+    keep_game_id,
     load_json_file,
     norm_game_id,
+    read_store_file,
     refuse_newer_file,
     refuses_newer_schema,
     report_newer_schema,
@@ -80,6 +83,7 @@ class GuidesStore:
         self._cache_lock = threading.Lock()
 
         self._cache_generation = 0
+        self.touch = keep_game_id
 
     def repoint(self, guides_dir: Path) -> None:
         with self._cache_lock:
@@ -91,18 +95,19 @@ class GuidesStore:
         normalized = norm_game_id(game_id)
         if normalized is None:
             return None
+        normalized = self.touch("guides", normalized)
         key = str(normalized)
         if game_id_from_key(key) is None:
             return None
         return key
 
-    def _path_for_game_key(self, key: str) -> Path:
+    def _path_for_game_key(self, key: str, guides_dir: Path | None = None) -> Path:
         if game_id_from_key(key) is None:
             raise ValueError(f"invalid guides game key: {key!r}")
-        return self._guides_dir / f"{key}_guides.json"
+        return (guides_dir or self._guides_dir) / f"{key}_guides.json"
 
-    def _cache_dir(self) -> Path:
-        return self._guides_dir / "cache"
+    def _cache_dir(self, guides_dir: Path | None = None) -> Path:
+        return (guides_dir or self._guides_dir) / "cache"
 
     def _lock_for_game(self, key: str) -> threading.Lock:
         with self._master_lock:
@@ -139,10 +144,10 @@ class GuidesStore:
             return self._empty_game_record(int(key))
         return self._normalize_record(raw, int(key))
 
-    def _save_raw(self, key: str, record: dict) -> None:
-        path = self._path_for_game_key(key)
+    def _save_raw(self, key: str, record: dict, guides_dir: Path | None = None) -> None:
+        path = self._path_for_game_key(key, guides_dir)
         refuse_newer_file(path, CURRENT_SCHEMA_VERSION)
-        ensure_dir(self._guides_dir)
+        ensure_dir(guides_dir or self._guides_dir)
         save_json_file(path, record, compact=True)
 
     def _clean_mapping(self, raw):
@@ -296,7 +301,63 @@ class GuidesStore:
         return f"bm_{secrets.token_urlsafe(8)}"
 
     def file_for_game(self, game_id) -> Path:
-        return self._path_for_game_key(str(norm_game_id(game_id)))
+        return self._path_for_game_key(str(self._game_key(game_id)))
+
+    def port_game(self, guides_dir: Path, old: int, new: int) -> str:
+        old_key, new_key = str(old), str(new)
+        cache_dir = self._cache_dir(guides_dir)
+        first, second = sorted((old_key, new_key))
+        with self._lock_for_game(first), self._lock_for_game(second):
+            if not is_real_dir(guides_dir):
+                return "none"
+            source = self._path_for_game_key(old_key, guides_dir)
+            found, raw = read_store_file(source)
+            if found == "missing" and not self._cached_names(cache_dir, old_key):
+                return "none"
+            held, kept = read_store_file(self._path_for_game_key(new_key, guides_dir))
+            if found not in ("ok", "missing") or held not in ("ok", "missing"):
+                return "stuck"
+
+            record = self._normalize_record(kept, new) if held == "ok" else self._empty_game_record(new)
+            mapped = record["gamefaqs"]
+            incoming = self._normalize_record(raw, new) if found == "ok" else self._empty_game_record(new)
+            if found == "ok":
+                if record["gamefaqs"] is None:
+                    record["gamefaqs"] = incoming["gamefaqs"]
+                if held != "ok":
+                    record["typeFilter"] = incoming["typeFilter"]
+                for faq_id, guide in incoming["guides"].items():
+                    mine = record["guides"].get(faq_id)
+                    if mine is None:
+                        record["guides"][faq_id] = guide
+                        continue
+                    marked = {bookmark["id"] for bookmark in mine["bookmarks"]}
+                    mine["bookmarks"] += [bookmark for bookmark in guide["bookmarks"] if bookmark["id"] not in marked]
+                    mine["bookmarks"].sort(key=lambda bookmark: (bookmark["page"], bookmark["scroll"]))
+                    if not mine["sectionSlugs"]:
+                        mine["sectionSlugs"] = guide["sectionSlugs"]
+                self._save_raw(new_key, record, guides_dir)
+
+            same_game = mapped is None or (
+                incoming["gamefaqs"] is not None and mapped["gameUrl"] == incoming["gamefaqs"]["gameUrl"]
+            )
+            with self._cache_lock:
+                for name in self._cached_names(cache_dir, old_key):
+                    renamed = new_key + name[len(old_key):]
+                    keep = same_game or name != old_key + "_faqlist.json"
+                    if keep and not os.path.lexists(cache_dir / renamed):
+                        os.rename(cache_dir / name, cache_dir / renamed)
+                    else:
+                        (cache_dir / name).unlink(missing_ok=True)
+                if guides_dir == self._guides_dir:
+                    self._cache_generation += 1
+            source.unlink(missing_ok=True)
+        return "moved"
+
+    def _cached_names(self, cache_dir: Path, key: str) -> list:
+        if not is_real_dir(cache_dir):
+            return []
+        return sorted(name for name in os.listdir(cache_dir) if name.startswith(key + "_"))
 
     def import_guides(self, game_id, incoming: dict, mode: str, *, backup) -> dict:
         key = self._game_key(game_id)

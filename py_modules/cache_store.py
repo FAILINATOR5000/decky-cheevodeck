@@ -253,6 +253,13 @@ class CacheStore:
         ensure_dir(self._game_icons_dir)
         save_json_file(path, payload)
 
+    def drop_game_bundle(self, game_id) -> None:
+        path = self._game_bundle_path(game_id)
+        if path is None:
+            return
+        with self.game_bundle_lock(game_id):
+            path.unlink(missing_ok=True)
+
     def game_bundle_lock(self, game_id) -> threading.Lock:
         return self._get_or_create_key_lock(
             self._game_bundle_locks, self._game_bundle_locks_mutex,

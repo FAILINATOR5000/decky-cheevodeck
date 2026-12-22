@@ -10,12 +10,17 @@ from utils import (
     is_newer_schema,
     is_non_ra_game,
     is_ra_game,
+    is_real_dir,
+    keep_game_id,
+    list_port_state,
     load_json_file,
     norm_game_id,
+    read_store_file,
     refuse_newer_file,
     refuses_newer_schema,
     report_newer_schema,
     save_json_file,
+    split_by_target,
     to_int,
 )
 
@@ -84,6 +89,65 @@ def _clean_collection(raw: Any) -> Optional[dict]:
     }
 
 
+def merge_nra(collections: list, raw) -> None:
+    if not isinstance(raw, dict) or to_int(raw.get("schemaVersion"), 0) != NRA_SCHEMA_VERSION \
+            or not isinstance(raw.get("collections"), dict):
+        return
+    for collection in collections:
+        rows = raw["collections"].get(collection["id"])
+        if not isinstance(rows, list):
+            continue
+        seen = {game["gameId"] for game in collection["games"]}
+        for item in rows:
+            game = clean_game(item)
+            if game is None or not is_non_ra_game(game["gameId"]) or game["gameId"] in seen:
+                continue
+            seen.add(game["gameId"])
+            collection["games"].append(game)
+
+
+def _earliest(rows: list) -> int:
+    known = [row["addedAt"] for row in rows if row["addedAt"] > 0]
+    return min(known) if known else 0
+
+
+def _port_rows(collection: dict, mapping: dict, identities: dict) -> bool:
+    moving = sorted((row for row in collection["games"] if row["gameId"] in mapping), key=lambda row: row["gameId"])
+    if not moving:
+        return False
+    staying = {row["gameId"] for row in collection["games"] if row["gameId"] not in mapping}
+    by_target = {}
+    for row in moving:
+        by_target.setdefault(mapping[row["gameId"]], []).append(row)
+
+    rows = []
+    for row in collection["games"]:
+        game_id = row["gameId"]
+        if game_id not in mapping:
+            if game_id in by_target:
+                row = {**row, "addedAt": _earliest([row] + by_target[game_id])}
+            rows.append(row)
+            continue
+        target = mapping[game_id]
+        group = by_target[target]
+        if target in staying or row is not group[0]:
+            continue
+        row = {**row, "gameId": target, "addedAt": _earliest(group)}
+        if is_ra_game(target):
+            identity = identities.get(target)
+            if identity is None:
+                row["imageIcon"] = ""
+            else:
+                title, console, icon, achievements = identity
+                row["title"] = _text(title, TITLE_MAX_LEN) or row["title"]
+                row["consoleName"] = _text(console, CONSOLE_NAME_MAX_LEN) or row["consoleName"]
+                row["imageIcon"] = _text(icon, ICON_MAX_LEN)
+                row["maxPossible"] = max(0, to_int(achievements, 0))
+        rows.append(row)
+    collection["games"] = rows
+    return True
+
+
 def _favorites() -> dict:
     return {"id": FAVORITES_ID, "name": "", "createdAt": int(time.time()), "games": []}
 
@@ -111,6 +175,7 @@ class GameCollectionsStore:
     def __init__(self, *, base_dir: Path):
         self._base_dir = base_dir
         self._lock = threading.Lock()
+        self.touch = keep_game_id
         ensure_dir(self._base_dir)
 
     def repoint(self, base_dir: Path) -> None:
@@ -118,18 +183,26 @@ class GameCollectionsStore:
             self._base_dir = base_dir
             ensure_dir(self._base_dir)
 
-    def _path(self) -> Path:
-        return self._base_dir / FILENAME
+    def _path(self, base: Path | None = None) -> Path:
+        return (base or self._base_dir) / FILENAME
 
-    def _nra_path(self) -> Path:
-        return self._base_dir / NRA_FILENAME
+    def _nra_path(self, base: Path | None = None) -> Path:
+        return (base or self._base_dir) / NRA_FILENAME
 
     def _load(self) -> dict:
         raw = load_json_file(self._path(), {})
-        collections = []
         if is_newer_schema(raw, CURRENT_SCHEMA_VERSION):
             report_newer_schema(self._path())
-        elif isinstance(raw, dict) and to_int(raw.get("schemaVersion"), 0) == CURRENT_SCHEMA_VERSION \
+            raw = None
+        pending = load_json_file(self._nra_path(), {})
+        if is_newer_schema(pending, NRA_SCHEMA_VERSION):
+            report_newer_schema(self._nra_path())
+            pending = None
+        return self._clean(raw, pending)
+
+    def _clean(self, raw, pending) -> dict:
+        collections = []
+        if isinstance(raw, dict) and to_int(raw.get("schemaVersion"), 0) == CURRENT_SCHEMA_VERSION \
                 and isinstance(raw.get("collections"), list):
             seen = set()
             for item in raw["collections"]:
@@ -141,38 +214,46 @@ class GameCollectionsStore:
 
         if not any(collection["id"] == FAVORITES_ID for collection in collections):
             collections.insert(0, _favorites())
-        self._merge_nra(collections)
+        merge_nra(collections, pending)
         return {"schemaVersion": CURRENT_SCHEMA_VERSION, "collections": collections}
 
-    def _merge_nra(self, collections: list) -> None:
-        sidecar = self._nra_path()
-        raw = load_json_file(sidecar, {})
-        if is_newer_schema(raw, NRA_SCHEMA_VERSION):
-            report_newer_schema(sidecar)
-            return
-        if not isinstance(raw, dict) or to_int(raw.get("schemaVersion"), 0) != NRA_SCHEMA_VERSION \
-                or not isinstance(raw.get("collections"), dict):
-            return
-        for collection in collections:
-            rows = raw["collections"].get(collection["id"])
-            if not isinstance(rows, list):
-                continue
-            seen = {game["gameId"] for game in collection["games"]}
-            for item in rows:
-                game = clean_game(item)
-                if game is None or not is_non_ra_game(game["gameId"]) or game["gameId"] in seen:
-                    continue
-                seen.add(game["gameId"])
-                collection["games"].append(game)
-
-    def _save(self, data: dict, *, main: bool = True, nra: bool = False) -> None:
-        refuse_newer_file(self._path(), CURRENT_SCHEMA_VERSION)
+    def _save(self, data: dict, *, main: bool = True, nra: bool = False, base: Path | None = None,
+              sidecar_first: bool = False) -> None:
+        refuse_newer_file(self._path(base), CURRENT_SCHEMA_VERSION)
         if nra:
-            refuse_newer_file(self._nra_path(), NRA_SCHEMA_VERSION)
+            refuse_newer_file(self._nra_path(base), NRA_SCHEMA_VERSION)
+        if nra and sidecar_first:
+            save_json_file(self._nra_path(base), _nra_file(data), compact=True)
         if main:
-            save_json_file(self._path(), _main_file(data), compact=True)
-        if nra:
-            save_json_file(self._nra_path(), _nra_file(data), compact=True)
+            save_json_file(self._path(base), _main_file(data), compact=True)
+        if nra and not sidecar_first:
+            save_json_file(self._nra_path(base), _nra_file(data), compact=True)
+
+    def _touch_row(self, row: dict) -> None:
+        game_id = self.touch("collections", row["gameId"])
+        if game_id != row["gameId"]:
+            if is_non_ra_game(row["gameId"]) and is_ra_game(game_id):
+                row["imageIcon"] = ""
+            row["gameId"] = game_id
+
+    def port_ids(self, base: Path, mapping: dict, identities: dict) -> str:
+        with self._lock:
+            if not is_real_dir(base):
+                return "none"
+            state = list_port_state(self._path(base), self._nra_path(base), mapping)
+            if state != "ok":
+                return state
+            moved = False
+            for step in split_by_target(mapping):
+                data = self._clean(read_store_file(self._path(base))[1], read_store_file(self._nra_path(base))[1])
+                changed = False
+                for collection in data["collections"]:
+                    changed = _port_rows(collection, step, identities) or changed
+                if changed:
+                    to_main = is_ra_game(next(iter(step.values())))
+                    self._save(data, main=True, nra=True, base=base, sidecar_first=not to_main)
+                    moved = True
+        return "moved" if moved else "none"
 
     def _find(self, data: dict, collection_id: Any) -> Optional[dict]:
         for collection in data["collections"]:
@@ -194,6 +275,7 @@ class GameCollectionsStore:
                 return collection_id
 
     def list_all(self) -> dict:
+        self.touch("collections", None)
         with self._lock:
             data = self._load()
         return {"ok": True, "collections": data["collections"]}
@@ -202,6 +284,8 @@ class GameCollectionsStore:
     def create(self, name: Any, reserved: Any, game: Any = None) -> dict:
         clean_name = _text(name, NAME_MAX_LEN)
         first_game = clean_game(game) if game is not None else None
+        if first_game is not None:
+            self._touch_row(first_game)
         with self._lock:
             data = self._load()
             if not clean_name or (game is not None and first_game is None):
@@ -259,6 +343,8 @@ class GameCollectionsStore:
     @refuses_newer_schema
     def add_game(self, collection_id: Any, game: Any) -> dict:
         row = clean_game(game)
+        if row is not None:
+            self._touch_row(row)
         with self._lock:
             data = self._load()
             collection = self._find(data, collection_id)
@@ -276,6 +362,8 @@ class GameCollectionsStore:
     @refuses_newer_schema
     def remove_game(self, collection_id: Any, game_id: Any) -> dict:
         target = norm_game_id(game_id)
+        if target is not None:
+            target = self.touch("collections", target)
         with self._lock:
             data = self._load()
             collection = self._find(data, collection_id)
