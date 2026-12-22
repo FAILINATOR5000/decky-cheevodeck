@@ -581,6 +581,22 @@ def is_game_id(game_id: Any) -> bool:
     return is_ra_game(game_id) or is_non_ra_game(game_id)
 
 
+def read_store_file(path) -> tuple:
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return "missing", None
+    except (ValueError, RecursionError):
+        return "unreadable", None
+    if not isinstance(raw, dict):
+        return "unreadable", None
+    if is_newer_schema(raw, 1):
+        return "newer", raw
+    if to_int(raw.get("schemaVersion", 0), 0) != 1:
+        return "unreadable", raw
+    return "ok", raw
+
+
 def game_id_from_key(key: Any) -> Optional[int]:
     if not isinstance(key, str):
         return None
