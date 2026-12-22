@@ -13,7 +13,9 @@ from utils import (
     NewerSchemaFile,
     ensure_dir,
     is_newer_schema,
+    is_ra_game,
     load_json_file,
+    read_store_file,
     refuse_newer_file,
     report_newer_schema,
     save_json_file,
@@ -99,6 +101,8 @@ class CheevoCheckStore:
         self._consoles_cache = (None, frozenset())
         self._hash_cache = (None, {})
         self._hash_lock = threading.Lock()
+        self._ra_data_listener = None
+        self._unlinked_listener = None
 
     def _dir(self) -> Path:
         return self._base_dir / "cheevo_check"
@@ -255,6 +259,32 @@ class CheevoCheckStore:
                                                      "games": _clean_picked(games)}, compact=True)
             except NewerSchemaFile:
                 return False
+            except OSError as e:
+                decky.logger.warning("cheevocheck: couldn't save a picked game (%s)", type(e).__name__)
+                return False
+        return True
+
+    def read_picked(self):
+        found, raw = read_store_file(self._picked_path())
+        if found == "missing":
+            return {}
+        if found != "ok":
+            return None
+        return _clean_picked(raw.get("games"))
+
+    def forget_picked_hash(self, game_id: int, digest: str) -> bool:
+        with self._lock:
+            found, raw = read_store_file(self._picked_path())
+            if found != "ok":
+                return False
+            games = _clean_picked(raw.get("games"))
+            row = games.get(str(game_id))
+            if row is None or row["raHash"] != digest:
+                return False
+            del games[str(game_id)]
+            try:
+                save_json_file(self._picked_path(), {"schemaVersion": PICKED_SCHEMA_VERSION, "games": games},
+                               compact=True)
             except OSError as e:
                 decky.logger.warning("cheevocheck: couldn't save a picked game (%s)", type(e).__name__)
                 return False
@@ -427,7 +457,9 @@ class CheevoCheckStore:
             for key, entry in (current.get("consoles") or {}).items():
                 if isinstance(entry, dict):
                     merged[key] = entry if "fetchedAt" in entry else {**entry, "fetchedAt": old_built, "backfilled": True}
+            lost = {}
             for key, entry in consoles.items():
+                lost.update(_lost_links(key, merged.get(key), entry))
                 merged[key] = {**entry, "fetchedAt": now}
             ensure_dir(self._dir())
             save_json_file(
@@ -440,6 +472,24 @@ class CheevoCheckStore:
                 },
                 compact=True,
             )
+        listener = self._unlinked_listener
+        if lost and listener is not None:
+            try:
+                listener(lost)
+            except Exception as exc:
+                decky.logger.warning("cheevocheck: the lost-links listener failed: %s", type(exc).__name__)
+        listener = self._ra_data_listener
+        if listener is not None:
+            try:
+                listener()
+            except Exception as exc:
+                decky.logger.warning("cheevocheck: the table listener failed: %s", type(exc).__name__)
+
+    def listen_for_ra_data(self, callback) -> None:
+        self._ra_data_listener = callback
+
+    def listen_for_unlinked(self, callback) -> None:
+        self._unlinked_listener = callback
 
     def clear_ra_data(self) -> list:
         return self._unlink(self._ra_data_path())
@@ -525,6 +575,34 @@ class CheevoCheckStore:
             except (FileNotFoundError, OSError):
                 return []
         return [path.name]
+
+
+def _lost_links(key, before, after) -> dict:
+    old = before.get("hashes") if isinstance(before, dict) else None
+    new = after.get("hashes") if isinstance(after, dict) else None
+    if not isinstance(old, dict) or not isinstance(new, dict) or not new:
+        return {}
+    gone = {digest: game_id for digest, game_id in old.items() if digest not in new}
+    if not gone:
+        return {}
+    if len(gone) > max(50, len(old) // 4):
+        decky.logger.warning(
+            "cheevocheck: %s lost %d of %d hashes at once; not recording them", key, len(gone), len(old),
+        )
+        return {}
+    games = before.get("games") if isinstance(before.get("games"), dict) else {}
+    rows = {}
+    for digest, game_id in gone.items():
+        if not isinstance(digest, str) or not _PICKED_HASH.match(digest) or not is_ra_game(game_id):
+            continue
+        game = games.get(str(game_id))
+        game = game if isinstance(game, dict) else {}
+        rows[f"{key}:{digest}"] = {
+            "from": game_id,
+            "title": str(game.get("title") or ""),
+            "icon": str(game.get("imageIcon") or ""),
+        }
+    return rows
 
 
 def _folder_key(value) -> str:

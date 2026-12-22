@@ -11,6 +11,7 @@ from utils import (
     is_ra_game,
     load_json_file,
     norm_game_id,
+    read_store_file,
     refuse_newer_file,
     refuses_newer_schema,
     report_newer_schema,
@@ -468,6 +469,107 @@ class TrackedSetsStore:
             self._save_raw(data)
 
         return {"ok": True, "set": target}
+
+    def set_aside_game(self, base: Path, game_id: int) -> str:
+        path = base / "tracked_sets.json"
+        aside = base / "set_aside" / "tracked_sets" / f"{game_id}.json"
+        with self._lock:
+            found, raw = read_store_file(path)
+            if found == "missing":
+                return "none"
+            if found != "ok":
+                return "stuck"
+            data = self._normalize_file(raw)
+            live = {}
+            for target in data["sets"]:
+                for game in target["games"]:
+                    if game["gameId"] == game_id:
+                        live[target["id"]] = game
+            if not live:
+                return "none"
+
+            found, raw = read_store_file(aside)
+            if found not in ("ok", "missing"):
+                return "stuck"
+            cards = self._aside_cards(raw, game_id) if found == "ok" else {}
+            for set_id, game in live.items():
+                cards[set_id] = self._keep_note(game, cards.get(set_id))
+            self._save_aside(aside, cards)
+
+            for target in data["sets"]:
+                if target["id"] in live:
+                    target["games"] = [game for game in target["games"] if game["gameId"] != game_id]
+                    self._repack_orders(target["games"])
+            save_json_file(path, data, compact=True)
+        return "ok"
+
+    def put_back_game(self, base: Path, game_id: int) -> str:
+        path = base / "tracked_sets.json"
+        aside = base / "set_aside" / "tracked_sets" / f"{game_id}.json"
+        with self._lock:
+            found, raw = read_store_file(aside)
+            if found == "missing":
+                return "none"
+            if found != "ok":
+                return "stuck"
+            cards = self._aside_cards(raw, game_id)
+
+            found, raw = read_store_file(path)
+            if found not in ("ok", "missing"):
+                return "stuck"
+            data = self._normalize_file(raw or {})
+            changed = False
+            waiting = {}
+            for set_id, card in cards.items():
+                target = self._find_set(data, set_id)
+                if target is None:
+                    continue
+                games = target["games"]
+                held = next((game for game in games if game["gameId"] == game_id), None)
+                if held is not None:
+                    kept = self._keep_note(held, card)
+                    if kept != held:
+                        games[games.index(held)] = kept
+                        changed = True
+                    continue
+                if len(games) >= MAX_GAMES_PER_SET:
+                    waiting[set_id] = card
+                    continue
+                for field in set(ORDER_FIELD_BY_VIEW.values()):
+                    for game in games:
+                        if game[field] >= card[field]:
+                            game[field] += 1
+                games.append(card)
+                self._repack_orders(games)
+                changed = True
+            if changed:
+                save_json_file(path, data, compact=True)
+            if waiting:
+                if waiting != cards:
+                    self._save_aside(aside, waiting)
+                return "stuck"
+            aside.unlink()
+        return "ok"
+
+    def _save_aside(self, path: Path, cards: dict) -> None:
+        save_json_file(path, {
+            "schemaVersion": CURRENT_SCHEMA_VERSION,
+            "cards": [{"setId": set_id, "game": game} for set_id, game in cards.items()],
+        }, compact=True)
+
+    def _aside_cards(self, raw: dict, game_id: int) -> dict:
+        cards = {}
+        rows = raw.get("cards")
+        for row in rows if isinstance(rows, list) else ():
+            game = self._normalize_game(row.get("game")) if isinstance(row, dict) else None
+            if game is not None and game["gameId"] == game_id and isinstance(row.get("setId"), str):
+                cards[row["setId"]] = game
+        return cards
+
+    def _keep_note(self, game: dict, card) -> dict:
+        if card is None or game["note"]:
+            return game
+        return {**game, "note": card["note"], "color": card["color"]}
 
     @refuses_newer_schema
     def update_game_note(self, set_id: str, game_id, note, color) -> dict:

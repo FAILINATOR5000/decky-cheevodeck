@@ -41,6 +41,22 @@ def move_map(ids: dict, aliases: dict, demoted: dict) -> dict:
     return moves
 
 
+def bring_back(moves: dict, demoted: dict) -> dict:
+    moves = dict(moves)
+    for game_id in sorted(demoted):
+        row = demoted[game_id]
+        if not row.get("back"):
+            continue
+        holder = moves.get(row["to"], row["to"])
+        if is_ra_game(holder):
+            continue
+        for source in moves:
+            if moves[source] == holder:
+                moves[source] = game_id
+        moves[holder] = game_id
+    return {key: moves[key] for key in sorted(moves)}
+
+
 def _hit(console, digest):
     if not isinstance(console, dict):
         return None
@@ -217,10 +233,13 @@ def plan_demotions(ids: dict, seeds: dict, games: dict, demoted: dict, state: di
     scan_roots = {root, os.path.realpath(root)}
     lost = scan.get("lost") or {}
     journal = _journal_by_hash(unlinked)
+    owned = {
+        recognized(consoles, entry["systemId"], item["hash"]) for entry in games.values() for item in entry["files"]
+    } if scan.get("clear") else set()
     for game_id in sorted(set(scan.get("clear") or ())):
         if game_id in matched or _active(demoted, game_id) is not None:
             continue
-        if any(game_id in held for name, held in roots.items() if name != root):
+        if game_id in owned or any(game_id in held for held in roots.values()):
             continue
         if picked_as(game_id) in ("missing", game_id):
             continue

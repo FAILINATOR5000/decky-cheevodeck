@@ -13,6 +13,7 @@ import {
 } from "../api";
 import type { AchievementRow, Payload, TrackedNotes, TrackedNotesColor } from "../types";
 import { earned } from "../utils/achievements";
+import { onDataImported } from "../utils/dataTransferImported";
 import { logError } from "../utils/errors";
 import { recordMilestoneEvent } from "../utils/milestoneEvents";
 
@@ -49,6 +50,12 @@ export function useSetTracking(payload: Payload | null, isActive: boolean) {
     const payloadRef = useRef(payload);
     payloadRef.current = payload;
     const toggledRef = useRef(0);
+    const [reloadToken, setReloadToken] = useState(0);
+    useEffect(() => onDataImported("tracked", (importedId) => {
+        if (importedId === payloadRef.current?.gameId) {
+            setReloadToken((token) => token + 1);
+        }
+    }), []);
     const keep = useCallback((next: SetTracked) => {
         remember(next);
         if (payloadRef.current?.gameId === next.gameId) {
@@ -77,7 +84,7 @@ export function useSetTracking(payload: Payload | null, isActive: boolean) {
         return () => {
             alive = false;
         };
-    }, [isActive, gameId]);
+    }, [isActive, gameId, reloadToken]);
 
     const toggle = useCallback(async (achievement: AchievementRow) => {
         const payload = payloadRef.current;

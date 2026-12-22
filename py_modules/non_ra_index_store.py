@@ -140,7 +140,14 @@ def _ra_ids(values) -> list:
 
 
 def _clean_demotions(raw: dict) -> dict:
-    state = {"unlinked": {}, "pending": {}, "scan": None, "roots": {}}
+    state = {"unlinked": {}, "pending": {}, "scan": None, "roots": {}, "holders": {}}
+    holders = raw.get("holders")
+    for root, rows in (holders if isinstance(holders, dict) else {}).items():
+        if _is_abs_path(root) and isinstance(rows, dict):
+            state["holders"][root] = {
+                key: [path for path in paths if _is_abs_path(path)]
+                for key, paths in rows.items() if is_ra_game(game_id_from_key(key)) and isinstance(paths, list)
+            }
     unlinked = raw.get("unlinked")
     for key, row in (unlinked if isinstance(unlinked, dict) else {}).items():
         if _LINK.fullmatch(key) is None or not isinstance(row, dict):
@@ -186,6 +193,29 @@ def _clean_demotions(raw: dict) -> dict:
             "lost": lost,
         }
     return state
+
+
+def held_ids(results: dict) -> list:
+    found = set()
+    for section in ("supportedGames", "noAchievements"):
+        rows = results.get(section)
+        for row in rows if isinstance(rows, list) else ():
+            if isinstance(row, dict) and is_ra_game(row.get("gameId")):
+                found.add(row["gameId"])
+    return sorted(found)
+
+
+def held_paths(results: dict) -> dict:
+    found = {}
+    for section in ("supportedGames", "noAchievements"):
+        rows = results.get(section)
+        for row in rows if isinstance(rows, list) else ():
+            if not isinstance(row, dict) or not is_ra_game(row.get("gameId")):
+                continue
+            paths = row.get("paths")
+            paths = paths if isinstance(paths, list) else [row.get("path")]
+            found.setdefault(row["gameId"], set()).update(path for path in paths if _is_abs_path(path))
+    return found
 
 
 def _clean_entry(entry):
@@ -335,6 +365,7 @@ class NonRaIndexStore:
         self._aliases_read_only = False
         self._demoted = {}
         self._final = None
+        self._registry_listener = None
         self._demotions_lock = threading.Lock()
         self._demotions_newer = False
 
@@ -586,6 +617,14 @@ class NonRaIndexStore:
         if final is None:
             with self._lock:
                 final = self._final_unlocked()
+        return final.get(game_id, game_id)
+
+    def resolve_built(self, game_id):
+        final = self._final
+        if final is None:
+            return game_id
+        if not is_non_ra_game(game_id) and (not self._demoted or not is_ra_game(game_id)):
+            return game_id
         return final.get(game_id, game_id)
 
     def move_map(self) -> dict:
@@ -975,6 +1014,20 @@ class NonRaIndexStore:
             decky.logger.info(
                 "non-ra: indexed %d game(s) from %s (%d new id(s))", unit_count, root, registry.added,
             )
+        if ids_changed:
+            self._notify_registry()
+
+    def listen_for_registry(self, callback) -> None:
+        self._registry_listener = callback
+
+    def _notify_registry(self) -> None:
+        listener = self._registry_listener
+        if listener is None:
+            return
+        try:
+            listener()
+        except Exception as exc:
+            decky.logger.warning("non-ra: the registry listener failed: %s", type(exc).__name__)
 
     def _sync_dir(self, folder: Path) -> None:
         fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
@@ -1035,12 +1088,10 @@ class NonRaIndexStore:
             self._demoted = {}
             self._final = {}
 
-    def start_bootstrap_if_due(self, settings_store, cheevo_check_store) -> bool:
+    def start_bootstrap_if_due(self, cheevo_check_store) -> bool:
         fingerprint = cheevo_check_store.results_fingerprint()
         has_marker = self._marker_path().exists()
         if fingerprint is None and not has_marker:
-            return False
-        if not settings_store.front_end_on(settings_store.load_config()):
             return False
         marker = self._read_marker() if has_marker else None
         if marker == "newer":
@@ -1096,6 +1147,7 @@ class NonRaIndexStore:
             root, completed_at, before, results.get("unsupported") or [], set(),
             _ra_paths(results), keep_unseen=True,
         )
+        self.save_scan_evidence(root, held_ids(results), None)
 
     def _skip(self, root, completed_at, fingerprint) -> None:
         self._save_marker(
@@ -1120,7 +1172,7 @@ class NonRaIndexStore:
                 )
             return None
         if found != "ok":
-            return {"unlinked": {}, "pending": {}, "scan": None, "roots": {}}
+            return {"unlinked": {}, "pending": {}, "scan": None, "roots": {}, "holders": {}}
         return _clean_demotions(raw)
 
     def _write_demotions(self, state: dict) -> None:
@@ -1149,13 +1201,16 @@ class NonRaIndexStore:
         with self._demotions_lock:
             return self._read_demotions()
 
-    def save_scan_evidence(self, root: str, held: list, verdict) -> None:
+    def save_scan_evidence(self, root: str, held: list, verdict, holders=None) -> None:
         with self._demotions_lock:
             state = self._read_demotions()
             if state is None:
                 return
             changed = state["roots"].get(root) != held
             state["roots"][root] = held
+            if holders is not None and holders != state["holders"]:
+                state["holders"] = holders
+                changed = True
             if verdict is not None:
                 state["scan"] = {
                     "root": root,
@@ -1172,6 +1227,8 @@ class NonRaIndexStore:
                 self._write_demotions(state)
             except OSError as exc:
                 decky.logger.warning("non-ra: writing the index failed: %s", type(exc).__name__)
+                return
+        self._notify_registry()
 
     def settle_demotions(self, prune: list, demoted, stamp) -> tuple:
         with self._demotions_lock:

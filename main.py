@@ -69,6 +69,7 @@ from services.update_checker_service import UpdateCheckerService, installed_vers
 from services.developer_message_service import DeveloperMessageService
 from services.video_filter_service import VideoFilterService
 from services.repair_service import RepairService
+from services.promotion_service import PromotionService
 from services.activity_service import ActivityService
 from services.milestones_service import MilestonesService
 from services.emulator_login_sync_service import EmulatorLoginSyncService
@@ -110,6 +111,7 @@ from utils import (
     ensure_dir,
     init_data_owner,
     is_network_error,
+    is_non_ra_game,
     set_newer_schema_listener,
     set_write_roots,
     ssl_context,
@@ -159,6 +161,7 @@ LOOP_LAG_REPORT_MS = 50
 LOOP_LAG_GAP_SECONDS = 10
 
 GUEST_USER_DIR = "GUEST"
+RESUME_GAME_KEYS = ("primaryGameId", "gameOverviewGameId", "gameNotesGameId", "aoGameId", "trackedSelectedGameId")
 
 
 def _timed_ipc(method):
@@ -654,6 +657,7 @@ class Plugin(
             game_clock=self.game_clock,
             non_ra_index=self.non_ra_index,
             cheevo_check_store=self.cheevo_check_store,
+            start_promotion=lambda: self.promotion.start_if_due(),
         )
         self.developer_message_service = DeveloperMessageService(
             settings_store=self.settings_store,
@@ -994,6 +998,41 @@ class Plugin(
         self._game_check_gate.set()
 
         self._trickle_tick_lock = threading.Lock()
+
+        self.promotion = PromotionService(
+            runtime_dir=self.runtime_dir,
+            non_ra_dir=self.cheevo_check_dir / "cheevo_check" / "non_ra",
+            non_ra_index=self.non_ra_index,
+            cheevo_check_store=self.cheevo_check_store,
+            cheevo_check_service=self.cheevo_check_service,
+            notes_store=self.notes_store,
+            guides_store=self.guides_store,
+            memories_store=self.memories_store,
+            collections_store=self.game_collections_store,
+            recent_store=self.recent_games_store,
+            volumes_store=self.multiplayer_volumes_store,
+            multiplayer_service=self.multiplayer_service,
+            dolphin_game_mappings_store=self.dolphin_game_mappings_store,
+            backup_settings_store=self.save_backup_settings_store,
+            save_backups=self.save_backups,
+            cache_store=self.cache_store,
+            icon_service=self.icon_service,
+            memories_busy=self._memories_job_running,
+            settings_store=self.settings_store,
+            tracked_sets_store=self.tracked_sets_store,
+            friends_service=self.friends_service,
+            emit=self._emit_from_thread,
+        )
+        for store in (
+            self.notes_store, self.guides_store, self.memories_store, self.game_collections_store,
+            self.recent_games_store, self.multiplayer_volumes_store, self.dolphin_game_mappings_store,
+            self.save_backup_settings_store, self.save_backups,
+        ):
+            store.touch = self.promotion.touch
+        self.multiplayer_service.set_touch(self.promotion.touch)
+        self.cheevo_check_store.listen_for_unlinked(self.non_ra_index.record_unlinked)
+        self.cheevo_check_store.listen_for_ra_data(self.promotion.on_table_saved)
+        self.non_ra_index.listen_for_registry(self.promotion.request)
 
         self._account_switch_lock = threading.Lock()
 
@@ -2130,17 +2169,18 @@ class Plugin(
                 continue
             if entry.name in keep:
                 continue
-            for media_root in (self.memories_store.pictures_root(), self.memories_store.videos_root()):
-                shutil.rmtree(media_root / entry.name, ignore_errors=True)
-            try:
-                self._drop_download_parts(entry / "browser" / DOWNLOADS_FILENAME)
-            except Exception as exc:
-                decky.logger.warning("cleanup: download .part files not removed (%s)", type(exc).__name__)
-            try:
-                shutil.rmtree(entry)
-                removed += 1
-            except FileNotFoundError:
-                pass
+            with self.promotion.paused():
+                for media_root in (self.memories_store.pictures_root(), self.memories_store.videos_root()):
+                    shutil.rmtree(media_root / entry.name, ignore_errors=True)
+                try:
+                    self._drop_download_parts(entry / "browser" / DOWNLOADS_FILENAME)
+                except Exception as exc:
+                    decky.logger.warning("cleanup: download .part files not removed (%s)", type(exc).__name__)
+                try:
+                    shutil.rmtree(entry)
+                    removed += 1
+                except FileNotFoundError:
+                    pass
         return removed
 
     async def cleanup_user_directories(self):
@@ -2224,6 +2264,7 @@ class Plugin(
             pending.cancel()
             self._cheevo_check_schedule = None
         await asyncio.to_thread(self.cheevo_check_service.quiesce)
+        await asyncio.to_thread(self.promotion.forget)
         await asyncio.to_thread(self.non_ra_index.forget)
         await asyncio.to_thread(self.patch_service.quiesce)
 
@@ -2244,7 +2285,10 @@ class Plugin(
         except Exception as exc:
             decky.logger.warning("factory reset: shader lines not put back (%s)", type(exc).__name__)
         await asyncio.to_thread(self.round_saves.flush, True)
+        await asyncio.to_thread(self.promotion.forget)
         await asyncio.to_thread(self._run_factory_reset_locked)
+        await asyncio.to_thread(self.promotion.forget)
+        await asyncio.to_thread(self.non_ra_index.forget)
         self.steady_wifi.keep(wifi_left)
         await asyncio.to_thread(self.multiplayer_service.keep_game_volume_records, left)
         return {"ok": True, "streamShortcut": removed.get("appid", 0) if removed.get("ok") else 0}
@@ -2277,10 +2321,23 @@ class Plugin(
         )
 
     async def get_resume_state(self):
+        resume = self.settings_store.load_resume_state()
+        if isinstance(resume, dict) and any(self._resumes_elsewhere(resume.get(key)) for key in RESUME_GAME_KEYS):
+            resume = await asyncio.to_thread(self._resolved_resume, resume)
         return {
             "ok": True,
-            "resumeState": self.settings_store.load_resume_state(),
+            "resumeState": resume,
         }
+
+    def _resumes_elsewhere(self, game_id) -> bool:
+        return is_non_ra_game(game_id) or self.non_ra_index.is_demoted(game_id)
+
+    def _resolved_resume(self, resume: dict) -> dict:
+        resolved = dict(resume)
+        for key in RESUME_GAME_KEYS:
+            if self._resumes_elsewhere(resolved.get(key)):
+                resolved[key] = self.non_ra_index.resolve(resolved[key])
+        return resolved
 
     async def get_boot_state(self):
         settings = await self.get_settings()

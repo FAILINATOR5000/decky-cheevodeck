@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import decky
 from notifications import push_debug_notification, emit_notification, NOTIFICATION_EVENT
 from services.update_checker_service import GITHUB_OWNER, GITHUB_REPO, installed_version, parse_version
+from utils import is_non_ra_game
 
 from mixins._context import PluginContext
 
@@ -45,7 +46,7 @@ class NotificationsMixin(PluginContext):
         }
 
     async def get_notifications(self):
-        return await asyncio.to_thread(self.notifications_store.get_payload)
+        return await asyncio.to_thread(self._resolved_payload, self.notifications_store, "notifications")
 
     async def mark_notifications_seen(self):
         last_seen = await asyncio.to_thread(self.notifications_store.mark_seen)
@@ -62,7 +63,37 @@ class NotificationsMixin(PluginContext):
         return {"ok": True}
 
     async def get_archived_notifications(self):
-        return await asyncio.to_thread(self.notifications_archive_store.get_payload)
+        return await asyncio.to_thread(self._resolved_payload, self.notifications_archive_store, "archived")
+
+    def _resolved_payload(self, store, key: str) -> dict:
+        payload = store.get_payload()
+        payload[key] = [self._resolved_card(card) for card in payload[key]]
+        return payload
+
+    def _resolved_card(self, card):
+        if not isinstance(card, dict):
+            return card
+        target = card.get("target")
+        icon_id = card.get("iconGameId")
+        target_id = target.get("gameId") if isinstance(target, dict) else None
+        reminder = card.get("type") == "noteReminder"
+        icon_to = self._resolved_card_id(icon_id, reminder)
+        target_to = self._resolved_card_id(target_id, reminder)
+        if icon_to == icon_id and target_to == target_id:
+            return card
+        card = dict(card)
+        if (icon_to != icon_id and is_non_ra_game(icon_id)) or (target_to != target_id and is_non_ra_game(target_id)):
+            card["iconImageIcon"] = ""
+        if icon_to != icon_id:
+            card["iconGameId"] = icon_to
+        if target_to != target_id:
+            card["target"] = {**target, "gameId": target_to}
+        return card
+
+    def _resolved_card_id(self, game_id, reminder: bool):
+        if is_non_ra_game(game_id) or reminder:
+            return self.non_ra_index.resolve(game_id)
+        return game_id
 
     async def archive_notification(self, notification):
         return await asyncio.to_thread(

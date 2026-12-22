@@ -40,8 +40,11 @@ import subprocess_util
 import switch_container
 
 from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
+from non_ra_index_store import held_ids, held_paths
 from notifications import emit_notification
-from utils import child_owner, chown_to_data_owner, exclusive_file, open_dir, to_int, write_file_atomic
+from utils import (
+    child_owner, chown_to_data_owner, exclusive_file, open_dir, to_int, write_file_atomic,
+)
 
 
 HASHER_BATCH_SIZE = 24
@@ -175,6 +178,18 @@ _ABORT_BODIES = {
 
 class HasherBroken(Exception):
     pass
+
+
+def _holds_something(folder: str) -> bool:
+    try:
+        return bool(os.listdir(folder))
+    except OSError:
+        return False
+
+
+def _scannable(path: str) -> bool:
+    suffix = os.path.splitext(path)[1].lower()
+    return suffix in systems.ROM_EXTENSIONS or suffix in systems.EXTRACT_EXTENSIONS or suffix == systems.ZIP_EXTENSION
 
 
 class CheevoCheckService:
@@ -535,6 +550,9 @@ class CheevoCheckService:
         if not candidates:
             results = self._empty_results(root, offline)
             if indexing:
+                self._check_lost_games(results, [], set())
+            self._store.save_results(results)
+            if indexing:
                 self._absorb_non_ra(results, [], set(), generation)
             return results, None
 
@@ -545,6 +563,16 @@ class CheevoCheckService:
         asked_for = set(wanted)
         for console_id in list(wanted):
             wanted.update(systems.related_console_ids(console_id))
+        extra = set()
+        if indexing and not offline:
+            try:
+                for console_id in self._non_ra_index.console_ids():
+                    extra.add(console_id)
+                    extra.update(systems.related_console_ids(console_id))
+            except Exception as exc:
+                decky.logger.warning("cheevocheck: non-RA consoles unavailable: %s", type(exc).__name__)
+                extra = set()
+            extra -= wanted
 
         if offline:
             data = self._store.load_ra_data()
@@ -563,10 +591,10 @@ class CheevoCheckService:
             )
         else:
             fetch_started = time.monotonic()
-            fetched = self._fetch(sorted(wanted), web_api_key)
+            fetched = self._fetch(sorted(wanted) + sorted(extra), web_api_key, optional=extra)
             self._debug(
                 "phase fetch: %.1fs for %d console(s)",
-                time.monotonic() - fetch_started, len(wanted),
+                time.monotonic() - fetch_started, len(wanted) + len(extra),
             )
             if self._cancel.is_set():
                 return ABORT_CANCELLED
@@ -574,7 +602,7 @@ class CheevoCheckService:
                 return ABORT_FETCH_FAILED
             self._store.save_ra_data(fetched, complete=True)
             data_built_at = int(time.time())
-            stored = fetched
+            stored = {key: entry for key, entry in fetched.items() if int(key) in wanted}
             missing = []
 
         candidates = self._add_console_fallbacks(candidates, stored)
@@ -612,6 +640,8 @@ class CheevoCheckService:
                 if system is not None
             ],
         })
+        if indexing:
+            self._check_lost_games(results, copies, walked)
         self._store.save_results(results)
         if verify_results is not None:
             self._store.save_verify_results(verify_results)
@@ -635,8 +665,118 @@ class CheevoCheckService:
             "noAchievements": [],
             "failed": [],
         }
-        self._store.save_results(results)
         return results
+
+    def _check_lost_games(self, results: dict, copies: list, walked: set) -> None:
+        try:
+            self._lost_game_evidence(results, copies, walked)
+        except Exception as exc:
+            decky.logger.warning("cheevocheck: checking lost games failed: %s", type(exc).__name__)
+
+    def _lost_game_evidence(self, results: dict, copies: list, walked: set) -> None:
+        root = results["root"]
+        held = held_ids(results)
+        state = self._non_ra_index.demotion_state()
+        if state is None:
+            return
+        unlinked = state["unlinked"]
+        by_hash = {}
+        for key, row in unlinked.items():
+            by_hash.setdefault(key.partition(":")[2], set()).add(row["from"])
+        lost = {}
+        for row in copies:
+            digest = row.get("raHash")
+            if not isinstance(digest, str):
+                continue
+            seed = f"{row['systemId']}:{digest}"
+            hit = unlinked.get(seed)
+            for game_id in sorted({hit["from"]} if hit is not None else by_hash.get(digest, ())):
+                lost.setdefault(game_id, []).append({"seed": seed, "path": row["path"]})
+        pending = {int(key): paths for key, paths in state["pending"].items()}
+        placed = {row["path"] for row in copies}
+        for section in ("supportedGames", "noAchievements"):
+            for row in results[section]:
+                placed.update(row.get("paths") or [row["path"]])
+        before = {key: {int(game_id): set(paths) for game_id, paths in rows.items()}
+                  for key, rows in state["holders"].items()}
+        old = self._store.load_results()
+        if old and isinstance(old.get("root"), str):
+            before[old["root"]] = held_paths(old)
+        known = before.pop(root, None)
+        kept = {key: {str(game_id): sorted(paths) for game_id, paths in sorted(rows.items())}
+                for key, rows in before.items()}
+
+        holders = {}
+        folders = {}
+        for source in (pending, known or {}):
+            for game_id, paths in source.items():
+                holders.setdefault(game_id, set()).update(
+                    path for path in paths if self._holder_unknown(path, root, walked, placed, folders)
+                )
+        at_risk = set(lost) | set(pending) | {game_id for game_id, paths in holders.items() if paths}
+        if not at_risk:
+            self._non_ra_index.save_scan_evidence(root, held, None, kept)
+            return
+        rows = before.get((old or {}).get("root"), {})
+        for game_id in at_risk & set(rows):
+            holders.setdefault(game_id, set()).update(
+                path for path in rows[game_id] if self._holder_unknown(path, root, walked, placed, folders)
+            )
+
+        clear = []
+        matched = []
+        still = {}
+        for game_id in sorted(at_risk):
+            unknown = sorted(holders.get(game_id, ()))
+            if unknown:
+                still[str(game_id)] = unknown
+            if game_id in held:
+                matched.append(game_id)
+            elif not unknown:
+                clear.append(game_id)
+        dead = self._dead_links(root) if clear else []
+        if dead:
+            still.update({str(game_id): dead[:1] for game_id in clear})
+            clear = []
+        self._non_ra_index.save_scan_evidence(root, held, {
+            "completedAt": results["completedAt"],
+            "clear": clear,
+            "matched": matched,
+            "lost": {str(game_id): lost[game_id] for game_id in sorted(lost)},
+            "pending": still,
+        }, kept)
+
+    def _dead_links(self, root: str) -> list:
+        found = []
+        seen = set()
+        for folder, folders, names in os.walk(root, followlinks=True):
+            real = os.path.realpath(folder)
+            if real in seen:
+                folders[:] = []
+                continue
+            seen.add(real)
+            for name in names:
+                path = os.path.join(folder, name)
+                if os.path.islink(path) and not os.path.exists(path):
+                    found.append(path)
+        return sorted(found)
+
+    def _holder_unknown(self, path: str, root: str, walked: set, placed: set, folders: dict) -> bool:
+        if path in walked:
+            return path not in placed
+        inside = path.startswith(root.rstrip("/") + "/")
+        if os.path.lexists(path):
+            if not inside:
+                return True
+            return not os.path.isdir(path) and not (os.path.isfile(path) and not _scannable(path))
+        folder = os.path.dirname(path)
+        if os.path.isdir(folder):
+            return False
+        while inside and folder != root and not os.path.lexists(folder):
+            folder = os.path.dirname(folder)
+        if folder not in folders:
+            folders[folder] = _holds_something(folder)
+        return not folders[folder]
 
     def _absorb_non_ra(self, results: dict, copies: list, walked: set, generation: int) -> None:
         try:
@@ -1115,7 +1255,7 @@ class CheevoCheckService:
                 return None, None, None
             current = current.parent
 
-    def _fetch(self, console_ids: list, web_api_key: str):
+    def _fetch(self, console_ids: list, web_api_key: str, optional=frozenset()):
         consoles = {}
         for index, console_id in enumerate(console_ids):
             if self._cancel.is_set():
@@ -1123,8 +1263,10 @@ class CheevoCheckService:
             self._set_progress("fetch", index, len(console_ids))
             rows = self._fetch_console(console_id, web_api_key)
             if rows is None:
-                return None
-            consoles[str(console_id)] = self._console_entry(console_id, rows)
+                if console_id not in optional or self._cancel.is_set():
+                    return None
+            else:
+                consoles[str(console_id)] = self._console_entry(console_id, rows)
             if index < len(console_ids) - 1:
                 self._cancel.wait(FETCH_GAP_SECONDS)
         return consoles
@@ -2655,18 +2797,15 @@ class CheevoCheckService:
         }
 
     def _scan_switches(self) -> tuple:
+        indexing = self._non_ra_index is not None
         try:
             cfg = self._settings_store.load_config()
         except Exception:
-            return False, False
+            return False, indexing
         try:
             verifying = self._settings_store.get_cheevo_check_verify_hashes(cfg)
         except Exception:
             verifying = False
-        try:
-            indexing = self._non_ra_index is not None and self._settings_store.front_end_on(cfg)
-        except Exception:
-            indexing = False
         return verifying, indexing
 
     def _verify_hashes_enabled(self) -> bool:

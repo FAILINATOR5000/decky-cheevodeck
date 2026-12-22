@@ -37,7 +37,7 @@ class RepairService:
     def __init__(self, *, update_checker_service, memories_store, milestones_store, milestones_service,
                  multiplayer_friends_store, multiplayer_messages_store, settings_store, dolphin_mappings_store,
                  user_home, voice_canceller, stream_setup, emulator_service, steady_wifi, round_saves, game_clock,
-                 non_ra_index, cheevo_check_store):
+                 non_ra_index, cheevo_check_store, start_promotion):
         self._update_checker_service = update_checker_service
         self._memories_store = memories_store
         self._milestones_store = milestones_store
@@ -55,6 +55,7 @@ class RepairService:
         self._game_clock = game_clock
         self._non_ra_index = non_ra_index
         self._cheevo_check_store = cheevo_check_store
+        self._start_promotion = start_promotion
 
     def run_startup_repairs(self) -> dict:
         """Run every repair in turn and report which ones did anything.
@@ -236,7 +237,16 @@ class RepairService:
             )
 
         try:
-            if self._non_ra_index.start_bootstrap_if_due(self._settings_store, self._cheevo_check_store):
+            if self._start_promotion():
+                fixed.append("promote_non_ra_ids")
+        except Exception as e:
+            decky.logger.warning(
+                "repair: promoting non-RA games failed: %s",
+                type(e).__name__,
+            )
+
+        try:
+            if self._non_ra_index.start_bootstrap_if_due(self._cheevo_check_store):
                 fixed.append("non_ra_index")
         except Exception as e:
             decky.logger.warning(

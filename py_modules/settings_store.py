@@ -14,6 +14,7 @@ from utils import (
     ensure_dir,
     load_json_file,
     norm_game_id,
+    read_store_file,
     save_json_file,
     to_float,
     to_int,
@@ -825,6 +826,26 @@ _SETUP_PROFILE_KEYS = (
     "activityFriendsPerTick",
     "activityCacheMinutes",
 )
+
+def _tracked_aside(base: Path) -> Path:
+    return base / "set_aside" / "tracked"
+
+
+def _merge_tracked(kept: dict, live: dict) -> dict:
+    merged = {**kept, **{name: value for name, value in live.items() if value is not None}}
+    rewritten = live.get("notes") if isinstance(live.get("notes"), dict) else {}
+    for name in ("notes", "notesColor", "notesLastEditedAt", "vanishedSeen"):
+        older = kept.get(name) if isinstance(kept.get(name), dict) else {}
+        newer = live.get(name) if isinstance(live.get(name), dict) else {}
+        merged[name] = {**{key: value for key, value in older.items() if key not in rewritten}, **newer}
+    for name in ("achievementIds", "tagVocabulary"):
+        merged[name] = []
+        for entry in (live, kept):
+            values = entry.get(name)
+            merged[name] += [value for value in (values if isinstance(values, list) else ())
+                             if value not in merged[name]]
+    return merged
+
 
 class SettingsStore:
     """Owns config file I/O and all the getter and normaliser helpers.
@@ -4492,16 +4513,45 @@ class SettingsStore:
             self._save_tracked_for_game_key(key, existing, tracked_dir)
         return {"ok": True, "cleared": cleared}
 
+    def set_aside_tracked(self, base: Path, game_id: int) -> str:
+        return self._move_tracked(base / "tracked", _tracked_aside(base), game_id, setting_aside=True)
+
+    def put_back_tracked(self, base: Path, game_id: int) -> str:
+        return self._move_tracked(_tracked_aside(base), base / "tracked", game_id, setting_aside=False)
+
+    def _move_tracked(self, source_dir: Path, target_dir: Path, game_id: int, *, setting_aside: bool) -> str:
+        key = str(game_id)
+        source = self._path_for_game_key(key, source_dir)
+        target = self._path_for_game_key(key, target_dir)
+        with self._lock_for_game(key):
+            found, moving = read_store_file(source)
+            if found == "missing":
+                return "none"
+            if moving is None:
+                return "stuck"
+            found, held = read_store_file(target)
+            if held is None and found != "missing" and setting_aside:
+                return "stuck"
+            if held is not None:
+                moving = _merge_tracked(held, moving) if setting_aside else _merge_tracked(moving, held)
+            self._save_tracked_for_game_key(key, moving, target_dir)
+            source.unlink()
+        return "ok"
+
     def clear_all_tracked(self) -> dict:
         with self._tracked_master_lock:
             tracked_dir = self._tracked_dir
-            keys = list(self._iter_all_tracked_keys(tracked_dir))
+            aside = _tracked_aside(tracked_dir.parent)
+            keys = dict.fromkeys(
+                key for folder in (tracked_dir, aside, tracked_dir) for key in list(self._iter_all_tracked_keys(folder))
+            )
         cleared = 0
         for stem in keys:
             with self._lock_for_game(stem):
                 entry = self._load_tracked_for_game_key(stem, tracked_dir)
                 cleared += len(entry.get("achievementIds", []) or [])
                 self._delete_tracked_for_game_key(stem, tracked_dir)
+                self._delete_tracked_for_game_key(stem, aside)
         return {"ok": True, "cleared": cleared}
 
     def get_total_tracked_count(self) -> int:

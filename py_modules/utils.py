@@ -321,6 +321,19 @@ def _unlink_at(name, dir_fd) -> None:
         pass
 
 
+_durable = threading.local()
+
+
+@contextlib.contextmanager
+def durable_writes():
+    before = getattr(_durable, "on", False)
+    _durable.on = True
+    try:
+        yield
+    finally:
+        _durable.on = before
+
+
 @contextlib.contextmanager
 def atomic_file(path, *, trusted=None, suffix=".tmp", owner=None, mode=0o666, keep_mode=None, tmp_name=None):
     path = Path(path)
@@ -339,9 +352,15 @@ def atomic_file(path, *, trusted=None, suffix=".tmp", owner=None, mode=0o666, ke
                     pass
             if keep_mode is not None:
                 os.fchmod(fd, keep_mode)
+            durable = getattr(_durable, "on", False)
             with os.fdopen(fd, "wb") as out:
                 yield out
+                if durable:
+                    out.flush()
+                    os.fsync(out.fileno())
             os.replace(tmp, path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            if durable:
+                os.fsync(dir_fd)
         except BaseException:
             _unlink_at(tmp, dir_fd)
             raise
