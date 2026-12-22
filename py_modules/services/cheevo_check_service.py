@@ -1206,7 +1206,10 @@ class CheevoCheckService:
                 )
                 return None
             else:
-                return rows if isinstance(rows, list) else []
+                if isinstance(rows, list):
+                    return rows
+                decky.logger.error("cheevocheck: console %s answered without a game list", console_id)
+                return None
         return None
 
     def _drop_unknown_consoles(self, candidates: list, stored: dict) -> list:
