@@ -1057,6 +1057,8 @@ class Plugin(
         self._memories_switch_pending = {}
         self._learns_failed = {}
         self._list_learns_failed = {}
+        self._promote_tried = set()
+        self._promote_learns_failed = {}
         self._unknown_learns = {}
         self._list_covered = set()
 

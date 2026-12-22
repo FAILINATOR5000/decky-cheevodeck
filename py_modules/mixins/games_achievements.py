@@ -3,7 +3,7 @@ import time
 
 import decky
 
-from utils import frontend_error, is_ra_game, norm_game_id, to_int
+from utils import frontend_error, is_non_ra_game, is_ra_game, norm_game_id, to_int
 
 from mixins._context import PluginContext
 
@@ -246,6 +246,17 @@ class GamesAchievementsMixin(PluginContext):
 
         account_key = self._user_dir_key(cfg)
         learned = []
+        running = self._running_non_ra(cfg)
+        shown = None
+        if running is not None:
+            shown = norm_game_id(self.cache_store.load_payload()["meta"].get("gameId"))
+
+        def learn_console(console_id, game_id, why):
+            if (running is not None and why in ("subset", "list") and running not in self._promote_tried
+                    and game_id != shown):
+                why = "promote"
+            return self._learn_console_games(console_id, game_id, web_api_key, why, learned, running)
+
         result = self.current_game_service.refresh_current_game(
             username,
             web_api_key,
@@ -254,8 +265,7 @@ class GamesAchievementsMixin(PluginContext):
             account_key=account_key,
             tracked_dir=self._user_scope_base(account_key) / "tracked",
             sets_of=self.set_index.sets_for,
-            learn_console=lambda console_id, game_id, why: self._learn_console_games(console_id, game_id, web_api_key,
-                                                                                     why, learned),
+            learn_console=learn_console,
             knows=self.set_index.knows,
             drop_vanished=self._drop_vanished_tracked,
         )
@@ -291,13 +301,28 @@ class GamesAchievementsMixin(PluginContext):
             decky.logger.info("live sets: full refresh of %s marked %s stale", core, marked)
         return marked
 
-    def _learn_console_games(self, console_id: int, game_id, web_api_key: str, why: str, learned: list) -> bool:
+    def _running_non_ra(self, cfg):
+        if not self.settings_store.front_end_on(cfg):
+            return None
+        record = self.multiplayer_service.restore_record().get("record")
+        if not record or not record["play"] or not is_non_ra_game(record["gameId"]):
+            return None
+        if not is_non_ra_game(self.non_ra_index.resolve(record["gameId"])):
+            return None
+        return (record["gameId"], record["session"])
+
+    def _learn_console_games(self, console_id: int, game_id, web_api_key: str, why: str, learned: list,
+                             running=None) -> bool:
         if console_id <= 0:
             return False
         started = time.monotonic()
         wait = LEARN_EMPTY_RETRY_SECONDS
         try:
-            if why == "subset":
+            if why == "promote":
+                if self._learn_waiting(self._promote_learns_failed, console_id):
+                    return False
+                self._promote_tried.add(running)
+            elif why == "subset":
                 if self._learn_waiting(self._learns_failed, game_id) or self.set_index.knows(game_id):
                     return False
             elif why == "list":
@@ -314,7 +339,9 @@ class GamesAchievementsMixin(PluginContext):
         if why == "unknown":
             self._unknown_learns[console_id] = retry_at
         if answer is False:
-            if why == "subset":
+            if why == "promote":
+                self._promote_learns_failed[console_id] = retry_at
+            elif why == "subset":
                 self._learns_failed[game_id] = retry_at
             elif why == "list":
                 self._list_learns_failed[console_id] = retry_at
@@ -322,6 +349,8 @@ class GamesAchievementsMixin(PluginContext):
         decky.logger.info("live sets: learned console %s in %.1fs (%s, game %s)", console_id,
                           time.monotonic() - started, why, game_id)
         learned.append(console_id)
+        if why == "promote":
+            self.promotion.promote_now()
         return True
 
     def _learn_waiting(self, failures: dict, key) -> bool:

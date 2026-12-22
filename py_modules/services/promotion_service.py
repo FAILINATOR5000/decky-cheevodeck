@@ -20,6 +20,7 @@ SCHEMA_VERSION = 1
 RETRY_SECONDS = 600
 BUSY_POLL_SECONDS = 2
 STEP_WAIT_SECONDS = 5
+PUBLISH_WAIT_SECONDS = 2
 RUNNING_PAUSE_SECONDS = 0.05
 
 OWN_TREES = {
@@ -132,6 +133,7 @@ class PromotionService:
         self._emit = emit
 
         self._event = threading.Event()
+        self._published = threading.Event()
         self._start_lock = threading.Lock()
         self._thread = None
         self._retry = False
@@ -235,6 +237,13 @@ class PromotionService:
             except Exception as exc:
                 self._retry = False
                 decky.logger.warning("promote: the pass failed: %s", type(exc).__name__)
+            finally:
+                self._published.set()
+
+    def promote_now(self) -> None:
+        self._published.clear()
+        self.request()
+        self._published.wait(PUBLISH_WAIT_SECONDS)
 
     def file_step(self, generation: int, step):
         with self._steps:
@@ -337,6 +346,7 @@ class PromotionService:
             self._identities = identities
             self._finished = set()
             self._draining = bool(moves)
+        self._published.set()
 
         left = self._set_aside(generation)
         if moves:

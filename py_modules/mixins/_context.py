@@ -146,6 +146,8 @@ class PluginContext:
     _memories_switch_pending: dict[str, tuple[int | None, int]]
     _learns_failed: dict[int, float]
     _list_learns_failed: dict[int, float]
+    _promote_tried: set[tuple[int, str]]
+    _promote_learns_failed: dict[int, float]
     _unknown_learns: dict[int, float]
     _list_covered: set[int]
     _cheevo_check_schedule: asyncio.Task | None
