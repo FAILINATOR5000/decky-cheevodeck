@@ -960,6 +960,7 @@ class FriendsService:
 
         try:
             game = self._ra.get_game_info_and_user_progress(user, selected_game_id, web_api_key)
+            complete = self._current_game_service.complete_achievement_list(game, selected_game_id)
             payload = self._current_game_service.normalize_game_payload(game, fallback_game_id=selected_game_id)
         except Exception as e:
             return {
@@ -968,7 +969,7 @@ class FriendsService:
             }
 
         self._save_friend_game_payload(user, selected_game_id, payload)
-        return {"payload": payload}
+        return {"payload": payload, "complete": complete}
 
     def _fetch_profile_for_view(self, user, web_api_key):
         """Fetch a user's profile, preferring the summary endpoint.

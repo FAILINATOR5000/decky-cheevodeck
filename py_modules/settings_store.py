@@ -64,6 +64,8 @@ MILESTONES_TICK_MINUTES_OPTIONS = {5, 10, 15, 30, 60, 120}
 
 ACTIVITY_CACHE_MONTHS_OPTIONS = {2, 4, 6, 8, 12, 24, 36, 48, 60, 120}
 
+VANISHED_CONFIRM_SECONDS = 60 * 60
+
 FIS_ROSTER_REFRESH_NEVER = -1
 FIS_ROSTER_REFRESH_INTERVAL_HOURS_OPTIONS = {
     1,
@@ -4314,7 +4316,7 @@ class SettingsStore:
     def _save_tracked_for_game_locked(self, key, achievement_ids, *, tracked_dir, view_open=None, notes=None,
                                       title=None, console_name=None, image_icon=None, sort=None, notes_color=None,
                                       notes_last_edited_at=None, tag_vocabulary=None,
-                                      collapsed_tags=None) -> dict:
+                                      collapsed_tags=None, vanished_seen=None) -> dict:
         cfg = self.load_config()
         existing = self._load_tracked_for_game_key(key, tracked_dir)
 
@@ -4388,6 +4390,13 @@ class SettingsStore:
         else:
             next_collapsed_tags = []
 
+        marks = self._sanitize_notes_last_edited_at_dict(
+            existing.get("vanishedSeen", {}) if vanished_seen is None else vanished_seen
+        )
+        was_tracked = {str(value) for value in existing.get("achievementIds", []) or []}
+        kept = {str(ach_id) for ach_id in deduped} & was_tracked
+        next_vanished_seen = {ach_id: at for ach_id, at in marks.items() if ach_id in kept}
+
         entry = {
             "viewOpen": next_view_open,
             "achievementIds": deduped,
@@ -4400,6 +4409,7 @@ class SettingsStore:
             "sort": next_sort,
             "tagVocabulary": next_tag_vocabulary,
             "collapsedTags": next_collapsed_tags,
+            "vanishedSeen": next_vanished_seen,
         }
         self._save_tracked_for_game_key(key, entry, tracked_dir)
         return {
@@ -4478,6 +4488,7 @@ class SettingsStore:
             existing["notesLastEditedAt"] = {}
             existing["viewOpen"] = False
             existing["collapsedTags"] = []
+            existing["vanishedSeen"] = {}
             self._save_tracked_for_game_key(key, existing, tracked_dir)
         return {"ok": True, "cleared": cleared}
 
@@ -4629,6 +4640,56 @@ class SettingsStore:
                     notes_last_edited_at=next_notes_last_edited_at,
                 )
         return {"removedIds": removed, "remainingIds": remaining, "viewOpen": view_open}
+
+    def drop_vanished_tracked(self, game_id, live_ids, *, tracked_dir: Path, fetched_at: int):
+        key = self._game_key(game_id)
+        if not key:
+            return []
+        with self._lock_for_game(key):
+            path = self._path_for_game_key(key, tracked_dir)
+            try:
+                if path.stat().st_mtime >= fetched_at:
+                    return []
+            except FileNotFoundError:
+                return []
+            entry = self._load_tracked_for_game_key(key, tracked_dir)
+            tracked_ids = []
+            for value in entry.get("achievementIds", []) or []:
+                try:
+                    tracked_ids.append(int(value))
+                except (ValueError, TypeError, OverflowError):
+                    continue
+            seen = self._sanitize_notes_last_edited_at_dict(entry.get("vanishedSeen", {}))
+
+            marks = {}
+            dropped = []
+            for ach_id in tracked_ids:
+                if ach_id in live_ids:
+                    continue
+                first = seen.get(str(ach_id))
+                if first is None:
+                    marks[str(ach_id)] = fetched_at
+                elif fetched_at - first >= VANISHED_CONFIRM_SECONDS:
+                    dropped.append(ach_id)
+                else:
+                    marks[str(ach_id)] = first
+            if not dropped:
+                if marks != seen:
+                    self._save_tracked_for_game_locked(key, tracked_ids, tracked_dir=tracked_dir, vanished_seen=marks)
+                return []
+
+            remaining = [ach_id for ach_id in tracked_ids if ach_id not in dropped]
+            gone = {str(ach_id) for ach_id in dropped}
+            notes = {k: v for k, v in (entry.get("notes", {}) or {}).items() if k not in gone}
+            notes_color = {k: v for k, v in (entry.get("notesColor", {}) or {}).items() if k not in gone}
+            edited_at = {k: v for k, v in (entry.get("notesLastEditedAt", {}) or {}).items() if k not in gone}
+            self._save_tracked_for_game_locked(
+                key, remaining, tracked_dir=tracked_dir,
+                view_open=bool(entry.get("viewOpen", False)) and bool(remaining),
+                notes=notes, notes_color=notes_color, notes_last_edited_at=edited_at,
+                vanished_seen=marks,
+            )
+        return dropped
 
     def get_unlock_lookback_minutes(self, cfg: dict) -> int:
         value = to_int(cfg.get("unlockLookbackMinutes", self._recent_unlock_lookback_minutes), self._recent_unlock_lookback_minutes)

@@ -458,7 +458,9 @@ class FriendsSocialMixin(PluginContext):
                 "error": "Please enter your RetroAchievements username and Web API key.",
                 "payload": None,
             }
-        return self.friends_service.get_user_game_payload(web_api_key, user, game_id=game_id, force=force)
+        result = self.friends_service.get_user_game_payload(web_api_key, user, game_id=game_id, force=force)
+        result.pop("complete", None)
+        return result
 
     async def get_cached_friend_game(self, user: str, game_id=None):
         user = str(user or "").strip() or self._active_ulid()

@@ -104,6 +104,19 @@ class CurrentGameService:
             "highestAward": payload.get("highestAwardKind"),
         }
 
+    def complete_achievement_list(self, game, game_id) -> bool:
+        if not isinstance(game, dict) or norm_game_id(game.get("ID")) != norm_game_id(game_id):
+            return False
+        title = game.get("Title")
+        if not isinstance(title, str) or not title.strip() or to_int(game.get("ConsoleID"), 0) <= 0:
+            return False
+        achievements = game.get("Achievements")
+        if achievements == []:
+            achievements = {}
+        if not isinstance(achievements, dict):
+            return False
+        return to_int(game.get("NumAchievements"), -1) == len(achievements)
+
     def _forget_memories_seed(self):
         store = self._memories_store
         if store is None:
@@ -734,7 +747,8 @@ class CurrentGameService:
             }
 
     def refresh_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, force: bool = False,
-                             *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows) -> dict:
+                             *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows,
+                             drop_vanished) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
@@ -808,6 +822,8 @@ class CurrentGameService:
                 data_at = int(time.time())
                 game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
             payload = self.normalize_game_payload(game, fallback_game_id=current_game_id)
+            if self.complete_achievement_list(game, current_game_id):
+                drop_vanished(current_game_id, payload, data_at)
             if current_game_id == cached_game_id:
                 learn_console(to_int(payload.get("consoleId"), 0), current_game_id, "list")
 

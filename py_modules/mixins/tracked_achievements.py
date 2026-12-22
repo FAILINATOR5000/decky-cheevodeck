@@ -1,5 +1,7 @@
 import asyncio
 
+import decky
+
 from utils import is_ra_game, norm_game_id
 
 from mixins._context import PluginContext
@@ -135,3 +137,35 @@ class TrackedAchievementsMixin(PluginContext):
             "recentTags": tags,
             "tagVocabulary": list(tracked.get("tagVocabulary", []) or []),
         }
+
+    def _drop_vanished_tracked(self, game_id, payload, fetched_at):
+        live_ids = set()
+        for achievement in payload.get("achievements") or []:
+            ach_id = norm_game_id(achievement.get("id"))
+            if ach_id is not None:
+                live_ids.add(ach_id)
+        cfg = self.settings_store.load_config()
+        active = self._user_dir_key(cfg)
+        dropped = set()
+        for record in self.settings_store.normalize_user_records(cfg):
+            ulid = record["ulid"]
+            if not self._is_safe_user_dir_key(ulid):
+                continue
+            base = self._user_scope_base(ulid)
+            if base.is_symlink() or not base.is_dir():
+                continue
+            try:
+                gone = self.settings_store.drop_vanished_tracked(game_id, live_ids, tracked_dir=base / "tracked",
+                                                                 fetched_at=fetched_at)
+            except Exception as e:
+                decky.logger.warning("tracked: couldn't check game %s for removed achievements (%s)",
+                                     game_id, type(e).__name__)
+                continue
+            if not gone:
+                continue
+            dropped.update(gone)
+            if ulid == active:
+                self._emit_from_thread("cheevodeck_data_imported", {"kind": "tracked", "gameId": game_id})
+        if dropped:
+            decky.logger.info("tracked: dropped %d achievement(s) RetroAchievements removed from game %s",
+                              len(dropped), game_id)

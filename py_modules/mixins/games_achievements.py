@@ -257,6 +257,7 @@ class GamesAchievementsMixin(PluginContext):
             learn_console=lambda console_id, game_id, why: self._learn_console_games(console_id, game_id, web_api_key,
                                                                                      why, learned),
             knows=self.set_index.knows,
+            drop_vanished=self._drop_vanished_tracked,
         )
         result["setsLearned"] = bool(learned)
         full = result.pop("fullRefresh", False)
@@ -398,9 +399,12 @@ class GamesAchievementsMixin(PluginContext):
                 return {"payload": cached, "myGamesFeed": "raise"}
         data_at = int(time.time())
         result = self.friends_service.get_user_game_payload(web_api_key, username, game_id, True)
+        complete = result.pop("complete", False)
         payload = result.get("payload")
         if selected and isinstance(payload, dict):
             self.current_game_service.note_set_fetched(self._user_dir_key(cfg), selected, payload, data_at)
+            if complete:
+                self._drop_vanished_tracked(selected, payload, data_at)
         if isinstance(payload, dict):
             result["myGamesFeed"] = "exact"
         return result
