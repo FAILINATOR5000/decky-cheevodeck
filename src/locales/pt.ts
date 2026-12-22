@@ -3205,6 +3205,19 @@ const PT: LocaleTable = {
     "Milestone Toasts": "Avisos de Marcos",
     "help_milestone_notifications": "Envia uma notificação quando você conclui um marco ou uma missão, ou alcança uma nova patente. Fica desativado até você ativar.",
     "help_milestone_toasts": "Mostra um aviso quando você conclui um marco ou uma missão, ou alcança uma nova patente. Dispara pela própria opção, esteja a notificação acima ativada ou não. Fica desativado até você ativar.",
+    "Newly Supported Game Notifications": "Notificações de jogos recém-suportados",
+    "help_notify_promotion": "Envia uma notificação quando o RetroAchievements passa a reconhecer arquivos da sua biblioteca que antes não reconhecia, listando cada arquivo que agora tem conquistas. Fica desativado até você ativar.",
+    "New Achievements for Your Games": "Novas conquistas para seus jogos",
+    "Now Supports Achievements": "Agora tem suporte a conquistas",
+    "{{count}} files now have achievements on RetroAchievements:": {
+        one: "{{count}} arquivo agora tem conquistas no RetroAchievements:",
+        other: "{{count}} arquivos agora têm conquistas no RetroAchievements:"
+    },
+    "• {{title}}: {{count}} files": {
+        one: "• {{title}}: {{count}} arquivo",
+        other: "• {{title}}: {{count}} arquivos"
+    },
+    "Files with New Achievements": "Arquivos com novas conquistas",
     "Milestones & Activity Data": "Dados de Marcos e Atividade",
     "Clear Activity Cache": "Limpar cache de atividade",
     "help_clear_activity_cache": "Apaga os meses de desbloqueios salvos que a página Atividade mostra. Eles são buscados de novo no RetroAchievements quando você os vê. Seu progresso em Marcos não é afetado.",

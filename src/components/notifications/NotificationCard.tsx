@@ -38,6 +38,7 @@ import { modalSize, getCurrentModalScale, getDeviceIsSteamMachine, getCurrentLar
 import type { CardChrome } from "../../utils/cardChrome";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
 import { patchFailureText } from "../../utils/patchJobs";
+import { promotionGames } from "../../utils/notifications";
 import { RoomStatsLine } from "../multiplayer/RoomStatsLine";
 import { MilestonesIcon } from "../milestones/MilestonesIcon";
 import { RankEmblem, rankNumeral } from "../milestones/RankEmblem";
@@ -196,6 +197,22 @@ function patchJobBody(notification: CheevoNotification, language: LanguageCode):
     }
     const n = notification.meta?.n;
     return patchFailureText(language, metaString(notification, "code") || "cant_patch", typeof n === "number" ? n : 0);
+}
+
+function isPromotion(notification: CheevoNotification): boolean {
+    return notification.type === "system" && notification.target?.view === "promotion";
+}
+
+function promotionBody(notification: CheevoNotification, language: LanguageCode): string {
+    const games = promotionGames(notification.meta);
+    const total = games.reduce((sum, game) => sum + game.files.length, 0);
+    const lines = games.map((game) => (game.files.length > 0
+        ? t(language, "• {{title}}: {{count}} files", { title: game.title, count: game.files.length })
+        : `• ${game.title}`));
+    if (total > 0) {
+        lines.unshift(t(language, "{{count}} files now have achievements on RetroAchievements:", { count: total }));
+    }
+    return lines.join("\n");
 }
 
 function isDataTransfer(notification: CheevoNotification): boolean {
@@ -756,7 +773,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         && !isMultiplayerRow(notification)
         && !isHotspotRow(notification)
         && !isChangelogRow(notification)
-        && !isDeveloperMessage(notification);
+        && !isDeveloperMessage(notification)
+        && !isPromotion(notification);
     const isRoomInvite = isFriendRow(notification) && friendCardKind(notification) === "invite";
     const helpWanted = isBroadcast && metaString(notification, "kind") === "sos";
     const roomRow = isBroadcast ? broadcastRow(notification) : null;
@@ -792,6 +810,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                 ? dataTransferBody(notification, language)
                                 : isPatchJob(notification)
                                 ? patchJobBody(notification, language)
+                                : isPromotion(notification)
+                                ? promotionBody(notification, language)
                                 : isBroadcast
                                 ? templateParts(language, helpWanted ? "{{name}} needs help in {{game}}" : "{{name}} wants to play {{game}}", {
                                       name: usernameSpan(metaString(notification, "name") || notification.title),
@@ -818,7 +838,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
             && notification.meta?.bulk !== true)
         || isChangelogRow(notification)
         || isDeveloperMessage(notification)
-        || isFriendMessage(notification);
+        || isFriendMessage(notification)
+        || isPromotion(notification);
 
     useLayoutEffect(() => {
         const el = bodyRef.current;
@@ -893,6 +914,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                             ? t(language, "What's New in CheevoDeck")
                                             : isDeveloperMessage(notification)
                                                 ? t(language, "Message from FAILINATOR5000")
+                                                : isPromotion(notification)
+                                                ? t(language, "New Achievements for Your Games")
                                                 : notification.type === "system"
                                                 ? t(language, "CheevoDeck Update Available")
                                                 : notification.title;

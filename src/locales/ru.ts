@@ -3261,6 +3261,21 @@ const RU: LocaleTable = {
     "Milestone Toasts": "Всплывашки о вехах",
     "help_milestone_notifications": "Присылает уведомление, когда ты выполняешь веху или задание или получаешь новый ранг. Выключено, пока не включишь.",
     "help_milestone_toasts": "Показывает всплывашку, когда ты выполняешь веху или задание или получаешь новый ранг. Работает от своего переключателя, независимо от того, включено ли уведомление выше. Выключено, пока не включишь.",
+    "Newly Supported Game Notifications": "Уведомления о новых поддерживаемых играх",
+    "help_notify_promotion": "Присылает уведомление, когда RetroAchievements начинает распознавать файлы из твоей библиотеки, которые раньше не знал, и перечисляет все файлы, у которых теперь есть достижения. Выключено, пока не включишь.",
+    "New Achievements for Your Games": "Новые достижения для твоих игр",
+    "Now Supports Achievements": "Теперь поддерживает достижения",
+    "{{count}} files now have achievements on RetroAchievements:": {
+        one: "Достижения на RetroAchievements теперь есть у {{count}} файла:",
+        few: "Достижения на RetroAchievements теперь есть у {{count}} файлов:",
+        many: "Достижения на RetroAchievements теперь есть у {{count}} файлов:"
+    },
+    "• {{title}}: {{count}} files": {
+        one: "• {{title}}: {{count}} файл",
+        few: "• {{title}}: {{count}} файла",
+        many: "• {{title}}: {{count}} файлов"
+    },
+    "Files with New Achievements": "Файлы с новыми достижениями",
     "Milestones & Activity Data": "Данные вех и активности",
     "Clear Activity Cache": "Очистить кэш активности",
     "help_clear_activity_cache": "Удаляет сохранённые месяцы твоих разблокировок, которые показывает страница «Активность». Они снова загрузятся с RetroAchievements, когда ты их откроешь. Прогресс вех не затрагивается.",

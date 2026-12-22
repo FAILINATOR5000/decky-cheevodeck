@@ -3047,6 +3047,17 @@ const JA: LocaleTable = {
     "Milestone Toasts": "マイルストーンのトースト",
     "help_milestone_notifications": "マイルストーンやクエストを達成したとき、または新しいランクに上がったときに通知します。オンにするまではオフです。",
     "help_milestone_toasts": "マイルストーンやクエストを達成したとき、または新しいランクに上がったときにトーストを出します。上の通知がオンでもオフでも、このスイッチだけで動きます。オンにするまではオフです。",
+    "Newly Supported Game Notifications": "新たに対応したゲームの通知",
+    "help_notify_promotion": "これまで認識されなかったライブラリ内のファイルを RetroAchievements が認識するようになったときに通知を送り、実績が付いたファイルをすべて一覧にします。オンにするまではオフです。",
+    "New Achievements for Your Games": "あなたのゲームに新しい実績",
+    "Now Supports Achievements": "実績に対応しました",
+    "{{count}} files now have achievements on RetroAchievements:": {
+        other: "RetroAchievements で実績が付いたファイル {{count}} 件:"
+    },
+    "• {{title}}: {{count}} files": {
+        other: "• {{title}}: ファイル {{count}} 件"
+    },
+    "Files with New Achievements": "新しい実績が付いたファイル",
     "Milestones & Activity Data": "マイルストーンと活動のデータ",
     "Clear Activity Cache": "活動のキャッシュを削除",
     "help_clear_activity_cache": "活動ページに表示する、保存済みの月ごとの解除データを削除します。表示したときに RetroAchievements からまた取得します。マイルストーンの進行状況には影響しません。",

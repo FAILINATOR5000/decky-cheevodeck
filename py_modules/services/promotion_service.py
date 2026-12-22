@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import hashlib
 import os
 import threading
 import time
@@ -107,7 +108,7 @@ class PromotionService:
     def __init__(self, *, runtime_dir: Path, non_ra_dir: Path, non_ra_index, cheevo_check_store, cheevo_check_service,
                  notes_store, guides_store, memories_store, collections_store, recent_store, volumes_store,
                  multiplayer_service, dolphin_game_mappings_store, backup_settings_store, save_backups,
-                 cache_store, icon_service, memories_busy, settings_store, tracked_sets_store,
+                 cache_store, icon_service, memories_busy, settings_store, post_card, tracked_sets_store,
                  friends_service, emit):
         self._runtime_dir = Path(runtime_dir)
         self._non_ra_dir = Path(non_ra_dir)
@@ -128,6 +129,7 @@ class PromotionService:
         self._icon_service = icon_service
         self._memories_busy = memories_busy
         self._settings_store = settings_store
+        self._post_card = post_card
         self._tracked_sets = tracked_sets_store
         self._friends = friends_service
         self._emit = emit
@@ -192,7 +194,7 @@ class PromotionService:
         self.file_step(generation, lambda: save_json_file(self._record_path(), payload, compact=True))
 
     def _due(self, record: dict, stamps: dict) -> bool:
-        return record["done"] != stamps
+        return record["done"] != stamps or record["card"] is not None
 
     def start_if_due(self) -> bool:
         if not self._ids_dir().exists() and not self._aliases_path().exists():
@@ -300,6 +302,8 @@ class PromotionService:
             return False
         if (stamps["ids"] is None and stamps["aliases"] is None) or not self._due(record, stamps):
             return False
+        if record["card"] is not None:
+            self._recover_card(generation, record)
 
         consoles = (self._cheevo_check_store.load_ra_data() or {}).get("consoles") or {}
         plan = self._index.plan_aliases(consoles)
@@ -322,6 +326,10 @@ class PromotionService:
         targets.update(plan.get("delete", ()))
         targets.update(game_id for game_id, row in self._index.demoted_rows().items() if row.get("back"))
         identities = {target: _identity(consoles, target, self._icon_service.game_icon_url) for target in targets}
+        meta = self._plan_card(plan["added"], identities)
+        if meta is not None:
+            record["card"] = {"meta": meta}
+            self._write_record(generation, record)
         written = self.file_step(generation, lambda: self._index.write_aliases(plan))
         consoles = None
         if not written:
@@ -351,6 +359,10 @@ class PromotionService:
         left = self._set_aside(generation)
         if moves:
             left = max(left, self._port(generation, moves))
+        if record["card"] is not None:
+            self._send_card(generation, record["card"]["meta"])
+            record["card"] = None
+            self._write_record(generation, record)
         if left or not settled:
             return left == BUSY
         back = sorted(game_id for game_id, row in self._index.demoted_rows().items() if row.get("back"))
@@ -366,6 +378,55 @@ class PromotionService:
         self._moves = {}
         self._finished = set()
         return False
+
+    def _plan_card(self, added: dict, identities: dict):
+        cfg = self._settings_store.load_config()
+        if not self._settings_store.get_notify_promotion_enabled(cfg) or not self._settings_store.front_end_on(cfg):
+            return None
+        games = {}
+        for game_id in sorted(added):
+            target = added[game_id]["to"]
+            title, _console, _icon, achievements = identities.get(target, ("", "", "", 0))
+            if achievements <= 0:
+                continue
+            row = games.setdefault(target, {"gameId": target, "ids": [], "title": title, "files": []})
+            row["ids"].append(game_id)
+            row["files"] = sorted(set(row["files"]) | set(self._index.files_of(game_id)))
+        if not games:
+            return None
+        rows = sorted(games.values(), key=lambda row: (row["title"].casefold(), row["gameId"]))
+        digest = hashlib.sha1(",".join(str(game_id) for game_id in sorted(added)).encode()).hexdigest()
+        return {"pass": digest[:16], "games": rows, "files": sum(len(row["files"]) for row in rows)}
+
+    def _recover_card(self, generation: int, record: dict) -> None:
+        found, raw = read_store_file(self._aliases_path())
+        aliased = set()
+        if found == "ok" and isinstance(raw.get("aliases"), dict):
+            aliased = {game_id_from_key(key) for key in raw["aliases"]}
+        meta = record["card"]["meta"]
+        games = meta.get("games")
+        rows = [
+            row for row in (games if isinstance(games, list) else [])
+            if isinstance(row, dict) and isinstance(row.get("ids"), list)
+            and any(type(game_id) is int and game_id in aliased for game_id in row["ids"])
+        ]
+        if rows:
+            self._send_card(generation, {**meta, "games": rows})
+        record["card"] = None
+        self._write_record(generation, record)
+
+    def _send_card(self, generation: int, meta: dict) -> None:
+        card = {
+            "type": "system",
+            "kind": "actionable",
+            "iconSource": "none",
+            "title": "New Achievements for Your Games",
+            "body": "Files that now have achievements",
+            "source": "notifications",
+            "target": {"view": "promotion"},
+            "meta": meta,
+        }
+        self.file_step(generation, lambda: self._post_card(card))
 
     def _stamps_after(self, stamps: dict) -> dict:
         return {**stamps, "aliases": _stamp_of(self._aliases_path(), True)}

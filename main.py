@@ -1019,6 +1019,7 @@ class Plugin(
             icon_service=self.icon_service,
             memories_busy=self._memories_job_running,
             settings_store=self.settings_store,
+            post_card=self._post_promotion_card,
             tracked_sets_store=self.tracked_sets_store,
             friends_service=self.friends_service,
             emit=self._emit_from_thread,

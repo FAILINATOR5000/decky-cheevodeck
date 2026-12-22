@@ -258,6 +258,7 @@ export type OptionsPageState = {
     notifyNearYouToast: boolean;
     notifyMilestoneEnabled: boolean;
     notifyMilestoneToast: boolean;
+    notifyPromotionEnabled: boolean;
     legacyAchievementLinks: boolean;
     legacyGameLinks: boolean;
     showDeveloperOptions: boolean;
@@ -543,6 +544,7 @@ export type OptionsPageActions = {
     onToggleNotifyNearYouToast: (nextValue: boolean) => void | Promise<void>;
     onToggleNotifyMilestoneEnabled: (nextValue: boolean) => void | Promise<void>;
     onToggleNotifyMilestoneToast: (nextValue: boolean) => void | Promise<void>;
+    onToggleNotifyPromotionEnabled: (nextValue: boolean) => void | Promise<void>;
     onToggleLegacyAchievementLinks: (nextValue: boolean) => void | Promise<void>;
     onToggleLegacyGameLinks: (nextValue: boolean) => void | Promise<void>;
     onToggleShowDeveloperOptions: (nextValue: boolean) => void | Promise<void>;
@@ -915,6 +917,11 @@ function videoLocationValue(state: OptionsPageState): string {
         return t(state.language, videoMoveErrorKey(move.error));
     }
     return t(state.language, move.picked ? "Custom" : "Default");
+}
+
+function promotionRowShown(state: OptionsPageState): boolean {
+    return state.showPlayButtonMain || state.showPlayButtonGameOverview || state.showPlayButtonSearchGames ||
+        state.showPlayTogether;
 }
 
 const SYSTEM_SPECS: RowSpec[] = [
@@ -2229,6 +2236,18 @@ const GUI_SPECS: RowSpec[] = [
             onChange={actions.onToggleNotifyMilestoneToast}
             disabled={disabled}
             help={t(state.language, "help_milestone_toasts")}
+            separator={promotionRowShown(state)}
+        />
+    ) },
+    { key: "options:toggle:notifyPromotionEnabled", section: "gui-notifications", when: ({ state }) => promotionRowShown(state), render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
+        <OptionToggle
+            {...row}
+            outerStyle={buttonOuterStyle}
+            label={t(state.language, "Newly Supported Game Notifications")}
+            value={state.notifyPromotionEnabled}
+            onChange={actions.onToggleNotifyPromotionEnabled}
+            disabled={disabled}
+            help={t(state.language, "help_notify_promotion")}
         />
     ) },
 ];

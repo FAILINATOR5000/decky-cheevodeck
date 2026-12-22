@@ -3221,6 +3221,19 @@ const ES: LocaleTable = {
     "Milestone Toasts": "Avisos emergentes de hitos",
     "help_milestone_notifications": "Envía una notificación cuando completas un hito o una misión, o alcanzas un rango nuevo. Desactivado hasta que lo actives.",
     "help_milestone_toasts": "Muestra un aviso emergente cuando completas un hito o una misión, o alcanzas un rango nuevo. Se dispara con su propio interruptor, esté o no activada la notificación de arriba. Desactivado hasta que lo actives.",
+    "Newly Supported Game Notifications": "Notificaciones de juegos recién compatibles",
+    "help_notify_promotion": "Envía una notificación cuando RetroAchievements empieza a reconocer archivos de tu biblioteca que antes no reconocía, con la lista de todos los archivos que ahora tienen logros. Desactivado hasta que lo actives.",
+    "New Achievements for Your Games": "Nuevos logros para tus juegos",
+    "Now Supports Achievements": "Ahora es compatible con logros",
+    "{{count}} files now have achievements on RetroAchievements:": {
+        one: "{{count}} archivo ahora tiene logros en RetroAchievements:",
+        other: "{{count}} archivos ahora tienen logros en RetroAchievements:"
+    },
+    "• {{title}}: {{count}} files": {
+        one: "• {{title}}: {{count}} archivo",
+        other: "• {{title}}: {{count}} archivos"
+    },
+    "Files with New Achievements": "Archivos con logros nuevos",
     "Milestones & Activity Data": "Datos de hitos y actividad",
     "Clear Activity Cache": "Borrar caché de actividad",
     "help_clear_activity_cache": "Borra los meses guardados de tus desbloqueos que muestra la página Actividad. Se vuelven a descargar de RetroAchievements cuando los ves. Tu progreso en Hitos no se ve afectado.",

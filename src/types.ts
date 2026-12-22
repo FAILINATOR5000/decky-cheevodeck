@@ -793,7 +793,7 @@ export type NotificationIconSource = "game" | "achievement" | "avatar" | "setMos
 type NotificationSource = "notifications";
 
 type NotificationNavTarget = {
-    view: "gameNotes" | "trackedSetOpen" | "gameOverview" | "achievementOverview" | "cheevoCheck" | "fileWatcher" | "memoriesTransfer" | "dataTransfer" | "offlineHotspot" | "multiplayer" | "changelog" | "message" | "external" | "milestones" | "patch";
+    view: "gameNotes" | "trackedSetOpen" | "gameOverview" | "achievementOverview" | "cheevoCheck" | "fileWatcher" | "memoriesTransfer" | "dataTransfer" | "offlineHotspot" | "multiplayer" | "changelog" | "message" | "external" | "milestones" | "patch" | "promotion";
     gameId?: number | null;
     achievementId?: number | null;
     noteId?: string | null;
@@ -1021,6 +1021,7 @@ export type SettingsResponse = {
     notifyNearYouToast: boolean;
     notifyMilestoneEnabled: boolean;
     notifyMilestoneToast: boolean;
+    notifyPromotionEnabled: boolean;
     notifyDebugEnabled: boolean;
     notifyDebugToast: boolean;
     legacyAchievementLinks: boolean;

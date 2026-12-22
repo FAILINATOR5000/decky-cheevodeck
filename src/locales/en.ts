@@ -3189,6 +3189,19 @@ export const EN: LocaleTable = {
     "Milestone Toasts": "Milestone Toasts",
     "help_milestone_notifications": "Sends a notification when you complete a milestone or a quest, or reach a new rank. Off until you turn it on.",
     "help_milestone_toasts": "Pops a toast when you complete a milestone or a quest, or reach a new rank. Fires on its own toggle whether or not the notification above is on. Off until you turn it on.",
+    "Newly Supported Game Notifications": "Newly Supported Game Notifications",
+    "help_notify_promotion": "Sends a notification when RetroAchievements starts recognizing files in your library that it didn't before, listing every file that now has achievements. Off until you turn it on.",
+    "New Achievements for Your Games": "New Achievements for Your Games",
+    "Now Supports Achievements": "Now Supports Achievements",
+    "{{count}} files now have achievements on RetroAchievements:": {
+        one: "{{count}} file now has achievements on RetroAchievements:",
+        other: "{{count}} files now have achievements on RetroAchievements:"
+    },
+    "• {{title}}: {{count}} files": {
+        one: "• {{title}}: {{count}} file",
+        other: "• {{title}}: {{count}} files"
+    },
+    "Files with New Achievements": "Files with New Achievements",
     "Milestones & Activity Data": "Milestones & Activity Data",
     "Clear Activity Cache": "Clear Activity Cache",
     "help_clear_activity_cache": "Deletes the saved months of your unlocks that the Activity page shows. They're fetched again from RetroAchievements as you view them. Your Milestones progress isn't affected.",

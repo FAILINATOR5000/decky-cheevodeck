@@ -191,6 +191,18 @@ def _newer_file_still_there(path: Path) -> bool:
     return False
 
 
+def _has_pass(items, card: dict) -> bool:
+    meta = card.get("meta")
+    wanted = meta.get("pass") if isinstance(meta, dict) else None
+    if not wanted:
+        return False
+    for item in items:
+        held = item.get("meta")
+        if item.get("type") == "system" and isinstance(held, dict) and held.get("pass") == wanted:
+            return True
+    return False
+
+
 class NotificationsStore:
     """The notification list and a single last-seen timestamp.
 
@@ -250,6 +262,52 @@ class NotificationsStore:
             self._items.append(notification)
             self._persist_locked()
             return dict(notification)
+
+    def append_to(self, base_dir: Path, card: dict):
+        path = base_dir / NOTIFICATIONS_FILENAME
+        with self._lock:
+            if path == self._path:
+                if self._refusing_locked() or _has_pass(self._items, card):
+                    return None
+                self._counter += 1
+                notification = dict(card)
+                notification["id"] = "n%08d" % self._counter
+                notification.setdefault("createdAt", int(time.time()))
+                self._items.append(notification)
+                self._persist_locked()
+                return "active"
+            raw = load_json_file(path, {})
+            if is_newer_schema(raw, CURRENT_SCHEMA_VERSION):
+                return None
+            if not isinstance(raw, dict) or to_int(raw.get("schemaVersion", 0), 0) != CURRENT_SCHEMA_VERSION:
+                raw = {}
+            stored = raw.get("notifications", [])
+            items = [item for item in stored if isinstance(item, dict)] if isinstance(stored, list) else []
+            if _has_pass(items, card):
+                return None
+            counter = to_int(raw.get("counter", 0), 0)
+            for item in items:
+                raw_id = str(item.get("id") or "")
+                if raw_id.startswith("n") and raw_id[1:].isdigit():
+                    counter = max(counter, int(raw_id[1:]))
+            notification = dict(card)
+            notification["id"] = "n%08d" % (counter + 1)
+            notification.setdefault("createdAt", int(time.time()))
+            items.append(notification)
+            data = {
+                "schemaVersion": CURRENT_SCHEMA_VERSION,
+                "notifications": items[-MAX_NOTIFICATIONS:],
+                "lastSeenAt": to_int(raw.get("lastSeenAt", 0), 0),
+                "counter": counter + 1,
+            }
+            try:
+                save_json_file(path, data, compact=True)
+            except Exception as exc:
+                decky.logger.warning(
+                    "notifications: append to another account failed: %s (%s)", type(exc).__name__, exc,
+                )
+                return None
+            return "file"
 
     def mark_seen(self) -> int:
         with self._lock:

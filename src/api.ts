@@ -1714,6 +1714,9 @@ export const saveNotifyMilestoneEnabled = callable<[boolean], { ok: boolean; not
 export const saveNotifyMilestoneToast = callable<[boolean], { ok: boolean; notifyMilestoneToast: boolean }>(
     "save_notify_milestone_toast"
 );
+export const saveNotifyPromotionEnabled = callable<[boolean], { ok: boolean; notifyPromotionEnabled: boolean }>(
+    "save_notify_promotion_enabled"
+);
 export const saveNotifyDebugEnabled = callable<[boolean], { ok: boolean; notifyDebugEnabled: boolean }>(
     "save_notify_debug_enabled"
 );

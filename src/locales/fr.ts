@@ -2858,6 +2858,19 @@ const FR: LocaleTable = {
     "Milestone Toasts": "Pop-ups de jalons",
     "help_milestone_notifications": "Envoie une notification quand tu atteins un jalon, termines une quête ou passes à un nouveau rang. Désactivé tant que tu ne l'actives pas.",
     "help_milestone_toasts": "Affiche un pop-up quand tu atteins un jalon, termines une quête ou passes à un nouveau rang. Se déclenche avec son propre interrupteur, que la notification ci-dessus soit activée ou non. Désactivé tant que tu ne l'actives pas.",
+    "Newly Supported Game Notifications": "Notifications de jeux nouvellement pris en charge",
+    "help_notify_promotion": "Envoie une notification quand RetroAchievements commence à reconnaître des fichiers de ta bibliothèque qu'il ne reconnaissait pas avant, avec la liste de tous les fichiers qui ont maintenant des succès. Désactivé tant que tu ne l'actives pas.",
+    "New Achievements for Your Games": "Nouveaux succès pour tes jeux",
+    "Now Supports Achievements": "Prend désormais en charge les succès",
+    "{{count}} files now have achievements on RetroAchievements:": {
+        one: "{{count}} fichier a maintenant des succès sur RetroAchievements :",
+        other: "{{count}} fichiers ont maintenant des succès sur RetroAchievements :"
+    },
+    "• {{title}}: {{count}} files": {
+        one: "• {{title}} : {{count}} fichier",
+        other: "• {{title}} : {{count}} fichiers"
+    },
+    "Files with New Achievements": "Fichiers avec de nouveaux succès",
     "Milestones & Activity Data": "Données des jalons et de l'activité",
     "Clear Activity Cache": "Effacer le cache d'activité",
     "help_clear_activity_cache": "Supprime les mois de déblocages enregistrés qu'affiche la page Activité. Ils sont retéléchargés depuis RetroAchievements quand tu les consultes. Ta progression dans les Jalons n'est pas touchée.",

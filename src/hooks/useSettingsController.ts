@@ -247,6 +247,7 @@ export function useSettingsController({
     const [notifyNearYouToast, setNotifyNearYouToast] = useState(false);
     const [notifyMilestoneEnabled, setNotifyMilestoneEnabled] = useState(false);
     const [notifyMilestoneToast, setNotifyMilestoneToast] = useState(false);
+    const [notifyPromotionEnabled, setNotifyPromotionEnabled] = useState(false);
     const [legacyAchievementLinks, setLegacyAchievementLinks] = useState(false);
     const [legacyGameLinks, setLegacyGameLinks] = useState(false);
     const [showDeveloperOptions, setShowDeveloperOptions] = useState(false);
@@ -569,6 +570,7 @@ export function useSettingsController({
         setNotifyNearYouToast(source.notifyNearYouToast);
         setNotifyMilestoneEnabled(source.notifyMilestoneEnabled);
         setNotifyMilestoneToast(source.notifyMilestoneToast);
+        setNotifyPromotionEnabled(source.notifyPromotionEnabled);
         setLegacyAchievementLinks(source.legacyAchievementLinks);
         setLegacyGameLinks(source.legacyGameLinks);
         setShowDeveloperOptions(source.showDeveloperOptions);
@@ -872,6 +874,7 @@ export function useSettingsController({
         notifyNearYouToast,
         notifyMilestoneEnabled,
         notifyMilestoneToast,
+        notifyPromotionEnabled,
         legacyAchievementLinks,
         legacyGameLinks,
         showDeveloperOptions,
@@ -1139,6 +1142,7 @@ export function useSettingsController({
         setNotifyNearYouToast,
         setNotifyMilestoneEnabled,
         setNotifyMilestoneToast,
+        setNotifyPromotionEnabled,
         setLegacyAchievementLinks,
         setLegacyGameLinks,
         setShowDeveloperOptions,

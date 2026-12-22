@@ -65,6 +65,27 @@ class NotificationsMixin(PluginContext):
     async def get_archived_notifications(self):
         return await asyncio.to_thread(self._resolved_payload, self.notifications_archive_store, "archived")
 
+    def _post_promotion_card(self, card: dict) -> None:
+        cfg = self.settings_store.load_config()
+        landed = []
+        for record in self.settings_store.normalize_user_records(cfg):
+            ulid = str(record.get("ulid") or "")
+            if not self._is_safe_user_dir_key(ulid):
+                continue
+            landed.append(self.notifications_store.append_to(self._user_scope_base(ulid), card))
+        if "active" not in landed:
+            return
+        games = card["meta"]["games"]
+        title = str(games[0].get("title") or "") if len(games) == 1 else ""
+        emit_notification(
+            ntype="system",
+            title_key="Now Supports Achievements",
+            toast_line=title or None,
+            line_key=None if title else "See Notifications.",
+            settings_store=self.settings_store,
+            event_loop=self._asyncio_loop,
+        )
+
     def _resolved_payload(self, store, key: str) -> dict:
         payload = store.get_payload()
         payload[key] = [self._resolved_card(card) for card in payload[key]]
@@ -328,6 +349,14 @@ class NotificationsMixin(PluginContext):
         return {
             "ok": True,
             "notifyMilestoneToast": stored,
+        }
+
+    async def save_notify_promotion_enabled(self, value: bool):
+        stored = self.settings_store.update_notify_promotion_enabled(value)
+        self._log_notify_toggle("notifyPromotionEnabled", stored)
+        return {
+            "ok": True,
+            "notifyPromotionEnabled": stored,
         }
 
     async def save_notify_comment_tracker_enabled(self, value: bool):

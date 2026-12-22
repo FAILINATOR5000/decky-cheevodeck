@@ -1,7 +1,12 @@
+import { getSettings } from "../api";
 import { prepareConversation } from "../components/multiplayer/MessageCenterModal";
-import { getCurrentLanguage } from "../locales";
+import { TextViewerModal } from "../components/ui/TextViewerModal";
+import { getCurrentLanguage, t } from "../locales";
 import type { AotwComment, CheevoNotification, GameComment, MilestonesTab, MultiplayerTab, NotificationIconSource, NotificationKind, NotificationType } from "../types";
+import { logError } from "../utils/errors";
+import { showManagedModal } from "../utils/modalRegistry";
 import { rememberMultiplayerMessage, rememberMultiplayerPage } from "../utils/multiplayerChoices";
+import { promotionGames } from "../utils/notifications";
 import {
     achievementCommentSource,
     gameCommentSource,
@@ -98,6 +103,12 @@ function threadCommentSource(n: CheevoNotification): SavedCommentSourceInput {
         readText(n.meta, "gameTitle"),
         ""
     );
+}
+
+function promotionText(n: CheevoNotification): string {
+    return promotionGames(n.meta)
+        .map((game) => [game.title, ...game.files.map((file) => `  ${file}`)].join("\n"))
+        .join("\n\n");
 }
 
 export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEntry> = {
@@ -226,6 +237,25 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEnt
             if (n.target?.view === "changelog" && nav.openChangelog) {
                 nav.openChangelog(n.body);
                 return;
+            }
+            if (n.target?.view === "promotion") {
+                const lang = getCurrentLanguage();
+                return getSettings()
+                    .then((s) => () => {
+                        showManagedModal((close) => (
+                            <TextViewerModal
+                                language={lang}
+                                mouseKeyboardMode={s.mouseKeyboardMode}
+                                title={t(lang, "Files with New Achievements")}
+                                text={promotionText(n)}
+                                close={close}
+                            />
+                        ));
+                    })
+                    .catch((e) => {
+                        logError("promotionCard", e);
+                        return () => {};
+                    });
             }
             if (nav.openAbout) {
                 nav.openAbout();

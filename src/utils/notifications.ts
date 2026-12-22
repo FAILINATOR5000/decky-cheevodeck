@@ -87,3 +87,27 @@ export function filterAndSortArchived(
         return ascending ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id);
     });
 }
+
+type PromotionGame = { gameId: number; title: string; files: string[] };
+
+export function promotionGames(meta: Record<string, unknown> | null): PromotionGame[] {
+    const games = meta?.games;
+    if (!Array.isArray(games)) {
+        return [];
+    }
+    const valid: PromotionGame[] = [];
+    for (const row of games) {
+        if (!row || typeof row !== "object") {
+            continue;
+        }
+        const { gameId, title, files } = row as Record<string, unknown>;
+        if (typeof gameId !== "number" || typeof title !== "string" || !Array.isArray(files)) {
+            continue;
+        }
+        if (!files.every((file) => typeof file === "string")) {
+            continue;
+        }
+        valid.push({ gameId, title, files: files as string[] });
+    }
+    return valid;
+}

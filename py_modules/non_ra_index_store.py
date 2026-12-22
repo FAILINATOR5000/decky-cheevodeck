@@ -631,6 +631,16 @@ class NonRaIndexStore:
         with self._lock:
             return dict(self._final_unlocked())
 
+    def files_of(self, game_id: int) -> list:
+        with self._lock:
+            self._load_unlocked()
+            if self._read_only or self._games is None:
+                return []
+            entry = self._games.get(game_id)
+            if entry is None:
+                return []
+            return sorted({os.path.basename(item["path"]) for item in entry["files"]})
+
     def console_ids(self) -> set:
         with self._lock:
             self._load_unlocked()

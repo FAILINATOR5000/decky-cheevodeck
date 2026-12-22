@@ -695,6 +695,7 @@ _KNOBS = (
     Knob("notifyNearYouToast", default=False),
     Knob("notifyMilestoneEnabled", default=False),
     Knob("notifyMilestoneToast", default=False),
+    Knob("notifyPromotionEnabled", default=False),
     Knob("notifyDebugEnabled", default=False),
     Knob("notifyDebugToast", default=False),
     Knob("legacyAchievementLinks", default=False, normalize=True),
@@ -1374,6 +1375,11 @@ class SettingsStore:
         cfg = self._update_config("notifyMilestoneToast", bool(value))
 
         return self.get_notify_milestone_toast(cfg)
+
+    def update_notify_promotion_enabled(self, value: bool) -> bool:
+        cfg = self._update_config("notifyPromotionEnabled", bool(value))
+
+        return self.get_notify_promotion_enabled(cfg)
 
     def update_notify_debug_enabled(self, value: bool) -> bool:
         cfg = self._update_config("notifyDebugEnabled", bool(value))
@@ -5417,6 +5423,9 @@ class SettingsStore:
 
     def get_notify_milestone_toast(self, cfg: dict) -> bool:
         return bool(cfg.get("notifyMilestoneToast", False))
+
+    def get_notify_promotion_enabled(self, cfg: dict) -> bool:
+        return bool(cfg.get("notifyPromotionEnabled", False))
 
     def get_notify_debug_enabled(self, cfg: dict) -> bool:
         return bool(cfg.get("notifyDebugEnabled", False))

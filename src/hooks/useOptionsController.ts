@@ -34,6 +34,7 @@ import {
     clearMilestoneProgress,
     saveNotifyMilestoneEnabled,
     saveNotifyMilestoneToast,
+    saveNotifyPromotionEnabled,
     saveNotifyDebugEnabled,
     saveNotifyDebugToast,
     fireTestDebugNotification,
@@ -441,6 +442,7 @@ type UseOptionsControllerArgs = {
     notifyNearYouToast: boolean;
     notifyMilestoneEnabled: boolean;
     notifyMilestoneToast: boolean;
+    notifyPromotionEnabled: boolean;
     legacyAchievementLinks: boolean;
     legacyGameLinks: boolean;
     showDeveloperOptions: boolean;
@@ -761,6 +763,7 @@ type UseOptionsControllerArgs = {
     setNotifyNearYouToast: Dispatch<SetStateAction<boolean>>;
     setNotifyMilestoneEnabled: Dispatch<SetStateAction<boolean>>;
     setNotifyMilestoneToast: Dispatch<SetStateAction<boolean>>;
+    setNotifyPromotionEnabled: Dispatch<SetStateAction<boolean>>;
     setLegacyAchievementLinks: Dispatch<SetStateAction<boolean>>;
     setLegacyGameLinks: Dispatch<SetStateAction<boolean>>;
     setPinLatestGuides: Dispatch<SetStateAction<boolean>>;
@@ -967,6 +970,7 @@ export function buildOptionsController({
     notifyNearYouToast,
     notifyMilestoneEnabled,
     notifyMilestoneToast,
+    notifyPromotionEnabled,
     legacyAchievementLinks,
     legacyGameLinks,
     showDeveloperOptions,
@@ -1287,6 +1291,7 @@ export function buildOptionsController({
     setNotifyNearYouToast,
     setNotifyMilestoneEnabled,
     setNotifyMilestoneToast,
+    setNotifyPromotionEnabled,
     setLegacyAchievementLinks,
     setLegacyGameLinks,
     setPinLatestGuides,
@@ -1570,6 +1575,7 @@ export function buildOptionsController({
         setNotifyNearYouToast(Boolean(result.notifyNearYouToast ?? false));
         setNotifyMilestoneEnabled(Boolean(result.notifyMilestoneEnabled ?? false));
         setNotifyMilestoneToast(Boolean(result.notifyMilestoneToast ?? false));
+        setNotifyPromotionEnabled(Boolean(result.notifyPromotionEnabled ?? false));
         setLegacyAchievementLinks(Boolean(result.legacyAchievementLinks ?? false));
         setLegacyGameLinks(Boolean(result.legacyGameLinks ?? false));
         setPinLatestGuides(Boolean(result.pinLatestGuides ?? false));
@@ -1886,6 +1892,15 @@ export function buildOptionsController({
             applyValue: setNotifyMilestoneToast,
             saveCall: saveNotifyMilestoneToast,
             getSavedValue: (result, fallbackValue) => Boolean(result.notifyMilestoneToast ?? fallbackValue),
+        });
+
+    const onToggleNotifyPromotionEnabled = (nextValue: boolean) =>
+        saveSettingWithRollback<boolean>({
+            nextValue,
+            previousValue: notifyPromotionEnabled,
+            applyValue: setNotifyPromotionEnabled,
+            saveCall: saveNotifyPromotionEnabled,
+            getSavedValue: (result, fallbackValue) => Boolean(result.notifyPromotionEnabled ?? fallbackValue),
         });
 
     const onToggleNotifyDebugEnabled = (nextValue: boolean) =>
@@ -4252,6 +4267,7 @@ export function buildOptionsController({
         notifyNearYouToast,
         notifyMilestoneEnabled,
         notifyMilestoneToast,
+        notifyPromotionEnabled,
         legacyAchievementLinks,
         legacyGameLinks,
         showDeveloperOptions,
@@ -4532,6 +4548,7 @@ export function buildOptionsController({
         onToggleNotifyNearYouToast,
         onToggleNotifyMilestoneEnabled,
         onToggleNotifyMilestoneToast,
+        onToggleNotifyPromotionEnabled,
         onToggleLegacyAchievementLinks,
         onToggleLegacyGameLinks,
         onToggleShowDeveloperOptions,
