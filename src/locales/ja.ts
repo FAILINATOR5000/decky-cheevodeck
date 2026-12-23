@@ -3056,7 +3056,7 @@ const JA: LocaleTable = {
     },
     "Files with New Achievements": "新しい実績が付いたファイル",
     "Games No Longer Supported": "対応しなくなったゲーム",
-    "No Longer Supports Achievements": "実績に対応しなくなりました",
+    "Game(s) No Longer Support Achievements": "実績に対応しなくなったゲーム",
     "{{count}} files no longer have achievements on RetroAchievements:": {
         other: "RetroAchievements で実績がなくなったファイル {{count}} 件:"
     },

@@ -3215,7 +3215,7 @@ const PT: LocaleTable = {
     },
     "Files with New Achievements": "Arquivos com novas conquistas",
     "Games No Longer Supported": "Jogos que não são mais suportados",
-    "No Longer Supports Achievements": "Não tem mais suporte a conquistas",
+    "Game(s) No Longer Support Achievements": "Jogo(s) sem mais suporte a conquistas",
     "{{count}} files no longer have achievements on RetroAchievements:": {
         one: "{{count}} arquivo não tem mais conquistas no RetroAchievements:",
         other: "{{count}} arquivos não têm mais conquistas no RetroAchievements:"

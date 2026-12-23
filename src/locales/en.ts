@@ -3199,7 +3199,7 @@ export const EN: LocaleTable = {
     },
     "Files with New Achievements": "Files with New Achievements",
     "Games No Longer Supported": "Games No Longer Supported",
-    "No Longer Supports Achievements": "No Longer Supports Achievements",
+    "Game(s) No Longer Support Achievements": "Game(s) No Longer Support Achievements",
     "{{count}} files no longer have achievements on RetroAchievements:": {
         one: "{{count}} file no longer has achievements on RetroAchievements:",
         other: "{{count}} files no longer have achievements on RetroAchievements:"

@@ -3298,7 +3298,7 @@ const PL: LocaleTable = {
     },
     "Files with New Achievements": "Pliki z nowymi osiągnięciami",
     "Games No Longer Supported": "Gry, które nie są już obsługiwane",
-    "No Longer Supports Achievements": "Nie obsługuje już osiągnięć",
+    "Game(s) No Longer Support Achievements": "Gry, które nie obsługują już osiągnięć",
     "{{count}} files no longer have achievements on RetroAchievements:": {
         one: "{{count}} plik nie ma już osiągnięć w RetroAchievements:",
         few: "{{count}} pliki nie mają już osiągnięć w RetroAchievements:",

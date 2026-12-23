@@ -3272,7 +3272,7 @@ const RU: LocaleTable = {
     },
     "Files with New Achievements": "Файлы с новыми достижениями",
     "Games No Longer Supported": "Игры, которые больше не поддерживаются",
-    "No Longer Supports Achievements": "Больше не поддерживает достижения",
+    "Game(s) No Longer Support Achievements": "Игры больше не поддерживают достижения",
     "{{count}} files no longer have achievements on RetroAchievements:": {
         one: "Достижений на RetroAchievements больше нет у {{count}} файла:",
         few: "Достижений на RetroAchievements больше нет у {{count}} файлов:",
