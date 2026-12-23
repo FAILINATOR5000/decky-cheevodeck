@@ -76,6 +76,7 @@ export function useCacheClearing({
     const [clearingEventsCache, setClearingEventsCache] = useState(false);
     const [clearingWantToPlayCache, setClearingWantToPlayCache] = useState(false);
     const [clearingGameOverviewCache, setClearingGameOverviewCache] = useState(false);
+    const [clearingSmallCache, setClearingSmallCache] = useState(false);
     const [clearingAllCache, setClearingAllCache] = useState(false);
     const [clearingResolvedAvatars, setClearingResolvedAvatars] = useState(false);
     const clearingAnyCache =
@@ -91,6 +92,7 @@ export function useCacheClearing({
         || clearingEventsCache
         || clearingWantToPlayCache
         || clearingGameOverviewCache
+        || clearingSmallCache
         || clearingAllCache
         || clearingResolvedAvatars;
 
@@ -294,7 +296,7 @@ export function useCacheClearing({
     async function onClearSetsCache() {
         await runClearWithSpinner(
             "options:clear-sets-cache",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearSetsCache",
             "Couldn't clear the sets list cache.",
             async () => {
@@ -306,7 +308,7 @@ export function useCacheClearing({
     async function onClearCheevoCheckResults() {
         await runClearWithSpinner(
             "options:clear-cheevo-check-results",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearCheevoCheckResults",
             "Couldn't clear the Cheevo Check scan results.",
             async () => {
@@ -318,7 +320,7 @@ export function useCacheClearing({
     async function onClearPickedGameFiles() {
         await runClearWithSpinner(
             "options:clear-picked-game-files",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearPickedGameFiles",
             "Couldn't clear the picked game files.",
             async () => {
@@ -331,7 +333,7 @@ export function useCacheClearing({
     async function onClearCheevoCheckHashes() {
         await runClearWithSpinner(
             "options:clear-cheevo-check-hashes",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearCheevoCheckHashes",
             "Couldn't clear the Cheevo Check hash cache.",
             async () => {
@@ -343,7 +345,7 @@ export function useCacheClearing({
     async function onClearCheevoCheckRaData() {
         await runClearWithSpinner(
             "options:clear-cheevo-check-ra-data",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearCheevoCheckRaData",
             "Couldn't clear the Cheevo Check RetroAchievements data.",
             async () => {
@@ -355,7 +357,7 @@ export function useCacheClearing({
     async function onClearFileWatcherReport() {
         await runClearWithSpinner(
             "options:clear-file-watcher-report",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearFileWatcherReport",
             "Couldn't clear the File Watcher report.",
             async () => {
@@ -367,7 +369,7 @@ export function useCacheClearing({
     async function onClearFileWatcherMap() {
         await runClearWithSpinner(
             "options:clear-file-watcher-map",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearFileWatcherMap",
             "Couldn't clear the File Watcher hashes.",
             async () => {
@@ -379,7 +381,7 @@ export function useCacheClearing({
     async function onClearFileWatcherEverything() {
         await runClearWithSpinner(
             "options:clear-file-watcher-everything",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearFileWatcherEverything",
             "Couldn't remove the File Watcher data.",
             async () => {
@@ -391,7 +393,7 @@ export function useCacheClearing({
     async function onClearFileWatcherRunTimes() {
         await runClearWithSpinner(
             "options:clear-file-watcher-run-times",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onClearFileWatcherRunTimes",
             "Couldn't clear the File Watcher run times.",
             async () => {
@@ -403,7 +405,7 @@ export function useCacheClearing({
     async function onDeleteLeaderboardsCache() {
         await runClearWithSpinner(
             "options:delete-leaderboards-cache",
-            setClearingAllCache,
+            setClearingSmallCache,
             "onDeleteLeaderboardsCache",
             "Couldn't clear the leaderboards cache.",
             async () => {
