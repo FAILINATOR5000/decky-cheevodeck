@@ -919,11 +919,6 @@ function videoLocationValue(state: OptionsPageState): string {
     return t(state.language, move.picked ? "Custom" : "Default");
 }
 
-function promotionRowShown(state: OptionsPageState): boolean {
-    return state.showPlayButtonMain || state.showPlayButtonGameOverview || state.showPlayButtonSearchGames ||
-        state.showPlayTogether;
-}
-
 const SYSTEM_SPECS: RowSpec[] = [
     { key: "options:about", section: "system-account", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
         <OptionButton
@@ -2236,10 +2231,10 @@ const GUI_SPECS: RowSpec[] = [
             onChange={actions.onToggleNotifyMilestoneToast}
             disabled={disabled}
             help={t(state.language, "help_milestone_toasts")}
-            separator={promotionRowShown(state)}
+            separator
         />
     ) },
-    { key: "options:toggle:notifyPromotionEnabled", section: "gui-notifications", when: ({ state }) => promotionRowShown(state), render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
+    { key: "options:toggle:notifyPromotionEnabled", section: "gui-notifications", render: ({ state, actions, buttonOuterStyle, disabled, row }) => (
         <OptionToggle
             {...row}
             outerStyle={buttonOuterStyle}
