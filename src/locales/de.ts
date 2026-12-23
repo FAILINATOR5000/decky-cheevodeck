@@ -3180,10 +3180,6 @@ const DE: LocaleTable = {
         one: "{{count}} Datei hat jetzt Erfolge auf RetroAchievements:",
         other: "{{count}} Dateien haben jetzt Erfolge auf RetroAchievements:"
     },
-    "• {{title}}: {{count}} files": {
-        one: "• {{title}}: {{count}} Datei",
-        other: "• {{title}}: {{count}} Dateien"
-    },
     "Files with New Achievements": "Dateien mit neuen Erfolgen",
     "Milestones & Activity Data": "Meilenstein- & Aktivitätsdaten",
     "Clear Activity Cache": "Aktivitäts-Cache löschen",

@@ -3229,10 +3229,6 @@ const ES: LocaleTable = {
         one: "{{count}} archivo ahora tiene logros en RetroAchievements:",
         other: "{{count}} archivos ahora tienen logros en RetroAchievements:"
     },
-    "• {{title}}: {{count}} files": {
-        one: "• {{title}}: {{count}} archivo",
-        other: "• {{title}}: {{count}} archivos"
-    },
     "Files with New Achievements": "Archivos con logros nuevos",
     "Milestones & Activity Data": "Datos de hitos y actividad",
     "Clear Activity Cache": "Borrar caché de actividad",

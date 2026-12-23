@@ -3054,9 +3054,6 @@ const JA: LocaleTable = {
     "{{count}} files now have achievements on RetroAchievements:": {
         other: "RetroAchievements で実績が付いたファイル {{count}} 件:"
     },
-    "• {{title}}: {{count}} files": {
-        other: "• {{title}}: ファイル {{count}} 件"
-    },
     "Files with New Achievements": "新しい実績が付いたファイル",
     "Milestones & Activity Data": "マイルストーンと活動のデータ",
     "Clear Activity Cache": "活動のキャッシュを削除",

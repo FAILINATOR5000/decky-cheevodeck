@@ -107,8 +107,10 @@ function threadCommentSource(n: CheevoNotification): SavedCommentSourceInput {
 
 function promotionText(n: CheevoNotification): string {
     return promotionGames(n.meta)
-        .map((game) => [game.title, ...game.files.map((file) => `  ${file}`)].join("\n"))
-        .join("\n\n");
+        .flatMap((game) => (game.files.length > 0
+            ? game.files.map((file) => `${file} ---> ${game.title}`)
+            : [game.title]))
+        .join("\n");
 }
 
 export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEntry> = {

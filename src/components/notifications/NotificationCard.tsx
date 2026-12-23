@@ -206,9 +206,7 @@ function isPromotion(notification: CheevoNotification): boolean {
 function promotionBody(notification: CheevoNotification, language: LanguageCode): string {
     const games = promotionGames(notification.meta);
     const total = games.reduce((sum, game) => sum + game.files.length, 0);
-    const lines = games.map((game) => (game.files.length > 0
-        ? t(language, "• {{title}}: {{count}} files", { title: game.title, count: game.files.length })
-        : `• ${game.title}`));
+    const lines = games.map((game) => `• ${game.title}`);
     if (total > 0) {
         lines.unshift(t(language, "{{count}} files now have achievements on RetroAchievements:", { count: total }));
     }

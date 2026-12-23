@@ -3270,11 +3270,6 @@ const RU: LocaleTable = {
         few: "Достижения на RetroAchievements теперь есть у {{count}} файлов:",
         many: "Достижения на RetroAchievements теперь есть у {{count}} файлов:"
     },
-    "• {{title}}: {{count}} files": {
-        one: "• {{title}}: {{count}} файл",
-        few: "• {{title}}: {{count}} файла",
-        many: "• {{title}}: {{count}} файлов"
-    },
     "Files with New Achievements": "Файлы с новыми достижениями",
     "Milestones & Activity Data": "Данные вех и активности",
     "Clear Activity Cache": "Очистить кэш активности",

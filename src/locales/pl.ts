@@ -3296,11 +3296,6 @@ const PL: LocaleTable = {
         few: "{{count}} pliki mają teraz osiągnięcia w RetroAchievements:",
         many: "{{count}} plików ma teraz osiągnięcia w RetroAchievements:"
     },
-    "• {{title}}: {{count}} files": {
-        one: "• {{title}}: {{count}} plik",
-        few: "• {{title}}: {{count}} pliki",
-        many: "• {{title}}: {{count}} plików"
-    },
     "Files with New Achievements": "Pliki z nowymi osiągnięciami",
     "Milestones & Activity Data": "Dane kamieni milowych i aktywności",
     "Clear Activity Cache": "Wyczyść pamięć aktywności",

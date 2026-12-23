@@ -3197,10 +3197,6 @@ export const EN: LocaleTable = {
         one: "{{count}} file now has achievements on RetroAchievements:",
         other: "{{count}} files now have achievements on RetroAchievements:"
     },
-    "• {{title}}: {{count}} files": {
-        one: "• {{title}}: {{count}} file",
-        other: "• {{title}}: {{count}} files"
-    },
     "Files with New Achievements": "Files with New Achievements",
     "Milestones & Activity Data": "Milestones & Activity Data",
     "Clear Activity Cache": "Clear Activity Cache",
