@@ -19,6 +19,8 @@ import { t, type LanguageCode } from "../locales";
 import type { FriendGamePayload, FriendRow, FriendsPayload, Payload } from "../types";
 import { pickedFilesCleared } from "../utils/gameFilePick";
 
+const CLEAR_BUSY_DELAY_MS = 250;
+
 type UseCacheClearingArgs = {
     language: LanguageCode;
     mountedRef: RefObject<boolean>;
@@ -96,8 +98,27 @@ export function useCacheClearing({
         || clearingAllCache
         || clearingResolvedAvatars;
 
+    async function runClear(
+        focusKey: string,
+        setBusy: (busy: boolean) => void,
+        errorLabel: string,
+        fallbackMessage: string,
+        work: () => Promise<void>
+    ) {
+        let timer: number | undefined;
+        const setBusyIfSlow = (busy: boolean) => {
+            window.clearTimeout(timer);
+            if (busy) {
+                timer = window.setTimeout(() => setBusy(true), CLEAR_BUSY_DELAY_MS);
+                return;
+            }
+            setBusy(false);
+        };
+        await runClearWithSpinner(focusKey, setBusyIfSlow, errorLabel, fallbackMessage, work);
+    }
+
     async function onClearGameData() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-game-data",
             setClearingGameDataCache,
             "onClearGameData",
@@ -119,7 +140,7 @@ export function useCacheClearing({
     }
 
     async function onClearFriendsCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-friends",
             setClearingFriendsCache,
             "onClearFriendsCache",
@@ -144,7 +165,7 @@ export function useCacheClearing({
     }
 
     async function onClearImages() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-images",
             setClearingImagesCache,
             "onClearImages",
@@ -168,7 +189,7 @@ export function useCacheClearing({
     }
 
     async function onClearOtherIcons() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-other-icons",
             setClearingOtherIconsCache,
             "onClearOtherIcons",
@@ -186,7 +207,7 @@ export function useCacheClearing({
     }
 
     async function onClearSocialActivity() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-social-activity",
             setClearingSocialActivityCache,
             "onClearSocialActivity",
@@ -202,7 +223,7 @@ export function useCacheClearing({
     }
 
     async function onClearGameActivity() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-game-activity",
             setClearingGameActivityCache,
             "onClearGameActivity",
@@ -218,7 +239,7 @@ export function useCacheClearing({
     }
 
     async function onClearPlayersNearYou() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-players-near-you",
             setClearingPlayersNearYouCache,
             "onClearPlayersNearYou",
@@ -234,7 +255,7 @@ export function useCacheClearing({
     }
 
     async function onClearGamesListCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-games-list-cache",
             setClearingGamesListCache,
             "onClearGamesListCache",
@@ -246,7 +267,7 @@ export function useCacheClearing({
     }
 
     async function onClearAwardsListCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-awards-list-cache",
             setClearingAwardsListCache,
             "onClearAwardsListCache",
@@ -258,7 +279,7 @@ export function useCacheClearing({
     }
 
     async function onClearEventsCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-events-cache",
             setClearingEventsCache,
             "onClearEventsCache",
@@ -270,7 +291,7 @@ export function useCacheClearing({
     }
 
     async function onClearWantToPlayCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-want-to-play-cache",
             setClearingWantToPlayCache,
             "onClearWantToPlayCache",
@@ -282,7 +303,7 @@ export function useCacheClearing({
     }
 
     async function onClearGameOverviewCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-game-overview-cache",
             setClearingGameOverviewCache,
             "onClearGameOverviewCache",
@@ -294,7 +315,7 @@ export function useCacheClearing({
     }
 
     async function onClearSetsCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-sets-cache",
             setClearingSmallCache,
             "onClearSetsCache",
@@ -306,7 +327,7 @@ export function useCacheClearing({
     }
 
     async function onClearCheevoCheckResults() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-cheevo-check-results",
             setClearingSmallCache,
             "onClearCheevoCheckResults",
@@ -318,7 +339,7 @@ export function useCacheClearing({
     }
 
     async function onClearPickedGameFiles() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-picked-game-files",
             setClearingSmallCache,
             "onClearPickedGameFiles",
@@ -331,7 +352,7 @@ export function useCacheClearing({
     }
 
     async function onClearCheevoCheckHashes() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-cheevo-check-hashes",
             setClearingSmallCache,
             "onClearCheevoCheckHashes",
@@ -343,7 +364,7 @@ export function useCacheClearing({
     }
 
     async function onClearCheevoCheckRaData() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-cheevo-check-ra-data",
             setClearingSmallCache,
             "onClearCheevoCheckRaData",
@@ -355,7 +376,7 @@ export function useCacheClearing({
     }
 
     async function onClearFileWatcherReport() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-file-watcher-report",
             setClearingSmallCache,
             "onClearFileWatcherReport",
@@ -367,7 +388,7 @@ export function useCacheClearing({
     }
 
     async function onClearFileWatcherMap() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-file-watcher-map",
             setClearingSmallCache,
             "onClearFileWatcherMap",
@@ -379,7 +400,7 @@ export function useCacheClearing({
     }
 
     async function onClearFileWatcherEverything() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-file-watcher-everything",
             setClearingSmallCache,
             "onClearFileWatcherEverything",
@@ -391,7 +412,7 @@ export function useCacheClearing({
     }
 
     async function onClearFileWatcherRunTimes() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-file-watcher-run-times",
             setClearingSmallCache,
             "onClearFileWatcherRunTimes",
@@ -403,7 +424,7 @@ export function useCacheClearing({
     }
 
     async function onDeleteLeaderboardsCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:delete-leaderboards-cache",
             setClearingSmallCache,
             "onDeleteLeaderboardsCache",
@@ -415,7 +436,7 @@ export function useCacheClearing({
     }
 
     async function onClearResolvedAvatars() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-resolved-avatars",
             setClearingResolvedAvatars,
             "onClearResolvedAvatars",
@@ -427,7 +448,7 @@ export function useCacheClearing({
     }
 
     async function onClearAllCache() {
-        await runClearWithSpinner(
+        await runClear(
             "options:clear-all-cache",
             setClearingAllCache,
             "onClearAllCache",
