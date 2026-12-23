@@ -77,6 +77,19 @@ class NotificationsMixin(PluginContext):
             return
         games = card["meta"]["games"]
         title = str(games[0].get("title") or "") if len(games) == 1 else ""
+        with self._held_promotion_toasts_lock:
+            if self._held_promotion_toasts is not None:
+                self._held_promotion_toasts.append(title)
+                return
+        self._toast_promotion(title)
+
+    def _release_promotion_toasts(self) -> None:
+        with self._held_promotion_toasts_lock:
+            held, self._held_promotion_toasts = self._held_promotion_toasts, None
+        for title in held or []:
+            self._toast_promotion(title)
+
+    def _toast_promotion(self, title: str) -> None:
         emit_notification(
             ntype="system",
             title_key="Now Supports Achievements",

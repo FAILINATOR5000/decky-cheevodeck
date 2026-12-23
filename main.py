@@ -1037,6 +1037,9 @@ class Plugin(
 
         self._account_switch_lock = threading.Lock()
 
+        self._held_promotion_toasts = []
+        self._held_promotion_toasts_lock = threading.Lock()
+
         self._clear_waiting = 0
         self._clear_waiting_lock = threading.Lock()
 
@@ -1529,6 +1532,7 @@ class Plugin(
         response["isSteamMachine"] = self._is_steam_machine()
         response["wifiDriver"] = self._wifi_driver()
         response["gameMode"] = self.session_mode_service.refresh(from_frontend=True)
+        self._release_promotion_toasts()
         return response
 
     def _wifi_driver(self) -> str:
