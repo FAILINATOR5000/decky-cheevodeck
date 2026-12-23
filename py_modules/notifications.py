@@ -99,6 +99,7 @@ def emit_notification(
     toast_line=None,
     force_toast=False,
     after_press=False,
+    at_startup=False,
     dnd_exempt=False,
     page=None,
 ) -> None:
@@ -129,6 +130,8 @@ def emit_notification(
     payload = {"type": ntype, "toast": show_toast}
     if after_press:
         payload["afterPress"] = True
+    if at_startup:
+        payload["atStartup"] = True
     if page is not None:
         payload["page"] = page
     if title_key is not None:

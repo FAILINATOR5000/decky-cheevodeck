@@ -89,9 +89,9 @@ class NotificationsMixin(PluginContext):
         with self._held_promotion_toasts_lock:
             held, self._held_promotion_toasts = self._held_promotion_toasts, None
         for title_key, title in held or []:
-            self._toast_promotion(title_key, title)
+            self._toast_promotion(title_key, title, at_startup=True)
 
-    def _toast_promotion(self, title_key: str, title: str) -> None:
+    def _toast_promotion(self, title_key: str, title: str, at_startup: bool = False) -> None:
         emit_notification(
             ntype="system",
             title_key=title_key,
@@ -99,6 +99,7 @@ class NotificationsMixin(PluginContext):
             line_key=None if title else "See Notifications.",
             settings_store=self.settings_store,
             event_loop=self._asyncio_loop,
+            at_startup=at_startup,
         )
 
     def _resolved_payload(self, store, key: str) -> dict:

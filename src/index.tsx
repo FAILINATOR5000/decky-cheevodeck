@@ -12,7 +12,7 @@ import { stopCardCollage, warmCardCollage } from "./utils/playTogetherCollage";
 import { watchMilestoneKinds } from "./utils/milestoneEvents";
 import { logError } from "./utils/errors";
 import { logSteamUiKind } from "./utils/steam/build";
-import { showToastAfter } from "./utils/delayedToast";
+import { showToastAfter, STARTUP_TOAST_DELAY_MS } from "./utils/delayedToast";
 import { PRESS_TOAST_DELAY_MS } from "./utils/navSound";
 import { quickAccessMenuClasses } from "@decky/ui";
 import { disableLibraryBadge } from "./components/library/libraryBadgePatch";
@@ -57,6 +57,7 @@ export default definePlugin(() => {
         body?: string;
         toast?: boolean;
         afterPress?: boolean;
+        atStartup?: boolean;
         page?: string;
     }) => {
         if (!payload?.toast) {
@@ -77,7 +78,8 @@ export default definePlugin(() => {
             const body = payload.lineKey
                 ? t(language, payload.lineKey, payload.vars)
                 : (payload.body || "");
-            showToastAfter({ title, body }, payload.afterPress ? PRESS_TOAST_DELAY_MS : 0);
+            const delayMs = payload.atStartup ? STARTUP_TOAST_DELAY_MS : payload.afterPress ? PRESS_TOAST_DELAY_MS : 0;
+            showToastAfter({ title, body }, delayMs);
         }).catch((e) => {
             logError("index: couldn't raise a notification toast", e);
         });
