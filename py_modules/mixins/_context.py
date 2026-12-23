@@ -135,7 +135,7 @@ class PluginContext:
     _completion_walk_lock: threading.Lock
     _last_completion_walk: tuple | None
     _account_switch_lock: threading.Lock
-    _held_promotion_toasts: list[str] | None
+    _held_promotion_toasts: list[tuple[str, str]] | None
     _held_promotion_toasts_lock: threading.Lock
     _memories_adopt_lock: asyncio.Lock
     _memories_job_ended: asyncio.Event

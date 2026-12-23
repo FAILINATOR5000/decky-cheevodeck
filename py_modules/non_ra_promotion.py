@@ -193,7 +193,7 @@ def _held_elsewhere(hashes: dict, consoles: dict, roots, game_id: int) -> bool:
 def plan_demotions(ids: dict, seeds: dict, games: dict, demoted: dict, state: dict, consoles: dict, picked,
                    hashes: dict) -> dict:
     now = int(time.time())
-    plan = {"demote": {}, "back": [], "delete": [], "prune": []}
+    plan = {"demote": {}, "lost": {}, "back": [], "delete": [], "prune": []}
     unlinked = state["unlinked"]
     plan["prune"] = [key for key in sorted(unlinked) if _seed_hit(consoles, key) is not None]
 
@@ -274,6 +274,7 @@ def plan_demotions(ids: dict, seeds: dict, games: dict, demoted: dict, state: di
         if chosen is None:
             chosen = min(candidates, key=lambda unit: (-len(set().union(*candidates[unit].values())), unit))
         decider = min(candidates[chosen], key=lambda seed: (seeds[seed] != chosen, seeds[seed]))
+        plan["lost"][game_id] = sorted(candidates)
         listed = _listed(consoles, game_id)
         if listed is None:
             row = _journal_row(journal, decider, game_id)[1]

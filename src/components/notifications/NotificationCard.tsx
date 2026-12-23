@@ -203,12 +203,18 @@ function isPromotion(notification: CheevoNotification): boolean {
     return notification.type === "system" && notification.target?.view === "promotion";
 }
 
+function isDemotion(notification: CheevoNotification): boolean {
+    return notification.type === "system" && notification.target?.view === "demotion";
+}
+
 function promotionBody(notification: CheevoNotification, language: LanguageCode): string {
     const games = promotionGames(notification.meta);
     const total = games.reduce((sum, game) => sum + game.files.length, 0);
     const lines = games.map((game) => `• ${game.title}`);
     if (total > 0) {
-        lines.unshift(t(language, "{{count}} files now have achievements on RetroAchievements:", { count: total }));
+        lines.unshift(t(language, isDemotion(notification)
+            ? "{{count}} files no longer have achievements on RetroAchievements:"
+            : "{{count}} files now have achievements on RetroAchievements:", { count: total }));
     }
     return lines.join("\n");
 }
@@ -772,7 +778,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         && !isHotspotRow(notification)
         && !isChangelogRow(notification)
         && !isDeveloperMessage(notification)
-        && !isPromotion(notification);
+        && !isPromotion(notification)
+        && !isDemotion(notification);
     const isRoomInvite = isFriendRow(notification) && friendCardKind(notification) === "invite";
     const helpWanted = isBroadcast && metaString(notification, "kind") === "sos";
     const roomRow = isBroadcast ? broadcastRow(notification) : null;
@@ -808,7 +815,7 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                 ? dataTransferBody(notification, language)
                                 : isPatchJob(notification)
                                 ? patchJobBody(notification, language)
-                                : isPromotion(notification)
+                                : isPromotion(notification) || isDemotion(notification)
                                 ? promotionBody(notification, language)
                                 : isBroadcast
                                 ? templateParts(language, helpWanted ? "{{name}} needs help in {{game}}" : "{{name}} wants to play {{game}}", {
@@ -837,7 +844,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
         || isChangelogRow(notification)
         || isDeveloperMessage(notification)
         || isFriendMessage(notification)
-        || isPromotion(notification);
+        || isPromotion(notification)
+        || isDemotion(notification);
 
     useLayoutEffect(() => {
         const el = bodyRef.current;
@@ -914,6 +922,8 @@ export const NotificationCard = React.memo(function NotificationCard(props: Noti
                                                 ? t(language, "Message from FAILINATOR5000")
                                                 : isPromotion(notification)
                                                 ? t(language, "New Achievements for Your Games")
+                                                : isDemotion(notification)
+                                                ? t(language, "Games No Longer Supported")
                                                 : notification.type === "system"
                                                 ? t(language, "CheevoDeck Update Available")
                                                 : notification.title;

@@ -3173,7 +3173,7 @@ const DE: LocaleTable = {
     "help_milestone_notifications": "Sendet eine Benachrichtigung, wenn du einen Meilenstein oder eine Quest abschließt oder einen neuen Rang erreichst. Aus, bis du sie einschaltest.",
     "help_milestone_toasts": "Blendet ein Pop-up ein, wenn du einen Meilenstein oder eine Quest abschließt oder einen neuen Rang erreichst. Wird über seinen eigenen Schalter ausgelöst, egal ob die Benachrichtigung oben an ist oder nicht. Aus, bis du es einschaltest.",
     "Newly Supported Game Notifications": "Benachrichtigungen zu neu unterstützten Spielen",
-    "help_notify_promotion": "Sendet eine Benachrichtigung, wenn RetroAchievements Dateien in deiner Bibliothek erkennt, die es vorher nicht kannte, und listet jede Datei auf, die jetzt Erfolge hat. Aus, bis du sie einschaltest.",
+    "help_notify_promotion": "Sendet eine Benachrichtigung, wenn RetroAchievements Dateien in deiner Bibliothek neu unterstützt oder nicht mehr unterstützt, und listet jede Datei auf. Aus, bis du sie einschaltest.",
     "New Achievements for Your Games": "Neue Erfolge für deine Spiele",
     "Now Supports Achievements": "Unterstützt jetzt Erfolge",
     "{{count}} files now have achievements on RetroAchievements:": {
@@ -3181,6 +3181,13 @@ const DE: LocaleTable = {
         other: "{{count}} Dateien haben jetzt Erfolge auf RetroAchievements:"
     },
     "Files with New Achievements": "Dateien mit neuen Erfolgen",
+    "Games No Longer Supported": "Nicht mehr unterstützte Spiele",
+    "No Longer Supports Achievements": "Unterstützt keine Erfolge mehr",
+    "{{count}} files no longer have achievements on RetroAchievements:": {
+        one: "{{count}} Datei hat keine Erfolge mehr auf RetroAchievements:",
+        other: "{{count}} Dateien haben keine Erfolge mehr auf RetroAchievements:"
+    },
+    "Files That Lost Achievements": "Dateien ohne Erfolge",
     "Milestones & Activity Data": "Meilenstein- & Aktivitätsdaten",
     "Clear Activity Cache": "Aktivitäts-Cache löschen",
     "help_clear_activity_cache": "Löscht die gespeicherten Monate deiner Freischaltungen, die die Seite Aktivität anzeigt. Sie werden beim Ansehen erneut von RetroAchievements geladen. Dein Meilenstein-Fortschritt bleibt unberührt.",

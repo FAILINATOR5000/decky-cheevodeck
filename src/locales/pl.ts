@@ -3288,7 +3288,7 @@ const PL: LocaleTable = {
     "help_milestone_notifications": "Wysyła powiadomienie, gdy ukończysz kamień milowy lub zadanie albo zdobędziesz nową rangę. Wyłączone, dopóki go nie włączysz.",
     "help_milestone_toasts": "Wyświetla wyskakujące okienko, gdy ukończysz kamień milowy lub zadanie albo zdobędziesz nową rangę. Odpala się z własnego przełącznika, niezależnie od powiadomienia powyżej. Wyłączone, dopóki go nie włączysz.",
     "Newly Supported Game Notifications": "Powiadomienia o nowo obsługiwanych grach",
-    "help_notify_promotion": "Wysyła powiadomienie, gdy RetroAchievements zaczyna rozpoznawać pliki z twojej biblioteki, których wcześniej nie rozpoznawało, i wymienia każdy plik, który ma teraz osiągnięcia. Wyłączone, dopóki go nie włączysz.",
+    "help_notify_promotion": "Wysyła powiadomienie, gdy RetroAchievements zaczyna lub przestaje obsługiwać pliki z twojej biblioteki, i wymienia każdy z nich. Wyłączone, dopóki go nie włączysz.",
     "New Achievements for Your Games": "Nowe osiągnięcia w twoich grach",
     "Now Supports Achievements": "Teraz obsługuje osiągnięcia",
     "{{count}} files now have achievements on RetroAchievements:": {
@@ -3297,6 +3297,14 @@ const PL: LocaleTable = {
         many: "{{count}} plików ma teraz osiągnięcia w RetroAchievements:"
     },
     "Files with New Achievements": "Pliki z nowymi osiągnięciami",
+    "Games No Longer Supported": "Gry, które nie są już obsługiwane",
+    "No Longer Supports Achievements": "Nie obsługuje już osiągnięć",
+    "{{count}} files no longer have achievements on RetroAchievements:": {
+        one: "{{count}} plik nie ma już osiągnięć w RetroAchievements:",
+        few: "{{count}} pliki nie mają już osiągnięć w RetroAchievements:",
+        many: "{{count}} plików nie ma już osiągnięć w RetroAchievements:"
+    },
+    "Files That Lost Achievements": "Pliki, które straciły osiągnięcia",
     "Milestones & Activity Data": "Dane kamieni milowych i aktywności",
     "Clear Activity Cache": "Wyczyść pamięć aktywności",
     "help_clear_activity_cache": "Usuwa zapisane miesiące twoich odblokowań, które pokazuje strona Aktywność. Zostaną ponownie pobrane z RetroAchievements, gdy je obejrzysz. Twój postęp w Kamieniach milowych pozostaje bez zmian.",

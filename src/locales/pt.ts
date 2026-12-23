@@ -3206,7 +3206,7 @@ const PT: LocaleTable = {
     "help_milestone_notifications": "Envia uma notificação quando você conclui um marco ou uma missão, ou alcança uma nova patente. Fica desativado até você ativar.",
     "help_milestone_toasts": "Mostra um aviso quando você conclui um marco ou uma missão, ou alcança uma nova patente. Dispara pela própria opção, esteja a notificação acima ativada ou não. Fica desativado até você ativar.",
     "Newly Supported Game Notifications": "Notificações de jogos recém-suportados",
-    "help_notify_promotion": "Envia uma notificação quando o RetroAchievements passa a reconhecer arquivos da sua biblioteca que antes não reconhecia, listando cada arquivo que agora tem conquistas. Fica desativado até você ativar.",
+    "help_notify_promotion": "Envia uma notificação quando arquivos da sua biblioteca passam a ser ou deixam de ser suportados pelo RetroAchievements, listando cada arquivo. Fica desativado até você ativar.",
     "New Achievements for Your Games": "Novas conquistas para seus jogos",
     "Now Supports Achievements": "Agora tem suporte a conquistas",
     "{{count}} files now have achievements on RetroAchievements:": {
@@ -3214,6 +3214,13 @@ const PT: LocaleTable = {
         other: "{{count}} arquivos agora têm conquistas no RetroAchievements:"
     },
     "Files with New Achievements": "Arquivos com novas conquistas",
+    "Games No Longer Supported": "Jogos que não são mais suportados",
+    "No Longer Supports Achievements": "Não tem mais suporte a conquistas",
+    "{{count}} files no longer have achievements on RetroAchievements:": {
+        one: "{{count}} arquivo não tem mais conquistas no RetroAchievements:",
+        other: "{{count}} arquivos não têm mais conquistas no RetroAchievements:"
+    },
+    "Files That Lost Achievements": "Arquivos que perderam conquistas",
     "Milestones & Activity Data": "Dados de Marcos e Atividade",
     "Clear Activity Cache": "Limpar cache de atividade",
     "help_clear_activity_cache": "Apaga os meses de desbloqueios salvos que a página Atividade mostra. Eles são buscados de novo no RetroAchievements quando você os vê. Seu progresso em Marcos não é afetado.",

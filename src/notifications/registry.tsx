@@ -106,9 +106,10 @@ function threadCommentSource(n: CheevoNotification): SavedCommentSourceInput {
 }
 
 function promotionText(n: CheevoNotification): string {
+    const demoted = n.target?.view === "demotion";
     return promotionGames(n.meta)
         .flatMap((game) => (game.files.length > 0
-            ? game.files.map((file) => `${file} ---> ${game.title}`)
+            ? game.files.map((file) => demoted ? `${game.title} ---> ${file}` : `${file} ---> ${game.title}`)
             : [game.title]))
         .join("\n");
 }
@@ -240,7 +241,8 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEnt
                 nav.openChangelog(n.body);
                 return;
             }
-            if (n.target?.view === "promotion") {
+            if (n.target?.view === "promotion" || n.target?.view === "demotion") {
+                const heading = n.target.view === "demotion" ? "Files That Lost Achievements" : "Files with New Achievements";
                 const lang = getCurrentLanguage();
                 return getSettings()
                     .then((s) => () => {
@@ -248,7 +250,7 @@ export const NOTIFICATION_REGISTRY: Record<NotificationType, NotificationTypeEnt
                             <TextViewerModal
                                 language={lang}
                                 mouseKeyboardMode={s.mouseKeyboardMode}
-                                title={t(lang, "Files with New Achievements")}
+                                title={t(lang, heading)}
                                 text={promotionText(n)}
                                 close={close}
                             />

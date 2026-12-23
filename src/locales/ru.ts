@@ -3262,7 +3262,7 @@ const RU: LocaleTable = {
     "help_milestone_notifications": "Присылает уведомление, когда ты выполняешь веху или задание или получаешь новый ранг. Выключено, пока не включишь.",
     "help_milestone_toasts": "Показывает всплывашку, когда ты выполняешь веху или задание или получаешь новый ранг. Работает от своего переключателя, независимо от того, включено ли уведомление выше. Выключено, пока не включишь.",
     "Newly Supported Game Notifications": "Уведомления о новых поддерживаемых играх",
-    "help_notify_promotion": "Присылает уведомление, когда RetroAchievements начинает распознавать файлы из твоей библиотеки, которые раньше не знал, и перечисляет все файлы, у которых теперь есть достижения. Выключено, пока не включишь.",
+    "help_notify_promotion": "Присылает уведомление, когда RetroAchievements начинает или перестаёт поддерживать файлы из твоей библиотеки, и перечисляет все эти файлы. Выключено, пока не включишь.",
     "New Achievements for Your Games": "Новые достижения для твоих игр",
     "Now Supports Achievements": "Теперь поддерживает достижения",
     "{{count}} files now have achievements on RetroAchievements:": {
@@ -3271,6 +3271,14 @@ const RU: LocaleTable = {
         many: "Достижения на RetroAchievements теперь есть у {{count}} файлов:"
     },
     "Files with New Achievements": "Файлы с новыми достижениями",
+    "Games No Longer Supported": "Игры, которые больше не поддерживаются",
+    "No Longer Supports Achievements": "Больше не поддерживает достижения",
+    "{{count}} files no longer have achievements on RetroAchievements:": {
+        one: "Достижений на RetroAchievements больше нет у {{count}} файла:",
+        few: "Достижений на RetroAchievements больше нет у {{count}} файлов:",
+        many: "Достижений на RetroAchievements больше нет у {{count}} файлов:"
+    },
+    "Files That Lost Achievements": "Файлы, потерявшие достижения",
     "Milestones & Activity Data": "Данные вех и активности",
     "Clear Activity Cache": "Очистить кэш активности",
     "help_clear_activity_cache": "Удаляет сохранённые месяцы твоих разблокировок, которые показывает страница «Активность». Они снова загрузятся с RetroAchievements, когда ты их откроешь. Прогресс вех не затрагивается.",
