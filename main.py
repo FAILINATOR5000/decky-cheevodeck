@@ -112,6 +112,7 @@ from utils import (
     init_data_owner,
     is_network_error,
     is_non_ra_game,
+    norm_game_id,
     set_newer_schema_listener,
     set_write_roots,
     ssl_context,
@@ -1049,6 +1050,7 @@ class Plugin(
         self._asyncio_loop = None
 
         self._background_tasks = set()
+        self._store_call_lock = asyncio.Lock()
 
         self._cheevo_check_schedule = None
         self._cheevo_check_due = 0.0
@@ -1155,6 +1157,12 @@ class Plugin(
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
         return task
+
+    async def _on_store(self, call, game_id, *args, **kwargs):
+        async with self._store_call_lock:
+            if self.promotion.busy_with(norm_game_id(game_id)):
+                return await asyncio.to_thread(call, game_id, *args, **kwargs)
+            return call(game_id, *args, **kwargs)
 
     def _emit_back_button(self, payload: dict) -> None:
         loop = getattr(self, "_asyncio_loop", None)

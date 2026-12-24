@@ -862,7 +862,13 @@ class MemoriesMixin(PluginContext):
         return result
 
     async def load_memory_view_prefs(self):
-        return await asyncio.to_thread(self.memories_store.load_view_prefs)
+        return await asyncio.to_thread(self._load_view_prefs_sync)
+
+    def _load_view_prefs_sync(self):
+        prefs = self.memories_store.load_view_prefs()
+        for key in ("lastGameId", "seededForGameId"):
+            prefs[key] = self.non_ra_index.resolve(prefs[key])
+        return prefs
 
     async def save_memory_view_prefs(
         self,

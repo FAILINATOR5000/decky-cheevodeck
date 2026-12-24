@@ -378,17 +378,29 @@ class NotesReminderService:
         """Return, without clearing, all unacked reminders for a game.
 
         An empty list if the game id is unknown or there is nothing pending.
-        Safe to call from the event loop: the lock is held for microseconds.
         """
         normalised = self._normalise_game_id(game_id)
         if normalised is None:
             return []
 
+        keys = self._buckets_of(normalised)
+        found = {}
         with self._state_lock:
-            bucket = self._pending_by_game.get(normalised)
-            if not bucket:
-                return []
-            return [dict(item) for item in bucket]
+            for key in keys:
+                for item in self._pending_by_game.get(key, ()):
+                    held = found.get(item["noteId"])
+                    if held is None or item["firedAt"] > held["firedAt"]:
+                        found[item["noteId"]] = dict(item)
+        return list(found.values())
+
+    def _buckets_of(self, game_id) -> list:
+        with self._state_lock:
+            keys = list(self._pending_by_game)
+        if self._plugin is None:
+            return [key for key in keys if key == game_id]
+        resolve = self._plugin.non_ra_index.resolve
+        target = resolve(game_id)
+        return [key for key in keys if resolve(key) == target]
 
     def ack(self, game_id, note_ids):
         """Drop the named reminders from the pending list for a game.
@@ -411,16 +423,17 @@ class NotesReminderService:
         if not wanted:
             return {"ok": True, "removed": 0}
 
+        removed = 0
+        keys = self._buckets_of(normalised)
         with self._state_lock:
-            bucket = self._pending_by_game.get(normalised)
-            if not bucket:
-                return {"ok": True, "removed": 0}
-            keep = [item for item in bucket if item.get("noteId") not in wanted]
-            removed = len(bucket) - len(keep)
-            if keep:
-                self._pending_by_game[normalised] = keep
-            else:
-                self._pending_by_game.pop(normalised, None)
+            for key in keys:
+                bucket = self._pending_by_game.get(key, [])
+                keep = [item for item in bucket if item.get("noteId") not in wanted]
+                removed += len(bucket) - len(keep)
+                if keep:
+                    self._pending_by_game[key] = keep
+                else:
+                    self._pending_by_game.pop(key, None)
 
         return {"ok": True, "removed": removed}
 

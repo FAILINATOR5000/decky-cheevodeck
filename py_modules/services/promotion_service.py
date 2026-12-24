@@ -324,7 +324,7 @@ class PromotionService:
         if demotion is not None:
             for game_id, row in demotion["demote"].items():
                 row["images"] = self._images(game_id, row["images"])
-            plan = {**plan, "demote": demotion["demote"], "back": demotion["back"], "delete": demotion["delete"]}
+            plan = {**plan, **{key: demotion[key] for key in ("demote", "back", "delete", "drop")}}
         targets = {row["to"] for row in plan["added"].values()} | {row["to"] for row in plan["moved"].values()}
         targets.update(target for target in self._index.move_map().values() if is_ra_game(target))
         targets.update(plan.get("back", ()))
@@ -345,7 +345,7 @@ class PromotionService:
         stamps = self._stamps_after(stamps)
         settled = True
         if demotion is not None:
-            settled = self._settle_demotions(generation, stamps, demotion["prune"])
+            settled = self._settle_demotions(generation, stamps, demotion["prune"], demotion["told"])
 
         moves = self._index.move_map()
         if self._index.has_demotions:
@@ -364,7 +364,7 @@ class PromotionService:
             self._draining = bool(moves)
         self._published.set()
 
-        left = self._set_aside(generation)
+        left = self._set_aside(generation, demotion["picks"] if demotion is not None else [])
         if moves:
             left = max(left, self._port(generation, moves))
         if any(record[key] is not None for key in CARDS):
@@ -403,17 +403,43 @@ class PromotionService:
                 continue
             row = games.setdefault(target, {"gameId": target, "ids": [], "title": title, "files": []})
             row["ids"].append(game_id)
-            row["files"] = sorted(set(row["files"]) | set(self._index.files_of(game_id)))
+            row["files"] = sorted(set(row["files"]) | set(self._files_of(game_id, target)))
         if not games:
             return None
         rows = sorted(games.values(), key=lambda row: (row["title"].casefold(), row["gameId"]))
-        digest = hashlib.sha1(",".join(str(game_id) for game_id in sorted(added)).encode()).hexdigest()
+        promoted = ",".join(f"{game_id}@{added[game_id]['at']}" for game_id in sorted(added))
+        digest = hashlib.sha1(promoted.encode()).hexdigest()
         return {"pass": digest[:16], "games": rows, "files": sum(len(row["files"]) for row in rows)}
 
+    def _files_of(self, game_id: int, target: int) -> list:
+        files = self._index.files_of(game_id)
+        if files:
+            return files
+        hashes = self._index.hashes_of(game_id)
+        found = set()
+        for row in (self._cheevo_check_store.load_results() or {}).get("supportedGames", ()):
+            if not isinstance(row, dict) or row.get("gameId") != target:
+                continue
+            known = {item.get("path"): item.get("raHash") for item in row.get("files") or ()}
+            for path in row.get("paths") or ():
+                digest = known.get(path) or self._cheevo_check_service.cached_room_hash(path, row.get("systemId"))
+                if not digest or digest in hashes:
+                    found.add(os.path.basename(path))
+        return sorted(found)
+
     def _plan_demoted_card(self, demotion: dict, consoles: dict):
-        if not demotion["demote"] or not self._cards_on():
+        if not (demotion["demote"] or demotion["unlinked"]) or not self._cards_on():
             return None
         rows = []
+        named = []
+        for game_id, row in demotion["unlinked"].items():
+            title, _console, _icon, achievements = _identity(consoles, game_id, self._icon_service.game_icon_url)
+            if title and achievements <= 0:
+                continue
+            named += [f"{key}@{at}" for key, at in row["links"].items()]
+            rows.append({
+                "gameId": game_id, "ids": [], "links": list(row["links"]), "title": row["title"], "files": row["files"],
+            })
         for game_id, row in demotion["demote"].items():
             title, _console, _icon, achievements = _identity(consoles, game_id, self._icon_service.game_icon_url)
             if title and achievements <= 0:
@@ -421,16 +447,18 @@ class PromotionService:
             files = set()
             for lost in demotion["lost"][game_id]:
                 files.update(self._index.files_of(lost))
+            named.append(f"{game_id}@{row['at']}")
             rows.append({"gameId": game_id, "ids": [game_id], "title": row["title"], "files": sorted(files)})
         if not rows:
             return None
         rows.sort(key=lambda row: (row["title"].casefold(), row["gameId"]))
-        demoted = ",".join(f"{row['gameId']}@{demotion['demote'][row['gameId']]['at']}" for row in rows)
-        digest = hashlib.sha1(demoted.encode()).hexdigest()
+        digest = hashlib.sha1(",".join(sorted(named)).encode()).hexdigest()
         return {"pass": digest[:16], "games": rows, "files": sum(len(row["files"]) for row in rows)}
 
     def _recover_cards(self, generation: int, record: dict) -> None:
         found, raw = read_store_file(self._aliases_path())
+        state = self._index.demotion_state()
+        told = {link for link, row in state["unlinked"].items() if row.get("told")} if state is not None else set()
         for key, table in (("card", "aliases"), ("demotedCard", "demoted")):
             if record[key] is None:
                 continue
@@ -442,7 +470,8 @@ class PromotionService:
             rows = [
                 row for row in (games if isinstance(games, list) else [])
                 if isinstance(row, dict) and isinstance(row.get("ids"), list)
-                and any(type(game_id) is int and game_id in written for game_id in row["ids"])
+                and (any(type(game_id) is int and game_id in written for game_id in row["ids"])
+                     or told.intersection(row.get("links") or ()))
             ]
             if rows:
                 self._send_card(generation, key, {**meta, "games": rows})
@@ -466,10 +495,12 @@ class PromotionService:
     def _stamps_after(self, stamps: dict) -> dict:
         return {**stamps, "aliases": _stamp_of(self._aliases_path(), True)}
 
-    def _settle_demotions(self, generation: int, stamps: dict, prune: list) -> bool:
+    def _settle_demotions(self, generation: int, stamps: dict, prune: list, told: list) -> bool:
         demoted = {game_id for game_id in self._index.demoted_rows() if self._index.is_demoted(game_id)}
         stamp = partial(_stamp_of, self._demotions_path(), True)
-        settled, before, after = self.file_step(generation, lambda: self._index.settle_demotions(prune, demoted, stamp))
+        settled, before, after = self.file_step(
+            generation, lambda: self._index.settle_demotions(prune, demoted, stamp, told),
+        )
         if before == stamps["demotions"]:
             stamps["demotions"] = after
         return settled
@@ -492,7 +523,7 @@ class PromotionService:
                     found[name] = _ra_path(payload.get(key))
         return found
 
-    def _set_aside(self, generation: int) -> int:
+    def _set_aside(self, generation: int, picks: list) -> int:
         demoted = {game_id: row for game_id, row in self._index.demoted_rows().items() if not row.get("back")}
         left = DONE
         logged = set()
@@ -519,8 +550,8 @@ class PromotionService:
                     left = max(left, self._call(
                         generation, store, game_id, partial(step, base, game_id), logged, False, moved,
                     ))
-        for game_id in sorted(demoted):
-            step = partial(self._cheevo_check_store.forget_picked_hash, game_id, demoted[game_id]["hash"])
+        for game_id, digest in picks + [(game_id, demoted[game_id]["hash"]) for game_id in sorted(demoted)]:
+            step = partial(self._cheevo_check_store.forget_picked_hash, game_id, digest)
             left = max(left, self._call(generation, "picked", game_id, step, logged, True))
         return left
 
@@ -731,8 +762,11 @@ class PromotionService:
                 ))
         return left
 
+    def busy_with(self, game_id) -> bool:
+        return self._draining or is_non_ra_game(game_id) or self._index.has_demotions
+
     def touch(self, store: str, game_id=None):
-        if not self._draining and not is_non_ra_game(game_id) and not self._index.has_demotions:
+        if not self.busy_with(game_id):
             return game_id
         if game_id is not None and type(game_id) is not int:
             return game_id

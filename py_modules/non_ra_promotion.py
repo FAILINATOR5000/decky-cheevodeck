@@ -96,6 +96,10 @@ def _canonical(ids: dict, game_id: int) -> int:
     return game_id
 
 
+def hashes_of(ids: dict, game_id: int) -> set:
+    return {row["seed"].partition(":")[2] for member, row in ids.items() if _canonical(ids, member) == game_id}
+
+
 def place(ids: dict, aliases: dict, consoles: dict):
     now = int(time.time())
     groups = {}
@@ -190,10 +194,31 @@ def _held_elsewhere(hashes: dict, consoles: dict, roots, game_id: int) -> bool:
     return False
 
 
-def plan_demotions(ids: dict, seeds: dict, games: dict, demoted: dict, state: dict, consoles: dict, picked,
-                   hashes: dict) -> dict:
+def _freed(ids: dict, seeds: dict, members: dict, state: dict, consoles: dict) -> dict:
+    journal = _journal_by_hash(state["unlinked"])
+    units = {}
+    for key, items in ((state["scan"] or {}).get("lost") or {}).items():
+        for item in items:
+            link = _journal_row(journal, item["seed"], int(key))
+            member = seeds.get(item["seed"])
+            if member is None or not _still_lost(consoles, item["seed"], link):
+                continue
+            links = units.setdefault(_canonical(ids, member), {})
+            links.setdefault((int(key), link[0]), set()).add(item["path"])
+    freed = {}
+    for unit in sorted(units):
+        rows = [ids[member]["seed"] for member in members.get(unit, ())]
+        if all(_has_table(consoles.get(seed.partition(":")[0])) and _seed_hit(consoles, seed) is None for seed in rows):
+            freed[unit] = units[unit]
+    return freed
+
+
+def plan_demotions(ids: dict, seeds: dict, games: dict, aliases: dict, demoted: dict, state: dict, consoles: dict,
+                   picked, hashes: dict) -> dict:
     now = int(time.time())
-    plan = {"demote": {}, "lost": {}, "back": [], "delete": [], "prune": []}
+    plan = {
+        "demote": {}, "lost": {}, "back": [], "delete": [], "prune": [], "drop": [], "picks": [], "unlinked": {}, "told": [],
+    }
     unlinked = state["unlinked"]
     plan["prune"] = [key for key in sorted(unlinked) if _seed_hit(consoles, key) is not None]
 
@@ -224,6 +249,30 @@ def plan_demotions(ids: dict, seeds: dict, games: dict, demoted: dict, state: di
             plan["delete"].append(game_id)
         elif game_id in matched or picked_as(game_id) == game_id or any(game_id in held for held in roots.values()):
             plan["back"].append(game_id)
+
+    freed = _freed(ids, seeds, members, state, consoles)
+    plan["drop"] = [game_id for game_id in sorted(aliases) if _canonical(ids, game_id) in freed]
+    links = {}
+    for found in freed.values():
+        for (game_id, key), paths in found.items():
+            links.setdefault(game_id, {})[key] = paths
+    for game_id in sorted(links):
+        pick = (picked or {}).get(str(game_id))
+        if pick is not None and pick["raHash"] in {key.partition(":")[2] for key in links[game_id]}:
+            plan["picks"].append((game_id, pick["raHash"]))
+        fresh = {key: links[game_id][key] for key in sorted(links[game_id]) if not unlinked[key].get("told")}
+        if not fresh:
+            continue
+        if any(game_id in held for held in roots.values()) or picked_as(game_id) == game_id:
+            listed = _listed(consoles, game_id)
+            plan["unlinked"][game_id] = {
+                "title": listed[0] if listed else unlinked[min(fresh)]["title"],
+                "links": {key: unlinked[key]["at"] for key in fresh},
+                "files": sorted({os.path.basename(path) for paths in fresh.values() for path in paths}),
+            }
+            plan["told"] += fresh
+        elif _active(demoted, game_id) is not None:
+            plan["told"] += fresh
 
     if picked is None:
         return plan
@@ -288,4 +337,5 @@ def plan_demotions(ids: dict, seeds: dict, games: dict, demoted: dict, state: di
             "title": listed[0],
             "images": {"icon": listed[1], "ingame": "", "boxart": ""},
         }
+        plan["told"] += links.get(game_id, ())
     return plan

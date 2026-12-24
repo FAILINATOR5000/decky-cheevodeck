@@ -159,6 +159,7 @@ def _clean_demotions(raw: dict) -> dict:
             "at": row["at"],
             "title": row["title"] if isinstance(row.get("title"), str) else "",
             "icon": row["icon"] if isinstance(row.get("icon"), str) else "",
+            **({"told": True} if row.get("told") is True else {}),
         }
     pending = raw.get("pending")
     for key, paths in (pending if isinstance(pending, dict) else {}).items():
@@ -365,6 +366,8 @@ class NonRaIndexStore:
         self._aliases_read_only = False
         self._demoted = {}
         self._final = None
+        self._entries = None
+        self._library_stamp = 0
         self._registry_listener = None
         self._demotions_lock = threading.Lock()
         self._demotions_newer = False
@@ -399,6 +402,8 @@ class NonRaIndexStore:
         return (found.st_mtime_ns, found.st_ino)
 
     def _load_unlocked(self) -> None:
+        if self._read_only:
+            return
         reloaded = False
         try:
             ids_stamp = self._stamp(self._ids_dir())
@@ -418,6 +423,7 @@ class NonRaIndexStore:
                 loaded, games_stamp = self._load_half(self._games_dir(), "games", games_stamp)
                 self._games = loaded
                 self._games_stamp = games_stamp
+                self._publish_unlocked(loaded)
         except _Newer:
             self._read_only = True
         except OSError as exc:
@@ -459,7 +465,7 @@ class NonRaIndexStore:
             return {}, False
         try:
             raw = json.loads(blob)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise _Unreadable() from None
         if isinstance(raw, dict) and _is_int(raw.get("schemaVersion")) and raw["schemaVersion"] > SCHEMA_VERSION:
             decky.logger.warning("non-ra: %s was written by a newer CheevoDeck; leaving the index alone", path)
@@ -524,6 +530,24 @@ class NonRaIndexStore:
         self._games = None
         self._seeds = None
         self._final = None
+        self._entries = None
+
+    def _publish_unlocked(self, games: dict) -> None:
+        self._entries = dict(games)
+        self._library_stamp += 1
+
+    def entries(self) -> dict:
+        entries = self._entries
+        if entries is None:
+            with self._lock:
+                self._load_unlocked()
+                entries = self._entries
+                if entries is None and not self._read_only:
+                    self._library_stamp += 1
+        return {} if entries is None else entries
+
+    def library_stamp(self) -> int:
+        return self._library_stamp
 
     def _load_aliases_unlocked(self) -> bool:
         if self._aliases_read_only:
@@ -583,10 +607,11 @@ class NonRaIndexStore:
         import non_ra_promotion
         if self._ids is None:
             self._final = {}
-            return
-        if self._aliases is None:
-            self._load_aliases_unlocked()
-        self._final = non_ra_promotion.move_map(self._ids, self._aliases or {}, self._demoted)
+        else:
+            if self._aliases is None:
+                self._load_aliases_unlocked()
+            self._final = non_ra_promotion.move_map(self._ids, self._aliases or {}, self._demoted)
+        self._library_stamp += 1
 
     def _final_unlocked(self) -> dict:
         if self._final is None:
@@ -641,6 +666,12 @@ class NonRaIndexStore:
                 return []
             return sorted({os.path.basename(item["path"]) for item in entry["files"]})
 
+    def hashes_of(self, game_id: int) -> set:
+        with self._lock:
+            self._load_unlocked()
+            import non_ra_promotion
+            return non_ra_promotion.hashes_of(self._ids or {}, game_id)
+
     def console_ids(self) -> set:
         with self._lock:
             self._load_unlocked()
@@ -671,6 +702,7 @@ class NonRaIndexStore:
             added = 0
             moved = 0
             settled = 0
+            dropped = 0
             for game_id in sorted(plan["added"]):
                 if game_id not in rows:
                     rows[game_id] = dict(plan["added"][game_id])
@@ -681,6 +713,9 @@ class NonRaIndexStore:
                 if held is not None and held["hash"] == row["hash"] and held["to"] != row["to"]:
                     rows[game_id] = {**held, "to": row["to"]}
                     moved += 1
+            for game_id in plan.get("drop", ()):
+                if rows.pop(game_id, None) is not None:
+                    dropped += 1
             for game_id in sorted(plan.get("delete", ())):
                 if demoted.pop(game_id, None) is not None:
                     settled += 1
@@ -695,7 +730,7 @@ class NonRaIndexStore:
             ]
             for game_id in demoting:
                 demoted[game_id] = dict(plan["demote"][game_id])
-            if not added and not moved and not settled and not demoting:
+            if not added and not moved and not dropped and not settled and not demoting:
                 return True
             body = {"schemaVersion": SCHEMA_VERSION, "aliases": {str(key): rows[key] for key in sorted(rows)}}
             if demoted:
@@ -716,6 +751,8 @@ class NonRaIndexStore:
                 decky.logger.info("non-ra: %d game(s) now on RetroAchievements (%d moved)", added, moved)
             if demoting:
                 decky.logger.info("non-ra: %d game(s) no longer on RetroAchievements", len(demoting))
+            if dropped:
+                decky.logger.info("non-ra: %d non-RA game(s) on their own again", dropped)
             return True
 
     def absorb_scan(self, results: dict, copies: list, walked: set, fingerprint, generation: int) -> None:
@@ -1020,6 +1057,7 @@ class NonRaIndexStore:
         self._games_stamp = self._stamp(self._games_dir())
         if self._final is not None:
             self._build_final_unlocked()
+        self._publish_unlocked(self._games)
         if ids_changed or games_changed:
             decky.logger.info(
                 "non-ra: indexed %d game(s) from %s (%d new id(s))", unit_count, root, registry.added,
@@ -1063,7 +1101,7 @@ class NonRaIndexStore:
         try:
             with open(self._marker_path(), "rb") as handle:
                 raw = json.loads(handle.read())
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return None
         return _marker_shape(raw)
 
@@ -1086,6 +1124,7 @@ class NonRaIndexStore:
         shutil.rmtree(self._games_dir(), ignore_errors=True)
         self._games = None
         self._stale = set()
+        self._publish_unlocked({})
         return ["non_ra games"] if had else []
 
     def forget(self) -> None:
@@ -1097,6 +1136,7 @@ class NonRaIndexStore:
             self._aliases_read_only = False
             self._demoted = {}
             self._final = {}
+            self._publish_unlocked({})
 
     def start_bootstrap_if_due(self, cheevo_check_store) -> bool:
         fingerprint = cheevo_check_store.results_fingerprint()
@@ -1240,7 +1280,7 @@ class NonRaIndexStore:
                 return
         self._notify_registry()
 
-    def settle_demotions(self, prune: list, demoted, stamp) -> tuple:
+    def settle_demotions(self, prune: list, demoted, stamp, told=()) -> tuple:
         with self._demotions_lock:
             before = stamp()
             state = self._read_demotions()
@@ -1250,8 +1290,22 @@ class NonRaIndexStore:
             for key in prune:
                 if state["unlinked"].pop(key, None) is not None:
                     changed = True
+            for key in told:
+                row = state["unlinked"].get(key)
+                if row is not None and not row.get("told"):
+                    row["told"] = True
+                    changed = True
             scan = state["scan"]
             if scan is not None:
+                linked = {key.partition(":")[2] for key in prune}
+                lost = {}
+                for key, items in scan["lost"].items():
+                    kept = [item for item in items if item["seed"].partition(":")[2] not in linked]
+                    if kept:
+                        lost[key] = kept
+                if lost != scan["lost"]:
+                    scan["lost"] = lost
+                    changed = True
                 clear = [game_id for game_id in scan["clear"] if game_id not in demoted]
                 if clear != scan["clear"]:
                     scan["clear"] = clear
@@ -1278,5 +1332,5 @@ class NonRaIndexStore:
                 return None
             import non_ra_promotion
             return non_ra_promotion.plan_demotions(
-                self._ids, self._seeds, self._games, self._demoted, state, consoles, picked, hashes,
+                self._ids, self._seeds, self._games, self._aliases, self._demoted, state, consoles, picked, hashes,
             )
