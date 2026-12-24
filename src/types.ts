@@ -2,6 +2,7 @@ import type { FocusClaimController } from "./hooks/useFocusClaim";
 import type { LanguageCode } from "./locales";
 import type { VideoFilterDoc } from "./components/browser/videoFilter";
 import type { GlyphButton } from "./utils/controllerGlyphs";
+import type { PlayInstallRow } from "./api";
 
 type RaPayloadResponse<T> = {
     needsSettings?: boolean;
@@ -3476,6 +3477,7 @@ export type PlayChoices = {
     missing: MissingCore[];
     recommendedCore: string;
     standalones: PlayChoiceEntry[];
+    retroArch: PlayInstallRow | null;
     saved: PlayPick | null;
     savedMissing: boolean;
     clockSwitchSafe: boolean;

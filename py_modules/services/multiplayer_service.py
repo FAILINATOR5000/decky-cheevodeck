@@ -2856,9 +2856,12 @@ class MultiplayerService:
         recommended = self._route_name(route, ra) if route is not None and not own else ""
         vehicle = next((row for row in own if self._shortcut_entry(row, ra)["kind"] == "retroarch"), None) \
             or self._emulator_shortcut("retroarch", None)
+        retroarch_row = self._retroarch_row(system_id) if vehicle is None else None
         cores, missing = [], []
-        if vehicle is not None and ra.found and system_id in PLAY_DATABASES:
-            cores = [{"appid": vehicle["appid"], "kind": "retroarch", "core": core, "label": ra.core_name(core)}
+        listable = vehicle is not None or (retroarch_row is not None and retroarch_row["state"] == "add")
+        if listable and ra.found and system_id in PLAY_DATABASES:
+            appid = vehicle["appid"] if vehicle is not None else 0
+            cores = [{"appid": appid, "kind": "retroarch", "core": core, "label": ra.core_name(core)}
                      for core in self._compatible(ra, "", system_id, PLAY_DATABASES)]
             missing = self._missing_cores(system_id, False)
         saved = self._picks.get(game_id, "play")
@@ -2905,6 +2908,7 @@ class MultiplayerService:
             "missing": missing,
             "recommendedCore": table if any(row["core"] == table for row in cores + missing) else "",
             "standalones": standalones,
+            "retroArch": retroarch_row,
             "saved": saved,
             "savedMissing": saved_missing,
             "clockSwitchSafe": self._clock_switch_safe(game, [row["core"] for row in cores]),
@@ -2980,7 +2984,7 @@ class MultiplayerService:
             if local is not None:
                 same = (local["emulator"], local.get("install", ""))
         else:
-            kinds = self._play_kinds(system_id)
+            kinds = tuple(kind for kind in self._play_kinds(system_id) if kind != "retroarch")
             route, _gate, _detail = self._play_route(game_id, choice={})
             emulator = _route_emulator(route)[0] if route is not None else ""
             shortcut = self._route_shortcut(route)
@@ -2993,7 +2997,17 @@ class MultiplayerService:
             if (row["kind"], row["via"]) == same or (row["kind"], row["via"]) in listed:
                 continue
             installs.append({**row, "label": _emulator_label(row["kind"], row["via"])})
+        retroarch_row = self._retroarch_row(system_id) if mode != "couch" else None
+        if retroarch_row is not None:
+            installs.append(retroarch_row)
         return {"ok": True, "installs": installs}
+
+    def _retroarch_row(self, system_id: int):
+        if self._emulators is None or self._joined is not None or system_id not in PLAY_DATABASES \
+                or self._emulator_shortcut("retroarch", None) is not None:
+            return None
+        rows = self._emulators.install_rows(("retroarch",))
+        return {**rows[0], "label": rows[0]["name"]} if rows else None
 
     def _missing_cores(self, system_id: int, couch: bool) -> list:
         return self._emulators.missing_cores(system_id, couch) if self._emulators is not None else []

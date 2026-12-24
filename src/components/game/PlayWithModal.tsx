@@ -51,7 +51,7 @@ type PlayWithBodyProps = {
 
 type Row =
     | { kind: "heading"; key: string; label: string }
-    | { kind: "choice"; key: string; label: string; pick: PlayPick | null; mark?: string; note?: string; warn?: string }
+    | { kind: "choice"; key: string; label: string; pick: PlayPick | null; mark?: string; note?: string; warn?: string; needs?: PlayInstallRow }
     | { kind: "missing"; key: string; label: string; core: string; mark?: string }
     | { kind: "install"; key: string; label: string; entry: PlayInstallRow; mark?: string; note?: string };
 
@@ -85,7 +85,8 @@ function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInst
         rows.push({ kind: "choice", key: "recommended", pick: null,
             label: t(language, "{{emulator}} (Recommended)", { emulator: choices.recommended }) });
     }
-    if (choices.cores.length > 0 || choices.missing.length > 0) {
+    const retroArch = choices.retroArch && (installs.find((row) => row.kind === "retroarch") ?? choices.retroArch);
+    if (retroArch || choices.cores.length > 0 || choices.missing.length > 0) {
         const recommended = choices.recommendedCore;
         const onCore = choices.saved !== null && choices.saved.kind === "retroarch" && choices.saved.core !== "";
         const mark = (core: string) => (core === recommended && onCore ? t(language, "Recommended") : undefined);
@@ -94,18 +95,23 @@ function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInst
             key: `core:${row.core}`,
             label: row.label,
             pick: { appid: row.appid, kind: row.kind, core: row.core },
-            mark: mark(row.core)
+            mark: mark(row.core),
+            needs: retroArch ?? undefined
         }));
         const missing: Row[] = choices.missing.map((row) => ({
             kind: "missing", key: `core:${row.core}`, label: row.name, core: row.core, mark: mark(row.core)
         }));
         const first = (row: Row) => row.key === `core:${recommended}`;
         rows.push({ kind: "heading", key: "heading:retroarch", label: "RetroArch" });
+        if (retroArch) {
+            rows.push({ kind: "install", key: "retroarch:install", label: retroArch.label, entry: retroArch });
+        }
         const rest = [...installed, ...missing].filter((row) => !first(row))
             .sort((a, b) => a.label.localeCompare(b.label));
         rows.push(...installed.filter(first), ...missing.filter(first), ...rest);
     }
-    if (choices.standalones.length > 0 || installs.length > 0) {
+    const standaloneInstalls = installs.filter((row) => row.kind !== "retroarch");
+    if (choices.standalones.length > 0 || standaloneInstalls.length > 0) {
         rows.push({ kind: "heading", key: "heading:standalone", label: t(language, "Standalone") });
         for (const row of choices.standalones) {
             rows.push({
@@ -117,7 +123,7 @@ function rowsOf(language: LanguageCode, choices: PlayChoices, installs: PlayInst
                 warn: row.gone ? t(language, "{{emulator}} isn't installed", { emulator: row.label }) : undefined
             });
         }
-        for (const row of installs) {
+        for (const row of standaloneInstalls) {
             rows.push({
                 kind: "install",
                 key: `standalone:install:${row.kind}:${row.via}`,
@@ -215,14 +221,16 @@ export function PlayWithBody(props: PlayWithBodyProps) {
         setChoices((was) => (was === null ? was : { ...was, saved: pick, savedMissing: false }));
     }
 
-    async function madeDefault(appid: number, kind: string) {
-        const pick = { appid, kind, core: "" };
-        await multiplayerSavePlayPick(gameId, "play", pick);
+    async function added(pick: PlayPick | null) {
+        if (pick !== null) {
+            await multiplayerSavePlayPick(gameId, "play", pick);
+        }
         props.onPicked?.();
-        const found = await multiplayerPlayChoices(gameId);
-        if (!found.ok) {
+        const answer = await multiplayerPlayChoices(gameId);
+        if (!answer.ok) {
             return undefined;
         }
+        const found = pick === null || pick.kind === "retroarch" ? { ...answer, retroArch: null } : answer;
         const choiceRows = rowsOf(language, found, NO_INSTALLS).filter((row) => row.kind === "choice");
         const landing = choiceRows.find((row) => row.kind === "choice" && samePick(found.saved, row.pick)) ?? choiceRows[0];
         return () => {
@@ -238,10 +246,17 @@ export function PlayWithBody(props: PlayWithBodyProps) {
             }
             setPressedInstall(true);
             setLandKey(null);
-            emulatorInstalls.press(row.entry, (appid) => madeDefault(appid, row.entry.kind));
+            emulatorInstalls.press(row.entry, (appid) => added(row.entry.kind === "retroarch" ? null
+                : { appid, kind: row.entry.kind, core: "" }));
         }
         else if (emulatorInstalls.adding) {
             return;
+        }
+        else if (row.kind === "choice" && row.needs && row.pick) {
+            const { kind, core } = row.pick;
+            setPressedInstall(true);
+            setLandKey(null);
+            emulatorInstalls.press(row.needs, (appid) => added({ appid, kind, core }));
         }
         else if (row.kind === "choice") {
             makeDefault(row.pick);
@@ -256,7 +271,7 @@ export function PlayWithBody(props: PlayWithBodyProps) {
             return;
         }
         if (evt?.detail?.button === BUTTON_OPTIONS && row.kind === "choice" && purpose === "launch") {
-            if (allowTemporary) {
+            if (allowTemporary && !row.needs) {
                 props.onLaunchTemporarily?.(row.pick);
             }
             return;
@@ -326,7 +341,7 @@ export function PlayWithBody(props: PlayWithBodyProps) {
                                     )}
                                     {row.kind === "choice" && (
                                         <div style={{ marginTop: "4px" }}>
-                                            <ButtonHints style={glyphs} hints={hints} dense />
+                                            <ButtonHints style={glyphs} hints={row.needs ? hints.slice(0, 1) : hints} dense />
                                         </div>
                                     )}
                                     {row.kind === "missing" && (

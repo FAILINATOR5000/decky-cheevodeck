@@ -1802,8 +1802,6 @@ class EmulatorService:
         inventory = self.inventory(network=False)
         rows = []
         for kind in kinds:
-            if kind not in catalog.STANDALONES:
-                continue
             entry = catalog.BY_KIND[kind]
             vias = ("flatpak", "appimage") if entry["via"] == "flatpak" else ("appimage", "flatpak")
             for via in vias:
