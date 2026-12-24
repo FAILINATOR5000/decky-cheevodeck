@@ -369,6 +369,7 @@ import { knownSectionIds, OPTIONS_SECTIONS, type OptionsSectionId } from "../com
 import { applyFrontendSettings } from "../utils/frontendSettings";
 import { setVoiceSettings } from "../utils/voiceChat";
 import { reloadRoomVolumes } from "../utils/gameVolume";
+import { forgetEsDeInfo } from "./useEsDeInfo";
 import { clearActivityMonths } from "../utils/activityCache";
 import { showToastAfter } from "../utils/delayedToast";
 import { PRESS_TOAST_DELAY_MS } from "../utils/navSound";
@@ -1668,6 +1669,7 @@ export function buildOptionsController({
         try {
             const result = await resetOptionSettings();
             reloadRoomVolumes();
+            forgetEsDeInfo();
             if (!mountedRef.current) {
                 return;
             }
@@ -1688,6 +1690,7 @@ export function buildOptionsController({
         setError(null);
         try {
             const result = await applySetupProfile(profile, preserveOtherSettings);
+            forgetEsDeInfo();
             if (!mountedRef.current) {
                 return;
             }

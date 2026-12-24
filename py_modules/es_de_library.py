@@ -9,6 +9,11 @@ _SETTING = re.compile(r'<string\s+name="(MediaDirectory|ROMDirectory)"\s+value="
 _SYSTEM = re.compile(r"<system>(.*?)</system>", re.DOTALL)
 _NAMED = re.compile(r"<(name|path)>(.*?)</\1>", re.DOTALL)
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_GAME = re.compile(r"<game(?:\s[^>]*)?>(.*?)</game>", re.DOTALL)
+_PATH = re.compile(r"<path(?:\s[^>]*)?>(.*?)</path>", re.DOTALL)
+_FIELD = re.compile(r"<(desc|developer|publisher|genre|players|releasedate)(?:\s[^>]*)?>(.*?)</\1>", re.DOTALL)
+_AS_WRITTEN = re.compile(r"\s*<!\[CDATA\[(.*)\]\]>\s*", re.DOTALL)
+_DATE = re.compile(r"(\d{4})(\d\d)(\d\d)T\d{6}")
 _IMAGE_TYPES = (".png", ".jpg", ".webp")
 
 
@@ -21,6 +26,11 @@ def _read(path: Path) -> str:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+def _text(value: str) -> str:
+    as_written = _AS_WRITTEN.fullmatch(value)
+    return (as_written.group(1) if as_written else html.unescape(value)).strip()
 
 
 def _by_folder(pairs) -> dict:
@@ -119,3 +129,34 @@ class EsDeLibrary:
             if len(found) == len(kinds):
                 break
         return found
+
+    def info(self, paths):
+        lists = {}
+        for system, below, path in self._entries(paths):
+            if system not in lists:
+                lists[system] = self._games_of(system)
+            block = lists[system].get("./" + below) or lists[system].get(path)
+            if block is not None:
+                return _shown({name: _text(value) for name, value in _FIELD.findall(block)})
+        return None
+
+    def _games_of(self, system: str) -> dict:
+        found = {}
+        for block in _GAME.findall(_read(self._folder / "gamelists" / system / "gamelist.xml")):
+            path = _PATH.search(block)
+            if path is not None:
+                found.setdefault(_text(path.group(1)), block)
+        return found
+
+
+def _shown(row: dict) -> dict:
+    info = {name: "" if row.get(name) == "unknown" else row.get(name, "")
+            for name in ("developer", "publisher", "genre", "players")}
+    date = _DATE.fullmatch(row.get("releasedate", ""))
+    known = date is not None and date.group(1) != "1970"
+    return {
+        **info,
+        "summary": row.get("desc", ""),
+        "released": "-".join(date.groups()) if known else "",
+        "releasedAtGranularity": "year" if known and (date.group(2) + date.group(3) == "0101" or "00" in date.groups()) else "day",
+    }

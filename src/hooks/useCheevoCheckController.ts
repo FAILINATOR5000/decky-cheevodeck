@@ -11,6 +11,7 @@ import {
     startCheevoCheckScan
 } from "../api";
 import { t, type LanguageCode } from "../locales";
+import { forgetEsDeInfo } from "./useEsDeInfo";
 import type { CheevoCheckState, EsDeLink } from "../types";
 import { logError } from "../utils/errors";
 import { AFTER_DIALOG_TOAST_DELAY_MS, showToastAfter } from "../utils/delayedToast";
@@ -238,6 +239,7 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
     }, [reload]);
 
     const showEsDe = useCallback((esDe: EsDeLink) => {
+        forgetEsDeInfo();
         setState((current) => current && { ...current, esDe });
     }, []);
 

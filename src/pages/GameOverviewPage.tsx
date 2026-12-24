@@ -12,6 +12,7 @@ import { FocusTarget } from "../components/ui/FocusTarget";
 import { CommentsList } from "../components/comments/CommentsList";
 import { CommentActionStrip } from "../components/comments/CommentActionStrip";
 import { FocusClaim } from "../components/ui/FocusClaim";
+import { GameSummary } from "../components/games/GameSummary";
 import { HashesList } from "../components/games/HashesList";
 import { InfoRow } from "../components/ui/InfoRow";
 import { InlineSpinner } from "../components/ui/InlineSpinner";
@@ -60,6 +61,7 @@ import { SetStrip } from "../components/achievements/SetStrip";
 import { useGameSets } from "../hooks/useGameSets";
 import { useSetPreload } from "../hooks/useSetPreload";
 import { useCoreGameInfo } from "../hooks/useCoreGameInfo";
+import { useEsDeInfo } from "../hooks/useEsDeInfo";
 import { FixRunLine } from "../components/multiplayer/FixRunLine";
 import { useGamePlayController } from "../hooks/useGamePlayController";
 
@@ -216,6 +218,7 @@ type GameOverviewPageProps = {
     uiSize: UiSize;
     blockPadding: number;
     buttonSpacing: ButtonSpacing;
+    mouseKeyboardMode: boolean;
     showIcons: boolean;
     showRetroPoints: boolean;
     showPlayButton: boolean;
@@ -294,6 +297,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         uiSize,
         blockPadding,
         buttonSpacing,
+        mouseKeyboardMode,
         showIcons,
         showRetroPoints,
         showPlayButton,
@@ -369,7 +373,17 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     const subsetShown = coreGameId !== null && shownPayload?.gameId != null && shownPayload.gameId !== coreGameId
         && sets.some((set) => set.gameId === shownPayload.gameId);
     const coreInfo = useCoreGameInfo(coreGameId, shownPayload, view === "gameOverview" && gameId !== coreGameId);
-    const gameInfo = gameId != null && !setsReady ? null : subsetShown ? coreInfo : shownPayload;
+    const raInfo = gameId != null && !setsReady ? null : subsetShown ? coreInfo : shownPayload;
+    const { info: esDeInfo, ready: esDeReady } = useEsDeInfo(coreGameId ?? gameId, view === "gameOverview" && setsReady);
+    const gameInfo = raInfo && esDeInfo ? {
+        developer: raInfo.developer || esDeInfo.developer,
+        publisher: raInfo.publisher || esDeInfo.publisher,
+        genre: raInfo.genre || esDeInfo.genre,
+        released: raInfo.released || esDeInfo.released,
+        releasedAtGranularity: raInfo.released ? raInfo.releasedAtGranularity : esDeInfo.releasedAtGranularity
+    } : raInfo;
+    const players = raInfo ? esDeInfo?.players ?? "" : "";
+    const summary = shownPayload ? esDeInfo?.summary ?? "" : "";
     const switchRow = switchingSet ? sets.find((set) => set.gameId === gameId) : undefined;
     const collectGame = payloadHere && gameId != null && loadedPayload?.title ? {
         gameId,
@@ -405,7 +419,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         subject: gameId,
         tabPath: [shownTab],
         defaultKey: "gameoverview:back",
-        ready: (setsReady || gameId == null) && (needsSettings || (shownTab === "comments"
+        ready: (setsReady || gameId == null) && esDeReady && (needsSettings || (shownTab === "comments"
             ? commentsLoaded || commentsError !== null
             : shownTab === "hashes"
                 ? hashesLoaded || hashesError !== null
@@ -729,7 +743,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         : "";
     const hasGameInfo = !!(
         gameInfo &&
-        (gameInfo.developer || gameInfo.publisher || gameInfo.genre || releasedLabel)
+        (gameInfo.developer || gameInfo.publisher || gameInfo.genre || releasedLabel || players)
     );
 
     const headerStrip = nonRa ? showIcons && shownSlides.length > 1 : Boolean(shownPayload?.imageBoxArt || boxArtDataUri);
@@ -990,6 +1004,14 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 />
                             )}
                             {showPlayButton && play.fixRun !== null && <FixRunLine language={language} run={play.fixRun} />}
+                            {summary !== "" && (
+                                <GameSummary
+                                    language={language}
+                                    mouseKeyboardMode={mouseKeyboardMode}
+                                    title={stripShown ? sets[0].title : shownPayload?.title ?? ""}
+                                    text={summary}
+                                />
+                            )}
                             {hasGameInfo && (
                                 <div
                                     style={{
@@ -1015,6 +1037,10 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     <InfoRow
                                         label={t(language, "Released")}
                                         value={releasedLabel}
+                                    />
+                                    <InfoRow
+                                        label={t(language, "Players")}
+                                        value={players}
                                     />
                                 </div>
                             )}

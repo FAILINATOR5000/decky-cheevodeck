@@ -242,6 +242,16 @@ export type CheevoCheckState = {
     esDe: EsDeLink;
 };
 
+export type EsDeInfo = {
+    summary: string;
+    developer: string;
+    publisher: string;
+    genre: string;
+    players: string;
+    released: string;
+    releasedAtGranularity: string;
+};
+
 export type EsDeLink = {
     linked: boolean;
     folder: string;

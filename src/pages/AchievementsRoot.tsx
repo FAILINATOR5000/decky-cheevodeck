@@ -6140,6 +6140,7 @@ function AchievementsRoot() {
                                         uiSize={uiSize}
                                         blockPadding={blockPadding}
                                         buttonSpacing={buttonSpacing}
+                                        mouseKeyboardMode={mouseKeyboardMode}
                                         showIcons={showIcons}
                                         showRetroPoints={showRetroPoints}
                                         showPlayButton={showPlayButtonGameOverview}

@@ -880,6 +880,7 @@ class Plugin(
         self._cdn_pool = ThreadPoolExecutor(max_workers=parallel_cdn_fetches + 2, thread_name_prefix="cheevodeck-cdn")
         self._net_pool = ThreadPoolExecutor(max_workers=NET_LOOKUP_WORKERS, thread_name_prefix="cheevodeck-net")
         lobby_client.set_lookup_pool(self._net_pool)
+        self._es_de_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="cheevodeck-es-de")
 
         self._bg_ra_pace_lock = asyncio.Lock()
         self._bg_ra_next_allowed = 0.0
@@ -1479,7 +1480,7 @@ class Plugin(
         self._restore_deck_controller_safe()
         await asyncio.to_thread(self.offline_hotspot_service.stop)
         self._loop_lag_task.cancel()
-        for pool in (self._ra_pool, self._cdn_pool, self._net_pool):
+        for pool in (self._ra_pool, self._cdn_pool, self._net_pool, self._es_de_pool):
             pool.shutdown(wait=False, cancel_futures=True)
 
     def _validate_credentials_or_raise(self, username: str, web_api_key: str, *, expected_ulid: str = "", skip_name_match: bool = False):

@@ -8,6 +8,7 @@ import {
     clearUserAvatarMemoryCache
 } from "../api";
 import { forgetLibraryBadgeProgress } from "../components/library/libraryBadgeProgress";
+import { forgetEsDeInfo } from "./useEsDeInfo";
 import type { FriendGamePayload, FriendRow, FriendsPayload, Payload } from "../types";
 
 type UseFrontendMirrorWipeArgs = {
@@ -46,6 +47,7 @@ export function useFrontendMirrorWipe({
         clearUserAvatarMemoryCache();
         clearTrackedCountMemoryCache();
         forgetLibraryBadgeProgress();
+        forgetEsDeInfo();
         setGameIconDataUri(null);
         setGameIngameDataUri(null);
         setImageRefreshKey((value) => value + 1);

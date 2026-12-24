@@ -5,6 +5,7 @@ import decky
 import es_de_log
 
 from cheevo_check_systems import by_console_id
+from es_de_library import EsDeLibrary
 from non_ra_index_store import held_ids, picked_entry
 from recent_games_store import newest_played
 from services.current_game_service import settle_current_game
@@ -18,6 +19,7 @@ LEARN_RETRY_SECONDS = 10 * 60
 LEARN_EMPTY_RETRY_SECONDS = 6 * 60 * 60
 RUNNING_GAME_WAIT_SECONDS = 2
 FIRST_PAINT_WAIT_SECONDS = 0.3
+ES_DE_INFO_WAIT_SECONDS = 1
 CURRENT_GAME_EVENT = "cheevodeck_current_game"
 
 
@@ -784,6 +786,29 @@ class GamesAchievementsMixin(PluginContext):
             "ok": True,
             "sets": [{**row, "imageIcon": self.icon_service.game_icon_url(row["imageIcon"]) or ""} for row in rows],
         }
+
+    async def get_es_de_info(self, game_id=None):
+        try:
+            asked = asyncio.get_running_loop().run_in_executor(self._es_de_pool, self._es_de_info, norm_game_id(game_id))
+            return {"ok": True, "info": await asyncio.wait_for(asked, ES_DE_INFO_WAIT_SECONDS)}
+        except Exception as e:
+            decky.logger.warning("game info: couldn't read ES-DE's (%s)", type(e).__name__)
+            return {"ok": False}
+
+    def _es_de_info(self, game_id):
+        cfg, store = self.settings_store.load_config(), self.settings_store
+        if not is_game_id(game_id) or not store.get_es_de_linked(cfg) or (is_non_ra_game(game_id) and not store.front_end_on(cfg)):
+            return None
+        game_id = self.non_ra_index.resolve(game_id)
+        paths = []
+        if is_non_ra_game(game_id):
+            entry = self.non_ra_index.entries().get(game_id) or {}
+            paths += [item["path"] for item in entry.get("files", ())]
+            if entry.get("playlist"):
+                paths.append(entry["playlist"])
+        for each in [game_id, *(row["gameId"] for row in self.set_index.sets_for(game_id))]:
+            paths += self.multiplayer_service.files_of_game(each)
+        return EsDeLibrary(store.es_de_folder(cfg, self.user_home), self.user_home).info(list(dict.fromkeys(paths)))
 
     async def clear_current_game(self):
         return self.current_game_service.clear_current_game()

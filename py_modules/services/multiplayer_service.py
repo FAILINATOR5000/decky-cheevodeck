@@ -1791,6 +1791,10 @@ class MultiplayerService:
             return four_seats[0]
         return compatible[0] if compatible else ""
 
+    def files_of_game(self, game_id: int) -> list:
+        game = (self._library() or {}).get(game_id)
+        return [entry["path"] for entry in game["paths"]] if game is not None else []
+
     def my_games(self) -> list | None:
         library = self._library()
         if library is None:
