@@ -206,6 +206,8 @@ function VideoIcon({ size = 64 }: { size?: number }) {
 
 const NAV_ENTER_PREFERRED_CHILD = 4;
 
+type SlideKind = "ingame" | "boxart" | "icon" | "video";
+
 const ONE_LINE: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
 type GameOverviewPageProps = {
@@ -480,7 +482,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         getCachedGameImageDataUri(gameId, "boxart")
     );
 
-    const [imageIndex, setImageIndex] = useState<number>(1);
+    const [slideKind, setSlideKind] = useState<SlideKind>("boxart");
 
     const [ingameDataUri, setIngameDataUri] = useState<string | null>(() =>
         getCachedGameImageDataUri(gameId, "ingame")
@@ -597,7 +599,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
 
     useEffect(() => {
         if (!inStrip) {
-            setImageIndex(1);
+            setSlideKind("boxart");
         }
     }, [gameId]);
 
@@ -620,17 +622,24 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         onChangeCommentsSort(commentsSort === "newest" ? "oldest" : "newest");
     }
 
-    const slides = [
-        { kind: "ingame", uri: ingameDataUri },
-        { kind: "boxart", uri: boxArtDataUri },
-        { kind: "icon", uri: iconDataUri },
-        { kind: "video", uri: null }
-    ] as const;
-    const currentSlideUri = slides[imageIndex]?.uri ?? null;
-    const currentSlideKind = slides[imageIndex]?.kind ?? null;
+    const slides: { kind: SlideKind; image: string | null | undefined; uri: string | null }[] = [
+        { kind: "ingame", image: shownPayload?.imageIngame, uri: ingameDataUri },
+        { kind: "boxart", image: shownPayload?.imageBoxArt, uri: boxArtDataUri },
+        { kind: "icon", image: shownPayload?.imageIcon, uri: iconDataUri },
+        { kind: "video", image: null, uri: null }
+    ];
+    const shownSlides = nonRa ? slides.filter((slide) => slide.image || slide.kind === "video") : slides;
+    const slideAt = Math.max(0, shownSlides.findIndex((slide) => slide.kind === slideKind));
+    const { kind: currentSlideKind, uri: currentSlideUri } = shownSlides[slideAt];
 
     function stepHeaderImage(delta: number) {
-        setImageIndex((i) => (i + delta + slides.length) % slides.length);
+        setSlideKind(shownSlides[(slideAt + delta + shownSlides.length) % shownSlides.length].kind);
+    }
+
+    function showNextPicture() {
+        const pictures = shownSlides.filter((slide) => slide.kind !== "video");
+        const at = pictures.findIndex((slide) => slide.kind === currentSlideKind);
+        setSlideKind(pictures[(at + 1) % pictures.length].kind);
     }
 
     function handleHeaderButtonDown(evt: { detail?: { button?: number } }) {
@@ -723,7 +732,8 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         (gameInfo.developer || gameInfo.publisher || gameInfo.genre || releasedLabel)
     );
 
-    const headerStripPageable = showIcons && !!(shownPayload?.imageBoxArt || boxArtDataUri);
+    const headerStrip = nonRa ? showIcons && shownSlides.length > 1 : Boolean(shownPayload?.imageBoxArt || boxArtDataUri);
+    const headerStripPageable = showIcons && headerStrip;
 
     return (
         <Focusable
@@ -769,7 +779,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                 marginTop: "10px"
                             }}
                         >
-                            {(shownPayload?.imageBoxArt || boxArtDataUri) ? (
+                            {headerStrip ? (
                                 showIcons ? (
                                     <Focusable
                                         flow-children="row"
@@ -807,6 +817,10 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                                         openVideoSearch();
                                                         return;
                                                     }
+                                                    if (nonRa) {
+                                                        showNextPicture();
+                                                        return;
+                                                    }
                                                     void onGameClick(coreGameId);
                                                 }}
                                                 style={{
@@ -825,8 +839,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                                     <FadeImage
                                                         key={currentSlideKind}
                                                         src={currentSlideUri}
-                                                        fadeOnLoad={currentSlideKind != null
-                                                            && coldSlidesRef.current[currentSlideKind]}
+                                                        fadeOnLoad={coldSlidesRef.current[currentSlideKind]}
                                                         style={{
                                                             maxWidth: "100%",
                                                             maxHeight: "100%",

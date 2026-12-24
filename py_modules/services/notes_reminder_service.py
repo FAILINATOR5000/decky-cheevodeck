@@ -7,7 +7,7 @@ import decky
 from services._tick_common import GenerationFence
 from notes_store import reminder_due_at, reminder_is_due
 from notifications import emit_notification, is_type_enabled
-from utils import TAG_PREFIX_PATTERN
+from utils import TAG_PREFIX_PATTERN, is_non_ra_game
 
 
 REMINDER_TICK_SECONDS = 30
@@ -239,7 +239,7 @@ class NotesReminderService:
         if not isinstance(title, str):
             title = None
         image_icon = payload.get("imageIcon")
-        if not isinstance(image_icon, str) or not image_icon.strip():
+        if is_non_ra_game(game_id) or not isinstance(image_icon, str) or not image_icon.strip():
             image_icon = None
         return game_id, title, image_icon
 

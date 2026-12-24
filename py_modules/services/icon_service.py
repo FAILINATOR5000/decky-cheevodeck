@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed, wait, FIRST_COM
 
 import decky
 
-from utils import norm_game_id, to_int
+from utils import is_non_ra_game, norm_game_id, to_int
 
 _PIC_PATH = re.compile(r"/UserPic/[A-Za-z0-9_]{1,64}\.png")
 
@@ -37,8 +37,10 @@ class IconService:
         game_icon_max_workers: int = 6,
         resolved_avatar_store=None,
         debug_logging_provider=None,
+        art_store,
     ):
         self._ra = ra
+        self._art_store = art_store
         self._cache_store = cache_store
         self._resolved_avatars = resolved_avatar_store
         self._achievement_icon_max_age_seconds = achievement_icon_max_age_seconds
@@ -152,7 +154,7 @@ class IconService:
 
     def game_icon_url(self, raw_image_icon):
         value = str(raw_image_icon or "").strip()
-        if not value:
+        if not value or value.startswith("art:"):
             return None
         if value.startswith("https://retroachievements.org/Images/"):
             return "https://media.retroachievements.org" + value[len("https://retroachievements.org"):]
@@ -384,6 +386,8 @@ class IconService:
         game_id_int = norm_game_id(game_id)
         if game_id_int is None:
             return {"dataUri": None}
+        if is_non_ra_game(game_id_int):
+            return {"dataUri": self._art_store.data_uri(game_id_int, "icon")}
 
         url = self.game_icon_url(image_icon)
         cached = self._get_cached_game_icon({"gameIcon": self._cache_store.game_icon_entry(game_id_int)}, url)
@@ -447,6 +451,9 @@ class IconService:
         icons = {}
         missing = []
         for game_id_int, url in cleaned:
+            if is_non_ra_game(game_id_int):
+                icons[game_id_int] = self._art_store.data_uri(game_id_int, "icon")
+                continue
             cached = self._get_cached_game_icon({"gameIcon": self._cache_store.game_icon_entry(game_id_int)}, url)
             if cached:
                 icons[game_id_int] = cached
@@ -626,6 +633,9 @@ class IconService:
         icons = {}
         missing = []
         for game_id_int, url in cleaned:
+            if is_non_ra_game(game_id_int):
+                icons[game_id_int] = self._art_store.data_uri(game_id_int, "icon")
+                continue
             cached = self._get_cached_game_icon({"gameIcon": self._cache_store.game_icon_entry(game_id_int)}, url)
             if cached:
                 icons[game_id_int] = cached
@@ -728,6 +738,9 @@ class IconService:
         norm_kind = self._norm_game_image_kind(kind)
         if game_id_int is None or norm_kind is None:
             return {"dataUri": None}
+
+        if is_non_ra_game(game_id_int):
+            return {"dataUri": self._art_store.data_uri(game_id_int, norm_kind)}
 
         if norm_kind == "icon":
             return self.get_game_icon(game_id_int, image_url)

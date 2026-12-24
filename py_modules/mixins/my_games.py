@@ -37,6 +37,7 @@ class MyGamesMixin(PluginContext):
             games += [{**game, "onDevice": False} for game in profile if game["gameId"] not in found]
         else:
             games = [{**game, "onDevice": True} for game in profile]
+        games = [self._dress(game) for game in games]
         games.sort(key=lambda game: game["title"].lower())
         return {
             "ok": True,
@@ -122,10 +123,13 @@ class MyGamesMixin(PluginContext):
 
     def _shown_collections(self, method, *args) -> dict:
         result = method(*args)
-        if "collections" not in result or self.settings_store.front_end_on(self.settings_store.load_config()):
+        if "collections" not in result:
             return result
+        front_end = self.settings_store.front_end_on(self.settings_store.load_config())
         return {**result, "collections": [
-            {**collection, "games": [game for game in collection["games"] if not is_non_ra_game(game["gameId"])]}
+            {**collection, "games": [
+                self._dress(game) for game in collection["games"] if front_end or not is_non_ra_game(game["gameId"])
+            ]}
             for collection in result["collections"]
         ]}
 

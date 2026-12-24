@@ -4,6 +4,7 @@ import type { GuideListEntry } from "./utils/guidesFetch";
 import type { EmulatorInstall } from "./utils/emulatorShortcuts";
 import type { GlyphButton } from "./utils/controllerGlyphs";
 import { logError } from "./utils/errors";
+import { isGameId, isNonRaGame } from "./utils/raGame";
 
 import type {
     AchievementSort,
@@ -2387,6 +2388,10 @@ function iconFits(gameId: number, imageIcon: string | null | undefined): boolean
     return !want || gameIconSource.get(gameId) === want;
 }
 
+export function gameIconIsStale(gameId: number, imageIcon: string | null | undefined): boolean {
+    return isNonRaGame(gameId) && !iconFits(gameId, imageIcon);
+}
+
 // Game icons
 export function getCachedGameIconDataUri(gameId: number | null | undefined): string | null {
     if (gameId == null) {
@@ -2507,7 +2512,7 @@ function populateGameIconMemoryCache(
     const sources = new Map(asked.map((entry) => [entry.gameId, artFile(entry.imageIcon)]));
     for (const rawKey of Object.keys(icons)) {
         const gameId = Number(rawKey);
-        if (!Number.isFinite(gameId) || gameId <= 0) {
+        if (!isGameId(gameId)) {
             continue;
         }
         const dataUri = icons[rawKey];
@@ -2549,7 +2554,7 @@ export async function prefetchGameIcons(
     const seen = new Set<number>();
     for (const raw of entries) {
         const gameId = raw?.gameId;
-        if (gameId == null || !Number.isFinite(gameId) || gameId <= 0) {
+        if (!isGameId(gameId) || (isNonRaGame(gameId) && !raw.imageIcon)) {
             continue;
         }
         if (seen.has(gameId)) {

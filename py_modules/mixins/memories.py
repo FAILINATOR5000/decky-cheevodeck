@@ -310,7 +310,11 @@ class MemoriesMixin(PluginContext):
 
     async def load_memory_games(self):
         """Every game this account has memories for, with its count."""
-        return await asyncio.to_thread(self.memories_store.games_with_memories)
+        return await asyncio.to_thread(self._load_memory_games_sync)
+
+    def _load_memory_games_sync(self):
+        listing = self.memories_store.games_with_memories()
+        return {**listing, "games": [self._dress(row, "gameTitle") for row in listing["games"]]}
 
     async def load_memory_thumbs(self, items=None):
         """Grid tiles for a page of memories, as data URIs.
@@ -423,6 +427,8 @@ class MemoriesMixin(PluginContext):
             destination_game_id = base["gameId"]
             game_title = base["title"]
             image_icon = self.icon_service.game_icon_url(base["imageIcon"]) or ""
+        elif is_non_ra_game(destination):
+            image_icon = ""
         return await asyncio.to_thread(
             self.memories_store.move_memory,
             game_id,
@@ -1019,7 +1025,7 @@ class MemoriesMixin(PluginContext):
             "gameId": payload.get("gameId"),
             "title": payload.get("title"),
             "consoleName": payload.get("consoleName"),
-            "imageIcon": payload.get("imageIcon"),
+            "imageIcon": "" if is_non_ra_game(payload.get("gameId")) else payload.get("imageIcon"),
         }
 
     async def _ra_has_added(self, captured) -> bool:

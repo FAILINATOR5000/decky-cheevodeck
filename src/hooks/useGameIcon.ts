@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { getCachedGameIconDataUri, getGameIconCached, subscribeToGameIcon } from "../api";
+import { gameIconIsStale, getCachedGameIconDataUri, getGameIconCached, subscribeToGameIcon } from "../api";
 import { logError } from "../utils/errors";
 
 export function useGameIcon(
@@ -20,7 +20,7 @@ export function useGameIcon(
         const cached = getCachedGameIconDataUri(gameId);
         coldRef.current = false;
         setIconDataUri(cached);
-        if (cached) {
+        if (cached && !gameIconIsStale(gameId, imageIcon)) {
             return;
         }
         let cancelled = false;

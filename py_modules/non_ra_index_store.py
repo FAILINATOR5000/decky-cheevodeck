@@ -11,6 +11,7 @@ import decky
 import cheevo_check_systems
 import disc_sets
 import steam_shortcuts
+from nearby_protocol import clean_title
 from utils import (
     atomic_file, ensure_dir, game_id_from_key, is_non_ra_game, is_ra_game, read_store_file, save_json_file,
 )
@@ -539,8 +540,19 @@ class NonRaIndexStore:
         self._entries = None
 
     def _publish_unlocked(self, games: dict) -> None:
-        self._entries = dict(games)
+        entries = dict(games)
+        if self._demoted:
+            self._put_ra_titles(entries)
+        self._entries = entries
         self._library_stamp += 1
+
+    def _put_ra_titles(self, entries: dict) -> None:
+        import non_ra_promotion
+        for ra_id in sorted(self._demoted, reverse=True):
+            game_id = non_ra_promotion.final(self._ids or {}, self._aliases or {}, self._demoted, ra_id)
+            title = clean_title(self._demoted[ra_id]["title"])
+            if title and game_id in entries:
+                entries[game_id] = {**entries[game_id], "title": title}
 
     def entries(self) -> dict:
         entries = self._entries
@@ -604,10 +616,13 @@ class NonRaIndexStore:
     def _set_aliases(self, rows: dict, demoted: dict) -> None:
         if rows == self._aliases and demoted == self._demoted:
             return
+        retitle = demoted != self._demoted
         self._aliases = rows
         self._demoted = demoted
         if self._final is not None:
             self._build_final_unlocked()
+        if retitle and self._games is not None:
+            self._publish_unlocked(self._games)
 
     def _build_final_unlocked(self) -> None:
         import non_ra_promotion

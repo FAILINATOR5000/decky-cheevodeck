@@ -58,7 +58,7 @@ export function pickerStrongStyle(metrics: PickerRowMetrics): React.CSSPropertie
 }
 
 export function useWarmWindowIcons(mountedGames: TrackedSetPickerGame[], showIcons: boolean) {
-    const warmedGameIdsRef = useRef<Set<number>>(new Set());
+    const warmedRef = useRef<Set<string>>(new Set());
 
     const iconFetchInFlightRef = useRef(false);
     const desiredIconGamesRef = useRef<TrackedSetPickerGame[] | null>(null);
@@ -72,13 +72,14 @@ export function useWarmWindowIcons(mountedGames: TrackedSetPickerGame[], showIco
             while (desiredIconGamesRef.current) {
                 const target = desiredIconGamesRef.current;
                 desiredIconGamesRef.current = null;
-                const warmed = warmedGameIdsRef.current;
+                const warmed = warmedRef.current;
                 const freshRows: Array<{ gameId: number; imageIcon: string | null }> = [];
                 for (const game of target) {
-                    if (warmed.has(game.gameId)) {
+                    const key = `${game.gameId}|${game.imageIcon ?? ""}`;
+                    if (warmed.has(key)) {
                         continue;
                     }
-                    warmed.add(game.gameId);
+                    warmed.add(key);
                     freshRows.push({ gameId: game.gameId, imageIcon: game.imageIcon ?? null });
                 }
                 if (freshRows.length === 0) {
@@ -137,7 +138,7 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
     const { game, list } = props;
     const { showIcons, metrics } = list;
 
-    const { iconDataUri, cold } = useResilientGameIcon(isNonRaGame(game.gameId) ? null : game.gameId, game.imageIcon, "getGameIconCached (search picker row)");
+    const { iconDataUri, cold } = useResilientGameIcon(isNonRaGame(game.gameId) && !game.imageIcon ? null : game.gameId, game.imageIcon, "getGameIconCached (search picker row)");
 
     const fallbackLetter = game.title.trim().charAt(0).toUpperCase() || "?";
 

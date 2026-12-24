@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { getCachedGameIconDataUri, getGameIconCached, isGameIconBatchPending, subscribeToGameIcon } from "../api";
+import { gameIconIsStale, getCachedGameIconDataUri, getGameIconCached, isGameIconBatchPending, subscribeToGameIcon } from "../api";
 import { logError } from "../utils/errors";
 
 export function useResilientGameIcon(
@@ -20,7 +20,7 @@ export function useResilientGameIcon(
         const cached = getCachedGameIconDataUri(gameId);
         coldRef.current = false;
         setIconDataUri(cached);
-        if (cached) {
+        if (cached && !gameIconIsStale(gameId, imageIcon)) {
             return;
         }
         let cancelled = false;
@@ -73,7 +73,7 @@ export function useResilientGameIcon(
                 return;
             }
             const warmed = getCachedGameIconDataUri(gameId);
-            if (warmed) {
+            if (warmed && !gameIconIsStale(gameId, imageIcon)) {
                 coldRef.current = true;
                 setIconDataUri(warmed);
                 return;

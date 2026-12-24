@@ -474,6 +474,14 @@ class GamesAchievementsMixin(PluginContext):
             if payload and presses == self._presses:
                 self._emit_from_thread(CURRENT_GAME_EVENT, payload)
 
+    def _tell_new_images(self, game_id) -> None:
+        cfg = self.settings_store.load_config()
+        presses = self._presses
+        payload = self._shown_payload() or {}
+        if (payload.get("gameId") == game_id and presses == self._presses
+                and self._active_ra_user(cfg) and str(cfg.get("webApiKey", "")).strip()):
+            self._emit_from_thread(CURRENT_GAME_EVENT, payload)
+
     async def note_running_game(self, appid=0):
         game_id = None
         try:
@@ -710,14 +718,25 @@ class GamesAchievementsMixin(PluginContext):
         return {
             **self.current_game_service.empty_game_payload(),
             "gameId": game_id,
-            "title": title,
+            "title": entry.get("title") or title,
             "consoleName": system.name if system is not None else "",
             "consoleId": system_id,
-            "imageIcon": None,
-            "imageIngame": None,
-            "imageBoxArt": None,
+            "imageIcon": self.game_art_store.token(game_id, "icon"),
+            "imageIngame": self.game_art_store.token(game_id, "ingame"),
+            "imageBoxArt": self.game_art_store.token(game_id, "boxart"),
             "status": None,
             "tags": [text for _kind, text in entry.get("tags", ())],
+        }
+
+    def _dress(self, row, title_key="title"):
+        game_id = row["gameId"]
+        if not is_non_ra_game(game_id):
+            return row
+        entry = self.non_ra_index.entries().get(game_id) or {}
+        return {
+            **row,
+            "imageIcon": self.game_art_store.token(game_id, "icon") or "",
+            title_key: entry.get("title") or row[title_key],
         }
 
     def _cached_game_payload_sync(self, game_id):

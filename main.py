@@ -70,6 +70,7 @@ from services.developer_message_service import DeveloperMessageService
 from services.video_filter_service import VideoFilterService
 from services.repair_service import RepairService
 from services.promotion_service import PromotionService
+from services.game_art_service import FETCH_TIMEOUT_SECONDS, GameArtService
 from services.activity_service import ActivityService
 from services.milestones_service import MilestonesService
 from services.emulator_login_sync_service import EmulatorLoginSyncService
@@ -97,6 +98,7 @@ from developer_message_store import DeveloperMessageStore
 from video_filter_store import VideoFilterStore
 from cheevo_check_store import CheevoCheckStore
 from non_ra_index_store import NonRaIndexStore
+from game_art_store import GameArtStore
 from game_sets import GameSets
 from calculator_store import CalculatorStore
 from browser_store import DEFAULT_PAGE_ZOOM, DOWNLOADS_FILENAME, STEAM_MACHINE_PAGE_ZOOM, BrowserStore
@@ -335,6 +337,7 @@ class Plugin(
         self.cache_file = self.runtime_dir / "last_payload.json"
         self.friends_cache_file = self.runtime_dir / "friends_cache.json"
         self.game_icons_dir = self.runtime_dir / "gameicons"
+        self.game_art_dir = self.runtime_dir / "game_art"
         self.user_avatars_dir = self.runtime_dir / "user_avatars"
         self.award_icons_dir = self.runtime_dir / "award_icons"
         self.friend_games_dir = self.runtime_dir / "friend_games"
@@ -448,6 +451,7 @@ class Plugin(
             base_dir=self.cheevo_check_dir,
         )
         self.non_ra_index = NonRaIndexStore(base_dir=self.cheevo_check_dir)
+        self.game_art_store = GameArtStore(self.game_art_dir)
         self.file_watcher_store = FileWatcherStore(
             base_dir=self.file_watcher_dir,
         )
@@ -557,6 +561,7 @@ class Plugin(
             game_icon_max_workers=game_icon_workers,
             resolved_avatar_store=self.resolved_avatar_store,
             debug_logging_provider=lambda: getattr(self, "_debug_logging", False),
+            art_store=self.game_art_store,
         )
         self.current_game_service = CurrentGameService(
             ra=self.ra,
@@ -1020,6 +1025,12 @@ class Plugin(
 
         self._trickle_tick_lock = threading.Lock()
 
+        self.game_art = GameArtService(
+            store=self.game_art_store,
+            non_ra_index=self.non_ra_index,
+            fetch_ra_image=self._fetch_ra_image,
+            on_changed=self._tell_new_images,
+        )
         self.promotion = PromotionService(
             runtime_dir=self.runtime_dir,
             non_ra_dir=self.cheevo_check_dir / "cheevo_check" / "non_ra",
@@ -1044,6 +1055,7 @@ class Plugin(
             tracked_sets_store=self.tracked_sets_store,
             friends_service=self.friends_service,
             emit=self._emit_from_thread,
+            on_done=self.game_art.start,
         )
         for store in (
             self.notes_store, self.guides_store, self.memories_store, self.game_collections_store,
@@ -1148,6 +1160,16 @@ class Plugin(
 
     async def run_cdn(self, fn, *args, **kwargs):
         return await asyncio.get_running_loop().run_in_executor(self._cdn_pool, functools.partial(fn, *args, **kwargs))
+
+    def _fetch_ra_image(self, game_id: int, kind: str, path: str):
+        loop = self._asyncio_loop
+        if loop is None:
+            return None
+        try:
+            asked = asyncio.run_coroutine_threadsafe(self.get_game_image(game_id, kind, path), loop)
+            return asked.result(FETCH_TIMEOUT_SECONDS)["dataUri"]
+        except Exception:
+            return None
 
     async def _watch_loop_lag(self):
         loop = asyncio.get_running_loop()
@@ -1446,6 +1468,7 @@ class Plugin(
         self.save_backups.stop()
         self.emulator_service.stop()
         self.patch_service.stop()
+        self.game_art.stop()
         self.multiplayer_friends_service.stop()
         self.ez_friends_heal_service.stop()
         self.data_transfer_service.stop()
@@ -2307,6 +2330,7 @@ class Plugin(
             pending.cancel()
             self._cheevo_check_schedule = None
         await asyncio.to_thread(self.cheevo_check_service.quiesce)
+        await asyncio.to_thread(self.game_art.quiesce)
         await asyncio.to_thread(self.promotion.forget)
         await asyncio.to_thread(self.non_ra_index.forget)
         await asyncio.to_thread(self.patch_service.quiesce)
@@ -2332,6 +2356,7 @@ class Plugin(
         await asyncio.to_thread(self._run_factory_reset_locked)
         await asyncio.to_thread(self.promotion.forget)
         await asyncio.to_thread(self.non_ra_index.forget)
+        await asyncio.to_thread(self.game_art.resume)
         self.steady_wifi.keep(wifi_left)
         await asyncio.to_thread(self.multiplayer_service.keep_game_volume_records, left)
         return {"ok": True, "streamShortcut": removed.get("appid", 0) if removed.get("ok") else 0}

@@ -113,7 +113,7 @@ class PromotionService:
                  notes_store, guides_store, memories_store, collections_store, recent_store, volumes_store,
                  multiplayer_service, dolphin_game_mappings_store, backup_settings_store, save_backups,
                  cache_store, icon_service, memories_busy, settings_store, post_card, tracked_sets_store,
-                 friends_service, emit):
+                 friends_service, emit, on_done=None):
         self._runtime_dir = Path(runtime_dir)
         self._non_ra_dir = Path(non_ra_dir)
         self._index = non_ra_index
@@ -137,6 +137,7 @@ class PromotionService:
         self._tracked_sets = tracked_sets_store
         self._friends = friends_service
         self._emit = emit
+        self._on_done = on_done
 
         self._event = threading.Event()
         self._published = threading.Event()
@@ -387,6 +388,8 @@ class PromotionService:
         self._sources = {}
         self._moves = {}
         self._finished = set()
+        if self._on_done is not None:
+            self._on_done()
         return False
 
     def _cards_on(self) -> bool:

@@ -1,3 +1,5 @@
+import { isRaGame } from "./raGame";
+
 export const MOSAIC_TILES = 4;
 
 type MosaicGame = { gameId: number; imageIcon: string | null | undefined };
@@ -36,5 +38,5 @@ function pickForToday<T extends MosaicGame>(pool: T[], count: number, skip: Set<
 export function todaysAllSystemsGames<T extends MosaicGame>(all: T[], recentIds: number[]): T[] {
     const listed = new Set(all.map((game) => game.gameId));
     const recentFour = new Set(recentIds.filter((gameId) => listed.has(gameId)).slice(0, MOSAIC_TILES));
-    return pickForToday(all.filter((game) => game.imageIcon), MOSAIC_TILES, recentFour);
+    return pickForToday(all.filter((game) => isRaGame(game.gameId) && game.imageIcon), MOSAIC_TILES, recentFour);
 }

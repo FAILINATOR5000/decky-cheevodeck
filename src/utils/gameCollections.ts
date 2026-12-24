@@ -93,7 +93,7 @@ export function sortedCollections(list: GameCollection[], language: LanguageCode
 }
 
 export function collectionMosaic(collection: GameCollection): CollectionGame[] {
-    return collection.games.filter((game) => isRaGame(game.gameId)).sort(byTitle).slice(0, 4);
+    return collection.games.filter((game) => isRaGame(game.gameId) || game.imageIcon).sort(byTitle).slice(0, 4);
 }
 
 export function mosaicGames(favorites: GameCollection | null, mounted: GameCollection[]): CollectionGame[] {

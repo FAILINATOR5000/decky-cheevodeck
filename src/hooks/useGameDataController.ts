@@ -13,6 +13,7 @@ import type { Payload, ResumeState, ViewKey } from "../types";
 import { noteCurrentGameMoved, takeCheckOnNextMount, useCurrentGameRefreshed } from "../utils/currentGameCheck";
 import { noteSetsLearned, noteUpdatedSets } from "../utils/liveSets";
 import { noteRichPresence } from "../utils/richPresence";
+import { isNonRaGame } from "../utils/raGame";
 import { logError } from "../utils/errors"
 import { t } from "../locales"
 
@@ -91,6 +92,9 @@ export function useGameDataController({
             return;
         }
         if (result.payload.gameId === payloadRef.current?.gameId) {
+            if (isNonRaGame(result.payload.gameId)) {
+                setPayload(result.payload);
+            }
             return;
         }
         noteRichPresence(result.payload.gameId, result.richPresence);
