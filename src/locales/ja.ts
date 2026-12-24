@@ -1497,7 +1497,6 @@ const JA: LocaleTable = {
     "No goals match this filter.": "この絞り込みに合う目標はありません。",
     "No games in this goal yet. Add one to get started.": "この目標にはまだゲームがありません。追加してみてください。",
     "No games match this filter.": "この絞り込みに合うゲームはありません。",
-    "{{count}} games hidden by the {{filter}} filter.": "{{filter}} の絞り込みで {{count}} 本のゲームが非表示になっています。",
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "見つかりませんでした。まだ実績がないか、別の機種に登録されているのかもしれません。",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "このシステムでは何も見つかりませんでした。このシステムにはまだRetroAchievements対応のゲームがないようです。",
     "Auto-Check Mastery Goals": "マスター目標を自動確認",

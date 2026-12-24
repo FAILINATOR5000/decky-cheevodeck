@@ -1501,10 +1501,6 @@ export const EN: LocaleTable = {
     "No goals match this filter.": "No goals match this filter.",
     "No games in this goal yet. Add one to get started.": "No games in this goal yet. Add one to get started.",
     "No games match this filter.": "No games match this filter.",
-    "{{count}} games hidden by the {{filter}} filter.": {
-        one: "{{count}} game hidden by the {{filter}} filter.",
-        other: "{{count}} games hidden by the {{filter}} filter."
-    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Not found. The game may not have achievements yet, or may be listed under a different console.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Nothing found for this system. It seems this system has no games with RetroAchievements yet.",
     "Auto-Check Mastery Goals": "Auto-Check Mastery Goals",

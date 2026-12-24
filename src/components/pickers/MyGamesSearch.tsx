@@ -13,7 +13,7 @@ import { requestRoute } from "../../utils/pendingPanelEntry";
 import { isNonRaGame } from "../../utils/raGame";
 import { getCurrentModalScale } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
-import { compactButtonStyle, modalBodyStyle } from "../../utils/style";
+import { compactButtonStyle, fieldButtonStyle, modalBodyStyle } from "../../utils/style";
 import type { SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { ErrorText } from "../ui/ErrorText";
 import { FocusTarget } from "../ui/FocusTarget";
@@ -274,7 +274,7 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
 
     const refreshButton = (
         <FocusTarget focusKey="mygames:refresh">
-            <DialogButton onClick={refresh} disabled={fetching === "loud"} style={compactButtonStyle}>
+            <DialogButton onClick={refresh} disabled={fetching === "loud"} style={fieldButtonStyle}>
                 {fetching === "loud" ? t(language, "Refreshing...") : t(language, "Refresh list")}
             </DialogButton>
         </FocusTarget>
@@ -534,13 +534,10 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
         onBack } = props;
     const prefix = props.keyPrefix ?? "mygames";
     const kindFilter = useMyGames().listing?.kindFilter ?? null;
-    const { filtered, hidden } = useMemo(() => {
+    const filtered = useMemo(() => {
         const ofKind = kindFilter === "all" ? rows : rows.filter((row) => isNonRaGame(row.gameId) === (kindFilter === "nonRa"));
         const wanted = searchKey(query.trim());
-        return {
-            filtered: wanted ? ofKind.filter((row) => (titleKeys.get(row.gameId) ?? "").includes(wanted)) : ofKind,
-            hidden: rows.length - ofKind.length
-        };
+        return wanted ? ofKind.filter((row) => (titleKeys.get(row.gameId) ?? "").includes(wanted)) : ofKind;
     }, [rows, titleKeys, query, kindFilter]);
 
     const gameWindow = useSlidingWindow({
@@ -672,7 +669,7 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
                     <FocusTarget focusKey={`${prefix}:kind`}>
                         <DialogButton
                             onClick={() => setGameKindFilter(NEXT_KIND[kindFilter])}
-                            style={{ ...compactButtonStyle, minWidth: KIND_BUTTON_WIDTH }}
+                            style={{ ...fieldButtonStyle, minWidth: KIND_BUTTON_WIDTH }}
                         >
                             {kindLabel(language, kindFilter)}
                         </DialogButton>
@@ -686,17 +683,8 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
                 <div style={modalBodyStyle()}>{t(language, "No games match that search.")}</div>
             )}
 
-            {!query.trim() && filtered.length === 0 && kindFilter !== null && hidden > 0 && (
+            {!query.trim() && filtered.length === 0 && rows.length > 0 && kindFilter !== null && (
                 <div style={modalBodyStyle()}>{t(language, "No games match this filter.")}</div>
-            )}
-
-            {kindFilter !== null && hidden > 0 && (
-                <div style={modalBodyStyle()}>
-                    {t(language, "{{count}} games hidden by the {{filter}} filter.", {
-                        count: hidden,
-                        filter: kindLabel(language, kindFilter)
-                    })}
-                </div>
             )}
 
             {rows.length === 0 && !query.trim() && props.emptyText && (

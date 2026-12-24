@@ -1550,12 +1550,6 @@ const PL: LocaleTable = {
     "No goals match this filter.": "Żaden cel nie pasuje do tego filtra.",
     "No games in this goal yet. Add one to get started.": "Nie ma jeszcze gier w tym celu. Dodaj pierwszą, aby zacząć.",
     "No games match this filter.": "Żadna gra nie pasuje do tego filtra.",
-    "{{count}} games hidden by the {{filter}} filter.": {
-        one: "{{count}} gra ukryta przez filtr {{filter}}.",
-        few: "{{count}} gry ukryte przez filtr {{filter}}.",
-        many: "{{count}} gier ukrytych przez filtr {{filter}}.",
-        other: "{{count}} gier ukrytych przez filtr {{filter}}."
-    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Nie znaleziono. Gra może jeszcze nie mieć osiągnięć albo być przypisana do innej konsoli.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Nic nie znaleziono dla tego systemu. Wygląda na to, że ten system nie ma jeszcze gier z RetroAchievements.",
     "Auto-Check Mastery Goals": "Automatycznie sprawdzaj cele",

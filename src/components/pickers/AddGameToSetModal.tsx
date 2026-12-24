@@ -24,7 +24,7 @@ import type {
 } from "../../types";
 import { cachedConsoles, getCurrentLastConsoleId, loadConsoles, setCurrentLastConsoleId } from "../../utils/consoleCatalog";
 import { logError } from "../../utils/errors";
-import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
+import { modalBodyStyle, smallTextStyle, compactButtonStyle, fieldButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
 import { playOkSound } from "../../utils/navSound";
@@ -633,7 +633,7 @@ function GameStep(props: GameStepProps) {
             <DialogButton
                 onClick={onRefresh}
                 disabled={loading || refreshState === "refreshing"}
-                style={compactButtonStyle}
+                style={fieldButtonStyle}
             >
                 {refreshState === "refreshing"
                     ? t(language, "Refreshing...")

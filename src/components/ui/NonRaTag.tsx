@@ -17,9 +17,8 @@ export function NonRaTag(props: {
                     fontWeight: 800,
                     padding: "2px 6px",
                     borderRadius: "8px",
-                    background: "rgba(255, 255, 255, 0.10)",
-                    border: "1px solid rgba(255, 255, 255, 0.28)",
-                    color: "rgba(255, 255, 255, 0.78)"
+                    background: "color-mix(in srgb, currentColor 10%, transparent)",
+                    border: "1px solid color-mix(in srgb, currentColor 28%, transparent)"
                 }}
             >
                 {t(props.language, "Non-RA")}

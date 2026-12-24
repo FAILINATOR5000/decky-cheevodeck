@@ -66,6 +66,8 @@ export function regularButtonSpacingStyle(value: ButtonSpacing): React.CSSProper
 
 export const compactButtonStyle: React.CSSProperties = { minWidth: 0, padding: "4px 12px" };
 
+export const fieldButtonStyle: React.CSSProperties = { ...compactButtonStyle, padding: "10px 12px" };
+
 export const SEARCH_FIELD_STYLES = `
 .da-search-field {
     background: rgba(255, 255, 255, 0.08);

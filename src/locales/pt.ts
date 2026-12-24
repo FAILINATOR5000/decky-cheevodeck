@@ -1507,10 +1507,6 @@ const PT: LocaleTable = {
     "No goals match this filter.": "Nenhum objetivo corresponde a este filtro.",
     "No games in this goal yet. Add one to get started.": "Ainda não há jogos neste objetivo. Adicione um para começar.",
     "No games match this filter.": "Nenhum jogo corresponde a este filtro.",
-    "{{count}} games hidden by the {{filter}} filter.": {
-        one: "{{count}} jogo oculto pelo filtro {{filter}}.",
-        other: "{{count}} jogos ocultos pelo filtro {{filter}}."
-    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Não encontrado. O jogo pode ainda não ter conquistas, ou pode estar listado em outro console.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Nada encontrado para este sistema. Parece que este sistema ainda não tem jogos com RetroAchievements.",
     "Auto-Check Mastery Goals": "Verificar Objetivos de Maestria automaticamente",

@@ -1510,12 +1510,6 @@ const RU: LocaleTable = {
     "No goals match this filter.": "Под этот фильтр цели не подходят.",
     "No games in this goal yet. Add one to get started.": "В этой цели пока нет игр. Добавь первую, чтобы начать.",
     "No games match this filter.": "Под этот фильтр игры не подходят.",
-    "{{count}} games hidden by the {{filter}} filter.": {
-        one: "{{count}} игра скрыта фильтром {{filter}}.",
-        few: "{{count}} игры скрыты фильтром {{filter}}.",
-        many: "{{count}} игр скрыто фильтром {{filter}}.",
-        other: "{{count}} игры скрыто фильтром {{filter}}."
-    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Не найдено. Возможно, у игры пока нет достижений или она числится за другой консолью.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Для этой системы ничего не найдено. Похоже, для этой системы пока нет игр с RetroAchievements.",
     "Auto-Check Mastery Goals": "Автопроверка целей мастерства",

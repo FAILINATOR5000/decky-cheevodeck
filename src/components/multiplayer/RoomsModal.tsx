@@ -14,7 +14,7 @@ import { nextSubscribeRooms, subscribeRoomsLabel } from "../../utils/options";
 import { startReadingLine } from "../../utils/readingLine";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
-import { compactButtonStyle, errorRed, modalBodyStyle, warnAmber } from "../../utils/style";
+import { compactButtonStyle, errorRed, fieldButtonStyle, modalBodyStyle, warnAmber } from "../../utils/style";
 import { FocusableItem } from "../ui/FocusableItem";
 import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
@@ -797,7 +797,7 @@ function RoomsModal(props: RoomsModalProps) {
     else {
         body = (
             <Focusable key="list" flow-children="column">
-                <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <Focusable flow-children="row" style={{ display: "flex", alignItems: "flex-end", gap: "8px" }}>
                     <div ref={searchRef} data-focus-key="multiplayer:rooms:search" style={{ flex: 1, minWidth: 0 }}>
                         <TextField
                             label={t(language, "Search rooms")}
@@ -806,12 +806,12 @@ function RoomsModal(props: RoomsModalProps) {
                         />
                     </div>
                     <div data-focus-key="multiplayer:rooms:joinip">
-                        <DialogButton onClick={() => { setLine({ tone: "hint", text: "" }); setStep("ip"); }} style={compactButtonStyle} autoFocus={backFromIp}>
+                        <DialogButton onClick={() => { setLine({ tone: "hint", text: "" }); setStep("ip"); }} style={fieldButtonStyle} autoFocus={backFromIp}>
                             {t(language, "Join by IP")}
                         </DialogButton>
                     </div>
                     <div data-focus-key="multiplayer:rooms:refresh">
-                        <DialogButton onClick={refresh} style={compactButtonStyle}>
+                        <DialogButton onClick={refresh} style={fieldButtonStyle}>
                             {t(language, "Refresh List")}
                         </DialogButton>
                     </div>

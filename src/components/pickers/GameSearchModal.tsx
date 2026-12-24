@@ -37,7 +37,7 @@ import { cachedConsoles, getCurrentLastConsoleId, loadConsoles, setCurrentLastCo
 import { logError } from "../../utils/errors";
 import { loadGameCollections, useGameCollections } from "../../utils/gameCollections";
 import { fetchMyGames, myGamesLoading, readMyGames, rememberSearchTab, useMyGames } from "../../utils/myGames";
-import { modalBodyStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
+import { modalBodyStyle, compactButtonStyle, fieldButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { searchKey } from "../../utils/searchText";
@@ -739,7 +739,7 @@ function GameStep(props: GameStepProps) {
             <DialogButton
                 onClick={onRefresh}
                 disabled={loading || refreshState === "refreshing"}
-                style={compactButtonStyle}
+                style={fieldButtonStyle}
             >
                 {refreshState === "refreshing"
                     ? t(language, "Refreshing...")
