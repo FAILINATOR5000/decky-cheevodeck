@@ -57,6 +57,7 @@ const READ_WAIT_MS = 3000;
 const NAME_WAIT_MS = 3000;
 const NAME_POLL_MS = 100;
 const FOLLOW_AFTER_MS = 16000;
+const STARTED_LOOK_MS = 2000;
 const PLAY_FOLLOW_EVERY_MS = 30000;
 const PLAY_FOLLOW_FOR_MS = 180000;
 const NO_ACHIEVEMENTS = ["rmg", "melonds"];
@@ -803,12 +804,22 @@ function noteRunningApp(appid: number) {
     multiplayerRunningApp(name).catch((e) => logError("multiplayerRunningApp", e));
 }
 
-function noteStartedGame(appid: number) {
-    window.setTimeout(() => {
-        if (registered) {
-            noteRunningGame(appid).catch((e) => logError("play: noting the running game", e));
+function noteStartedGame(appid: number, second = false) {
+    window.setTimeout(async () => {
+        if (!registered) {
+            return;
         }
-    }, FOLLOW_AFTER_MS);
+        let found = false;
+        try {
+            found = (await noteRunningGame(appid)).found;
+        }
+        catch (e) {
+            logError("play: noting the running game", e);
+        }
+        if (!found && !second) {
+            noteStartedGame(appid, true);
+        }
+    }, second ? FOLLOW_AFTER_MS - STARTED_LOOK_MS : STARTED_LOOK_MS);
 }
 
 function onCurrentGame(payload: Payload) {

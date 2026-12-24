@@ -466,13 +466,14 @@ class GamesAchievementsMixin(PluginContext):
                 self._emit_from_thread(CURRENT_GAME_EVENT, payload)
 
     async def note_running_game(self, appid=0):
+        game_id = None
         try:
             game_id = await asyncio.to_thread(self._note_started_game, to_int(appid, 0))
             if game_id is not None:
                 await self._note_recent(game_id)
         except Exception as e:
             decky.logger.warning("current game: couldn't note a started game (%s)", type(e).__name__)
-        return {"ok": True}
+        return {"ok": True, "found": game_id is not None}
 
     def _note_started_game(self, app_id):
         if not self.settings_store.front_end_on(self.settings_store.load_config()):
