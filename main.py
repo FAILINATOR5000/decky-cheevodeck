@@ -2328,7 +2328,7 @@ class Plugin(
         return {"ok": True, "streamShortcut": removed.get("appid", 0) if removed.get("ok") else 0}
 
     async def get_cached_payload(self):
-        return {"payload": await asyncio.to_thread(self._shown_payload)}
+        return {"payload": await self._first_paint_payload()}
 
     async def get_plugin_version(self):
         version = getattr(decky, "DECKY_PLUGIN_VERSION", "") or "unknown"

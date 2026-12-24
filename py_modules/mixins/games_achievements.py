@@ -14,6 +14,7 @@ LIST_STALE_SECONDS = 30 * 24 * 60 * 60
 LEARN_RETRY_SECONDS = 10 * 60
 LEARN_EMPTY_RETRY_SECONDS = 6 * 60 * 60
 RUNNING_GAME_WAIT_SECONDS = 2
+FIRST_PAINT_WAIT_SECONDS = 0.3
 CURRENT_GAME_EVENT = "cheevodeck_current_game"
 
 
@@ -319,7 +320,7 @@ class GamesAchievementsMixin(PluginContext):
             decky.logger.info("live sets: full refresh of %s marked %s stale", core, marked)
         return marked
 
-    async def _running_game(self) -> dict:
+    async def _running_game(self, wait=RUNNING_GAME_WAIT_SECONDS) -> dict:
         look = {"presses": self._presses}
         if not self.settings_store.front_end_on(self.settings_store.load_config()):
             return look
@@ -330,7 +331,7 @@ class GamesAchievementsMixin(PluginContext):
                     self.multiplayer_service.running_game, held.get("gameId"),
                 )), time.monotonic(), self._presses)
             task, started, presses = self._running_look
-            left = max(0, started + RUNNING_GAME_WAIT_SECONDS - time.monotonic())
+            left = max(0, started + wait - time.monotonic())
             running = await asyncio.wait_for(asyncio.shield(task), left)
             if presses == look["presses"]:
                 look["running"] = running
@@ -486,6 +487,20 @@ class GamesAchievementsMixin(PluginContext):
             return None
         self._take_current_game(game_id)
         return game_id
+
+    async def _first_paint_payload(self):
+        look = await self._running_game(FIRST_PAINT_WAIT_SECONDS)
+        return await asyncio.to_thread(self._payload_running, look.get("running"))
+
+    def _payload_running(self, running):
+        game_id = self.non_ra_index.resolve(running)
+        if is_non_ra_game(game_id):
+            row = self._current_game_row(game_id, None)
+            if row["systemId"]:
+                return self._non_ra_payload(game_id, row["title"], row["systemId"])
+        if is_ra_game(game_id):
+            return self.cache_store.load_payload().get("payload") or self._shown_payload()
+        return self._shown_payload()
 
     def _shown_payload(self):
         if self.settings_store.front_end_on(self.settings_store.load_config()):
