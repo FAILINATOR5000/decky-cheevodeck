@@ -208,6 +208,7 @@ import type {
     ClearAllTrackedSetsResponse,
     TrackedSetConsoleListResponse,
     TrackedSetGameListResponse,
+    GameKindFilter,
     MyGamesList,
     GameCollectionsResponse,
     TrackedSetPickerGame,
@@ -3625,6 +3626,9 @@ export const noteGamePlayed = callable<[number], { ok: boolean }>("note_game_pla
 export const noteRunningGame = callable<[number], { ok: boolean }>("note_running_game");
 export const saveGameSearchTab = callable<[MyGamesList["searchTab"]], { ok: boolean; gameSearchTab: string }>(
     "save_game_search_tab"
+);
+export const saveGameKindFilter = callable<[GameKindFilter], { ok: boolean; gameKindFilter: GameKindFilter }>(
+    "save_game_kind_filter"
 );
 export const gameCollectionsList = callable<[], GameCollectionsResponse>("game_collections_list");
 export const createGameCollection = callable<[string, string, TrackedSetPickerGame | null], GameCollectionsResponse>(

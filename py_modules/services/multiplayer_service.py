@@ -36,11 +36,12 @@ import rom_headers
 import rtc_formats
 import steam_shortcuts
 import subprocess_util
-from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id
+from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id, is_arcade_device
 from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore, clean_option
 from multitap_games import FOUR_WAY_GAMES, MULTITAP_GAMES, SINGLE_TAP_GAMES
 from play_picks_store import PlayPicksStore, clean_pick
 from multiplayer_protocol import decode, frame, read_frame
+from non_ra_index_store import picked_entry
 from nearby_protocol import FrameError, clean_title, is_nonce, verify
 from notifications import emit_notification
 from services import lobby_client, lobby_tunnel
@@ -1203,9 +1204,7 @@ class MultiplayerService:
 
     def _path_games(self) -> dict:
         stamp = self._non_ra_index.library_stamp()
-        library = self._library()
-        if library is None:
-            return {}
+        library = self._library() or {}
         held, held_stamp, by_path = self._games_by_path
         if held is library and held_stamp == stamp:
             return by_path
@@ -1263,12 +1262,15 @@ class MultiplayerService:
         if self._picked_cache[0] != picked_stamp:
             self._picked_cache = (picked_stamp, self._cheevo_check_store.load_picked() if picked_stamp is not None else {})
         picked = self._picked_cache[1]
+        indexed = self._non_ra_index is not None and self._settings_store.front_end_on(self._pass_config())
+        if not indexed:
+            picked = {key: row for key, row in picked.items() if not is_non_ra_game(int(key))}
         unchanged = {key: self._picked_unchanged(row) for key, row in picked.items()}
         mounted = hashlib.sha1(shortcuts.mounts).hexdigest()
         if steam_shortcuts.mounts() != shortcuts.mounts:
             steam_shortcuts.rebuild_soon(self._user_home)
         stamp = (results_stamp, picked_stamp, tuple(unchanged.items()), shortcuts.generation,
-                 held and (held["appid"], held["original"]), mounted,
+                 held and (held["appid"], held["original"]), mounted, self._non_ra_index.library_stamp() if indexed else None,
                  tuple(os.path.isfile(path) for path in self._picked_watch))
         if self._library_cache[0] == stamp:
             return self._library_cache[1]
@@ -1317,51 +1319,138 @@ class MultiplayerService:
                 path = str(raw or "")
                 if not path:
                     continue
-                real = scanned_real.get(path)
-                if real is None:
-                    real = scanned_real[path] = os.path.realpath(path)
-                found = []
-                for shortcut in by_rom.get(real) or by_rom.get(path) or []:
-                    if held is not None and shortcut["appid"] == held["appid"]:
-                        shortcut = {**shortcut, "launchOptions": held["original"]}
-                        if not {real, path} & set(steam_shortcuts.rom_candidates(shortcut["exe"], held["original"] or None)):
-                            continue
-                    found.append(shortcut)
-                entry["paths"].append({
-                    "path": path,
-                    "real": real,
-                    "hash": hashes.get(path, ""),
-                    "shortcut": found[0] if found else None,
-                    "shortcuts": found,
-                })
-        watched = []
+                entry["paths"].append(self._library_path(path, hashes.get(path, ""), by_rom, held, scanned_real))
+        ra_picks, non_ra_picks = [], []
         for key, row in picked.items():
-            game_id = int(key)
-            scanned = library.get(game_id)
-            if scanned is not None:
-                watched.extend(entry["path"] for entry in scanned["paths"])
-                if unchanged[key] and not any(os.path.isfile(entry["path"]) for entry in scanned["paths"]):
-                    scanned["paths"].append(self._picked_path(row, by_rom, held))
-                continue
-            system = by_console_id(row["systemId"])
-            entry = {
-                "gameId": game_id,
-                "title": clean_title(row["title"]) or str(game_id),
-                "systemId": row["systemId"],
-                "system": system.name if system is not None else "",
-                "imageIcon": row["imageIcon"],
-                "achievements": 0,
-                "paths": [],
-                "picked": True,
-                "changed": not unchanged[key],
-            }
-            library[game_id] = entry
-            if entry["changed"]:
-                continue
-            entry["paths"].append(self._picked_path(row, by_rom, held))
+            pick = {"gameId": int(key), "row": row, "unchanged": unchanged[key]}
+            (non_ra_picks if is_non_ra_game(pick["gameId"]) else ra_picks).append(pick)
+        watched = self._add_picks(library, ra_picks, by_rom, held)
+        if indexed:
+            self._add_non_ra(library, [pick["row"] for pick in ra_picks if pick["unchanged"]], by_rom, held)
+            watched += self._add_picks(library, non_ra_picks, by_rom, held)
         self._picked_watch = tuple(watched)
         self._library_cache = (stamp[:-1] + (tuple(os.path.isfile(path) for path in watched),), library)
         return library
+
+    def _add_picks(self, library: dict, picks: list, by_rom: dict, held) -> list:
+        watched = []
+        for pick in picks:
+            row = pick["row"]
+            game_id = pick["gameId"]
+            if is_non_ra_game(game_id):
+                game_id = self._non_ra_index.resolve(game_id)
+            known = library.get(game_id)
+            if known is not None:
+                watched.extend(entry["path"] for entry in known["paths"])
+                if pick["unchanged"] and not any(os.path.isfile(entry["path"]) for entry in known["paths"]):
+                    known["paths"].append(self._picked_path(row, by_rom, held))
+                    known.pop("changed", None)
+                continue
+            game = library[game_id] = self._picked_game(game_id, pick["gameId"], row)
+            game["picked"] = True
+            game["changed"] = not pick["unchanged"]
+            if pick["unchanged"]:
+                game["paths"].append(self._picked_path(row, by_rom, held))
+        return watched
+
+    def _picked_game(self, game_id: int, picked_id: int, row: dict) -> dict:
+        if is_non_ra_game(picked_id):
+            entry = self._non_ra_index.entries().get(game_id) or picked_entry(row)
+            return self._non_ra_row(game_id, entry) if is_non_ra_game(game_id) else self._promoted_row(game_id, entry)
+        system = by_console_id(row["systemId"])
+        return {
+            "gameId": game_id,
+            "title": clean_title(row["title"]) or str(game_id),
+            "systemId": row["systemId"],
+            "system": system.name if system is not None else "",
+            "imageIcon": row["imageIcon"],
+            "achievements": 0,
+            "paths": [],
+        }
+
+    def _library_path(self, path: str, digest: str, by_rom: dict, held, reals: dict) -> dict:
+        real = reals.get(path)
+        if real is None:
+            real = reals[path] = os.path.realpath(path)
+        found = []
+        for shortcut in by_rom.get(real) or by_rom.get(path) or []:
+            if held is not None and shortcut["appid"] == held["appid"]:
+                shortcut = {**shortcut, "launchOptions": held["original"]}
+                if not {real, path} & set(steam_shortcuts.rom_candidates(shortcut["exe"], held["original"] or None)):
+                    continue
+            found.append(shortcut)
+        return {
+            "path": path,
+            "real": real,
+            "hash": digest,
+            "shortcut": found[0] if found else None,
+            "shortcuts": found,
+        }
+
+    def _add_non_ra(self, library: dict, picks: list, by_rom: dict, held) -> None:
+        taken = {entry["real"] for game in library.values() for entry in game["paths"]}
+        taken.update(self._picked_path(row, by_rom, held)["real"] for row in picks)
+        indexed = []
+        for game_id, entry in self._non_ra_index.entries().items():
+            target = self._non_ra_index.resolve(game_id)
+            indexed.append((is_non_ra_game(target), target != game_id, target, entry))
+        indexed.sort(key=lambda row: row[:2])
+        added = set()
+        for non_ra, _moved, target, entry in indexed:
+            paths = []
+            for item in _files_under(entry, self._library_root):
+                if is_arcade_device(entry["systemId"], item["path"]):
+                    continue
+                path = self._library_path(item["path"], item["hash"], by_rom, held, self._scanned_real[1])
+                if path["real"] in taken or (target, path["real"]) in added:
+                    continue
+                added.add((target, path["real"]))
+                paths.append(path)
+            if not paths:
+                continue
+            row = library.get(target)
+            if row is None:
+                row = library[target] = self._non_ra_row(target, entry) if non_ra else self._promoted_row(target, entry)
+            row["paths"].extend(paths)
+            row.pop("changed", None)
+            if not non_ra:
+                taken.update(path["real"] for path in paths)
+
+    def _non_ra_row(self, game_id: int, entry: dict) -> dict:
+        system = by_console_id(entry["systemId"])
+        row = {
+            "gameId": game_id,
+            "title": entry["title"],
+            "systemId": entry["systemId"],
+            "system": system.name if system is not None else "",
+            "imageIcon": "",
+            "achievements": 0,
+            "paths": [],
+            "tags": [text for _kind, text in entry["tags"]],
+        }
+        if "discs" in entry:
+            row["discs"] = entry["discs"]
+        return row
+
+    def _promoted_row(self, game_id: int, entry: dict) -> dict:
+        system = by_console_id(entry["systemId"])
+        known = (self._set_index.row_of(game_id) if self._set_index is not None else None) or {}
+        return {
+            "gameId": game_id,
+            "title": clean_title(known.get("title") or "") or entry["title"],
+            "systemId": entry["systemId"],
+            "system": system.name if system is not None else "",
+            "imageIcon": known.get("imageIcon") or "",
+            "achievements": known.get("achievements") or 0,
+            "paths": [],
+        }
+
+    def _ra_library(self):
+        library = self._library()
+        if library is None:
+            return None
+        found = {game_id: game for game_id, game in library.items() if is_ra_game(game_id)}
+        return found if found or self._cheevo_check_store.results_fingerprint() is not None else None
 
     def _picked_path(self, row: dict, by_rom: dict, held) -> dict:
         path = row["path"]
@@ -1412,7 +1501,10 @@ class MultiplayerService:
 
     def forget_picked_game(self, game_id: int) -> dict:
         held = self._dolphin_picks.pop(game_id, None) is not None
-        return {"ok": self._cheevo_check_store.forget_picked(game_id) or held}
+        resolve = self._non_ra_index.resolve
+        same = [int(key) for key in self._cheevo_check_store.load_picked() if resolve(int(key)) == resolve(game_id)]
+        forgotten = [self._cheevo_check_store.forget_picked(each) for each in {game_id, *same}]
+        return {"ok": all(forgotten) or held}
 
     def library_files(self, console_id: int) -> list:
         with self._one_pass():
@@ -1716,6 +1808,8 @@ class MultiplayerService:
             versions = len(self._game_versions(entry))
             if versions >= 2:
                 row["versions"] = versions
+            if "tags" in entry:
+                row["tags"] = entry["tags"]
             rows.append(row)
         return rows
 
@@ -1727,7 +1821,7 @@ class MultiplayerService:
     def games(self) -> dict:
         ra = self._retroarch()
         installed = ra.installed_cores() if ra.found else []
-        library = self._library()
+        library = self._ra_library()
         if library is None:
             return {"ok": True, "scanned": False, "games": [], "installedCores": installed}
         games = []
@@ -2208,13 +2302,30 @@ class MultiplayerService:
     def _releases(self, game: dict) -> list:
         if len(game["paths"]) < 2:
             return []
-        on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
+        return self._releases_of(game, [entry for entry in game["paths"] if os.path.isfile(entry["path"])])
+
+    def _releases_of(self, game: dict, on_disk: list) -> list:
         if game["systemId"] in disc_sets.SYSTEMS:
-            return disc_sets.releases(on_disk)
-        groups = {}
+            found = disc_sets.releases(on_disk)
+        else:
+            groups = {}
+            for entry in on_disk:
+                groups.setdefault(disc_sets.file_key(entry), []).append(entry)
+            found = [{"key": key, "name": "", "entries": entries, "discs": []} for key, entries in groups.items()]
+        copies = {}
         for entry in on_disk:
-            groups.setdefault(disc_sets.file_key(entry), []).append(entry)
-        return [{"key": key, "name": "", "entries": entries, "discs": []} for key, entries in groups.items()]
+            copies.setdefault(entry["hash"], []).append(entry)
+        if len(found) < 2 or not copies.keys() <= set(game.get("discs", ())):
+            return found
+        discs = [((at, 0), copies[digest]) for at, digest in enumerate(game["discs"], 1) if digest in copies]
+        entries = [entry for _position, same in discs for entry in same]
+        return [{
+            "key": disc_sets.file_key(entries[0]),
+            "name": "",
+            "entries": entries,
+            "discs": [(position, same[0]) for position, same in discs],
+            "lettered": False,
+        }]
 
     def _active_version(self, game_id: int, game: dict):
         versions = self._game_versions(game)
@@ -2527,23 +2638,24 @@ class MultiplayerService:
         return None, "no_emulator_shortcut", {"emulator": FALLBACK_NAMES[kinds[0]]}
 
     def _launch_discs(self, game: dict, on_disk: list):
-        if game["systemId"] not in disc_sets.SYSTEMS or not on_disk:
+        if not on_disk or (game["systemId"] not in disc_sets.SYSTEMS and "discs" not in game):
             return None
-        found = disc_sets.releases(on_disk)
+        found = self._releases_of(game, on_disk)
         release = next((each for each in found if each["discs"]), None)
         if release is None:
             return None
         discs = {position: entry["path"] for position, entry in release["discs"] if entry is not None}
         files = {}
         for entry in release["entries"]:
-            position = next((at for at, each in release["discs"] if each is entry), None)
+            position = next((at for at, each in release["discs"] if each is entry
+                             or ("discs" in game and each is not None and each["hash"] == entry["hash"])), None)
             parsed = disc_sets.parse(os.path.basename(entry["path"])) if position is None else None
             if parsed is not None:
                 position = parsed[2]
             if position is not None:
                 files.setdefault(os.path.realpath(entry["path"]), position)
         first = discs[min(discs)]
-        parsed = disc_sets.parse(os.path.basename(first))
+        parsed = disc_sets.parse(os.path.basename(first)) if is_ra_game(game["gameId"]) else None
         if parsed is not None:
             folder, suffix = os.path.dirname(first), os.path.splitext(first)[1].lower()
             taken = None
@@ -2570,7 +2682,7 @@ class MultiplayerService:
                 "files": files}
 
     def _library_files(self) -> set:
-        return {entry["real"] for game in (self._library() or {}).values() for entry in game["paths"]}
+        return {entry["real"] for game in (self._ra_library() or {}).values() for entry in game["paths"]}
 
     def _folder_names(self, folder: str) -> list:
         try:
@@ -3099,7 +3211,9 @@ class MultiplayerService:
         for game_id in game_ids:
             launch_id = self._launch_id(game_id, self._strip(game_id))
             route, _gate, _detail = self._play_route(launch_id)
-            local, gate, _detail = self._local("couch", launch_id, "", None)
+            local, gate = None, None
+            if not is_non_ra_game(launch_id):
+                local, gate, _detail = self._local("couch", launch_id, "", None)
             marks.append({"gameId": game_id, "launchable": route is not None, "host": gate if local is None else None})
         return {"ok": True, "marks": marks, "tools": self.desktop_tools()}
 
@@ -4477,10 +4591,12 @@ class MultiplayerService:
                 if not gate:
                     outcome = "ready"
                     break
-                tried = self._dolphin_picks.get(fix_game) if gate in PICK_GATES else None
+                pickable = gate in PICK_GATES and (is_ra_game(fix_game) or (target == "play" and is_non_ra_game(fix_game)))
+                tried = self._dolphin_picks.get(fix_game) if pickable else None
                 if tried is not None and self._flatpak_installed(session.DOLPHIN_FLATPAK) is False:
                     gate, detail = "needs_dolphin", {}
-                if gate in PICK_GATES:
+                    pickable = False
+                if pickable:
                     pick = {**PICK_STEP, "path": tried} if tried is not None else dict(PICK_STEP)
                     stages.append({"gate": gate, "detail": detail, "steps": [pick]})
                     steps = steps + [pick]
@@ -4641,7 +4757,7 @@ class MultiplayerService:
         current = room["vote"]
         if current is not None and not current["ended"]:
             return {"ok": False, "error": ERROR_VOTE_OPEN}
-        library = await asyncio.to_thread(self._library) or {}
+        library = await asyncio.to_thread(self._ra_library) or {}
         ids = list(dict.fromkeys(game_ids))
         if not lounge.VOTE_GAMES_MIN <= len(ids) <= lounge.VOTE_GAMES_MAX or any(game not in library for game in ids):
             return {"ok": False, "error": ERROR_VOTE_GAMES}
@@ -4821,7 +4937,7 @@ class MultiplayerService:
                 return {"ok": False, "error": refused}
             if self._room is not None or self._joined is not None:
                 return {"ok": False, "error": ERROR_BUSY}
-            if mode not in proto.MODES:
+            if mode not in proto.MODES or is_non_ra_game(game_id):
                 return {"ok": False, "error": ERROR_NO_GAME}
             online = where == "online"
             server = self._lobby_server() if online else None
@@ -7340,7 +7456,7 @@ class MultiplayerService:
         return {**await lobby_client.list_rooms(server, ulid, page=_wire_page(page, games))}
 
     def _game_ids(self) -> set:
-        return set(self._library() or {})
+        return set(self._ra_library() or {})
 
     def _verdicts(self, rows: list) -> dict:
         with self._verdict_lock:
@@ -8024,7 +8140,7 @@ class MultiplayerService:
         if joined is None or joined["row"]["mode"] != "link":
             return {"ok": False, "error": ERROR_NO_ROOM}
         row = joined["row"]
-        library = self._library() or {}
+        library = self._ra_library() or {}
         players = self._players("link", row)
         games = []
         fallback_on = self._fallback_on()

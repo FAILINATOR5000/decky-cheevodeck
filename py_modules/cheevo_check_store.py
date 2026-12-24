@@ -12,7 +12,9 @@ import cheevo_check_systems as systems
 from utils import (
     NewerSchemaFile,
     ensure_dir,
+    game_id_from_key,
     is_newer_schema,
+    is_non_ra_game,
     is_ra_game,
     load_json_file,
     read_store_file,
@@ -121,6 +123,9 @@ class CheevoCheckStore:
 
     def _picked_path(self) -> Path:
         return self._dir() / "picked_games.json"
+
+    def _picked_nra_path(self) -> Path:
+        return self._dir() / "picked_games_nra.json"
 
     def _folder_systems_path(self) -> Path:
         return self._dir() / "folder_systems.json"
@@ -231,32 +236,36 @@ class CheevoCheckStore:
             return self._unlink(self._results_path()) + self._unlink(self._verify_results_path())
 
     def clear_picked(self) -> list:
-        return self._unlink(self._picked_path())
+        return self._unlink(self._picked_path()) + self._unlink(self._picked_nra_path())
 
     def picked_fingerprint(self):
-        try:
-            stat = self._picked_path().stat()
-        except OSError:
-            return None
-        return (stat.st_mtime_ns, stat.st_size)
+        stamps = (_file_stamp(self._picked_path()), _file_stamp(self._picked_nra_path()))
+        return None if stamps == (None, None) else stamps
 
     def load_picked(self) -> dict:
-        raw = load_json_file(self._picked_path(), {})
-        if is_newer_schema(raw, PICKED_SCHEMA_VERSION):
-            report_newer_schema(self._picked_path())
-            return {}
-        return _clean_picked(raw.get("games") if isinstance(raw, dict) else None)
+        return {**self._load_picks(self._picked_path(), str.isdigit),
+                **self._load_picks(self._picked_nra_path(), _non_ra_key)}
 
-    def _write_picked(self, edit) -> bool:
+    def _load_picks(self, path: Path, owned) -> dict:
+        raw = load_json_file(path, {})
+        if is_newer_schema(raw, PICKED_SCHEMA_VERSION):
+            report_newer_schema(path)
+            return {}
+        return _clean_picked(raw.get("games") if isinstance(raw, dict) else None, owned)
+
+    def _write_picked(self, game_id: int, edit) -> bool:
+        path, owned = self._picked_path(), str.isdigit
+        if is_non_ra_game(game_id):
+            path, owned = self._picked_nra_path(), _non_ra_key
         with self._lock:
-            raw = load_json_file(self._picked_path(), {})
-            games = _clean_picked(raw.get("games") if isinstance(raw, dict) else None)
+            raw = load_json_file(path, {})
+            games = _clean_picked(raw.get("games") if isinstance(raw, dict) else None, owned)
             edit(games)
             try:
-                refuse_newer_file(self._picked_path(), PICKED_SCHEMA_VERSION)
+                refuse_newer_file(path, PICKED_SCHEMA_VERSION)
                 ensure_dir(self._dir())
-                save_json_file(self._picked_path(), {"schemaVersion": PICKED_SCHEMA_VERSION,
-                                                     "games": _clean_picked(games)}, compact=True)
+                save_json_file(path, {"schemaVersion": PICKED_SCHEMA_VERSION, "games": _clean_picked(games, owned)},
+                               compact=True)
             except NewerSchemaFile:
                 return False
             except OSError as e:
@@ -291,10 +300,10 @@ class CheevoCheckStore:
         return True
 
     def save_picked(self, game_id: int, row: dict) -> bool:
-        return self._write_picked(lambda games: games.__setitem__(str(game_id), row))
+        return self._write_picked(game_id, lambda games: games.__setitem__(str(game_id), row))
 
     def forget_picked(self, game_id: int) -> bool:
-        return self._write_picked(lambda games: games.pop(str(game_id), None))
+        return self._write_picked(game_id, lambda games: games.pop(str(game_id), None))
 
     def load_folder_systems(self) -> dict:
         raw = load_json_file(self._folder_systems_path(), {})
@@ -659,12 +668,24 @@ def _picked_text(value, limit: int) -> str:
     return value if isinstance(value, str) and len(value) <= limit else ""
 
 
-def _clean_picked(raw) -> dict:
+def _file_stamp(path: Path):
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
+
+
+def _non_ra_key(key: str) -> bool:
+    return is_non_ra_game(game_id_from_key(key))
+
+
+def _clean_picked(raw, owned=str.isdigit) -> dict:
     games = {}
     for key, row in (raw if isinstance(raw, dict) else {}).items():
         if len(games) >= MAX_PICKED_GAMES:
             break
-        if not isinstance(key, str) or not key.isdigit() or not isinstance(row, dict):
+        if not isinstance(key, str) or not owned(key) or not isinstance(row, dict):
             continue
         path = _picked_text(row.get("path"), 4096)
         ra_hash = _picked_text(row.get("raHash"), 32).lower()

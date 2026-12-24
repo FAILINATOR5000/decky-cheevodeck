@@ -139,10 +139,13 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
     }, [rows, recentIds]);
 
     const allGames = listing?.games;
-    const mosaics = useMemo<Mosaics>(() => ({
-        recent: recentRows.slice(0, MOSAIC_TILES).map(mosaicEntry),
-        all: allGames ? todaysAllSystemsGames(allGames, recentIds).map(mosaicEntry) : NO_ENTRIES
-    }), [recentRows, allGames, recentIds]);
+    const mosaics = useMemo<Mosaics>(() => {
+        const recentTiles = recentRows.slice(0, MOSAIC_TILES);
+        return {
+            recent: recentTiles.map(mosaicEntry),
+            all: allGames ? todaysAllSystemsGames(allGames, recentTiles.map((row) => row.gameId)).map(mosaicEntry) : NO_ENTRIES
+        };
+    }, [recentRows, allGames]);
 
     useEffect(function warmMosaicIcons() {
         if (showIcons) {

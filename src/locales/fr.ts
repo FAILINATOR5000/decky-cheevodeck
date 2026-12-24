@@ -1507,6 +1507,10 @@ const FR: LocaleTable = {
     "No goals match this filter.": "Aucun objectif ne correspond à ce filtre.",
     "No games in this goal yet. Add one to get started.": "Aucun jeu dans cet objectif pour l'instant. Ajoutes-en un pour commencer.",
     "No games match this filter.": "Aucun jeu ne correspond à ce filtre.",
+    "{{count}} games hidden by the {{filter}} filter.": {
+        one: "{{count}} jeu masqué par le filtre {{filter}}.",
+        other: "{{count}} jeux masqués par le filtre {{filter}}."
+    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Introuvable. Le jeu n'a peut-être pas encore de succès, ou il est peut-être classé sous une autre console.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Rien trouvé pour ce système. On dirait que ce système n'a encore aucun jeu avec RetroAchievements.",
     "Auto-Check Mastery Goals": "Vérifier les objectifs automatiquement",
@@ -1835,7 +1839,7 @@ const FR: LocaleTable = {
     "Archive Name Mismatches": "Noms d'archive divergents",
     "Archive Name Mismatches ({{count}})": "Noms d'archive divergents ({{count}})",
     "help_cheevo_check_archive_mismatch": "Des fichiers dont l'archive porte un nom et en contient un autre. C'est en fait une catégorie bonus : ces fichiers sont déjà classés dans les catégories au-dessus, c'est juste une info en plus pour t'aider à vérifier que tu as les bons fichiers. En général c'est sans gravité, comme une version régionale, une révision ou une traduction compressée sous le nom simple.",
-    "help_clear_cheevo_check_results": "Oublie ce que la dernière analyse a trouvé, y compris les résultats de vérification. Cheevo Check redevient comme s'il n'avait jamais été lancé, et le sélecteur de dossier ne s'ouvre plus là où tu as analysé la dernière fois.",
+    "help_clear_cheevo_check_results": "Oublie ce que la dernière analyse a trouvé, y compris les résultats de vérification. Cheevo Check redevient comme s'il n'avait jamais été lancé, et le sélecteur de dossier ne s'ouvre plus là où tu as analysé la dernière fois. Les jeux que RetroAchievements ne prend pas en charge disparaissent de tes listes jusqu'à ta prochaine analyse.",
     "Clear Picked Game Files": "Effacer les fichiers de jeu choisis",
     "help_clear_picked_game_files": "Oublie les fichiers de jeu que tu as choisis pour des jeux que Cheevo Check n'avait pas trouvés, depuis Play Together ou le bouton Jouer. Effacer les résultats de l'analyse ne les touche pas, c'est donc ce bouton qui les retire. Les fichiers eux-mêmes ne sont pas modifiés.",
     "help_clear_cheevo_check_hashes": "La prochaine analyse revérifie chaque fichier depuis zéro. Sur une grosse collection pleine d'archives, cela peut prendre des heures.",
@@ -4033,6 +4037,7 @@ const FR: LocaleTable = {
     "Checking {{file}} with RetroAchievements...": "Vérification de {{file}} auprès de RetroAchievements...",
     "Big games, like GameCube and Wii discs, can take a few minutes. You can close this and keep going.": "Les gros jeux, comme les disques GameCube et Wii, peuvent prendre quelques minutes. Tu peux fermer ceci et continuer.",
     "That file isn't {{game}}, or it's a version RetroAchievements doesn't recognize.": "Ce fichier n'est pas {{game}}, ou c'est une version que RetroAchievements ne reconnaît pas.",
+    "That file isn't {{game}}.": "Ce fichier n'est pas {{game}}.",
     "Couldn't read that file.": "Impossible de lire ce fichier.",
     "Choose {{game}}'s file": "Choisis le fichier de {{game}}",
     "Choose the game's file": "Choisis le fichier du jeu",

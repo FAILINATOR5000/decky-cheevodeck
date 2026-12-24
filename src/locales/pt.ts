@@ -1507,6 +1507,10 @@ const PT: LocaleTable = {
     "No goals match this filter.": "Nenhum objetivo corresponde a este filtro.",
     "No games in this goal yet. Add one to get started.": "Ainda não há jogos neste objetivo. Adicione um para começar.",
     "No games match this filter.": "Nenhum jogo corresponde a este filtro.",
+    "{{count}} games hidden by the {{filter}} filter.": {
+        one: "{{count}} jogo oculto pelo filtro {{filter}}.",
+        other: "{{count}} jogos ocultos pelo filtro {{filter}}."
+    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Não encontrado. O jogo pode ainda não ter conquistas, ou pode estar listado em outro console.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Nada encontrado para este sistema. Parece que este sistema ainda não tem jogos com RetroAchievements.",
     "Auto-Check Mastery Goals": "Verificar Objetivos de Maestria automaticamente",
@@ -1835,7 +1839,7 @@ const PT: LocaleTable = {
     "Archive Name Mismatches": "Nomes de arquivo que não batem",
     "Archive Name Mismatches ({{count}})": "Nomes de arquivo que não batem ({{count}})",
     "help_cheevo_check_archive_mismatch": "Arquivos cujo compactado tem um nome e guarda outra coisa. Na verdade, é uma categoria bônus: esses arquivos já estão nas categorias acima, então isto é só uma informação extra para ajudar você a garantir que tem os arquivos certos. Geralmente é inofensivo, como uma versão regional, uma revisão ou uma tradução compactada com o nome simples.",
-    "help_clear_cheevo_check_results": "Esquece o que a última análise encontrou, incluindo os resultados da verificação. O Cheevo Check volta a parecer que nunca foi executado, e o seletor de pastas deixa de abrir onde analisaste da última vez.",
+    "help_clear_cheevo_check_results": "Esquece o que a última análise encontrou, incluindo os resultados da verificação. O Cheevo Check volta a parecer que nunca foi executado, e o seletor de pastas deixa de abrir onde analisaste da última vez. Os jogos que o RetroAchievements não suporta desaparecem das listas até uma nova análise.",
     "Clear Picked Game Files": "Limpar arquivos de jogo escolhidos",
     "help_clear_picked_game_files": "Esquece os arquivos de jogo que você escolheu para jogos que o Cheevo Check não tinha encontrado, pelo Play Together ou pelo botão Jogar. Limpar os resultados da varredura não mexe neles, então este é o botão que os remove. Os arquivos em si não são tocados.",
     "help_clear_cheevo_check_hashes": "Faz com que a próxima análise volte a verificar cada ficheiro do zero. Numa biblioteca grande cheia de arquivos isso pode demorar horas.",
@@ -4033,6 +4037,7 @@ const PT: LocaleTable = {
     "Checking {{file}} with RetroAchievements...": "Verificando {{file}} com o RetroAchievements...",
     "Big games, like GameCube and Wii discs, can take a few minutes. You can close this and keep going.": "Jogos grandes, como discos de GameCube e Wii, podem levar alguns minutos. Você pode fechar isto e continuar.",
     "That file isn't {{game}}, or it's a version RetroAchievements doesn't recognize.": "Esse arquivo não é {{game}}, ou é uma versão que o RetroAchievements não reconhece.",
+    "That file isn't {{game}}.": "Esse arquivo não é {{game}}.",
     "Couldn't read that file.": "Não foi possível ler esse arquivo.",
     "Choose {{game}}'s file": "Escolha o arquivo de {{game}}",
     "Choose the game's file": "Escolha o arquivo do jogo",

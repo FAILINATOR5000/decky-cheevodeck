@@ -24,6 +24,7 @@ import { forgetGameFile, gameFilePickFailure, useGameFilePick } from "../../util
 import { showManagedModal } from "../../utils/modalRegistry";
 import { requestRoute } from "../../utils/pendingPanelEntry";
 import { gateText } from "../../utils/multiplayerProblems";
+import { isNonRaGame } from "../../utils/raGame";
 import { modalSize } from "../../utils/scale";
 import { useStreamSetup } from "../../utils/streamPlay";
 import { achievementGreen, errorRed, smallTextStyle } from "../../utils/style";
@@ -403,7 +404,9 @@ function FixItModal(props: { language: LanguageCode; request: FixItRequest; clos
                     <div style={{ marginTop: "4px" }}>
                         {checking && (
                             <div style={smallTextStyle()}>
-                                {t(language, "Checking {{file}} with RetroAchievements...", { file: pick.fileName })}
+                                {isNonRaGame(pick.gameId)
+                                    ? t(language, "Checking...")
+                                    : t(language, "Checking {{file}} with RetroAchievements...", { file: pick.fileName })}
                             </div>
                         )}
                         <ProgressBar fraction={percent >= 0 ? percent / 100 : null} />

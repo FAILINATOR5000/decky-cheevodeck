@@ -9,6 +9,7 @@ import { useFixPlan } from "../../utils/fixPlan";
 import { cachedPlayInfo } from "../../utils/playInfoCache";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { playOkSound } from "../../utils/navSound";
+import { isNonRaGame } from "../../utils/raGame";
 import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../../utils/gamepadButtons";
 import { modalSize } from "../../utils/scale";
 import { smallTextStyle } from "../../utils/style";
@@ -136,7 +137,7 @@ export const PickerGameRow = React.memo(function PickerGameRow(props: PickerGame
     const { game, list } = props;
     const { showIcons, metrics } = list;
 
-    const { iconDataUri, cold } = useResilientGameIcon(game.gameId, game.imageIcon, "getGameIconCached (search picker row)");
+    const { iconDataUri, cold } = useResilientGameIcon(isNonRaGame(game.gameId) ? null : game.gameId, game.imageIcon, "getGameIconCached (search picker row)");
 
     const fallbackLetter = game.title.trim().charAt(0).toUpperCase() || "?";
 

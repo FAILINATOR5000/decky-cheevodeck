@@ -5,11 +5,12 @@ import type { SearchGameActions } from "../../hooks/useSearchGameActions";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import { highestAwardLabel } from "../../pages/AllGamesPage";
-import type { MyGame, TrackedSetConsole, TrackedSetPickerGame } from "../../types";
+import type { GameKindFilter, MyGame, TrackedSetConsole, TrackedSetPickerGame } from "../../types";
 import { MOSAIC_TILES, todaysAllSystemsGames } from "../../utils/allSystemsMosaic";
 import { formatInteger } from "../../utils/format";
-import { fetchMyGames, myGamesLoading, rememberMyGamesSystem, useMyGames } from "../../utils/myGames";
+import { fetchMyGames, myGamesLoading, rememberMyGamesSystem, setGameKindFilter, useMyGames } from "../../utils/myGames";
 import { requestRoute } from "../../utils/pendingPanelEntry";
+import { isNonRaGame } from "../../utils/raGame";
 import { getCurrentModalScale } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
 import { compactButtonStyle, modalBodyStyle } from "../../utils/style";
@@ -17,6 +18,7 @@ import type { SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { ErrorText } from "../ui/ErrorText";
 import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
+import { NonRaTag } from "../ui/NonRaTag";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { ConsoleRow, type ConsoleRowListProps } from "./PickerConsoleRow";
 import {
@@ -39,6 +41,9 @@ const ROW_STEP = 40;
 const ROW_LOAD_AHEAD = 12;
 const SENTINEL_ROOT_MARGIN_PX = 600;
 
+const KIND_BUTTON_WIDTH = "100px";
+const NEXT_KIND: Record<GameKindFilter, GameKindFilter> = { ra: "nonRa", nonRa: "all", all: "ra" };
+
 const NO_GAMES: MyGame[] = [];
 const NO_ROWS: TrackedSetPickerGame[] = [];
 const NO_IDS: number[] = [];
@@ -52,6 +57,7 @@ type MyGamesIndex = {
     progress: Map<number, NonNullable<MyGame["progress"]>>;
     elsewhere: Set<number>;
     versions: Map<number, number>;
+    tags: Map<number, string>;
     recentMosaic: SetMosaicEntry[];
     allMosaic: SetMosaicEntry[];
     mosaicGames: TrackedSetPickerGame[];
@@ -65,8 +71,19 @@ export function systemLine(language: LanguageCode, system: string, versions: num
     return system ? `${system} • ${count}` : count;
 }
 
+export function tagLine(tags: string[]): string {
+    return tags.join(" • ");
+}
+
 function systemKeyOf(game: MyGame): string {
     return game.systemId > 0 ? String(game.systemId) : `name:${game.system}`;
+}
+
+function kindLabel(language: LanguageCode, kind: GameKindFilter): string {
+    if (kind === "ra") {
+        return "RA";
+    }
+    return t(language, kind === "nonRa" ? "Non-RA" : "All");
 }
 
 function mosaicEntry(row: TrackedSetPickerGame): SetMosaicEntry {
@@ -81,6 +98,7 @@ function indexMyGames(games: MyGame[], recentIds: number[]): MyGamesIndex {
     const progress = new Map<number, NonNullable<MyGame["progress"]>>();
     const elsewhere = new Set<number>();
     const versions = new Map<number, number>();
+    const tags = new Map<number, string>();
     for (const game of games) {
         const row = {
             gameId: game.gameId,
@@ -109,6 +127,9 @@ function indexMyGames(games: MyGame[], recentIds: number[]): MyGamesIndex {
         if (game.versions && game.versions >= 2) {
             versions.set(game.gameId, game.versions);
         }
+        if (game.tags?.length) {
+            tags.set(game.gameId, tagLine(game.tags));
+        }
     }
     const systems: SystemEntry[] = [];
     for (const [key, system] of names) {
@@ -125,11 +146,11 @@ function indexMyGames(games: MyGame[], recentIds: number[]): MyGamesIndex {
         }
     }
     rowsBySystem.set(RECENT, recent);
-    const recentTiles = recent.slice(0, MOSAIC_TILES);
-    const allTiles = todaysAllSystemsGames(all, recentIds);
+    const recentTiles = recent.filter((row) => row.imageIcon).slice(0, MOSAIC_TILES);
+    const allTiles = todaysAllSystemsGames(all, recentTiles.map((row) => row.gameId));
 
     return { systems: [{ key: ALL, id: ALL_ID, name: "", count: all.length }, ...systems], rowsBySystem, titleKeys, progress, elsewhere,
-        versions, recentMosaic: recentTiles.map(mosaicEntry), allMosaic: allTiles.map(mosaicEntry),
+        versions, tags, recentMosaic: recentTiles.map(mosaicEntry), allMosaic: allTiles.map(mosaicEntry),
         mosaicGames: [...recentTiles, ...allTiles] };
 }
 
@@ -300,6 +321,7 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
                         systems={index.systems}
                         consoles={props.consoles}
                         recentSystemId={recentSystemId ?? listing.recentSystemId ?? 0}
+                        hasRecent={(index.rowsBySystem.get(RECENT) ?? NO_ROWS).length > 0}
                         recentMosaic={index.recentMosaic}
                         allMosaic={index.allMosaic}
                         mosaicGames={index.mosaicGames}
@@ -322,6 +344,7 @@ export function MyGamesSearch(props: MyGamesSearchProps) {
                         progress={index.progress}
                         elsewhere={index.elsewhere}
                         versions={index.versions}
+                        tags={index.tags}
                         query={query}
                         onQueryChange={setQuery}
                         language={language}
@@ -342,6 +365,7 @@ type MyGamesSystemsProps = {
     systems: SystemEntry[];
     consoles: TrackedSetConsole[];
     recentSystemId: number;
+    hasRecent: boolean;
     recentMosaic: SetMosaicEntry[];
     allMosaic: SetMosaicEntry[];
     mosaicGames: TrackedSetPickerGame[];
@@ -424,7 +448,7 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
             </div>
             {props.refreshStatus}
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                {props.recentMosaic.length > 0 && (
+                {props.hasRecent && (
                     <ConsoleRow
                         item={rows.recentGames.item}
                         dimmed={false}
@@ -489,6 +513,7 @@ type MyGamesGameListProps = {
     progress: MyGamesIndex["progress"];
     elsewhere: Set<number>;
     versions: Map<number, number>;
+    tags: Map<number, string>;
     query: string;
     onQueryChange: (next: string) => void;
     language: LanguageCode;
@@ -505,16 +530,18 @@ type MyGamesGameListProps = {
 };
 
 export function MyGamesGameList(props: MyGamesGameListProps) {
-    const { systemKey, systemName, rows, titleKeys, progress, elsewhere, versions, query, onQueryChange, language, showIcons, onPick, actions,
+    const { systemKey, systemName, rows, titleKeys, progress, elsewhere, versions, tags, query, onQueryChange, language, showIcons, onPick, actions,
         onBack } = props;
     const prefix = props.keyPrefix ?? "mygames";
-    const filtered = useMemo(() => {
+    const kindFilter = useMyGames().listing?.kindFilter ?? null;
+    const { filtered, hidden } = useMemo(() => {
+        const ofKind = kindFilter === "all" ? rows : rows.filter((row) => isNonRaGame(row.gameId) === (kindFilter === "nonRa"));
         const wanted = searchKey(query.trim());
-        if (!wanted) {
-            return rows;
-        }
-        return rows.filter((row) => (titleKeys.get(row.gameId) ?? "").includes(wanted));
-    }, [rows, titleKeys, query]);
+        return {
+            filtered: wanted ? ofKind.filter((row) => (titleKeys.get(row.gameId) ?? "").includes(wanted)) : ofKind,
+            hidden: rows.length - ofKind.length
+        };
+    }, [rows, titleKeys, query, kindFilter]);
 
     const gameWindow = useSlidingWindow({
         items: filtered,
@@ -528,7 +555,7 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
         fullSteps: true,
         prefetchDistance: ROW_LOAD_AHEAD,
         sentinelRootMarginPx: SENTINEL_ROOT_MARGIN_PX,
-        resetKey: `${prefix}:${systemKey}:${query}:${filtered.length > 0}`
+        resetKey: `${prefix}:${systemKey}:${query}:${kindFilter}:${filtered.length > 0}`
     });
     const mountedGames = gameWindow.mountedItems;
 
@@ -567,11 +594,21 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
             },
             detail: (game) => {
                 const counts = progress.get(game.gameId);
+                const gameTags = tags.get(game.gameId);
+                const system = (
+                    <div style={pickerDetailStyle(metrics)}>
+                        {systemLine(language, game.consoleName || t(language, "Unknown console"), versions.get(game.gameId))}
+                    </div>
+                );
                 return (
                     <>
-                        <div style={pickerDetailStyle(metrics)}>
-                            {systemLine(language, game.consoleName || t(language, "Unknown console"), versions.get(game.gameId))}
-                        </div>
+                        {isNonRaGame(game.gameId) ? (
+                            <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "6px", minWidth: 0 }}>
+                                <NonRaTag language={language} fontSize={metrics.bodyFontSize * 0.85} style={{ flexShrink: 0 }} />
+                                {system}
+                            </div>
+                        ) : system}
+                        {gameTags && <div style={pickerDetailStyle(metrics)}>{gameTags}</div>}
                         {counts && (
                             <div style={pickerDetailStyle(metrics)}>
                                 {counts.maxPossible > 0
@@ -603,7 +640,7 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
             actions,
             removeFromCollection: removable ? removeAndLand : undefined
         };
-    }, [language, showIcons, progress, elsewhere, versions, actions?.version, prefix, removable]);
+    }, [language, showIcons, progress, elsewhere, versions, tags, actions?.version, prefix, removable]);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "10px" }}>
@@ -631,12 +668,35 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
                         onChange={(e: any) => onQueryChange(e?.target?.value ?? "")}
                     />
                 </div>
+                {kindFilter !== null && (
+                    <FocusTarget focusKey={`${prefix}:kind`}>
+                        <DialogButton
+                            onClick={() => setGameKindFilter(NEXT_KIND[kindFilter])}
+                            style={{ ...compactButtonStyle, minWidth: KIND_BUTTON_WIDTH }}
+                        >
+                            {kindLabel(language, kindFilter)}
+                        </DialogButton>
+                    </FocusTarget>
+                )}
                 {props.refresh}
             </Focusable>
             {props.refreshStatus}
 
             {query.trim() !== "" && filtered.length === 0 && (
                 <div style={modalBodyStyle()}>{t(language, "No games match that search.")}</div>
+            )}
+
+            {!query.trim() && filtered.length === 0 && kindFilter !== null && hidden > 0 && (
+                <div style={modalBodyStyle()}>{t(language, "No games match this filter.")}</div>
+            )}
+
+            {kindFilter !== null && hidden > 0 && (
+                <div style={modalBodyStyle()}>
+                    {t(language, "{{count}} games hidden by the {{filter}} filter.", {
+                        count: hidden,
+                        filter: kindLabel(language, kindFilter)
+                    })}
+                </div>
             )}
 
             {rows.length === 0 && !query.trim() && props.emptyText && (

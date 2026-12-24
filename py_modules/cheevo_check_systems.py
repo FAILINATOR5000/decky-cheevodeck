@@ -22,6 +22,8 @@ was never in there. Arcade gets its own path through the scanner instead, and
 its container is opened only to prove that it opens.
 """
 
+import os
+
 
 class System:
     """One console: how to hash it, what to call it, where its ROMs live."""
@@ -511,6 +513,14 @@ UNSUPPORTED_FOLDERS = frozenset(_fold(name) for name in (
     "ps3", "playstation3", "psvita", "vita", "playstationvita",
 ))
 
+ARCADE = 27
+ARCADE_DEVICE_SETS = frozenset((
+    "neogeo", "aes", "neocd", "neocdz", "pgm", "qsound", "naomi", "naomi2", "naomigd", "hod2bios", "f355bios",
+    "airlbios", "awbios", "atarisy1", "stvbios", "decocass", "isgsm", "midssio", "nmk004", "skns", "ym2608", "cchip",
+    "bubsys", "namcoc69", "namcoc70", "namcoc75", "coleco", "fdsbios", "msx", "ngp", "spectrum", "spec128",
+    "spec1282a", "channelf",
+))
+
 _BY_FOLDER = {}
 for _system in SYSTEMS:
     for _alias in _system.folders:
@@ -699,6 +709,10 @@ def describe_unsupported_folders() -> str:
 
 def by_console_id(console_id):
     return _BY_CONSOLE_ID.get(console_id)
+
+
+def is_arcade_device(console_id, path) -> bool:
+    return console_id == ARCADE and os.path.splitext(os.path.basename(path))[0].lower() in ARCADE_DEVICE_SETS
 
 
 _MAKER_PREFIXES = (

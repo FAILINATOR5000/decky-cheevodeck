@@ -796,6 +796,7 @@ _KNOBS = (
     Knob("cheevoCheckLastSystemId", default=0),
     Knob("myGamesLastSystemId", default=0),
     Knob("gameSearchTab", default="mine"),
+    Knob("gameKindFilter", default="ra"),
     Knob("socialEntryDefault", default="friends", normalize=True),
     Knob("savedCommentsPrefs", factory=_default_saved_comments_prefs, normalize=True),
     Knob("activityCardAction", default="achievement", normalize=True),
@@ -3057,6 +3058,22 @@ class SettingsStore:
             cfg["gameSearchTab"] = next_tab
             self.save_config(cfg)
             return next_tab
+
+    _GAME_KIND_FILTERS = ("ra", "nonRa", "all")
+
+    def get_game_kind_filter(self, cfg: dict | None = None) -> str:
+        source = self.load_config() if cfg is None else cfg
+        value = source.get("gameKindFilter")
+        return value if value in self._GAME_KIND_FILTERS else "ra"
+
+    def update_game_kind_filter(self, value) -> str:
+        next_filter = value if value in self._GAME_KIND_FILTERS else "ra"
+
+        with self._config_lock:
+            cfg = self.ensure_display_settings(self.load_config())
+            cfg["gameKindFilter"] = next_filter
+            self.save_config(cfg)
+            return next_filter
 
     _SOCIAL_ENTRY_DEFAULT_OPTIONS = ("friends", "favorites", "activity", "subscribedDiscussions", "newsEvents", "lastUsed")
 

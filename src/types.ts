@@ -2040,12 +2040,15 @@ export type MyGame = {
     onDevice: boolean;
     achievements?: number;
     versions?: number;
+    tags?: string[];
     progress: {
         numAwarded: number;
         maxPossible: number;
         highestAwardKind: string | null;
     } | null;
 };
+
+export type GameKindFilter = "ra" | "nonRa" | "all";
 
 export type MyGamesList = {
     ok: boolean;
@@ -2056,6 +2059,7 @@ export type MyGamesList = {
     recentSystemId: number;
     recentGameIds: number[];
     searchTab: "mine" | "collections" | "all";
+    kindFilter: GameKindFilter | null;
     needsSettings?: boolean;
     error?: string;
 };

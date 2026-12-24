@@ -1507,6 +1507,10 @@ const DE: LocaleTable = {
     "No goals match this filter.": "Keine Ziele passen zu diesem Filter.",
     "No games in this goal yet. Add one to get started.": "Noch keine Spiele in diesem Ziel. Füge eines hinzu, um zu beginnen.",
     "No games match this filter.": "Keine Spiele passen zu diesem Filter.",
+    "{{count}} games hidden by the {{filter}} filter.": {
+        one: "{{count}} Spiel durch den Filter {{filter}} ausgeblendet.",
+        other: "{{count}} Spiele durch den Filter {{filter}} ausgeblendet."
+    },
     "Not found. The game may not have achievements yet, or may be listed under a different console.": "Nicht gefunden. Das Spiel hat vielleicht noch keine Erfolge oder ist unter einer anderen Konsole gelistet.",
     "Nothing found for this system. It seems this system has no games with RetroAchievements yet.": "Für dieses System wurde nichts gefunden. Anscheinend gibt es für dieses System noch keine Spiele mit RetroAchievements.",
     "Auto-Check Mastery Goals": "Meisterziele automatisch prüfen",
@@ -1835,7 +1839,7 @@ const DE: LocaleTable = {
     "Archive Name Mismatches": "Abweichende Archivnamen",
     "Archive Name Mismatches ({{count}})": "Abweichende Archivnamen ({{count}})",
     "help_cheevo_check_archive_mismatch": "Dateien, deren Archiv anders heißt als das, was darin steckt. Das ist eigentlich eine Bonus-Kategorie: Diese Dateien sind bereits in die Kategorien oben einsortiert, das hier ist nur eine Zusatzinfo, damit du sicher sein kannst, die richtigen Dateien zu haben. Meistens ist es harmlos, etwa eine Regionalfassung, eine Revision oder eine Übersetzung, die unter dem schlichten Namen gepackt wurde.",
-    "help_clear_cheevo_check_results": "Verwirft, was der letzte Scan gefunden hat, samt der Prüfergebnisse. Cheevo Check sieht danach aus, als wäre es nie gelaufen, und die Ordnerauswahl öffnet nicht mehr dort, wo du zuletzt gescannt hast.",
+    "help_clear_cheevo_check_results": "Verwirft, was der letzte Scan gefunden hat, samt der Prüfergebnisse. Cheevo Check sieht danach aus, als wäre es nie gelaufen, und die Ordnerauswahl öffnet nicht mehr dort, wo du zuletzt gescannt hast. Spiele, die RetroAchievements nicht unterstützt, verschwinden aus deinen Listen, bis du erneut scannst.",
     "Clear Picked Game Files": "Ausgewählte Spieldateien löschen",
     "help_clear_picked_game_files": "Vergisst die Spieldateien, die du für Spiele ausgewählt hast, die Cheevo Check nicht gefunden hatte, über Play Together oder den Spielen-Knopf. Das Löschen der Scan-Ergebnisse lässt sie stehen, deshalb entfernt dieser Knopf sie. Die Dateien selbst bleiben unangetastet.",
     "help_clear_cheevo_check_hashes": "Der nächste Scan prüft jede Datei wieder von Grund auf. Bei einer großen Sammlung voller Archive kann das Stunden dauern.",
@@ -4000,6 +4004,7 @@ const DE: LocaleTable = {
     "Checking {{file}} with RetroAchievements...": "{{file}} wird mit RetroAchievements geprüft...",
     "Big games, like GameCube and Wii discs, can take a few minutes. You can close this and keep going.": "Große Spiele wie GameCube- und Wii-Discs können ein paar Minuten dauern. Du kannst das hier schließen und weitermachen.",
     "That file isn't {{game}}, or it's a version RetroAchievements doesn't recognize.": "Diese Datei ist nicht {{game}} oder eine Version, die RetroAchievements nicht kennt.",
+    "That file isn't {{game}}.": "Diese Datei ist nicht {{game}}.",
     "Couldn't read that file.": "Diese Datei konnte nicht gelesen werden.",
     "Choose {{game}}'s file": "Datei für {{game}} auswählen",
     "Choose the game's file": "Spieldatei auswählen",

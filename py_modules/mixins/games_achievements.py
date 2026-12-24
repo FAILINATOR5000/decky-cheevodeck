@@ -4,7 +4,7 @@ import time
 import decky
 
 from cheevo_check_systems import by_console_id
-from non_ra_index_store import held_ids
+from non_ra_index_store import held_ids, picked_entry
 from services.current_game_service import settle_current_game
 from utils import frontend_error, is_game_id, is_non_ra_game, is_ra_game, norm_game_id, to_int
 
@@ -389,7 +389,7 @@ class GamesAchievementsMixin(PluginContext):
         return slot, None if pressed else resolve(look.get("running"))
 
     def _current_game_row(self, game_id, answer, held=None) -> dict:
-        entry = self.non_ra_index.entries().get(game_id) or held or {}
+        entry = self._non_ra_entry(game_id) or held or {}
         return {"gameId": game_id, "answer": answer, "title": entry.get("title", ""),
                 "systemId": entry.get("systemId", 0)}
 
@@ -587,16 +587,25 @@ class GamesAchievementsMixin(PluginContext):
         return result
 
     def _non_ra_game_sync(self, game_id):
-        entry = None
+        entry = {}
         if self.settings_store.front_end_on(self.settings_store.load_config()):
-            entry = self.non_ra_index.entries().get(game_id)
-        if entry is None:
+            entry = self._non_ra_entry(game_id)
+        if not entry:
             return {"payload": None, "error": "This game isn't on this device anymore."}
         return {"payload": self._non_ra_payload(game_id, entry["title"], entry["systemId"])}
 
+    def _non_ra_entry(self, game_id) -> dict:
+        entry = self.non_ra_index.entries().get(game_id)
+        if entry is not None:
+            return entry
+        for key, pick in self.cheevo_check_store.load_picked().items():
+            if is_non_ra_game(to_int(key, 0)) and self.non_ra_index.resolve(to_int(key, 0)) == game_id:
+                return picked_entry(pick)
+        return {}
+
     def _non_ra_payload(self, game_id, title, system_id):
         system = by_console_id(system_id)
-        entry = self.non_ra_index.entries().get(game_id) or {}
+        entry = self._non_ra_entry(game_id)
         return {
             **self.current_game_service.empty_game_payload(),
             "gameId": game_id,

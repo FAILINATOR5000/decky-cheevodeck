@@ -4,7 +4,7 @@ import time
 import decky
 from mixins._context import PluginContext
 from services.friends_service import _parse_ra_utc_timestamp
-from utils import is_ra_game, norm_game_id, to_int
+from utils import is_non_ra_game, is_ra_game, norm_game_id, to_int
 
 
 MY_GAMES_STALE_SECONDS = 6 * 60 * 60
@@ -47,6 +47,7 @@ class MyGamesMixin(PluginContext):
             "recentSystemId": self.settings_store.get_my_games_last_system_id(cfg),
             "recentGameIds": self.recent_games_store.list_ids(),
             "searchTab": self.settings_store.get_game_search_tab(cfg),
+            "kindFilter": self.settings_store.get_game_kind_filter(cfg) if self.settings_store.front_end_on(cfg) else None,
         }
 
     async def note_game_played(self, game_id=0):
@@ -88,6 +89,12 @@ class MyGamesMixin(PluginContext):
             "gameSearchTab": self.settings_store.update_game_search_tab(tab),
         }
 
+    async def save_game_kind_filter(self, value):
+        return {
+            "ok": True,
+            "gameKindFilter": self.settings_store.update_game_kind_filter(value),
+        }
+
     async def game_collections_list(self):
         return await self._collections_call("list", self.game_collections_store.list_all)
 
@@ -108,10 +115,19 @@ class MyGamesMixin(PluginContext):
 
     async def _collections_call(self, what, method, *args):
         try:
-            return await asyncio.to_thread(method, *args)
+            return await asyncio.to_thread(self._shown_collections, method, *args)
         except Exception as e:
             decky.logger.warning("collections: %s failed: %s", what, type(e).__name__)
             return {"ok": False, "error": "saveFailed"}
+
+    def _shown_collections(self, method, *args) -> dict:
+        result = method(*args)
+        if "collections" not in result or self.settings_store.front_end_on(self.settings_store.load_config()):
+            return result
+        return {**result, "collections": [
+            {**collection, "games": [game for game in collection["games"] if not is_non_ra_game(game["gameId"])]}
+            for collection in result["collections"]
+        ]}
 
     async def refresh_my_games(self):
         cfg = self.settings_store.load_config()

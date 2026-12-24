@@ -44,9 +44,7 @@ function AddToCollectionModal(props: AddToCollectionModalProps) {
     const closedRef = useRef(false);
 
     useEffect(() => {
-        if (collections === null) {
-            loadGameCollections();
-        }
+        loadGameCollections();
     }, []);
 
     const sorted = useMemo(() => sortedCollections(collections ?? [], language), [collections, language]);

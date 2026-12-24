@@ -26,7 +26,7 @@ import { searchKey } from "../../utils/searchText";
 import { compactButtonStyle, modalBodyStyle } from "../../utils/style";
 import { FocusTarget } from "../ui/FocusTarget";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
-import { MyGamesGameList } from "./MyGamesSearch";
+import { MyGamesGameList, tagLine } from "./MyGamesSearch";
 import { pickerRowMetrics, useWarmWindowIcons } from "./PickerGameRow";
 
 const NAV_ENTER_MAINTAIN_Y = 3;
@@ -44,6 +44,7 @@ type CollectionIndex = {
     progress: Map<number, NonNullable<MyGame["progress"]>>;
     elsewhere: Set<number>;
     versions: Map<number, number>;
+    tags: Map<number, string>;
 };
 
 function indexCollection(games: CollectionGame[], listing: MyGamesList | null): CollectionIndex {
@@ -53,6 +54,7 @@ function indexCollection(games: CollectionGame[], listing: MyGamesList | null): 
     const progress = new Map<number, NonNullable<MyGame["progress"]>>();
     const elsewhere = new Set<number>();
     const versions = new Map<number, number>();
+    const tags = new Map<number, string>();
     for (const saved of games) {
         const mine = live.get(saved.gameId);
         const row = mine
@@ -81,9 +83,12 @@ function indexCollection(games: CollectionGame[], listing: MyGamesList | null): 
         if (mine?.versions && mine.versions >= 2) {
             versions.set(row.gameId, mine.versions);
         }
+        if (mine?.tags?.length) {
+            tags.set(row.gameId, tagLine(mine.tags));
+        }
     }
     rows.sort(byTitle);
-    return { rows, titleKeys, progress, elsewhere, versions };
+    return { rows, titleKeys, progress, elsewhere, versions, tags };
 }
 
 type MyCollectionsSearchProps = {
@@ -307,6 +312,7 @@ export function MyCollectionsSearch(props: MyCollectionsSearchProps) {
                         progress={index.progress}
                         elsewhere={index.elsewhere}
                         versions={index.versions}
+                        tags={index.tags}
                         query={query}
                         onQueryChange={setQuery}
                         language={language}

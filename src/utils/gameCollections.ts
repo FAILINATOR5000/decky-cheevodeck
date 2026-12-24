@@ -11,6 +11,7 @@ import {
 import { t, type LanguageCode } from "../locales";
 import type { CollectionGame, GameCollection, GameCollectionsResponse, TrackedSetPickerGame } from "../types";
 import { logError } from "./errors";
+import { isRaGame } from "./raGame";
 
 export const FAVORITES_ID = "favorites";
 export const COLLECTION_NAME_MAX = 40;
@@ -92,7 +93,7 @@ export function sortedCollections(list: GameCollection[], language: LanguageCode
 }
 
 export function collectionMosaic(collection: GameCollection): CollectionGame[] {
-    return [...collection.games].sort(byTitle).slice(0, 4);
+    return collection.games.filter((game) => isRaGame(game.gameId)).sort(byTitle).slice(0, 4);
 }
 
 export function mosaicGames(favorites: GameCollection | null, mounted: GameCollection[]): CollectionGame[] {

@@ -15,12 +15,13 @@ import { useGameFilePick } from "../utils/gameFilePick";
 import { BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../utils/gamepadButtons";
 import { rememberMultiplayerGame, rememberMultiplayerPage } from "../utils/multiplayerChoices";
 import { useMultiplayerRoomRole } from "../utils/multiplayerRoomState";
-import { useMyGames } from "../utils/myGames";
+import { readMyGames, useMyGames } from "../utils/myGames";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
 import { requestPanelEntry } from "../utils/pendingPanelEntry";
 import { openPanelOn, quickAccessIsHidden } from "../utils/quickAccess";
 import { cachedPlayInfo, rememberPlayInfo } from "../utils/playInfoCache";
 import { playChosen } from "../utils/playLaunch";
+import { isNonRaGame } from "../utils/raGame";
 import { confirmAmber, errorRed } from "../utils/style";
 
 export type SearchGameActions = {
@@ -124,8 +125,12 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             .catch((e) => logError("search: couldn't check which games can launch and host", e));
     }
 
+    function canPlay(gameId: number) {
+        return live.current.owned.has(gameId) || isNonRaGame(gameId);
+    }
+
     function wanted(gameId: number) {
-        return Boolean(live.current.props.showPlayButton) && live.current.owned.has(gameId) && !tried.has(gameId);
+        return Boolean(live.current.props.showPlayButton) && canPlay(gameId) && !tried.has(gameId);
     }
 
     function pump() {
@@ -213,7 +218,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
     }
 
     function hints(game: TrackedSetPickerGame, inCollection: boolean, removeArmed: boolean): ButtonHint[] {
-        const { props, blocked, inRoom, owned } = live.current;
+        const { props, blocked, inRoom } = live.current;
         const language = props.language;
         const shown: ButtonHint[] = [{ button: "a", label: withMark(t(language, "Info"), false) }];
         let collectLabel = withMark(t(language, inCollection ? "Remove from Collection" : "Add to Collection"), false);
@@ -221,7 +226,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             collectLabel = <span style={{ color: confirmAmber }}>{t(language, "Press again to remove")}</span>;
         }
         const collect: ButtonHint = { button: "l2", label: collectLabel };
-        if (!owned.has(game.gameId) || !props.showPlayButton) {
+        if (!canPlay(game.gameId) || !props.showPlayButton) {
             shown.push(collect);
             return shown;
         }
@@ -230,7 +235,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         if (!blocked) {
             const hostMark = inRoom || (known?.host !== undefined && known.host !== null);
             shown.push({ button: "y", label: withMark(t(language, "play_game"), unplayable) });
-            if (props.showHost) {
+            if (props.showHost && !isNonRaGame(game.gameId)) {
                 shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
             }
         }
@@ -359,7 +364,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             return;
         }
         const { showPlayButton, showHost } = live.current.props;
-        if (busy || !showPlayButton || !live.current.owned.has(game.gameId)) {
+        if (busy || !showPlayButton || !canPlay(game.gameId)) {
             return;
         }
         if (button === BUTTON_TRIGGER_RIGHT) {
@@ -372,7 +377,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         if (button === BUTTON_OPTIONS) {
             play(game);
         }
-        else if (button === BUTTON_SECONDARY && showHost) {
+        else if (button === BUTTON_SECONDARY && showHost && !isNonRaGame(game.gameId)) {
             void host(game);
         }
     }
@@ -384,7 +389,7 @@ export function useSearchGameActions(props: SearchGameActionsProps): SearchGameA
     const running = useSyncExternalStore(subscribeRunningApp, runningAppSnapshot);
     const roomRole = useMultiplayerRoomRole();
     const fixPlan = useFixPlan();
-    const gameFilesChanged = useGameFilePick().changed;
+    const { pick, changed: gameFilesChanged } = useGameFilePick();
     const [listed, setListed] = useState(0);
     const blocked = anyGameRunning() || launchInFlight();
     const listing = useMyGames().listing;
@@ -398,6 +403,17 @@ export function useSearchGameActions(props: SearchGameActionsProps): SearchGameA
     useEffect(() => {
         calls.forget();
     }, [fixPlan.finished, gameFilesChanged]);
+
+    const pickSeen = useRef(pick);
+    useEffect(() => {
+        if (pickSeen.current === pick) {
+            return;
+        }
+        pickSeen.current = pick;
+        if (pick?.state === "done" && isNonRaGame(pick.gameId)) {
+            void readMyGames();
+        }
+    }, [pick]);
 
     useEffect(() => {
         calls.ownedChanged();

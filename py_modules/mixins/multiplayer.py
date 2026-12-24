@@ -5,7 +5,8 @@ import decky
 import retroarch_menu_hotkey as menu_hotkey
 import retroarch_quit_hotkey as quit_hotkey
 from mixins._context import PluginContext
-from utils import is_game_id, is_ra_game, to_int
+from non_ra_index_store import picked_entry
+from utils import is_game_id, is_non_ra_game, is_ra_game, to_int
 
 
 class MultiplayerMixin(PluginContext):
@@ -43,8 +44,11 @@ class MultiplayerMixin(PluginContext):
 
     async def multiplayer_pick_game_file(self, game_id: int = 0, path: str = ""):
         game_id, path = to_int(game_id, 0), str(path or "")
-        if not is_ra_game(game_id) or not path.startswith("/"):
+        game_id = await asyncio.to_thread(self.non_ra_index.resolve, game_id)
+        if not is_game_id(game_id) or not path.startswith("/"):
             return {"ok": False, "error": "unreadable"}
+        if is_non_ra_game(game_id):
+            return await asyncio.to_thread(self._pick_non_ra_file, game_id, path)
         web_api_key = str(self.settings_store.load_config().get("webApiKey", "")).strip()
         if not web_api_key:
             return {"ok": False, "error": "no_account"}
@@ -55,6 +59,12 @@ class MultiplayerMixin(PluginContext):
             decky.logger.info("multiplayer: couldn't read RA's data for a picked file (%s)", type(e).__name__)
             return {"ok": False, "error": "no_network"}
         return await asyncio.to_thread(self.multiplayer_service.pick_game_file, game_id, path, game, hashes)
+
+    def _pick_non_ra_file(self, game_id: int, path: str) -> dict:
+        system_id = self.non_ra_index.console_of(game_id)
+        entry = self.non_ra_index.entries().get(game_id) or picked_entry({"path": path, "systemId": system_id})
+        hashes = [{"md5": digest} for digest in self.non_ra_index.hashes_of(game_id)]
+        return self.multiplayer_service.pick_game_file(game_id, path, {"ConsoleID": system_id, "Title": entry["title"]}, hashes)
 
     def _picked_game_ra_data(self, game_id: int, web_api_key: str):
         game = self.ra.get_game(game_id, web_api_key)

@@ -259,6 +259,12 @@ def _clean_entry(entry):
     return clean, recompute
 
 
+def picked_entry(pick: dict) -> dict:
+    import rom_titles
+    title, tags = rom_titles.title_and_tags(rom_titles.title_source(os.path.basename(pick["path"])))
+    return {"title": title, "systemId": pick["systemId"], "tags": tags}
+
+
 def _retitle(entry: dict, rom_titles) -> None:
     if entry.get("playlist"):
         name = os.path.splitext(os.path.basename(entry["playlist"]))[0]
@@ -671,6 +677,12 @@ class NonRaIndexStore:
             self._load_unlocked()
             import non_ra_promotion
             return non_ra_promotion.hashes_of(self._ids or {}, game_id)
+
+    def console_of(self, game_id: int) -> int:
+        with self._lock:
+            self._load_unlocked()
+            row = (self._ids or {}).get(game_id)
+            return int(row["seed"].partition(":")[0]) if row is not None else 0
 
     def console_ids(self) -> set:
         with self._lock:

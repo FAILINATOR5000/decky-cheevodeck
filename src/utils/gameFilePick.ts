@@ -4,6 +4,7 @@ import { multiplayerForgetPickedGame, multiplayerPickGameFile, multiplayerPickSt
 import { openPathPicker } from "../components/pickers/FilePickerModal";
 import { t, type LanguageCode } from "../locales";
 import { logError } from "./errors";
+import { isNonRaGame } from "./raGame";
 
 export type GameFilePick = {
     gameId: number;
@@ -43,6 +44,9 @@ export function noteGameFilesChanged() {
 }
 
 export function gameFilePickFailure(language: LanguageCode, pick: GameFilePick): string {
+    if (pick.error === "not_this_game" && isNonRaGame(pick.gameId)) {
+        return t(language, "That file isn't {{game}}.", { game: pick.title });
+    }
     if (pick.error === "not_this_game") {
         return t(language, "That file isn't {{game}}, or it's a version RetroAchievements doesn't recognize.", { game: pick.title });
     }
