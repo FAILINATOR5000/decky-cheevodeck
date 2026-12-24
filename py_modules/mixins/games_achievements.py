@@ -359,6 +359,8 @@ class GamesAchievementsMixin(PluginContext):
             pressed = look.get("presses") != presses
             if reported is not None and not (pressed and self._last_ra_answer == (account_key, None)):
                 self._last_ra_answer = (account_key, reported)
+            if not pressed:
+                self._left_game = None
             if not self.settings_store.front_end_on(cfg):
                 return answer
             held = self.cache_store.load_current_game()
@@ -460,12 +462,15 @@ class GamesAchievementsMixin(PluginContext):
             elif last != game_id:
                 self._last_ra_answer = (account_key, None)
             self.cache_store.save_current_game(row)
+            left = held or (self._left_game[2] if self._left_game and self._left_game[0] == account_key else None)
+            saved = norm_game_id(self.cache_store.load_payload()["meta"].get("gameId"))
+            self._left_game = (account_key, game_id, left) if row is None and left and saved != game_id else None
             self._presses += 1
             presses = self._presses
         if (held or {}).get("gameId") != (row or {}).get("gameId"):
             self.current_game_service.forget_memories_seed()
-        if tell and (held or row) and self._active_ra_user(cfg) and str(cfg.get("webApiKey", "")).strip():
-            payload = self._shown_payload()
+        if tell and (left or row) and self._active_ra_user(cfg) and str(cfg.get("webApiKey", "")).strip():
+            payload = self._payload_running(None)
             if payload and presses == self._presses:
                 self._emit_from_thread(CURRENT_GAME_EVENT, payload)
 
@@ -563,9 +568,24 @@ class GamesAchievementsMixin(PluginContext):
             row = self._current_game_row(game_id, None)
             if row["systemId"]:
                 return self._non_ra_payload(game_id, row["title"], row["systemId"])
-        if is_ra_game(game_id):
-            return self.cache_store.load_payload().get("payload") or self._shown_payload()
-        return self._shown_payload()
+        cached = self.cache_store.load_payload().get("payload") or {}
+        started, left = self._ra_takeover(game_id if is_ra_game(game_id) else None)
+        if started is None:
+            return self._shown_payload()
+        if cached and (left is None or self.current_game_service.base_set(started, cached.get("gameId"), self.set_index.sets_for) == cached.get("gameId")):
+            return cached
+        return self._non_ra_payload(left["gameId"], left["title"], left["systemId"]) if left else self._shown_payload()
+
+    def _ra_takeover(self, running) -> tuple:
+        cfg = self.settings_store.load_config()
+        if not self.settings_store.front_end_on(cfg):
+            return None, None
+        started, left = running, self.cache_store.load_current_game()
+        if self._left_game is not None and self._left_game[0] == self._user_dir_key(cfg):
+            started, left = running or self._left_game[1], left or self._left_game[2]
+        if left is not None:
+            left = {**left, "gameId": self.non_ra_index.resolve(left["gameId"])}
+        return started, left if left is not None and is_non_ra_game(left["gameId"]) else None
 
     def _shown_payload(self):
         if self.settings_store.front_end_on(self.settings_store.load_config()):

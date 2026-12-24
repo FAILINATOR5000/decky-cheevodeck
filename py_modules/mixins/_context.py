@@ -156,6 +156,7 @@ class PluginContext:
     _running_look: tuple[asyncio.Future, float, int] | None
     _presses: int
     _last_ra_answer: tuple[str, int | None] | None
+    _left_game: tuple[str, int, dict] | None
     _es_de_read: int | None
     _es_de_reading: tuple[asyncio.Future, float] | None
     _store_call_lock: asyncio.Lock

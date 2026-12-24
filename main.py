@@ -1091,6 +1091,7 @@ class Plugin(
         self._running_look = None
         self._presses = 0
         self._last_ra_answer = None
+        self._left_game = None
         self._es_de_read = None
         self._es_de_reading = None
 
