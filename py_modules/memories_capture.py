@@ -117,23 +117,28 @@ def rom_path_for_app(app_id, home=None):
 
 
 def running_roms(pids) -> list:
-    found = {}
+    arguments = []
     for pid in pids:
         try:
             raw = Path(f"/proc/{pid}/cmdline").read_bytes()[:_MAX_PROC_ROM_SCAN]
         except OSError:
             continue
-        for token in raw.split(b"\x00"):
-            argument = token.decode("utf-8", "ignore")
-            suffix = Path(argument).suffix.lower()
-            if suffix not in _ROM_SUFFIXES and suffix != ".m3u":
+        arguments.extend(token.decode("utf-8", "ignore") for token in raw.split(b"\x00"))
+    return roms_in(arguments)
+
+
+def roms_in(arguments) -> list:
+    found = {}
+    for argument in arguments:
+        suffix = Path(argument).suffix.lower()
+        if suffix not in _ROM_SUFFIXES and suffix != ".m3u":
+            continue
+        for path in steam_shortcuts.expand_playlist(argument) if suffix == ".m3u" else [argument]:
+            try:
+                if os.path.isfile(path):
+                    found.setdefault(os.path.realpath(path), path)
+            except OSError:
                 continue
-            for path in steam_shortcuts.expand_playlist(argument) if suffix == ".m3u" else [argument]:
-                try:
-                    if os.path.isfile(path):
-                        found.setdefault(os.path.realpath(path), path)
-                except OSError:
-                    continue
     return list(found.values())
 
 

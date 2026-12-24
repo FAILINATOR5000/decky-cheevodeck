@@ -2,12 +2,15 @@ import asyncio
 import time
 
 import decky
+import es_de_log
 
 from cheevo_check_systems import by_console_id
 from non_ra_index_store import held_ids, picked_entry
+from recent_games_store import newest_played
 from services.current_game_service import settle_current_game
-from utils import frontend_error, is_game_id, is_non_ra_game, is_ra_game, norm_game_id, to_int
+from utils import frontend_error, is_game_id, is_non_ra_game, is_ra_game, load_json_file, norm_game_id, save_json_file, to_int
 
+from memories_capture import roms_in
 from mixins._context import PluginContext
 
 LIST_STALE_SECONDS = 30 * 24 * 60 * 60
@@ -438,7 +441,7 @@ class GamesAchievementsMixin(PluginContext):
             return held["answer"]
         return norm_game_id(self.cache_store.load_payload()["meta"].get("gameId"))
 
-    def _take_current_game(self, game_id) -> None:
+    def _take_current_game(self, game_id, tell=True) -> None:
         cfg = self.settings_store.load_config()
         game_id = self.non_ra_index.resolve(game_id)
         if not self.settings_store.front_end_on(cfg) or not is_game_id(game_id):
@@ -461,7 +464,7 @@ class GamesAchievementsMixin(PluginContext):
             presses = self._presses
         if (held or {}).get("gameId") != (row or {}).get("gameId"):
             self.current_game_service.forget_memories_seed()
-        if (held or row) and self._active_ra_user(cfg) and str(cfg.get("webApiKey", "")).strip():
+        if tell and (held or row) and self._active_ra_user(cfg) and str(cfg.get("webApiKey", "")).strip():
             payload = self._shown_payload()
             if payload and presses == self._presses:
                 self._emit_from_thread(CURRENT_GAME_EVENT, payload)
@@ -488,7 +491,69 @@ class GamesAchievementsMixin(PluginContext):
         self._take_current_game(game_id)
         return game_id
 
+    async def _catch_up_with_es_de(self) -> None:
+        if self._es_de_reading is None or self._es_de_reading[0].done():
+            began = time.monotonic()
+            front = self.settings_store.front_end_on(self.settings_store.load_config())
+            work = self._note_es_de_launches if front else self._forget_es_de
+            self._es_de_reading = (asyncio.ensure_future(asyncio.to_thread(work, began)), began)
+        task, began = self._es_de_reading
+        await asyncio.wait([task], timeout=max(0, began + FIRST_PAINT_WAIT_SECONDS - time.monotonic()))
+
+    def _es_de_path(self):
+        return self.runtime_dir / "es_de.json"
+
+    def _forget_es_de(self, _began) -> None:
+        self._es_de_read = int(time.time())
+        try:
+            self._es_de_path().unlink(missing_ok=True)
+        except OSError as e:
+            decky.logger.warning("current game: couldn't remove es_de.json (%s)", type(e).__name__)
+
+    def _es_de_read_to(self, when) -> None:
+        self._es_de_read = when
+        save_json_file(self._es_de_path(), {"schemaVersion": 1, "readTo": when}, compact=True)
+
+    def _note_es_de_launches(self, began) -> None:
+        try:
+            account_key, presses = self._user_dir_key(self.settings_store.load_config()), self._presses
+            if not es_de_log.is_there(self.user_home):
+                return
+            saved, now = load_json_file(self._es_de_path(), {}), int(time.time())
+            read_to = self._es_de_read or to_int(saved.get("readTo") if isinstance(saved, dict) else 0, 0)
+            if not 0 < read_to <= now:
+                self._es_de_read_to(now)
+                return
+            if not saved:
+                self._es_de_read_to(read_to)
+            launches = es_de_log.launches_since(self.user_home, max(read_to, newest_played(self.runtime_dir) or 0))
+            if not launches:
+                return
+            service = self.multiplayer_service
+            shown = (self.cache_store.load_current_game() or {}).get("gameId")
+            games = [(when, service.game_of_roms(roms_in(arguments), shown)) for when, arguments in launches]
+            last_at, last = games[-1]
+            if last is None:
+                self._es_de_read_to(last_at)
+                return
+            if last == service.running_game(shown):
+                games.pop()
+            for when, game_id in games:
+                if presses != self._presses or account_key != self._user_dir_key(self.settings_store.load_config()):
+                    return
+                self._es_de_read_to(when)
+                if game_id is None:
+                    continue
+                self._take_current_game(game_id, tell=time.monotonic() - began > FIRST_PAINT_WAIT_SECONDS)
+                if self._presses > presses + 1:
+                    return
+                presses = self._presses
+                self.recent_games_store.note_played(game_id)
+        except Exception as e:
+            decky.logger.warning("current game: couldn't read ES-DE's log (%s)", type(e).__name__)
+
     async def _first_paint_payload(self):
+        await self._catch_up_with_es_de()
         look = await self._running_game(FIRST_PAINT_WAIT_SECONDS)
         return await asyncio.to_thread(self._payload_running, look.get("running"))
 

@@ -69,6 +69,11 @@ def _merged(games: list, arriving: list) -> list:
     return merged[:MAX_GAMES]
 
 
+def newest_played(runtime_dir: Path):
+    return max((game["playedAt"] for name, nra in ((FILENAME, False), (NRA_FILENAME, True))
+                for path in runtime_dir.glob(f"*/{name}") for game in read_games(path, nra)), default=None)
+
+
 class RecentGamesStore:
     def __init__(self, *, base_dir: Path):
         self._base_dir = base_dir
