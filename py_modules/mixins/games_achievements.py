@@ -21,6 +21,7 @@ RUNNING_GAME_WAIT_SECONDS = 2
 FIRST_PAINT_WAIT_SECONDS = 0.3
 ES_DE_INFO_WAIT_SECONDS = 1
 CURRENT_GAME_EVENT = "cheevodeck_current_game"
+GAME_IMAGES_EVENT = "cheevodeck_game_images"
 
 
 class GamesAchievementsMixin(PluginContext):
@@ -475,6 +476,12 @@ class GamesAchievementsMixin(PluginContext):
             payload = self._payload_running(None)
             if payload and presses == self._presses:
                 self._emit_from_thread(CURRENT_GAME_EVENT, payload)
+
+    def _tell_images_made(self) -> None:
+        self._emit_from_thread(GAME_IMAGES_EVENT, {})
+
+    def _games_to_picture_first(self) -> list:
+        return [(self.cache_store.load_current_game() or {}).get("gameId"), *self.recent_games_store.list_ids()]
 
     def _tell_new_images(self, game_id) -> None:
         cfg = self.settings_store.load_config()

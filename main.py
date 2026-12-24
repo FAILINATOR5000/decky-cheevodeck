@@ -1031,6 +1031,8 @@ class Plugin(
             non_ra_index=self.non_ra_index,
             fetch_ra_image=self._fetch_ra_image,
             on_changed=self._tell_new_images,
+            on_made=self._tell_images_made,
+            first_games=self._games_to_picture_first,
             settings_store=self.settings_store,
             scratch_dir=self.runtime_dir / "game-art-temp",
             user_home=self.user_home,

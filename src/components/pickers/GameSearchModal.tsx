@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DialogButton, Focusable, ModalRoot, TextField } from "@decky/ui";
+import { addEventListener, removeEventListener } from "@decky/api";
 
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import {
@@ -43,6 +44,8 @@ import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { searchKey } from "../../utils/searchText";
 import { playOkSound } from "../../utils/navSound";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT } from "../../utils/gamepadButtons";
+
+const GAME_IMAGES_EVENT = "cheevodeck_game_images";
 
 export type GameSearchModalProps = {
     language: LanguageCode;
@@ -126,6 +129,17 @@ export function GameSearchModal(props: GameSearchModalProps) {
 
     useEffect(() => {
         loadGameCollections();
+    }, []);
+
+    useEffect(() => {
+        function onImages() {
+            loadGameCollections();
+            void readMyGames();
+        }
+        addEventListener(GAME_IMAGES_EVENT, onImages);
+        return () => {
+            removeEventListener(GAME_IMAGES_EVENT, onImages);
+        };
     }, []);
 
     useEffect(() => {

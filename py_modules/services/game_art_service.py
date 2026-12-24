@@ -2,6 +2,7 @@ import base64
 import hashlib
 import os
 import threading
+import time
 from pathlib import Path
 
 import decky
@@ -16,6 +17,7 @@ QUIESCE_TIMEOUT_SECONDS = 30
 RA_PLACEHOLDERS = ("/Images/000001.png", "/Images/000002.png")
 FFMPEG = "/usr/bin/ffmpeg"
 CONVERT_TIMEOUT_SECONDS = 30
+TELL_EVERY_SECONDS = 3
 FROM_ES_DE = {
     "icon": ("covers", "titlescreens"),
     "ingame": ("screenshots", "titlescreens"),
@@ -32,6 +34,8 @@ class _Run:
         self._stop = stop
         self.ended = False
         self.made = 0
+        self.untold = 0
+        self.told_at = time.monotonic()
         self.failed = 0
 
     def is_over(self) -> bool:
@@ -39,11 +43,14 @@ class _Run:
 
 
 class GameArtService:
-    def __init__(self, *, store, non_ra_index, fetch_ra_image, on_changed, settings_store, scratch_dir, user_home):
+    def __init__(self, *, store, non_ra_index, fetch_ra_image, on_changed, on_made, first_games, settings_store,
+                 scratch_dir, user_home):
         self._store = store
         self._index = non_ra_index
         self._fetch_ra_image = fetch_ra_image
         self._on_changed = on_changed
+        self._on_made = on_made
+        self._first_games = first_games
         self._settings_store = settings_store
         self._scratch_dir = Path(scratch_dir)
         self._user_home = user_home
@@ -91,6 +98,8 @@ class GameArtService:
                     decky.logger.warning("game art: couldn't bring it up to date (%s)", type(exc).__name__)
             if run.made or run.failed:
                 decky.logger.info("game art: %d image(s) saved, %d couldn't be", run.made, run.failed)
+            if run.untold:
+                self._on_made()
 
     def _for_each(self, run, game_ids, step) -> None:
         for game_id in game_ids:
@@ -114,6 +123,11 @@ class GameArtService:
             run.failed += 1
             return False
         run.made += 1
+        run.untold += 1
+        if time.monotonic() - run.told_at >= TELL_EVERY_SECONDS:
+            run.untold = 0
+            run.told_at = time.monotonic()
+            self._on_made()
         return True
 
     def _follow_ids(self, run) -> None:
@@ -171,13 +185,18 @@ class GameArtService:
                 run.ended = True
             return not run.ended
 
-        self._for_each(run, entries, lambda run, game_id: self._copy_images_of(run, game_id, entries[game_id], library, may_go_on))
+        first = dict.fromkeys(self._index.resolve(game_id) for game_id in self._first_games())
+        first = [game_id for game_id in first if game_id in entries]
+        rest = sorted(entries.keys() - set(first), key=lambda game_id: (entries[game_id].get("title") or "").lower())
+        for game_ids, slots in ((first, SLOTS), (rest, ("icon",)), (rest, ("ingame", "boxart"))):
+            self._for_each(run, game_ids, lambda run, game_id, slots=slots: self._copy_images_of(
+                run, game_id, slots, entries[game_id], library, may_go_on))
         if not run.is_over():
             for game_id in self._store.game_ids():
                 if game_id not in entries:
                     self._store.drop(game_id, keep=KEPT)
 
-    def _copy_images_of(self, run, game_id: int, entry: dict, library, may_go_on):
+    def _copy_images_of(self, run, game_id: int, slots, entry: dict, library, may_go_on):
         if self._index.resolve(game_id) != game_id:
             return None
         paths = [item["path"] for item in entry["files"]]
@@ -185,7 +204,8 @@ class GameArtService:
             paths.append(entry["playlist"])
         images = library.images(paths, ES_DE_KINDS)
         changed = None
-        for slot, kinds in FROM_ES_DE.items():
+        for slot in slots:
+            kinds = FROM_ES_DE[slot]
             kind = next((kind for kind in kinds if kind in images), None)
             held = self._store.held(game_id, slot)
             if kind is None or (held and (held[0] in KEPT or kinds.index(held[0]) < kinds.index(kind))):
@@ -218,7 +238,7 @@ class GameArtService:
         made = self._scratch_dir / "game-art.webp"
         made.unlink(missing_ok=True)
         code, _out, _err = subprocess_util.run_command([
-            FFMPEG, "-y", "-v", "error", "-threads", "1", "-f", reader, "-i", str(source),
+            "/usr/bin/nice", "-n", "19", FFMPEG, "-y", "-v", "error", "-threads", "1", "-f", reader, "-i", str(source),
             "-vf", picture_filter, "-frames:v", "1", "-c:v", "libwebp", "-q:v", "82", str(made),
         ], timeout=CONVERT_TIMEOUT_SECONDS, as_data_owner=True)
         try:
