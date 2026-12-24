@@ -83,6 +83,8 @@ const SECTION_BY_KEY: Record<string, FoldableSection> = {
     "cheevoCheck:verifySpeed": "options",
     "cheevocheck:toggle:skipDiscVerify": "options",
     "cheevocheck:toggle:skipCartVerify": "options",
+    "cheevocheck:toggle:esDe": "options",
+    "cheevocheck:es-de-folder": "options",
     "cheevocheck:clear-cache": "options"
 };
 
@@ -134,6 +136,8 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
         cancelScan,
         saveReport,
         clearHashCache,
+        linkEsDe,
+        pickEsDeFolder,
         dolphinInstalledNow
     } = useCheevoCheck();
     const [showLoading, setShowLoading] = useState(false);
@@ -811,6 +815,37 @@ function CheevoCheckPage(props: CheevoCheckPageProps) {
                                 onToggleSkipCartVerify={settings.saveSkipCartVerify}
                             />
                         </>
+                    )}
+
+                    {cheevo && (
+                        <PanelSectionRow>
+                            <ToggleRow
+                                label={t(language, "Link To ES-DE")}
+                                value={cheevo.esDe.linked}
+                                controlled
+                                onChange={linkEsDe}
+                                outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
+                                focusKey="cheevocheck:toggle:esDe"
+                                bottomSeparator="standard"
+                                help={t(language, cheevo.esDe.frontEnd ? "help_cheevo_check_es_de" : "help_cheevo_check_es_de_info")}
+                            />
+                        </PanelSectionRow>
+                    )}
+                    {cheevo?.esDe.linked && (
+                        <PanelSectionRow>
+                            <FocusableItem
+                                focusKey="cheevocheck:es-de-folder"
+                                focusFallback={["cheevocheck:toggle:esDe"]}
+                                outerStyle={regularButtonSpacingStyle(state.buttonSpacing)}
+                                onClick={pickEsDeFolder}
+                                bottomSeparator="standard"
+                            >
+                                <div style={{ textAlign: "left" }}>
+                                    <div>{t(language, "ES-DE Folder")}</div>
+                                    <div style={{ ...bodyTextStyle(), wordBreak: "break-word" }}>{cheevo.esDe.folder}</div>
+                                </div>
+                            </FocusableItem>
+                        </PanelSectionRow>
                     )}
 
                     <PanelSectionRow>

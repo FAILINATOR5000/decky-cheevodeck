@@ -6,11 +6,12 @@ import {
     getCheevoCheckScanStatus,
     getCheevoCheckState,
     saveCheevoCheckReport,
+    saveEsDeLink,
     startCheevoCheckDownload,
     startCheevoCheckScan
 } from "../api";
 import { t, type LanguageCode } from "../locales";
-import type { CheevoCheckState } from "../types";
+import type { CheevoCheckState, EsDeLink } from "../types";
 import { logError } from "../utils/errors";
 import { AFTER_DIALOG_TOAST_DELAY_MS, showToastAfter } from "../utils/delayedToast";
 import { quickAccessIsHidden } from "../utils/quickAccess";
@@ -236,6 +237,57 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
         await reload();
     }, [reload]);
 
+    const showEsDe = useCallback((esDe: EsDeLink) => {
+        setState((current) => current && { ...current, esDe });
+    }, []);
+
+    const pickEsDeFolder = useCallback(async () => {
+        let folder: string;
+        try {
+            const picked = await openPathPicker({
+                language,
+                prompt: t(language, "Choose your ES-DE folder"),
+                startPath: stateRef.current?.esDe?.linked ? stateRef.current.esDe.folder : "/home/deck",
+                includeFiles: false,
+                includeFolders: true
+            });
+            folder = picked.realpath || picked.path;
+        }
+        catch {
+            return;
+        }
+        try {
+            const saved = await saveEsDeLink(true, folder);
+            if (saved.esDe) {
+                showEsDe(saved.esDe);
+                return;
+            }
+        }
+        catch (e) {
+            logError("saveEsDeLink", e);
+            return;
+        }
+        showToastAfter({
+            title: t(language, "That isn't ES-DE's folder"),
+            body: t(language, "Pick the folder named ES-DE. It has the settings and gamelists folders in it.")
+        }, AFTER_DIALOG_TOAST_DELAY_MS);
+    }, [language, showEsDe]);
+
+    const linkEsDe = useCallback(async (linked: boolean) => {
+        try {
+            const saved = await saveEsDeLink(linked);
+            if (saved.esDe) {
+                showEsDe(saved.esDe);
+                return;
+            }
+        }
+        catch (e) {
+            logError("saveEsDeLink", e);
+            return;
+        }
+        await pickEsDeFolder();
+    }, [pickEsDeFolder, showEsDe]);
+
     const dolphinInstalledNow = useCallback(() => {
         setState((current) => current && { ...current, dolphinInstalled: true });
         void reload();
@@ -252,6 +304,8 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
         cancelScan,
         saveReport,
         clearHashCache,
+        linkEsDe,
+        pickEsDeFolder,
         dolphinInstalledNow
     };
 }

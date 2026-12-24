@@ -1030,7 +1030,11 @@ class Plugin(
             non_ra_index=self.non_ra_index,
             fetch_ra_image=self._fetch_ra_image,
             on_changed=self._tell_new_images,
+            settings_store=self.settings_store,
+            scratch_dir=self.runtime_dir / "game-art-temp",
+            user_home=self.user_home,
         )
+        self.cheevo_check_service.set_on_finished(self.game_art.start)
         self.promotion = PromotionService(
             runtime_dir=self.runtime_dir,
             non_ra_dir=self.cheevo_check_dir / "cheevo_check" / "non_ra",

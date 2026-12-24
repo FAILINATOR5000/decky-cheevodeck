@@ -797,6 +797,8 @@ _KNOBS = (
     Knob("myGamesLastSystemId", default=0),
     Knob("gameSearchTab", default="mine"),
     Knob("gameKindFilter", default="ra"),
+    Knob("esDeLinked", default=False, ship=False),
+    Knob("esDeFolder", default="", reset=False, ship=False),
     Knob("socialEntryDefault", default="friends", normalize=True),
     Knob("savedCommentsPrefs", factory=_default_saved_comments_prefs, normalize=True),
     Knob("activityCardAction", default="achievement", normalize=True),
@@ -3074,6 +3076,18 @@ class SettingsStore:
             cfg["gameKindFilter"] = next_filter
             self.save_config(cfg)
             return next_filter
+
+    def get_es_de_linked(self, cfg: dict) -> bool:
+        return bool(cfg.get("esDeLinked", False))
+
+    def update_es_de_linked(self, value) -> bool:
+        return self.get_es_de_linked(self._update_config("esDeLinked", bool(value)))
+
+    def es_de_folder(self, cfg: dict, home) -> str:
+        return _clean_video_path(cfg.get("esDeFolder")) or str(Path(home) / "ES-DE")
+
+    def update_es_de_folder(self, value) -> None:
+        self._update_config("esDeFolder", _clean_video_path(value))
 
     _SOCIAL_ENTRY_DEFAULT_OPTIONS = ("friends", "favorites", "activity", "subscribedDiscussions", "newsEvents", "lastUsed")
 

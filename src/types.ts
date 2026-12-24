@@ -239,6 +239,13 @@ export type CheevoCheckState = {
     startDir: string;
     startDirKnown: boolean;
     dolphinInstalled: boolean;
+    esDe: EsDeLink;
+};
+
+export type EsDeLink = {
+    linked: boolean;
+    folder: string;
+    frontEnd: boolean;
 };
 
 type CheevoCheckFolderSource = "folder" | "override" | "guess" | "types" | "unsure" | "unsupported" | "skip";

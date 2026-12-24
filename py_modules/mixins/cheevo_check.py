@@ -12,6 +12,7 @@ import urllib.request
 import decky
 import emulator_catalog
 
+from es_de_library import is_es_de_folder
 from mixins._context import PluginContext
 from utils import atomic_file, ensure_dir, to_int, write_user_file
 
@@ -88,7 +89,30 @@ class CheevoCheckMixin(PluginContext):
             "hasLocalHashCache": self.cheevo_check_store.has_hash_cache(),
             "startDir": start,
             "startDirKnown": start != str(self.user_home),
+            "esDe": self._es_de_link(self.settings_store.load_config()),
         }
+
+    def _es_de_link(self, cfg):
+        store = self.settings_store
+        return {
+            "linked": store.get_es_de_linked(cfg),
+            "folder": store.es_de_folder(cfg, self.user_home),
+            "frontEnd": store.front_end_on(cfg),
+        }
+
+    async def save_es_de_link(self, linked, folder=None):
+        return await asyncio.to_thread(self._save_es_de_link, bool(linked), folder)
+
+    def _save_es_de_link(self, linked: bool, folder) -> dict:
+        store = self.settings_store
+        if (linked or folder) and not is_es_de_folder(folder or store.es_de_folder(store.load_config(), self.user_home)):
+            return {"ok": False}
+        if folder:
+            store.update_es_de_folder(folder)
+        store.update_es_de_linked(linked)
+        if linked:
+            self.game_art.start()
+        return {"ok": True, "esDe": self._es_de_link(store.load_config())}
 
     async def cancel_cheevo_check_scan(self):
         """Ask the running scan to stop.

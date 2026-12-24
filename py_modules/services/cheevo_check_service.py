@@ -214,6 +214,7 @@ class CheevoCheckService:
         self._settings_store = settings_store
         self._notifications = notifications_store
         self._milestone_event = None
+        self._on_finished = None
         self._bin_dir = bin_dir
         self._hasher_path = bin_dir / cheevo_check_tools.HASHER
         self._chdman_path = bin_dir / cheevo_check_tools.CHDMAN
@@ -530,11 +531,16 @@ class CheevoCheckService:
                 self._notify(results, verify_results, error)
             if not cancelled and error is None and self._milestone_event is not None:
                 self._milestone_event("cheevo_check_done")
+            if not cancelled and error is None and self._on_finished is not None:
+                self._on_finished()
         finally:
             self._add_queued(queued)
 
     def set_milestone_event(self, record):
         self._milestone_event = record
+
+    def set_on_finished(self, callback):
+        self._on_finished = callback
 
     def _scan(self, root: Path, offline: bool, web_api_key: str):
         verifying, indexing = self._scan_switches()

@@ -1,30 +1,52 @@
 import base64
 import hashlib
+import os
 import threading
+from pathlib import Path
 
 import decky
 
+import subprocess_util
+from es_de_library import EsDeLibrary
 from game_art_store import KEPT, SLOTS
-from utils import is_non_ra_game
+from utils import ensure_dir, is_non_ra_game
 
 FETCH_TIMEOUT_SECONDS = 60
 QUIESCE_TIMEOUT_SECONDS = 30
 RA_PLACEHOLDERS = ("/Images/000001.png", "/Images/000002.png")
+FFMPEG = "/usr/bin/ffmpeg"
+CONVERT_TIMEOUT_SECONDS = 30
+FROM_ES_DE = {
+    "icon": ("covers", "titlescreens"),
+    "ingame": ("screenshots", "titlescreens"),
+    "boxart": ("covers",),
+}
+ES_DE_KINDS = ("covers", "screenshots", "titlescreens")
+_READERS = ((b"\x89PNG", "png_pipe"), (b"\xff\xd8\xff", "jpeg_pipe"), (b"RIFF", "webp_pipe"))
+_SQUARE = "crop='min(iw,ih)':'min(iw,ih)',scale=192:192:flags=lanczos"
+_WHOLE = "scale='min(iw,960)':'min(ih,480)':force_original_aspect_ratio=decrease:flags=lanczos"
 
 
 class _Run:
     def __init__(self, stop):
-        self.stop = stop
+        self._stop = stop
+        self.ended = False
         self.made = 0
         self.failed = 0
 
+    def is_over(self) -> bool:
+        return self.ended or self._stop.is_set()
+
 
 class GameArtService:
-    def __init__(self, *, store, non_ra_index, fetch_ra_image, on_changed):
+    def __init__(self, *, store, non_ra_index, fetch_ra_image, on_changed, settings_store, scratch_dir, user_home):
         self._store = store
         self._index = non_ra_index
         self._fetch_ra_image = fetch_ra_image
         self._on_changed = on_changed
+        self._settings_store = settings_store
+        self._scratch_dir = Path(scratch_dir)
+        self._user_home = user_home
         self._lock = threading.Lock()
         self._thread = None
         self._again = False
@@ -62,7 +84,7 @@ class GameArtService:
                     return
                 self._again = False
             run = _Run(stop)
-            for step in (self._follow_ids, self._keep_ra_images):
+            for step in (self._follow_ids, self._keep_ra_images, self._fill_from_es_de):
                 try:
                     step(run)
                 except Exception as exc:
@@ -72,7 +94,7 @@ class GameArtService:
 
     def _for_each(self, run, game_ids, step) -> None:
         for game_id in game_ids:
-            if run.stop.is_set():
+            if run.is_over():
                 return
             try:
                 changed = step(run, game_id)
@@ -82,7 +104,7 @@ class GameArtService:
                 run.failed += 1
 
     def _put(self, run, game_id: int, slot: str, source: str, stamp: str, blob) -> bool:
-        if run.stop.is_set():
+        if run.is_over():
             return False
         try:
             kept = bool(blob) and self._store.put(game_id, slot, source, stamp, blob)
@@ -119,10 +141,87 @@ class GameArtService:
         for slot in SLOTS:
             path = row["images"][slot]
             held = self._store.held(game_id, slot)
-            if not path or path in RA_PLACEHOLDERS or run.stop.is_set() or (held is not None and held[0] in KEPT):
+            if not path or path in RA_PLACEHOLDERS or run.is_over() or (held is not None and held[0] in KEPT):
                 continue
             found = self._fetch_ra_image(ra_id, slot, path) or ""
             stamp = hashlib.sha1(path.encode()).hexdigest()[:12]
             if self._put(run, game_id, slot, "ra", stamp, base64.b64decode(found.partition(";base64,")[2])):
                 changed = game_id
         return changed
+
+    def _linked_folder(self):
+        cfg = self._settings_store.load_config()
+        if not self._settings_store.front_end_on(cfg) or not self._settings_store.get_es_de_linked(cfg):
+            return None
+        return self._settings_store.es_de_folder(cfg, self._user_home)
+
+    def _fill_from_es_de(self, run) -> None:
+        folder = self._linked_folder()
+        entries = self._index.entries()
+        if folder is None or not entries:
+            return
+        library = EsDeLibrary(folder, self._user_home)
+        has_ffmpeg = os.path.isfile(FFMPEG)
+
+        def may_go_on():
+            if run.is_over() or self._linked_folder() != folder:
+                run.ended = True
+            elif not has_ffmpeg:
+                decky.logger.warning("game art: no images from ES-DE, %s isn't there", FFMPEG)
+                run.ended = True
+            return not run.ended
+
+        self._for_each(run, entries, lambda run, game_id: self._copy_images_of(run, game_id, entries[game_id], library, may_go_on))
+        if not run.is_over():
+            for game_id in self._store.game_ids():
+                if game_id not in entries:
+                    self._store.drop(game_id, keep=KEPT)
+
+    def _copy_images_of(self, run, game_id: int, entry: dict, library, may_go_on):
+        if self._index.resolve(game_id) != game_id:
+            return None
+        paths = [item["path"] for item in entry["files"]]
+        if entry.get("playlist"):
+            paths.append(entry["playlist"])
+        images = library.images(paths, ES_DE_KINDS)
+        changed = None
+        for slot, kinds in FROM_ES_DE.items():
+            kind = next((kind for kind in kinds if kind in images), None)
+            held = self._store.held(game_id, slot)
+            if kind is None or (held and (held[0] in KEPT or kinds.index(held[0]) < kinds.index(kind))):
+                continue
+            try:
+                found = images[kind].stat()
+            except OSError:
+                run.failed += 1
+                continue
+            stamp = f"{found.st_size:x}-{found.st_mtime_ns:x}"
+            if held == (kind, stamp):
+                continue
+            if not may_go_on():
+                break
+            blob = self._converted(images[kind], _SQUARE if slot == "icon" else _WHOLE)
+            if self._put(run, game_id, slot, kind, stamp, blob):
+                changed = game_id
+        return changed
+
+    def _converted(self, source: Path, picture_filter: str):
+        try:
+            with open(source, "rb") as handle:
+                magic = handle.read(4)
+        except OSError:
+            return None
+        reader = next((name for start, name in _READERS if magic.startswith(start)), None)
+        if reader is None:
+            return None
+        ensure_dir(self._scratch_dir)
+        made = self._scratch_dir / "game-art.webp"
+        made.unlink(missing_ok=True)
+        code, _out, _err = subprocess_util.run_command([
+            FFMPEG, "-y", "-v", "error", "-threads", "1", "-f", reader, "-i", str(source),
+            "-vf", picture_filter, "-frames:v", "1", "-c:v", "libwebp", "-q:v", "82", str(made),
+        ], timeout=CONVERT_TIMEOUT_SECONDS, as_data_owner=True)
+        try:
+            return made.read_bytes() if code == 0 else None
+        finally:
+            made.unlink(missing_ok=True)
