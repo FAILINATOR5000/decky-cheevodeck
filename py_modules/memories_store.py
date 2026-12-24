@@ -1150,7 +1150,7 @@ class MemoriesStore:
             "caption": "",
             "tag": None,
             "color": "default",
-            "contextState": "pending",
+            "contextState": "resolved" if is_non_ra_game(int(key)) else "pending",
             "progress": None,
             "achievements": [],
             "achievementCount": 0,

@@ -56,6 +56,7 @@ import { logError } from "../../utils/errors";
 import { formatUnlockDate, noteBodyColor } from "../../utils/achievements";
 import { BOOKMARK_FLASH_MS, formatClipLength } from "../../utils/memories";
 import { playCaptureSound } from "../../utils/navSound";
+import { isNonRaGame } from "../../utils/raGame";
 import { saveBookmarkSnippetToFolder } from "../../utils/saveMemoryMedia";
 import { getDeviceIsSteamMachine, modalSize } from "../../utils/scale";
 import { errorRed } from "../../utils/style";
@@ -721,7 +722,7 @@ export function MemoryViewerModal(props: MemoryViewerModalProps) {
         minute: "2-digit"
     }), [language]);
 
-    const progress = memory.progress;
+    const progress = isNonRaGame(gameId) ? null : memory.progress;
     const rule = noteBodyColor(color);
     const imageMaxVh = getDeviceIsSteamMachine() ? 70 : 55;
 

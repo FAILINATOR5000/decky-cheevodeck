@@ -19,10 +19,11 @@ from services import memories_video_service, nearby_transfer_service
 
 from memories_store import ALL_GAMES_ID, MISC_GAME_ID
 from mixins._context import PluginContext
-from utils import ensure_dir, norm_game_id, to_float, to_int, write_file_atomic
+from utils import ensure_dir, is_non_ra_game, is_ra_game, norm_game_id, to_float, to_int, write_file_atomic
 
 
 _RESOLVE_COOLDOWN_SECONDS = 5
+CAPTURED_GAME_WAIT_SECONDS = 10
 
 FULL_IMAGE_MAX_BYTES = 32 * 1024 * 1024
 
@@ -924,8 +925,7 @@ class MemoriesMixin(PluginContext):
 
         Called from the screenshot notification with everything already in hand:
         the absolute path Steam resolved, the appid of the app that was running,
-        the capture time, and the id off the event itself. Nothing is inferred
-        and nothing is polled.
+        the capture time, and the id off the event itself.
 
         ``screenshot_game_id`` is the event's own id, which is the running
         appid's low 24 bits and is lossy. It is used only to address Steam's
@@ -935,7 +935,12 @@ class MemoriesMixin(PluginContext):
         caller treats as "no memory" rather than as a failure. ``deleteSource``
         on a successful reply says whether the caller may remove Steam's copy.
         """
-        context = await asyncio.to_thread(self._capture_context)
+        refused = self._capture_refused(self.settings_store.load_config(), False)
+        if refused:
+            return {"ok": False, "error": refused}
+        context = await self._capture_context(app_id)
+        if context is None:
+            return {"ok": False, "error": "front_end_off"}
         result = await self._adopt_when_free(
             self._adopt_screenshot_sync, path, app_id, created_at, screenshot_game_id, context
         )
@@ -967,7 +972,12 @@ class MemoriesMixin(PluginContext):
         Returns ``{"ok": False, "error": ...}`` for every decline, which the
         caller treats as "no memory" rather than as a failure.
         """
-        context = await asyncio.to_thread(self._capture_context)
+        refused = self._capture_refused(self.settings_store.load_config(), True)
+        if refused:
+            return {"ok": False, "error": refused}
+        context = await self._capture_context(memories_clips.appid_from_game_id(game_id))
+        if context is None:
+            return {"ok": False, "error": "front_end_off"}
         result = await self._adopt_when_free(
             self._adopt_clip_sync, clip_id, game_id, recorded_at,
             duration_ms, file_size, context,
@@ -983,14 +993,53 @@ class MemoriesMixin(PluginContext):
             )
         return result
 
-    def _capture_context(self) -> dict:
-        payload = (self.cache_store.load_payload() or {}).get("payload") or {}
+    def _capture_refused(self, cfg, is_clip) -> str:
+        if not self.settings_store.get_memories_auto_capture(cfg):
+            return "disabled"
+        if is_clip and not self.settings_store.get_memories_video(cfg):
+            return "video_disabled"
+        if (self.settings_store.get_battery_saver(cfg)
+                and self.settings_store.get_battery_saver_disables_memories(cfg)):
+            return "battery_saver"
+        return ""
+
+    async def _capture_context(self, app_id):
+        payload = (await asyncio.to_thread(self.cache_store.load_payload)).get("payload") or {}
+        try:
+            captured = await asyncio.wait_for(
+                asyncio.to_thread(self._captured_non_ra, to_int(app_id, 0)), CAPTURED_GAME_WAIT_SECONDS,
+            )
+            if captured is not None and not await self._ra_has_added(captured):
+                if not self.settings_store.front_end_on(self.settings_store.load_config()):
+                    return None
+                payload = captured
+        except Exception as e:
+            decky.logger.warning("memories: couldn't look for the captured game (%s)", type(e).__name__)
         return {
             "gameId": payload.get("gameId"),
             "title": payload.get("title"),
             "consoleName": payload.get("consoleName"),
             "imageIcon": payload.get("imageIcon"),
         }
+
+    async def _ra_has_added(self, captured) -> bool:
+        now = _boot_seconds()
+        if self._memories_asked is None or now - self._memories_asked[1] >= _RESOLVE_COOLDOWN_SECONDS:
+            self._memories_asked = (self._spawn_background_task(self.check_current_game()), now)
+        try:
+            await asyncio.wait_for(asyncio.shield(self._memories_asked[0]), CAPTURED_GAME_WAIT_SECONDS)
+        except Exception as e:
+            decky.logger.warning("memories: couldn't ask RetroAchievements about a capture (%s)", type(e).__name__)
+        return await asyncio.to_thread(self._may_be_ra_game, captured["gameId"], captured["consoleId"])
+
+    def _captured_non_ra(self, app_id):
+        roms = self.multiplayer_service.running_roms(app_id) or steam_shortcuts.rom_candidates_for_app(app_id, self.user_home)
+        shown = (self.cache_store.load_current_game() or {}).get("gameId")
+        game_id = self.multiplayer_service.game_of_roms(roms, shown)
+        if not is_non_ra_game(game_id):
+            return None
+        row = self._current_game_row(game_id, None)
+        return self._non_ra_payload(game_id, row["title"], row["systemId"])
 
     def _memories_job_running(self) -> bool:
         return self.memories_transfer_service.running() or self.memories_video_service.running()
@@ -1023,7 +1072,7 @@ class MemoriesMixin(PluginContext):
         later capture pushes that pending check out rather than queueing another,
         which is what keeps a burst of ten screenshots to two checks.
         """
-        if game_id is None:
+        if not is_ra_game(norm_game_id(game_id)):
             return
 
         if memory_id:
@@ -1230,11 +1279,9 @@ class MemoriesMixin(PluginContext):
 
     def _adopt_screenshot_sync(self, path: str, app_id, created_at, screenshot_game_id, payload):
         cfg = self.settings_store.load_config()
-        if not self.settings_store.get_memories_auto_capture(cfg):
-            return {"ok": False, "error": "disabled"}
-        if (self.settings_store.get_battery_saver(cfg)
-                and self.settings_store.get_battery_saver_disables_memories(cfg)):
-            return {"ok": False, "error": "battery_saver"}
+        refused = self._capture_refused(cfg, False)
+        if refused:
+            return {"ok": False, "error": refused}
 
         indexed = Path(str(path or "").strip())
         if not indexed.is_absolute() or not indexed.is_file():
@@ -1320,13 +1367,9 @@ class MemoriesMixin(PluginContext):
 
     def _adopt_clip_sync(self, clip_id, game_id, recorded_at, duration_ms, file_size, payload):
         cfg = self.settings_store.load_config()
-        if not self.settings_store.get_memories_auto_capture(cfg):
-            return {"ok": False, "error": "disabled"}
-        if not self.settings_store.get_memories_video(cfg):
-            return {"ok": False, "error": "video_disabled"}
-        if (self.settings_store.get_battery_saver(cfg)
-                and self.settings_store.get_battery_saver_disables_memories(cfg)):
-            return {"ok": False, "error": "battery_saver"}
+        refused = self._capture_refused(cfg, True)
+        if refused:
+            return {"ok": False, "error": refused}
 
         running = memories_clips.appid_from_game_id(game_id)
         if not running:

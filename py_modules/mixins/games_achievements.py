@@ -408,17 +408,27 @@ class GamesAchievementsMixin(PluginContext):
         cached = self.cache_store.load_payload().get("payload") or {}
         if cached.get("gameId") == answer and to_int(cached.get("consoleId"), 0) != console_id:
             return False
-        if (console_id, answer) in self._promote_tried:
+        if (console_id, answer) in self._promote_tried or not self._may_be_new_game(answer, console_id):
             return False
+        return self._learn_console_games(console_id, answer, web_api_key, "promote", learned)
+
+    def _may_be_ra_game(self, game_id, console_id) -> bool:
+        if is_ra_game(self.non_ra_index.resolve(game_id)):
+            return True
+        cfg = self.settings_store.load_config()
+        if self.settings_store.front_end_on(cfg):
+            return False
+        answer = self._ra_named_last(self._user_dir_key(cfg))
+        return is_ra_game(answer) and self._may_be_new_game(answer, console_id)
+
+    def _may_be_new_game(self, answer, console_id) -> bool:
         filed = self.set_index.row_of(answer)
         if filed is not None and to_int(filed["consoleId"], 0) != console_id:
             return False
         sets = {answer} | {row["gameId"] for row in self.set_index.sets_for(answer)}
         owned = held_ids(self.cheevo_check_store.load_results() or {})
         owned.extend(to_int(key, 0) for key in self.cheevo_check_store.load_picked())
-        if sets.intersection(owned):
-            return False
-        return self._learn_console_games(console_id, answer, web_api_key, "promote", learned)
+        return not sets.intersection(owned)
 
     def _ra_named_last(self, account_key, held=None):
         if self._last_ra_answer is not None and self._last_ra_answer[0] == account_key:

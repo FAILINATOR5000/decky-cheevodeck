@@ -1075,6 +1075,7 @@ class Plugin(
         self._memories_last_resolve_at = 0.0
         self._memories_deferred_resolve = None
         self._memories_switch_pending = {}
+        self._memories_asked = None
         self._learns_failed = {}
         self._list_learns_failed = {}
         self._promote_tried = set()
