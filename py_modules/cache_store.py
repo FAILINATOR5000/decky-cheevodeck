@@ -4,9 +4,10 @@ import threading
 import time
 from pathlib import Path
 
-from utils import ensure_dir, load_json_file, norm_game_id, save_json_file, to_int
+from utils import ensure_dir, is_newer_schema, is_non_ra_game, load_json_file, norm_game_id, save_json_file, to_int
 
 GAME_ICONS_KEPT = 512
+CURRENT_GAME_SCHEMA_VERSION = 1
 
 _SAFE_CACHE_NAME_CHARS = frozenset(string.ascii_lowercase + string.digits + "_-")
 
@@ -39,6 +40,7 @@ class CacheStore:
         stale_full_refresh_seconds: int,
     ):
         self._cache_file = cache_file
+        self._current_game_file = cache_file.with_name("current_game.json")
         self._friends_cache_file = friends_cache_file
         self._friend_games_dir = friend_games_dir
         self._friend_game_payloads_dir = friend_game_payloads_dir
@@ -104,6 +106,26 @@ class CacheStore:
                 "meta": meta or {},
             },
         )
+
+    def load_current_game(self):
+        raw = load_json_file(self._current_game_file, None)
+        if not isinstance(raw, dict) or is_newer_schema(raw, CURRENT_GAME_SCHEMA_VERSION):
+            return None
+        row = {key: raw.get(key) for key in ("gameId", "answer", "title", "systemId")}
+        answer = row["answer"]
+        if not is_non_ra_game(row["gameId"]) or not isinstance(row["title"], str) or type(row["systemId"]) is not int:
+            return None
+        if answer is not None and (type(answer) is not int or answer < 0):
+            return None
+        return row
+
+    def save_current_game(self, row):
+        if is_newer_schema(load_json_file(self._current_game_file, None), CURRENT_GAME_SCHEMA_VERSION):
+            return
+        if row is None:
+            self._current_game_file.unlink(missing_ok=True)
+            return
+        save_json_file(self._current_game_file, {"schemaVersion": CURRENT_GAME_SCHEMA_VERSION, **row})
 
     def is_payload_stale_for_full_refresh(self, cached_meta) -> bool:
         refreshed_at = to_int((cached_meta or {}).get("refreshFinishedAt"), 0)
@@ -774,6 +796,7 @@ class CacheStore:
         ensure_dir(base_dir)
         with self._payload_lock:
             self._cache_file = base_dir / "last_payload.json"
+            self._current_game_file = base_dir / "current_game.json"
         with self._social_activity_lock:
             self._social_activity_cache_file = base_dir / "social_activity_cache.json"
         with self._leaderboards_lock:

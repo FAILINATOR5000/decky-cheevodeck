@@ -5,10 +5,26 @@ import time
 import decky
 
 from game_sets import split_title
-from utils import format_completion_percent, frontend_error, norm_game_id, to_int
+from utils import format_completion_percent, frontend_error, is_non_ra_game, is_ra_game, norm_game_id, to_int
 from notifications import emit_notification, is_type_enabled
 from services.friends_service import _parse_ra_utc_timestamp
 from local_days import day_start_ts, today
+
+
+def settle_current_game(slot, answer, running):
+    if is_ra_game(running) or (slot is not None and not is_non_ra_game(slot["gameId"])):
+        slot = None
+    if is_non_ra_game(running):
+        if slot is None or slot["gameId"] != running:
+            return running, {"gameId": running, "answer": answer}
+        return running, {**slot, "answer": answer} if slot["answer"] is None else slot
+    if slot is None:
+        return answer, None
+    if answer is None or answer == slot["answer"]:
+        return slot["gameId"], slot
+    if slot["answer"] is None:
+        return slot["gameId"], {**slot, "answer": answer}
+    return answer, None
 
 
 class CurrentGameService:
@@ -117,7 +133,7 @@ class CurrentGameService:
             return False
         return to_int(game.get("NumAchievements"), -1) == len(achievements)
 
-    def _forget_memories_seed(self):
+    def forget_memories_seed(self):
         store = self._memories_store
         if store is None:
             return
@@ -365,7 +381,7 @@ class CurrentGameService:
             return value.strip().lower() in {"1", "true", "yes"}
         return bool(value)
 
-    def _base_set(self, reported, cached_id, sets_of):
+    def base_set(self, reported, cached_id, sets_of):
         if reported is None:
             return None
         try:
@@ -651,7 +667,7 @@ class CurrentGameService:
         return str(self._settings_store.load_config().get("activeUlid") or "") != account_key
 
     def check_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, auto_refresh: bool,
-                           *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows) -> dict:
+                           *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows, settle) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
@@ -659,8 +675,11 @@ class CurrentGameService:
 
         try:
             profile = self._ra.get_user_profile(username, web_api_key)
-            current_game_id = self._base_set(norm_game_id(profile.get("LastGameID", profile.get("lastGameId"))),
-                                             cached_game_id, sets_of)
+            reported = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
+            answer = self.base_set(reported, cached_game_id, sets_of)
+            current_game_id = settle(answer, cached_game_id, reported)
+            if is_non_ra_game(current_game_id):
+                return {}
             rich_presence = self._rich_presence(profile)
 
             same_game = bool(cached) and (current_game_id == cached_game_id)
@@ -748,7 +767,7 @@ class CurrentGameService:
 
     def refresh_current_game(self, username: str, web_api_key: str, unlock_lookback_minutes: int, force: bool = False,
                              *, account_key: str, tracked_dir: Path, sets_of, learn_console, knows,
-                             drop_vanished) -> dict:
+                             drop_vanished, settle) -> dict:
         cached_wrapper = self._cache_store.load_payload()
         cached = cached_wrapper.get("payload")
         cached_meta = cached_wrapper.get("meta", {})
@@ -756,8 +775,11 @@ class CurrentGameService:
         try:
             profile = self._ra.get_user_profile(username, web_api_key)
             cached_game_id = norm_game_id(cached_meta.get("gameId"))
-            current_game_id = self._base_set(norm_game_id(profile.get("LastGameID", profile.get("lastGameId"))),
-                                             cached_game_id, sets_of)
+            reported = norm_game_id(profile.get("LastGameID", profile.get("lastGameId")))
+            answer = self.base_set(reported, cached_game_id, sets_of)
+            current_game_id = settle(answer, cached_game_id, reported)
+            if is_non_ra_game(current_game_id):
+                return {}
             rich_presence = self._rich_presence(profile)
 
             game = None
@@ -766,7 +788,7 @@ class CurrentGameService:
                 game = self._ra.get_game_info_and_user_progress(username, current_game_id, web_api_key)
                 why = "subset" if split_title((game or {}).get("Title"))[1] is not None else "list"
                 if learn_console(to_int((game or {}).get("ConsoleID"), 0), current_game_id, why):
-                    base = self._base_set(current_game_id, cached_game_id, sets_of)
+                    base = self.base_set(current_game_id, cached_game_id, sets_of)
                     if base != current_game_id:
                         decky.logger.info("live sets: %s is a subset of %s", current_game_id, base)
                         current_game_id = base
@@ -804,7 +826,7 @@ class CurrentGameService:
             recent = None
             if cached_game_id is not None and cached_game_id != current_game_id:
                 self._cache_store.clear_pending_game_ticker_event()
-                self._forget_memories_seed()
+                self.forget_memories_seed()
                 if cached:
                     recent = self._ra.get_recent_achievements(username, web_api_key, unlock_lookback_minutes)
                     self._settle_previous_game(cached, cached_game_id, recent, account_key=account_key,
@@ -892,4 +914,5 @@ class CurrentGameService:
         payload = self.empty_game_payload()
         with self._cache_store.payload_lock():
             self._cache_store.save_payload(payload, self._build_meta(None, None))
+            self._cache_store.save_current_game(None)
         return {"payload": payload}

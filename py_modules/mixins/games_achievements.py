@@ -4,13 +4,17 @@ import time
 import decky
 
 from cheevo_check_systems import by_console_id
-from utils import frontend_error, is_non_ra_game, is_ra_game, norm_game_id, to_int
+from non_ra_index_store import held_ids
+from services.current_game_service import settle_current_game
+from utils import frontend_error, is_game_id, is_non_ra_game, is_ra_game, norm_game_id, to_int
 
 from mixins._context import PluginContext
 
 LIST_STALE_SECONDS = 30 * 24 * 60 * 60
 LEARN_RETRY_SECONDS = 10 * 60
 LEARN_EMPTY_RETRY_SECONDS = 6 * 60 * 60
+RUNNING_GAME_WAIT_SECONDS = 2
+CURRENT_GAME_EVENT = "cheevodeck_current_game"
 
 
 class GamesAchievementsMixin(PluginContext):
@@ -119,8 +123,8 @@ class GamesAchievementsMixin(PluginContext):
 
     async def check_current_game(self):
         ulid = self._active_ulid()
-        async with self._game_check_slot():
-            result = await self.run_ra(self._check_current_game_sync)
+        async with self._game_check_slot() as look:
+            result = await self.run_ra(self._check_current_game_sync, look)
         feed = result.pop("myGamesFeed", None)
 
         await self.resolve_pending_memories(result.get("currentGameId"))
@@ -129,10 +133,11 @@ class GamesAchievementsMixin(PluginContext):
         for payload in result.pop("updatedPayloads", []):
             await self._feed_own_games_list(ulid, {"payload": payload})
         await self._feed_own_rich_presence(ulid, result)
-        await self._feed_recent_games(ulid, result)
+        await self._feed_recent_games(ulid, result, look.get("noted", result.get("cachedGameId")))
         return result
 
-    def _check_current_game_sync(self):
+    def _check_current_game_sync(self, look=None):
+        look = {} if look is None else look
         cfg = self.settings_store.load_config()
         username = self._active_ra_user(cfg)
         web_api_key = str(cfg.get("webApiKey", "")).strip()
@@ -154,6 +159,7 @@ class GamesAchievementsMixin(PluginContext):
         account_key = self._user_dir_key(cfg)
         tracked_dir = self._user_scope_base(account_key) / "tracked"
         learned = []
+        settle = self._settler(cfg, look, account_key, web_api_key, learned)
         result = self.current_game_service.check_current_game(
             username,
             web_api_key,
@@ -165,7 +171,20 @@ class GamesAchievementsMixin(PluginContext):
             learn_console=lambda console_id, game_id, why: self._learn_console_games(console_id, game_id, web_api_key,
                                                                                      why, learned),
             knows=self.set_index.knows,
+            settle=settle,
         )
+        if result.get("error"):
+            settle(None, result["cachedGameId"], None)
+        current = look.get("current")
+        if current is not None:
+            result = {
+                "needsSettings": False,
+                "payload": current,
+                "sameGame": current["gameId"] == look["shown"],
+                "changed": False,
+                "currentGameId": current["gameId"],
+                "cachedGameId": look["shown"],
+            }
         result["setsLearned"] = bool(learned)
         if result.pop("unlocksPlaced", False):
             result["myGamesFeed"] = "raise"
@@ -217,8 +236,8 @@ class GamesAchievementsMixin(PluginContext):
 
     async def refresh_current_game(self, force: bool = False, mark_sets: bool = True):
         ulid = self._active_ulid()
-        async with self._game_check_slot():
-            result = await self.run_ra(self._refresh_current_game_sync, bool(force), bool(mark_sets))
+        async with self._game_check_slot() as look:
+            result = await self.run_ra(self._refresh_current_game_sync, bool(force), bool(mark_sets), look)
         feed = result.pop("myGamesFeed", None)
         if self._memories_switch_pending:
             game_id = norm_game_id(((result or {}).get("payload") or {}).get("gameId"))
@@ -230,7 +249,8 @@ class GamesAchievementsMixin(PluginContext):
         await self._feed_own_rich_presence(ulid, result)
         return result
 
-    def _refresh_current_game_sync(self, force, mark_sets=True):
+    def _refresh_current_game_sync(self, force, mark_sets=True, look=None):
+        look = {} if look is None else look
         cfg = self.settings_store.load_config()
         username = self._active_ra_user(cfg)
         web_api_key = str(cfg.get("webApiKey", "")).strip()
@@ -247,17 +267,7 @@ class GamesAchievementsMixin(PluginContext):
 
         account_key = self._user_dir_key(cfg)
         learned = []
-        running = self._running_non_ra(cfg)
-        shown = None
-        if running is not None:
-            shown = norm_game_id(self.cache_store.load_payload()["meta"].get("gameId"))
-
-        def learn_console(console_id, game_id, why):
-            if (running is not None and why in ("subset", "list") and running not in self._promote_tried
-                    and game_id != shown):
-                why = "promote"
-            return self._learn_console_games(console_id, game_id, web_api_key, why, learned, running)
-
+        settle = self._settler(cfg, look, account_key, web_api_key, learned)
         result = self.current_game_service.refresh_current_game(
             username,
             web_api_key,
@@ -266,10 +276,17 @@ class GamesAchievementsMixin(PluginContext):
             account_key=account_key,
             tracked_dir=self._user_scope_base(account_key) / "tracked",
             sets_of=self.set_index.sets_for,
-            learn_console=learn_console,
+            learn_console=lambda console_id, game_id, why: self._learn_console_games(console_id, game_id, web_api_key,
+                                                                                     why, learned),
             knows=self.set_index.knows,
             drop_vanished=self._drop_vanished_tracked,
+            settle=settle,
         )
+        if result.get("error"):
+            settle(None, norm_game_id(self.cache_store.load_payload()["meta"].get("gameId")), None)
+        current = look.get("current")
+        if current is not None:
+            result = {"payload": current, "changed": current["gameId"] != look["shown"]}
         result["setsLearned"] = bool(learned)
         full = result.pop("fullRefresh", False)
         game_changed = result.pop("gameChanged", False)
@@ -302,18 +319,172 @@ class GamesAchievementsMixin(PluginContext):
             decky.logger.info("live sets: full refresh of %s marked %s stale", core, marked)
         return marked
 
-    def _running_non_ra(self, cfg):
-        if not self.settings_store.front_end_on(cfg):
-            return None
-        record = self.multiplayer_service.restore_record().get("record")
-        if not record or not record["play"] or not is_non_ra_game(record["gameId"]):
-            return None
-        if not is_non_ra_game(self.non_ra_index.resolve(record["gameId"])):
-            return None
-        return (record["gameId"], record["session"])
+    async def _running_game(self) -> dict:
+        look = {"presses": self._presses}
+        if not self.settings_store.front_end_on(self.settings_store.load_config()):
+            return look
+        try:
+            held = await asyncio.to_thread(self.cache_store.load_current_game) or {}
+            if self._running_look is None or self._running_look[0].done():
+                self._running_look = (asyncio.ensure_future(asyncio.to_thread(
+                    self.multiplayer_service.running_game, held.get("gameId"),
+                )), time.monotonic(), self._presses)
+            task, started, presses = self._running_look
+            left = max(0, started + RUNNING_GAME_WAIT_SECONDS - time.monotonic())
+            running = await asyncio.wait_for(asyncio.shield(task), left)
+            if presses == look["presses"]:
+                look["running"] = running
+        except Exception as e:
+            decky.logger.warning("current game: couldn't look for a running game (%s)", type(e).__name__)
+        return look
 
-    def _learn_console_games(self, console_id: int, game_id, web_api_key: str, why: str, learned: list,
-                             running=None) -> bool:
+    def _settler(self, cfg, look, account_key, web_api_key, learned):
+        def settle(answer, cached_id, reported):
+            try:
+                return self._settle_current_game(cfg, look, account_key, web_api_key, learned, answer, cached_id, reported)
+            except Exception as e:
+                decky.logger.warning("current game: couldn't settle it (%s)", type(e).__name__)
+                return answer
+        return settle
+
+    def _settle_current_game(self, cfg, look, account_key, web_api_key, learned, answer, cached_id, reported):
+        with self.cache_store.payload_lock():
+            if self._user_dir_key(self.settings_store.load_config()) != account_key:
+                return answer
+            presses = self._presses
+            pressed = look.get("presses") != presses
+            if reported is not None and not (pressed and self._last_ra_answer == (account_key, None)):
+                self._last_ra_answer = (account_key, reported)
+            if not self.settings_store.front_end_on(cfg):
+                return answer
+            held = self.cache_store.load_current_game()
+        slot, running = self._mapped_takeover(look, held, cached_id, pressed)
+        shown = slot["gameId"] if slot is not None and is_non_ra_game(slot["gameId"]) else cached_id
+        look.setdefault("shown", shown)
+        base = self.current_game_service.base_set(running, cached_id, self.set_index.sets_for)
+        look["noted"] = cached_id if is_ra_game(base) and base != answer else look["shown"]
+        if self._learn_promotion(slot, running, answer, web_api_key, learned):
+            slot, running = self._mapped_takeover(look, held, cached_id, pressed)
+        game_id, kept = settle_current_game(slot, answer, running)
+        row = None
+        if kept is not None:
+            same = held if slot is not None and slot["gameId"] == game_id else None
+            known = same is not None and (slot["answer"] is not None or reported is None)
+            row = self._current_game_row(game_id, held["answer"] if known else reported, same)
+        current = self._non_ra_payload(game_id, row["title"], row["systemId"]) if row is not None else None
+        if row != held:
+            self._replace_current_game(account_key, held, row, presses)
+            if (cached_id if game_id is None else game_id) != shown:
+                self.current_game_service.forget_memories_seed()
+        look["current"] = current
+        return game_id
+
+    def _mapped_takeover(self, look, held, cached_id, pressed) -> tuple:
+        resolve = self.non_ra_index.resolve
+        slot = None
+        if held is not None:
+            known = None if pressed else held["answer"]
+            slot = {**held, "gameId": resolve(held["gameId"]),
+                    "answer": self.current_game_service.base_set(known, cached_id, self.set_index.sets_for)}
+        return slot, None if pressed else resolve(look.get("running"))
+
+    def _current_game_row(self, game_id, answer, held=None) -> dict:
+        entry = self.non_ra_index.entries().get(game_id) or held or {}
+        return {"gameId": game_id, "answer": answer, "title": entry.get("title", ""),
+                "systemId": entry.get("systemId", 0)}
+
+    def _replace_current_game(self, account_key, held, row, presses) -> None:
+        with self.cache_store.payload_lock():
+            if (presses == self._presses and self._user_dir_key(self.settings_store.load_config()) == account_key
+                    and self.cache_store.load_current_game() == held):
+                self.cache_store.save_current_game(row)
+
+    def _learn_promotion(self, slot, running, answer, web_api_key, learned) -> bool:
+        game_id = running if running is not None else (slot or {}).get("gameId")
+        if not is_non_ra_game(game_id) or not is_ra_game(answer):
+            return False
+        held = slot if slot is not None and slot["gameId"] == game_id else None
+        console_id = self._current_game_row(game_id, None, held)["systemId"]
+        cached = self.cache_store.load_payload().get("payload") or {}
+        if cached.get("gameId") == answer and to_int(cached.get("consoleId"), 0) != console_id:
+            return False
+        if (console_id, answer) in self._promote_tried:
+            return False
+        filed = self.set_index.row_of(answer)
+        if filed is not None and to_int(filed["consoleId"], 0) != console_id:
+            return False
+        sets = {answer} | {row["gameId"] for row in self.set_index.sets_for(answer)}
+        owned = held_ids(self.cheevo_check_store.load_results() or {})
+        owned.extend(to_int(key, 0) for key in self.cheevo_check_store.load_picked())
+        if sets.intersection(owned):
+            return False
+        return self._learn_console_games(console_id, answer, web_api_key, "promote", learned)
+
+    def _ra_named_last(self, account_key, held=None):
+        if self._last_ra_answer is not None and self._last_ra_answer[0] == account_key:
+            return self._last_ra_answer[1]
+        if held is not None:
+            return held["answer"]
+        return norm_game_id(self.cache_store.load_payload()["meta"].get("gameId"))
+
+    def _take_current_game(self, game_id) -> None:
+        cfg = self.settings_store.load_config()
+        game_id = self.non_ra_index.resolve(game_id)
+        if not self.settings_store.front_end_on(cfg) or not is_game_id(game_id):
+            return
+        account_key = self._user_dir_key(cfg)
+        row = self._current_game_row(game_id, None) if is_non_ra_game(game_id) else None
+        if row is not None and not row["systemId"]:
+            return
+        with self.cache_store.payload_lock():
+            if self._user_dir_key(self.settings_store.load_config()) != account_key:
+                return
+            held = self.cache_store.load_current_game()
+            last = self._ra_named_last(account_key, held)
+            if row is not None:
+                row["answer"] = last
+            elif last != game_id:
+                self._last_ra_answer = (account_key, None)
+            self.cache_store.save_current_game(row)
+            self._presses += 1
+            presses = self._presses
+        if (held or {}).get("gameId") != (row or {}).get("gameId"):
+            self.current_game_service.forget_memories_seed()
+        if (held or row) and self._active_ra_user(cfg) and str(cfg.get("webApiKey", "")).strip():
+            payload = self._shown_payload()
+            if payload and presses == self._presses:
+                self._emit_from_thread(CURRENT_GAME_EVENT, payload)
+
+    async def note_running_game(self, appid=0):
+        try:
+            game_id = await asyncio.to_thread(self._note_started_game, to_int(appid, 0))
+            if game_id is not None:
+                await self._note_recent(game_id)
+        except Exception as e:
+            decky.logger.warning("current game: couldn't note a started game (%s)", type(e).__name__)
+        return {"ok": True}
+
+    def _note_started_game(self, app_id):
+        if not self.settings_store.front_end_on(self.settings_store.load_config()):
+            return None
+        presses = self._presses
+        held = self.cache_store.load_current_game() or {}
+        service = self.multiplayer_service
+        game_id = service.game_of_roms(service.running_roms(app_id), held.get("gameId"))
+        if game_id is None or presses != self._presses:
+            return None
+        self._take_current_game(game_id)
+        return game_id
+
+    def _shown_payload(self):
+        if self.settings_store.front_end_on(self.settings_store.load_config()):
+            slot = self.cache_store.load_current_game()
+            game_id = self.non_ra_index.resolve(slot["gameId"]) if slot is not None else None
+            if is_non_ra_game(game_id):
+                return self._non_ra_payload(game_id, slot["title"], slot["systemId"])
+        return self.cache_store.load_payload().get("payload")
+
+    def _learn_console_games(self, console_id: int, game_id, web_api_key: str, why: str, learned: list) -> bool:
         if console_id <= 0:
             return False
         started = time.monotonic()
@@ -322,7 +493,7 @@ class GamesAchievementsMixin(PluginContext):
             if why == "promote":
                 if self._learn_waiting(self._promote_learns_failed, console_id):
                     return False
-                self._promote_tried.add(running)
+                self._promote_tried.add((console_id, game_id))
             elif why == "subset":
                 if self._learn_waiting(self._learns_failed, game_id) or self.set_index.knows(game_id):
                     return False
@@ -342,6 +513,7 @@ class GamesAchievementsMixin(PluginContext):
         if answer is False:
             if why == "promote":
                 self._promote_learns_failed[console_id] = retry_at
+                self._promote_tried.discard((console_id, game_id))
             elif why == "subset":
                 self._learns_failed[game_id] = retry_at
             elif why == "list":
@@ -369,7 +541,9 @@ class GamesAchievementsMixin(PluginContext):
 
     async def system_list_due(self):
         def due():
-            payload = self.cache_store.load_payload().get("payload") or {}
+            payload = self._shown_payload() or {}
+            if is_non_ra_game(payload.get("gameId")):
+                return False
             console_id = to_int(payload.get("consoleId"), 0)
             if console_id <= 0 or self._learn_waiting(self._list_learns_failed, console_id) or console_id in self._list_covered:
                 return False

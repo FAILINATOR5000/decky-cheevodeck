@@ -9,7 +9,7 @@ import data_transfer
 import nearby_protocol
 from notifications import emit_notification
 from notes_store import CURRENT_SCHEMA_VERSION as NOTES_SCHEMA
-from utils import ensure_dir, is_ra_game, norm_game_id, write_file_atomic
+from utils import ensure_dir, is_non_ra_game, is_ra_game, norm_game_id, write_file_atomic
 
 DATA_EVENT = "cheevodeck_data_imported"
 
@@ -69,9 +69,14 @@ def _backup_kind(base: str) -> str:
     return "milestones-moved" if base.endswith("-moved") else "milestones"
 
 
+def _own_game(payload):
+    game_id = norm_game_id(payload.get("gameId")) if isinstance(payload, dict) else None
+    return None if is_non_ra_game(game_id) else game_id
+
+
 class DataTransferService:
     def __init__(self, *, settings_store, cache_store, notes_store, events_store, guides_store, milestones_service,
-                 notes_reminder_service, notifications_store, user_base):
+                 notes_reminder_service, notifications_store, shown_payload, user_base):
         self._settings_store = settings_store
         self._cache_store = cache_store
         self._notes_store = notes_store
@@ -80,6 +85,7 @@ class DataTransferService:
         self._milestones = milestones_service
         self._reminders = notes_reminder_service
         self._notifications = notifications_store
+        self._shown_payload = shown_payload
         self._user_base = user_base
         self._event_loop = None
         self._lock = threading.Lock()
@@ -139,8 +145,7 @@ class DataTransferService:
         self.cancel()
 
     def _current_game(self):
-        payload = self._cache_store.load_payload().get("payload")
-        return norm_game_id((payload or {}).get("gameId")) if isinstance(payload, dict) else None
+        return _own_game(self._shown_payload())
 
     def start_receive(self, fetch, peer: dict, kind: str, mode: str, game_id) -> dict:
         if self.running():
@@ -270,10 +275,10 @@ class DataTransferService:
             return {"ok": False, "error": error}
 
         with self._cache_store.payload_lock():
-            cached = self._cache_store.load_payload().get("payload")
+            cached = self._shown_payload()
             if not self._same_account():
                 return {"ok": False, "error": ERROR_ULID_MISMATCH}
-            own = norm_game_id(cached.get("gameId")) if isinstance(cached, dict) else None
+            own = _own_game(cached)
             if own is None:
                 return {"ok": False, "error": ERROR_NO_GAME}
             if own != game_id:
@@ -305,10 +310,10 @@ class DataTransferService:
         results = {}
         written = []
         with self._cache_store.payload_lock():
-            cached = self._cache_store.load_payload().get("payload")
+            cached = self._shown_payload()
             if not self._same_account():
                 return {"ok": False, "error": ERROR_ULID_MISMATCH}
-            own = norm_game_id(cached.get("gameId")) if isinstance(cached, dict) else None
+            own = _own_game(cached)
             if own is None:
                 return {"ok": False, "error": ERROR_NO_GAME}
             if own != game_id:
@@ -442,8 +447,8 @@ class DataTransferService:
         out = {"gameId": None, "title": None, "tracked": None, "notes": None, "guides": None, "events": None,
                "milestones": None}
         try:
-            payload = self._cache_store.load_payload().get("payload")
-            if isinstance(payload, dict):
+            payload = self._shown_payload()
+            if isinstance(payload, dict) and not is_non_ra_game(payload.get("gameId")):
                 out["gameId"] = norm_game_id(payload.get("gameId"))
                 out["title"] = nearby_protocol.clean_title(payload.get("title"))
         except Exception as e:

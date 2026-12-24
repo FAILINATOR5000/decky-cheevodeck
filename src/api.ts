@@ -3622,6 +3622,7 @@ export const saveMyGamesLastSystemId = callable<[number], { ok: boolean; myGames
     "save_my_games_last_system_id"
 );
 export const noteGamePlayed = callable<[number], { ok: boolean }>("note_game_played");
+export const noteRunningGame = callable<[number], { ok: boolean }>("note_running_game");
 export const saveGameSearchTab = callable<[MyGamesList["searchTab"]], { ok: boolean; gameSearchTab: string }>(
     "save_game_search_tab"
 );

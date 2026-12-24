@@ -116,48 +116,25 @@ def rom_path_for_app(app_id, home=None):
     return None
 
 
-def running_rom_path():
-    """The ROM of whatever emulator is running, read out of /proc.
-
-    The fallback for a launcher shortcut, where the shortcut names no game. The
-    match is generic rather than per emulator: any argument whose extension is a
-    known ROM container and which exists on disk, which is what lets it see
-    through a wrapper script, a sandbox and a re-exec.
-
-    Returns None when nothing matches, or when more than one distinct ROM is
-    running and there is no way to tell which one the picture is of.
-    """
-    found = set()
-    proc = Path("/proc")
-    try:
-        entries = list(proc.iterdir())
-    except OSError:
-        return None
-
-    for entry in entries:
-        if not entry.name.isdigit():
-            continue
+def running_roms(pids) -> list:
+    found = {}
+    for pid in pids:
         try:
-            raw = entry.joinpath("cmdline").read_bytes()
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes()[:_MAX_PROC_ROM_SCAN]
         except OSError:
             continue
-        if len(raw) > _MAX_PROC_ROM_SCAN:
-            raw = raw[:_MAX_PROC_ROM_SCAN]
         for token in raw.split(b"\x00"):
-            if not token:
-                continue
             argument = token.decode("utf-8", "ignore")
-            if Path(argument).suffix.lower() not in _ROM_SUFFIXES:
+            suffix = Path(argument).suffix.lower()
+            if suffix not in _ROM_SUFFIXES and suffix != ".m3u":
                 continue
-            try:
-                if os.path.isfile(argument):
-                    found.add(argument)
-            except OSError:
-                continue
-
-    if len(found) == 1:
-        return found.pop()
-    return None
+            for path in steam_shortcuts.expand_playlist(argument) if suffix == ".m3u" else [argument]:
+                try:
+                    if os.path.isfile(path):
+                        found.setdefault(os.path.realpath(path), path)
+                except OSError:
+                    continue
+    return list(found.values())
 
 
 def _localconfig_for(source: Path):
@@ -223,7 +200,7 @@ def uncompressed_twin(source: Path, game_id: str):
     return twin if twin.is_file() else None
 
 
-def resolve_title(app_id, payload_title, home=None) -> str:
+def resolve_title(app_id, payload_title, find_running, home=None) -> str:
     """The name to file a memory under.
 
     RetroAchievements' own answer first, because that is the game the plugin is
@@ -235,10 +212,9 @@ def resolve_title(app_id, payload_title, home=None) -> str:
     if title:
         return title
 
-    rom = rom_path_for_app(app_id, home) or running_rom_path()
-    if rom:
-        return Path(rom).stem
-    return ""
+    rom = rom_path_for_app(app_id, home)
+    roms = [rom] if rom else find_running(app_id)
+    return Path(roms[0]).stem if len(roms) == 1 else ""
 
 
 def _stem_is_free(folder: Path, stem: str) -> bool:

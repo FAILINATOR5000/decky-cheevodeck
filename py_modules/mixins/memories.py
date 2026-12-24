@@ -1095,7 +1095,10 @@ class MemoriesMixin(PluginContext):
         if norm_game_id(payload.get("gameId")) != current:
             return
         app_id = next(iter(waiting.values()))[1]
-        title = await asyncio.to_thread(memories_capture.resolve_title, app_id, payload.get("title"), self.user_home)
+        title = await asyncio.to_thread(
+            memories_capture.resolve_title, app_id, payload.get("title"), self.multiplayer_service.running_roms,
+            self.user_home,
+        )
         moved = 0
         for memory_id, (game_id, _) in waiting.items():
             self._memories_switch_pending.pop(memory_id, None)
@@ -1250,7 +1253,9 @@ class MemoriesMixin(PluginContext):
             return {"ok": False, "error": "steam_game"}
 
         game_id = norm_game_id(payload.get("gameId"))
-        title = memories_capture.resolve_title(running, payload.get("title"), self.user_home)
+        title = memories_capture.resolve_title(
+            running, payload.get("title"), self.multiplayer_service.running_roms, self.user_home
+        )
         console_name = str(payload.get("consoleName") or "").strip()
         image_icon = str(payload.get("imageIcon") or "").strip()
         if game_id is None:
@@ -1343,7 +1348,9 @@ class MemoriesMixin(PluginContext):
         start_ms = memories_clips.in_point_ms(period_start_ms)
 
         ra_game_id = norm_game_id(payload.get("gameId"))
-        title = memories_capture.resolve_title(running, payload.get("title"), self.user_home)
+        title = memories_capture.resolve_title(
+            running, payload.get("title"), self.multiplayer_service.running_roms, self.user_home
+        )
         console_name = str(payload.get("consoleName") or "").strip()
         image_icon = str(payload.get("imageIcon") or "").strip()
         if ra_game_id is None:

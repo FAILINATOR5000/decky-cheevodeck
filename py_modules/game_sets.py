@@ -163,6 +163,9 @@ class GameSets:
         target = norm_game_id(game_id)
         return target is not None and target in self._current()["games"]
 
+    def row_of(self, game_id):
+        return self._current()["games"].get(norm_game_id(game_id))
+
     def list_fetched_at(self, console_id):
         self._current()
         return self._fetched.get(str(console_id))

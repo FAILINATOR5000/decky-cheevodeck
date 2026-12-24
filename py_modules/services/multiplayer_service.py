@@ -26,6 +26,7 @@ import dolphin_hotkeys
 import dolphin_ini
 import pad_ini
 import emulator_catalog as catalog
+import memories_capture
 import multiplayer_lounge as lounge
 import multiplayer_protocol as proto
 from services import dolphin_game_mappings, game_clock, game_pipes, stream_room, wii_saves
@@ -489,9 +490,11 @@ class MultiplayerService:
         broadcast: str = "255.255.255.255", bin_dir=None, voice_canceller=None, voice_room_changed=None,
         stream_setup=None, stream_host=None, emulator_service=None, save_backups=None, dolphin_mappings=None,
         steady_wifi=None, wifi_events=None, round_saves=None, clock=None, shaders_dir=None, set_index=None,
+        non_ra_index=None,
     ):
         self._settings_store = settings_store
         self._set_index = set_index
+        self._non_ra_index = non_ra_index
         self._clock = clock
         self._steady = steady_wifi
         self._wifi_events = wifi_events
@@ -580,6 +583,8 @@ class MultiplayerService:
         self._stopping = False
         self._goodbye = None
         self._library_cache = (None, None)
+        self._library_root = ""
+        self._games_by_path = (None, None, {})
         self._library_lock = threading.RLock()
         self._picked_cache = (None, {})
         self._picked_watch = ()
@@ -1177,6 +1182,56 @@ class MultiplayerService:
         self._hold("library", library)
         return library
 
+    def running_roms(self, app_id=None) -> list:
+        pids = {pid for reaper in _launch_reapers(app_id) for pid in _descendants(reaper)}
+        return memories_capture.running_roms(pids)
+
+    def running_game(self, shown=None):
+        return self.game_of_roms(self.running_roms(), shown)
+
+    def game_of_roms(self, paths: list, shown=None):
+        if not paths:
+            return None
+        by_path = self._path_games()
+        shown = self._non_ra_index.resolve(shown)
+        games = set()
+        for path in paths:
+            ids = by_path.get(os.path.realpath(path))
+            if ids:
+                games.add(shown if shown in ids else ids[0])
+        return games.pop() if len(games) == 1 else None
+
+    def _path_games(self) -> dict:
+        stamp = self._non_ra_index.library_stamp()
+        library = self._library()
+        if library is None:
+            return {}
+        held, held_stamp, by_path = self._games_by_path
+        if held is library and held_stamp == stamp:
+            return by_path
+        rows = []
+        for game in library.values():
+            if is_ra_game(game["gameId"]):
+                rows.extend((entry["real"], game["gameId"]) for entry in game["paths"])
+        for key, row in self._cheevo_check_store.load_picked().items():
+            if self._picked_unchanged(row):
+                playlist = steam_shortcuts.expand_playlist(row["path"]) if row["path"].lower().endswith(".m3u") else []
+                rows.extend((os.path.realpath(path), int(key)) for path in [row["path"], *playlist])
+        owned = {real for real, _game_id in rows}
+        for game_id, entry in self._non_ra_index.entries().items():
+            for file in _files_under(entry, self._library_root):
+                real = os.path.realpath(file["path"])
+                if real not in owned:
+                    rows.append((real, game_id))
+        by_path = {}
+        for real, game_id in rows:
+            ids = by_path.setdefault(real, [])
+            game_id = self._non_ra_index.resolve(game_id)
+            if game_id not in ids:
+                ids.append(game_id)
+        self._games_by_path = (library, stamp, by_path)
+        return by_path
+
     @contextlib.contextmanager
     def _one_pass(self):
         if getattr(self._pass, "memo", None) is not None:
@@ -1221,6 +1276,7 @@ class MultiplayerService:
         if results is None and not picked:
             return None
         results = results or {}
+        self._library_root = str(results.get("root") or "")
         self._dolphin_skipped = bool(results.get("skippedDolphin"))
         if self._scanned_real[0] != (results_stamp, mounted):
             self._scanned_real = ((results_stamp, mounted), {})
@@ -9170,7 +9226,7 @@ class MultiplayerService:
                     decky.logger.info("stream: Moonlight's connection ended (Connection terminated: %s), closing it", code)
                     self._end_moonlight(self._joined["stream"])
             if not (reaper and _is_reaper(reaper)):
-                reaper = await asyncio.to_thread(_steam_reaper)
+                reaper = next(iter(await asyncio.to_thread(_launch_reapers)), 0)
             gone = 0 if reaper else gone + 1
             if gone >= STREAM_GAME_GONE_CHECKS:
                 decky.logger.info("multiplayer: the round's Steam app is gone and Steam never said so, ending the session")
@@ -10197,29 +10253,17 @@ def _is_reaper(pid: int) -> bool:
         return False
 
 
-def _steam_reaper() -> int:
+def _files_under(entry: dict, root: str) -> list:
+    folder = f"{root.rstrip('/')}/"
+    return [item for item in entry["files"] if root and (item["path"] == root or item["path"].startswith(folder))]
+
+
+def _launch_reapers(appid=None) -> list:
     try:
         entries = os.listdir("/proc")
     except OSError:
-        return 0
-    for entry in entries:
-        if not entry.isdigit() or not _is_reaper(int(entry)):
-            continue
-        try:
-            with open(f"/proc/{entry}/cmdline", "rb") as handle:
-                if b"SteamLaunch" in handle.read(4096):
-                    return int(entry)
-        except OSError:
-            continue
-    return 0
-
-
-def _launch_reaper(appid: int) -> int:
-    wanted = f"AppId={appid}".encode()
-    try:
-        entries = os.listdir("/proc")
-    except OSError:
-        return 0
+        return []
+    found = []
     for entry in entries:
         if not entry.isdigit() or not _is_reaper(int(entry)):
             continue
@@ -10228,13 +10272,13 @@ def _launch_reaper(appid: int) -> int:
                 args = handle.read(4096).split(b"\0")
         except OSError:
             continue
-        if b"SteamLaunch" in args and wanted in args:
-            return int(entry)
-    return 0
+        if b"SteamLaunch" in args and (appid is None or f"AppId={appid}".encode() in args):
+            found.append(int(entry))
+    return found
 
 
 def _safe_close_target(appid: int) -> dict:
-    reaper = _launch_reaper(appid)
+    reaper = next(iter(_launch_reapers(appid)), 0)
     if not reaper:
         return {"error": "not_running"}
     emulators = []

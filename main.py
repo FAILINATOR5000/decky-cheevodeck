@@ -610,7 +610,6 @@ class Plugin(
         )
         self.notes_reminder_service = NotesReminderService(
             notes_store=self.notes_store,
-            cache_store=self.cache_store,
             settings_store=self.settings_store,
             notifications_store=self.notifications_store,
             plugin=self,
@@ -889,6 +888,7 @@ class Plugin(
             milestones_service=self.milestones_service,
             notes_reminder_service=self.notes_reminder_service,
             notifications_store=self.notifications_store,
+            shown_payload=self._shown_payload,
             user_base=lambda: self._user_scope_base(self._user_dir_key(self.settings_store.load_config())),
         )
 
@@ -944,6 +944,7 @@ class Plugin(
             clock=self.game_clock,
             shaders_dir=shaders_dir,
             set_index=self.set_index,
+            non_ra_index=self.non_ra_index,
         )
         self.stream_setup.set_hosting(self.multiplayer_service.hosting_stream, self.multiplayer_service.stream_round_running)
         self.patch_service = PatchService(
@@ -1080,6 +1081,9 @@ class Plugin(
         self._promote_learns_failed = {}
         self._unknown_learns = {}
         self._list_covered = set()
+        self._running_look = None
+        self._presses = 0
+        self._last_ra_answer = None
 
     @contextlib.asynccontextmanager
     async def _ra_slot(self, wait_for_game_check=True):
@@ -1104,8 +1108,9 @@ class Plugin(
     async def _game_check_slot(self):
         self._game_check_gate.clear()
         try:
+            look = await self._running_game()
             async with self._ra_slot(wait_for_game_check=False):
-                yield
+                yield look
         finally:
             self._game_check_gate.set()
 
@@ -2322,8 +2327,7 @@ class Plugin(
         return {"ok": True, "streamShortcut": removed.get("appid", 0) if removed.get("ok") else 0}
 
     async def get_cached_payload(self):
-        cached = self.cache_store.load_payload()
-        return {"payload": cached.get("payload")}
+        return {"payload": await asyncio.to_thread(self._shown_payload)}
 
     async def get_plugin_version(self):
         version = getattr(decky, "DECKY_PLUGIN_VERSION", "") or "unknown"

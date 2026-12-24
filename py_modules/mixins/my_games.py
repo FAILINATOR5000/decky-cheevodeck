@@ -51,21 +51,28 @@ class MyGamesMixin(PluginContext):
 
     async def note_game_played(self, game_id=0):
         try:
+            await asyncio.to_thread(self._take_current_game, to_int(game_id, 0))
+        except Exception as e:
+            decky.logger.warning("current game: couldn't take game %s: %s", game_id, type(e).__name__)
+        return await self._note_recent(game_id)
+
+    async def _note_recent(self, game_id):
+        try:
             await asyncio.to_thread(self.recent_games_store.note_played, to_int(game_id, 0))
         except Exception as e:
             decky.logger.warning("recent games: couldn't note game %s: %s", game_id, type(e).__name__)
         return {"ok": True}
 
-    async def _feed_recent_games(self, ulid: str, result) -> None:
+    async def _feed_recent_games(self, ulid: str, result, shown) -> None:
         if not isinstance(result, dict):
             return
         current = norm_game_id(result.get("currentGameId"))
         if not ulid or not current or self._active_ulid() != ulid:
             return
-        if current == norm_game_id(result.get("cachedGameId")):
+        if current == norm_game_id(shown):
             if any(is_ra_game(game_id) for game_id in await asyncio.to_thread(self.recent_games_store.list_ids)):
                 return
-        await self.note_game_played(current)
+        await self._note_recent(current)
         if self._debug_logging:
             decky.logger.info("recent games: noted %s from the current-game check", current)
 

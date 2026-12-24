@@ -1,4 +1,5 @@
 import { addEventListener, removeEventListener, toaster } from "@decky/api";
+import { isRaGame } from "./raGame";
 import { runningAppId } from "./steam/runningApp";
 import { SHORTCUT_APP_TYPE } from "./steam/shortcuts";
 import { readSteamPads } from "./steamControllers";
@@ -30,13 +31,14 @@ import {
     multiplayerStart,
     multiplayerStartCancel,
     noteGamePlayed,
+    noteRunningGame,
     refreshCurrentGame,
     saveBackupsPlayEnded,
     saveBackupsPlayStarted,
     streamPadSwap
 } from "../api";
 import { getCurrentLanguage, t } from "../locales";
-import type { InputProfileNote, MultiplayerRestoreRecord, PlayChoice } from "../types";
+import type { InputProfileNote, MultiplayerRestoreRecord, Payload, PlayChoice } from "../types";
 
 import { showNetplaySteps, type NetplaySteps } from "../components/multiplayer/NetplayStepsModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
@@ -49,6 +51,7 @@ import { multiplayerChoices } from "./multiplayerChoices";
 import { logMultiplayer, multiplayerRoomMarker, pressMultiplayerReady, subscribeMultiplayerRoom } from "./multiplayerRoomState";
 
 const SESSION_EVENT = "multiplayer_session";
+const CURRENT_GAME_EVENT = "cheevodeck_current_game";
 const OPTIONS_WAIT_MS = 5000;
 const READ_WAIT_MS = 3000;
 const NAME_WAIT_MS = 3000;
@@ -100,7 +103,7 @@ let playedRunning = false;
 let playStartTimer = 0;
 let running: RunningSnapshot = { appid: 0, playedGameId: 0 };
 let roundGameId = 0;
-type PlayFollow = { appid: number; kind: string; timer: number; started: boolean };
+type PlayFollow = { appid: number; kind: string; follows: boolean; timer: number; started: boolean };
 let playFollow: PlayFollow | null = null;
 let playBackupAppid = 0;
 const runningListeners = new Set<() => void>();
@@ -570,7 +573,7 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
             void noteGamePlayed(gameId).catch((e) => logError("play: noting the game for Recent Games", e));
             stopPlayFollow();
             playBackupAppid = appid;
-            const follow: PlayFollow = { appid, kind, timer: 0, started: false };
+            const follow: PlayFollow = { appid, kind, follows: isRaGame(gameId), timer: 0, started: false };
             follow.timer = window.setTimeout(() => {
                 if (playFollow === follow && !follow.started) {
                     playFollow = null;
@@ -800,10 +803,23 @@ function noteRunningApp(appid: number) {
     multiplayerRunningApp(name).catch((e) => logError("multiplayerRunningApp", e));
 }
 
+function noteStartedGame(appid: number) {
+    window.setTimeout(() => {
+        if (registered) {
+            noteRunningGame(appid).catch((e) => logError("play: noting the running game", e));
+        }
+    }, FOLLOW_AFTER_MS);
+}
+
+function onCurrentGame(payload: Payload) {
+    noteCurrentGameRefreshed({ payload, changed: true });
+}
+
 function onAppLifetime(event: SteamAppLifetimeEvent) {
     noteRunningApp(event?.bRunning ? event.unAppID : 0);
     if (event?.bRunning) {
         publishRunning({ appid: event.unAppID });
+        noteStartedGame(event.unAppID);
     }
     else if (event?.unAppID === running.appid) {
         publishRunning({ appid: 0 });
@@ -819,7 +835,7 @@ function onAppLifetime(event: SteamAppLifetimeEvent) {
         else if (!follow.started) {
             follow.started = true;
             window.clearTimeout(follow.timer);
-            if (!NO_ACHIEVEMENTS.includes(follow.kind)) {
+            if (follow.follows && !NO_ACHIEVEMENTS.includes(follow.kind)) {
                 followPlayedGame(follow);
             }
         }
@@ -978,6 +994,7 @@ export function registerMultiplayerSession() {
         logError("multiplayer: couldn't register for app lifetime notifications", e);
     }
     addEventListener(SESSION_EVENT, onSessionEvent);
+    addEventListener(CURRENT_GAME_EVENT, onCurrentGame);
     registered = true;
     noteRunningApp(runningAppId());
     publishRunning({ appid: runningAppId() });
@@ -1004,4 +1021,5 @@ export function unregisterMultiplayerSession() {
     lifetimeHandle?.unregister();
     lifetimeHandle = null;
     removeEventListener(SESSION_EVENT, onSessionEvent);
+    removeEventListener(CURRENT_GAME_EVENT, onCurrentGame);
 }

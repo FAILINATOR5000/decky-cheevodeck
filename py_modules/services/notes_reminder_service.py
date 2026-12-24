@@ -31,7 +31,7 @@ class NotesReminderService:
 
     Each tick, at most REMINDER_TICK_SECONDS apart and sooner when a reminder
     comes due:
-      1. Read the current game id from the cache_store payload.
+      1. Read the id of the game main shows.
       2. Load that game's notes file.
       3. For every note with a non-off reminder that is due, append it to the
          per-game unacked dict and stamp last-fired on disk.
@@ -53,9 +53,8 @@ class NotesReminderService:
     moment.
     """
 
-    def __init__(self, *, notes_store, cache_store, settings_store, notifications_store=None, plugin=None):
+    def __init__(self, *, notes_store, settings_store, notifications_store=None, plugin=None):
         self._notes_store = notes_store
-        self._cache_store = cache_store
         self._settings_store = settings_store
 
         self._notifications = notifications_store
@@ -226,10 +225,9 @@ class NotesReminderService:
 
     def _read_current_game(self):
         try:
-            wrapper = self._cache_store.load_payload() or {}
+            payload = self._plugin._shown_payload() or {}
         except Exception:
             return None, None, None
-        payload = wrapper.get("payload") or {}
         raw = payload.get("gameId")
         if raw in (None, "", 0):
             return None, None, None
