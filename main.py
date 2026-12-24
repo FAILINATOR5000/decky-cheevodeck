@@ -178,6 +178,12 @@ def _off_achievement_pages(resume: dict) -> dict:
     return resume
 
 
+def _off_other_games_guide(resume: dict, game_id) -> dict:
+    if resume["view"] != "guides" or resume["primaryGameId"] in (None, game_id):
+        return resume
+    return {**resume, "guidesSubView": "list", "guidesFaqId": None, "focusKey": "guides:back"}
+
+
 def _timed_ipc(method):
     @functools.wraps(method)
     async def wrapper(self, *args, **kwargs):
@@ -2380,6 +2386,9 @@ class Plugin(
         game_id = payload.get("gameId") if isinstance(payload, dict) else None
         if is_non_ra_game(game_id) and resume["resumeState"]:
             resume["resumeState"] = _off_achievement_pages(resume["resumeState"])
+        if game_id and resume["resumeState"]:
+            main_id = await asyncio.to_thread(self.non_ra_index.resolve, game_id)
+            resume["resumeState"] = _off_other_games_guide(resume["resumeState"], main_id)
         tracked = None
         game_notes = None
         if game_id:
