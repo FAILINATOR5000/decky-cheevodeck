@@ -1,6 +1,7 @@
 import type { AchievementRow, MainAchievementAction, Payload } from "../types";
 import type { AchievementSort, FriendAchievementFilter, LeaderboardAudience, MainAchievementFilter, NoteColor, TrackedAchievementAction, TrackedAchievementSort, TrackedColor, TrackedSetAButtonMode, TrackedSetFilter, TrackedSetGameSort, TrackedSetSelectorSort, TrackedSetViewMode } from "../types";
 import { formatInteger } from "./format";
+import { isNonRaGame } from "./raGame";
 import { LEADING_RUN, cleanTagInput } from "./tags";
 import { type LanguageCode, DEFAULT_LANGUAGE, t } from "../locales";
 
@@ -159,6 +160,9 @@ export function communityCompletionLabel(
 }
 
 export function payloadAchievementSummaryLabel(payload: Payload, language: LanguageCode = DEFAULT_LANGUAGE) {
+    if (isNonRaGame(payload.gameId)) {
+        return (payload.tags ?? []).join(" • ");
+    }
     const achievementCount = Math.max(0, Number(payload.numAchievements ?? payload.achievements?.length ?? 0));
     const totalPoints = (payload.achievements ?? []).reduce(
         (sum, achievement) => sum + Math.max(0, Number(achievement.points ?? 0)),

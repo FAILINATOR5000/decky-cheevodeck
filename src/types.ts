@@ -1302,6 +1302,7 @@ export type Payload = {
     numDistinctPlayersCasual?: number | null;
     numDistinctPlayersHardcore?: number | null;
     achievements: AchievementRow[];
+    tags?: string[];
 };
 
 // Friends and games

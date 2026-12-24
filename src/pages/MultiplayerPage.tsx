@@ -118,6 +118,7 @@ import { openExternalUrl, raLookupSearchUrl } from "../utils/navigation";
 import { playMoveSound, playOkSound } from "../utils/navSound";
 import { ROOM_ENDED, gateText, problemText, roomGameWhy, streamHostProblemText, warningText } from "../utils/multiplayerProblems";
 import { useMainViewedSet } from "../utils/mainViewedSet";
+import { isNonRaGame } from "../utils/raGame";
 import {
     bodyTextStyle,
     errorRed,
@@ -385,7 +386,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             .catch((e) => logError("multiplayer: the 60 Hz note", e));
     }, [visible]);
 
-    const payloadGameId = state.payload?.gameId ?? null;
+    const payloadGameId = isNonRaGame(state.payload?.gameId) ? null : state.payload?.gameId ?? null;
     const viewedSetId = useMainViewedSet(payloadGameId)?.gameId ?? null;
     const [viewedLaunch, setViewedLaunch] = useState<{ gameId: number; launchId: number } | null>(null);
     const viewedLaunchId = viewedSetId === null ? null

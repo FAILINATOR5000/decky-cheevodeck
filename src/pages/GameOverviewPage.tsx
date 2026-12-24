@@ -47,6 +47,7 @@ import {
 } from "../utils/achievements";
 import { SEARCH_FIELD_STYLES, bodyTextStyle } from "../utils/style";
 import { headerSize } from "../utils/scale";
+import { isNonRaGame, isRaGame } from "../utils/raGame";
 import { consoleInlineName, consoleSearchName } from "../utils/consoles";
 import { openExternalUrl, youtubeSearchUrl } from "../utils/navigation";
 import { formatReleaseDate } from "../utils/format";
@@ -346,6 +347,8 @@ function GameOverviewPage(props: GameOverviewPageProps) {
     } = props;
     const [landingOpenKey, setLandingOpenKey] = useState<string | null>(null);
     const [, setLandingOpenHeld] = useState(0);
+    const nonRa = isNonRaGame(gameId);
+    const shownTab = nonRa ? "achievements" : subView;
     const payloadHere = loadedPayload?.gameId === gameId;
     const { sets, ready: setsReady } = useGameSets(gameId, view === "gameOverview");
     const stripShown = sets.length > 1;
@@ -393,16 +396,16 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         isActive: view === "gameOverview" && showPlayButton,
         language,
         openMultiplayer: onOpenMultiplayer,
-        showHost
+        showHost: showHost && !nonRa
     });
     usePageLanding({
         view: "gameOverview",
         subject: gameId,
-        tabPath: [subView],
+        tabPath: [shownTab],
         defaultKey: "gameoverview:back",
-        ready: (setsReady || gameId == null) && (needsSettings || (subView === "comments"
+        ready: (setsReady || gameId == null) && (needsSettings || (shownTab === "comments"
             ? commentsLoaded || commentsError !== null
-            : subView === "hashes"
+            : shownTab === "hashes"
                 ? hashesLoaded || hashesError !== null
                 : payloadHere || payloadError !== null || (!payloadLoading && gameId == null))),
         restoreTabPath: (tabs) => {
@@ -413,10 +416,10 @@ function GameOverviewPage(props: GameOverviewPageProps) {
             onChangeSubView(tab.value);
             return true;
         },
-        holds: (key) => subView === "achievements"
+        holds: (key) => shownTab === "achievements"
             ? key.startsWith("achievement:")
                 && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key))
-            : subView === "hashes"
+            : shownTab === "hashes"
                 && key.startsWith("gameoverview:hash:")
                 && hashes.some((row) => `gameoverview:hash:${row.md5}` === key),
         open: (key) => setLandingOpenKey(key),
@@ -659,7 +662,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         void openExternalUrl(youtubeSearchUrl(system ? `${title} ${system}` : title));
     }
 
-    if (holdCommentsBody && subView === "comments" && !commentsLoaded) {
+    if (holdCommentsBody && shownTab === "comments" && !commentsLoaded) {
         const restoreShell = (
             <PanelSection>
                 <PageNavStrip
@@ -931,8 +934,10 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                     )}
                                     <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
                                         {shownPayload.consoleName ? consoleInlineName(shownPayload.consoleName) : ""}
-                                        {shownPayload.consoleName && shownPayload.userCompletion && !setFailed ? " • " : ""}
-                                        {shownPayload.userCompletion && !setFailed
+                                        {shownPayload.consoleName && (nonRa || (shownPayload.userCompletion && !setFailed)) ? " • " : ""}
+                                        {nonRa
+                                            ? t(language, "Non-RA")
+                                            : shownPayload.userCompletion && !setFailed
                                             ? t(language, "Completion: {{value}}", { value: shownPayload.userCompletion })
                                             : ""}
                                     </div>
@@ -940,7 +945,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                                         <div style={{ ...bodyTextStyle(), ...ONE_LINE, textAlign: "left", color: "#ff8080", opacity: 1 }}>
                                             {localizeRuntimeText(language, payloadError ?? "")}
                                         </div>
-                                    ) : (
+                                    ) : (!nonRa || Boolean(shownPayload.tags?.length)) && (
                                         <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
                                             {payloadAchievementSummaryLabel(shownPayload, language)}
                                         </div>
@@ -1051,7 +1056,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                     </FocusableItem>
                 </PanelSectionRow>
 
-                {gameId != null && (
+                {isRaGame(gameId) && (
                     <PanelSectionRow>
                         <FocusableItem
                             focusKey="gameoverview:leaderboards"
@@ -1111,28 +1116,30 @@ function GameOverviewPage(props: GameOverviewPageProps) {
                     </PanelSectionRow>
                 )}
 
-                <Focusable
-                    flow-children="row"
-                    style={{
-                        width: "100%",
-                        display: "flex",
-                        gap: "6px",
-                        margin: "6px 0 14px 0"
-                    }}
-                >
-                    {SUB_TABS.map((tab) => (
-                        <SubTabIconButton
-                            key={tab.value}
-                            icon={subTabIcon(tab.icon)}
-                            active={subView === tab.value}
-                            onClick={() => onChangeSubView(tab.value)}
-                            focusKey={tab.focusKey}
-                        />
-                    ))}
-                </Focusable>
+                {!nonRa && (
+                    <Focusable
+                        flow-children="row"
+                        style={{
+                            width: "100%",
+                            display: "flex",
+                            gap: "6px",
+                            margin: "6px 0 14px 0"
+                        }}
+                    >
+                        {SUB_TABS.map((tab) => (
+                            <SubTabIconButton
+                                key={tab.value}
+                                icon={subTabIcon(tab.icon)}
+                                active={subView === tab.value}
+                                onClick={() => onChangeSubView(tab.value)}
+                                focusKey={tab.focusKey}
+                            />
+                        ))}
+                    </Focusable>
+                )}
             </PanelSection>
 
-            {subView === "achievements" ? (
+            {nonRa ? null : subView === "achievements" ? (
                 <>
                     <PanelSection title={t(language, "View Options")}>
                         <LabeledOptionRow

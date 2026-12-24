@@ -1480,6 +1480,8 @@ const PT: LocaleTable = {
     "Currently showing games that RetroAchievements reports you have played. To populate this with your other RA-supported games in your local library, run a Cheevo Check scan.": "Mostrando os jogos que o RetroAchievements informa que você jogou. Para incluir aqui seus outros jogos compatíveis com o RA da sua biblioteca local, faça uma varredura do Cheevo Check.",
     "Couldn't load your games.": "Não foi possível carregar seus jogos.",
     "Not on this device": "Não está neste dispositivo",
+    "Non-RA": "Non-RA",
+    "This game isn't on this device anymore.": "Este jogo não está mais neste dispositivo.",
     "Loading consoles...": "Carregando consoles...",
     "Loading your goals...": "Carregando seus objetivos...",
     "No consoles available.": "Nenhum console disponível.",

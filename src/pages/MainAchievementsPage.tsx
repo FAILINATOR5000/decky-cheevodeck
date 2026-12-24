@@ -78,6 +78,7 @@ import {
 import { BUTTON_OPTIONS, BUTTON_SECONDARY } from "../utils/gamepadButtons";
 import { NOTES_DOT_KEYFRAMES, NOTES_DOT_PULSE, SEARCH_FIELD_STYLES, regularButtonSpacingStyle, smallTextStyle, bodyTextStyle, achievementGreen, warnAmber, skyBlue } from "../utils/style";
 import { headerSize } from "../utils/scale";
+import { isNonRaGame } from "../utils/raGame";
 import { consoleInlineName } from "../utils/consoles";
 import { quickAccessWindow } from "../utils/quickAccess";
 import { landingOwnsTop, pendingLandingKey, usePageLanding, type LandingWindows } from "../focusRecords";
@@ -125,6 +126,7 @@ const QUICK_ACTION_ABOVE_TAB: Record<MainAchievementsTab, QuickActionId> = {
     compare: "leaderboards"
 };
 const NAV_ENTER_MAINTAIN_X = 2;
+const RA_QUICK_ACTIONS: QuickActionId[] = ["tracked", "history", "leaderboards"];
 
 function quickActionFallback(id: QuickActionId): string[] {
     const at = QUICK_ACTIONS.findIndex((action) => action.id === id);
@@ -1143,7 +1145,9 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     const [bodySettledFor, setBodySettledFor] = useState<NowPlayingSubView | null>(null);
     const bodyWindowsRef = useRef<LandingWindows | null>(null);
     const hamburgerDisabled = saving || loading;
-    const mainDefaultKey = hamburgerDisabled ? `main:tab:${mainTab}` : "action:quickmenu";
+    const nonRa = isNonRaGame(payload?.gameId);
+    const shownTab = nonRa ? "achievements" : mainTab;
+    const mainDefaultKey = !hamburgerDisabled ? "action:quickmenu" : nonRa ? "main:currentgame:overview" : `main:tab:${mainTab}`;
 
     // Set strip
     const runningId = payload?.gameId ?? null;
@@ -1237,16 +1241,16 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         isActive: view === "achievements" && showPlayButton,
         language,
         openMultiplayer,
-        showHost
+        showHost: showHost && !nonRa
     });
     usePageLanding({
         view: "achievements",
         active: view === "achievements",
         subject: payload?.gameId,
-        tabPath: [mainTab],
+        tabPath: nonRa ? [] : [mainTab],
         defaultKey: mainDefaultKey,
         ready: (payload != null || !loading) && (setsReady || runningId == null) && (!limited || viewedReady != null || setFailed)
-            && (mainTab === "achievements" ? listMounted && !waitingForResumePaint : bodySettledFor === mainTab),
+            && (nonRa || (shownTab === "achievements" ? listMounted && !waitingForResumePaint : bodySettledFor === shownTab)),
         restoreTabPath: (tabs) => {
             const tab = MAIN_TABS.find((entry) => entry.value === tabs[0]);
             if (!tab || tab.value === mainTab) {
@@ -1255,11 +1259,11 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             onChangeMainTab(tab.value);
             return true;
         },
-        holds: (key) => (mainTab === "achievements"
+        holds: (key) => (shownTab === "achievements"
             ? key.startsWith("achievement:") && Boolean(shownPayload?.achievements?.some((achievement) => `achievement:${achievement.id}` === key))
             : Boolean(bodyWindowsRef.current?.holds(key))),
         open: (key) => {
-            if (mainTab === "achievements") {
+            if (shownTab === "achievements") {
                 setLandingOpenKey(key);
             }
             else {
@@ -1267,14 +1271,15 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             }
         },
         ownLanding: {
-            pending: Boolean(nowPlayingBody.restorePending) && mainTab === "comments",
+            pending: Boolean(nowPlayingBody.restorePending) && shownTab === "comments",
             settled: !nowPlayingBody.holdCommentsBody
                 && ((nowPlayingBody.commentsCardClaim ?? nowPlayingBody.commentsPostClaim)?.token ?? 0) > 0
                 && !(nowPlayingBody.commentsCardClaim ?? nowPlayingBody.commentsPostClaim)?.armed
         }
     });
 
-    const visibleQuickActions = QUICK_ACTIONS.filter((action) => !hiddenGameButtons.some((id) => id === action.id));
+    const visibleQuickActions = QUICK_ACTIONS.filter((action) => !hiddenGameButtons.some((id) => id === action.id)
+        && !(nonRa && RA_QUICK_ACTIONS.includes(action.id)));
     const gridByPosition = visibleQuickActions.length < QUICK_ACTIONS.length;
 
     // Quick action handlers
@@ -1797,6 +1802,13 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
     }, [view]);
 
     useEffect(() => {
+        if (nonRa) {
+            setFocusedMainTab(null);
+            setHoveredQuickAction(null);
+        }
+    }, [nonRa]);
+
+    useEffect(() => {
         if (!socialGameTicker) {
             setTickerEvent(null);
             return;
@@ -1806,6 +1818,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
             return;
         }
         if (!payload?.gameId) {
+            return;
+        }
+        if (nonRa) {
+            setTickerEvent(null);
             return;
         }
 
@@ -2652,7 +2668,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 alignItems: "flex-start"
                             }}
                         >
-                            {showGameArtRow && (
+                            {(showGameArtRow || nonRa) && (
                                 <div
                                     style={{
                                         display: "flex",
@@ -2749,8 +2765,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                             )}
                             <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
                                 {shownPayload?.consoleName ? consoleInlineName(shownPayload.consoleName) : ""}
-                                {shownPayload?.consoleName && shownPayload.userCompletion && !setFailed ? " • " : ""}
-                                {shownPayload?.userCompletion && !setFailed
+                                {shownPayload?.consoleName && (nonRa || (shownPayload.userCompletion && !setFailed)) ? " • " : ""}
+                                {nonRa
+                                    ? t(language, "Non-RA")
+                                    : shownPayload?.userCompletion && !setFailed
                                     ? t(language, "Completion: {{value}}", { value: shownPayload.userCompletion })
                                     : ""}
                             </div>
@@ -2758,7 +2776,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                 <div style={{ ...bodyTextStyle(), ...ONE_LINE, textAlign: "left", color: "#ff8080", opacity: 1 }}>
                                     {localizeRuntimeText(language, viewedSetError ?? "")}
                                 </div>
-                            ) : (
+                            ) : (!nonRa || Boolean(payload.tags?.length)) && (
                                 <div style={{ ...bodyTextStyle(), textAlign: "left", ...(stripShown ? ONE_LINE : null) }}>
                                     {payloadAchievementSummaryLabel(shownPayload ?? payload, language)}
                                 </div>
@@ -2788,7 +2806,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                                     {renderGameTickerLine(language, tickerEvent, tickerVariant)}
                                 </div>
                             )}
-                            {showRichPresence && payload?.gameId != null && (
+                            {showRichPresence && payload?.gameId != null && !nonRa && (
                                 <RichPresenceLine
                                     language={language}
                                     gameId={payload.gameId}
@@ -2916,7 +2934,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                             )}
                         </div>
                     </PanelSectionRow>
-                    {payload?.gameId && (
+                    {payload?.gameId && !nonRa && (
                         <Focusable
                             flow-children="row"
                             navEntryPreferPosition={focusedQuickAction ? (gridByPosition ? NAV_ENTER_MAINTAIN_X : NAV_ENTER_PREFERRED_CHILD) : undefined}
@@ -2984,7 +3002,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                 ref={tabBodyRef}
                 style={{ minHeight: heldBodyHeight === null ? undefined : `${heldBodyHeight}px` }}
             >
-                {listPayload && mainTab === "achievements" && (
+                {listPayload && !nonRa && shownTab === "achievements" && (
                     <>
                         <PanelSection title={t(language, "View Options")}>
                             {mouseKeyboardMode && showAButtonMode && (
@@ -3101,10 +3119,10 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
                     </>
                 )}
 
-                {payload?.gameId && mainTab !== "achievements" && (
+                {payload?.gameId && shownTab !== "achievements" && (
                     <NowPlayingTabBody
                         {...nowPlayingBody}
-                        subView={mainTab as NowPlayingSubView}
+                        subView={shownTab as NowPlayingSubView}
                         comparePickerEntryToken={entryFromComparePicker && !entryOwned ? mainEntryToken : 0}
                         onContentSettled={setBodySettledFor}
                         landingWindowsRef={bodyWindowsRef}

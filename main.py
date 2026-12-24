@@ -165,6 +165,19 @@ GUEST_USER_DIR = "GUEST"
 RESUME_GAME_KEYS = ("primaryGameId", "gameOverviewGameId", "gameNotesGameId", "aoGameId", "trackedSelectedGameId")
 
 
+def _off_achievement_pages(resume: dict) -> dict:
+    pages = {"tracked", "comparePicker"}
+    if resume["unlockHistorySource"] != "friendGame":
+        pages.add("unlockHistory")
+    if resume["leaderboardsSourceView"] == "achievements":
+        pages.update(("leaderboards", "leaderboardDetail"))
+    if resume["view"] in pages:
+        return {**resume, "view": "achievements", "navStack": None}
+    if resume["aoSource"] in pages:
+        return {**resume, "aoSource": "main"}
+    return resume
+
+
 def _timed_ipc(method):
     @functools.wraps(method)
     async def wrapper(self, *args, **kwargs):
@@ -2360,6 +2373,8 @@ class Plugin(
         resume = await self.get_resume_state()
         payload = cached.get("payload")
         game_id = payload.get("gameId") if isinstance(payload, dict) else None
+        if is_non_ra_game(game_id) and resume["resumeState"]:
+            resume["resumeState"] = _off_achievement_pages(resume["resumeState"])
         tracked = None
         game_notes = None
         if game_id:

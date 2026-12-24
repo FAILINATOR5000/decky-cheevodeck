@@ -94,6 +94,7 @@ import type { OptionsSectionId } from "../components/options/optionsSections";
 import { changeSteadyWifiOption, getWifiDriver, LCD_WIFI_DRIVER } from "../utils/steadyWifiOptions";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_SECONDARY } from "../utils/gamepadButtons";
 import { playOkSound } from "../utils/navSound";
+import { isRaGame } from "../utils/raGame";
 import { bodyTextStyle, regularButtonSpacingStyle, smallTextStyle } from "../utils/style";
 import { usePageLanding } from "../focusRecords";
 import {
@@ -2850,7 +2851,7 @@ const CACHE_SPECS: RowSpec[] = [
             {...row}
             outerStyle={buttonOuterStyle}
             onClick={actions.onClearTracked}
-            disabled={disabled || !state.payload?.gameId}
+            disabled={disabled || !isRaGame(state.payload?.gameId)}
             label={t(state.language, "Clear Tracked")}
             help={t(state.language, "help_clear_tracked")}
         />

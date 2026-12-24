@@ -560,7 +560,7 @@ class CurrentGameService:
         new_payload["userCompletionHardcore"] = format_completion_percent(num_awarded_hardcore, total_achievements)
         return new_payload
 
-    def _empty_game_payload(self):
+    def empty_game_payload(self):
         return {
             "gameId": None,
             "title": None,
@@ -811,7 +811,7 @@ class CurrentGameService:
                                                tracked_dir=tracked_dir)
 
             if not current_game_id:
-                payload = self._empty_game_payload()
+                payload = self.empty_game_payload()
                 with self._cache_store.payload_lock():
                     if self._account_moved(account_key):
                         return {"payload": self._cache_store.load_payload().get("payload"), "changed": False}
@@ -889,7 +889,7 @@ class CurrentGameService:
         self._nudge_milestones(cleanup.get("removedIds"), patched, account_key, recent)
 
     def clear_current_game(self) -> dict:
-        payload = self._empty_game_payload()
+        payload = self.empty_game_payload()
         with self._cache_store.payload_lock():
             self._cache_store.save_payload(payload, self._build_meta(None, None))
         return {"payload": payload}

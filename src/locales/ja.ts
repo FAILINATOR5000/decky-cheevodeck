@@ -1470,6 +1470,8 @@ const JA: LocaleTable = {
     "Currently showing games that RetroAchievements reports you have played. To populate this with your other RA-supported games in your local library, run a Cheevo Check scan.": "現在、RetroAchievementsでプレイ済みとされているゲームを表示しています。ローカルライブラリにある他のRA対応ゲームも表示するには、Cheevo Checkでスキャンしてください。",
     "Couldn't load your games.": "ゲームを読み込めませんでした。",
     "Not on this device": "このデバイスにはありません",
+    "Non-RA": "Non-RA",
+    "This game isn't on this device anymore.": "このゲームはもうこのデバイスにありません。",
     "Loading consoles...": "機種を読み込み中...",
     "Loading your goals...": "目標を読み込み中...",
     "No consoles available.": "機種がありません。",

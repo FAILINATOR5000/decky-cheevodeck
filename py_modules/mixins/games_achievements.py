@@ -3,6 +3,7 @@ import time
 
 import decky
 
+from cheevo_check_systems import by_console_id
 from utils import frontend_error, is_non_ra_game, is_ra_game, norm_game_id, to_int
 
 from mixins._context import PluginContext
@@ -384,6 +385,8 @@ class GamesAchievementsMixin(PluginContext):
 
     async def get_game_payload(self, game_id=None, force: bool = False, cache_only: bool = False):
         normalized = norm_game_id(game_id)
+        if is_non_ra_game(normalized):
+            return await asyncio.to_thread(self._non_ra_game_sync, normalized)
         if normalized and not is_ra_game(normalized):
             if cache_only and not force:
                 return {"payload": None, "miss": True}
@@ -398,6 +401,30 @@ class GamesAchievementsMixin(PluginContext):
         if feed:
             await self._feed_own_games_list(ulid, result, exact=feed == "exact")
         return result
+
+    def _non_ra_game_sync(self, game_id):
+        entry = None
+        if self.settings_store.front_end_on(self.settings_store.load_config()):
+            entry = self.non_ra_index.entries().get(game_id)
+        if entry is None:
+            return {"payload": None, "error": "This game isn't on this device anymore."}
+        return {"payload": self._non_ra_payload(game_id, entry["title"], entry["systemId"])}
+
+    def _non_ra_payload(self, game_id, title, system_id):
+        system = by_console_id(system_id)
+        entry = self.non_ra_index.entries().get(game_id) or {}
+        return {
+            **self.current_game_service.empty_game_payload(),
+            "gameId": game_id,
+            "title": title,
+            "consoleName": system.name if system is not None else "",
+            "consoleId": system_id,
+            "imageIcon": None,
+            "imageIngame": None,
+            "imageBoxArt": None,
+            "status": None,
+            "tags": [text for _kind, text in entry.get("tags", ())],
+        }
 
     def _cached_game_payload_sync(self, game_id):
         cfg = self.settings_store.load_config()
