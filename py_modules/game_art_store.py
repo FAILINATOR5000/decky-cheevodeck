@@ -91,7 +91,7 @@ class GameArtStore:
                 return None
         return f"data:{kind};base64,{base64.b64encode(blob).decode('ascii')}"
 
-    def put(self, game_id: int, slot: str, source: str, stamp: str, blob: bytes) -> bool:
+    def put(self, game_id: int, slot: str, source: str, stamp: str, blob: bytes, still=None) -> bool:
         if _type_of(blob) is None:
             return False
         name = f"{game_id}.{slot}.{source}.{stamp}.img"
@@ -101,6 +101,9 @@ class GameArtStore:
         with self._lock:
             images = self._load()
             if not os.path.isfile(self._folder / name):
+                return False
+            if still is not None and not still():
+                self._unlink(name)
                 return False
             before = images.get((game_id, slot))
             if before is not None and self._rank(before) < self._rank(name):
@@ -115,10 +118,10 @@ class GameArtStore:
         with self._lock:
             return sorted({game_id for game_id, _slot in self._load()})
 
-    def drop(self, game_id: int, keep=()) -> None:
+    def drop(self, game_id: int, keep=(), slots=SLOTS) -> None:
         with self._lock:
             images = self._load()
-            for slot in SLOTS:
+            for slot in slots:
                 name = images.get((game_id, slot))
                 if name is not None and name.split(".")[2] not in keep:
                     self._unlink(name)

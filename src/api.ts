@@ -166,6 +166,7 @@ import type {
     EsDeLink,
     OwnGameInfo,
     OwnInfoField,
+    PictureSlot,
     CheevoCheckSystem,
     DirectoryListing,
     DirectorySort,
@@ -648,6 +649,7 @@ export const getCheevoCheckState = callable<[], CheevoCheckState>("get_cheevo_ch
 export const getEsDeInfo = callable<[number], { ok: boolean; info?: EsDeInfo | null }>("get_es_de_info");
 export const getOwnGameInfo = callable<[number], OwnGameInfo>("get_own_game_info");
 export const saveOwnGameInfo = callable<[number, OwnInfoField, string], OwnGameInfo>("save_own_game_info");
+export const nonRaPicturesHeld = callable<[], { ok: boolean; held: boolean }>("non_ra_pictures_held");
 export const saveEsDeLink = callable<[boolean, string?], { ok: boolean; esDe?: EsDeLink }>("save_es_de_link");
 export const cancelCheevoCheckScan = callable<[], { ok: boolean; running: boolean }>(
     "cancel_cheevo_check_scan"
@@ -2882,6 +2884,43 @@ export async function getGameImageCached(
         storeGameImage(memoryKey, dataUri, want);
     }
     return { dataUri };
+}
+
+function forgetGamePictures(gameId?: number) {
+    const wanted = (id: number) => (gameId === undefined ? isNonRaGame(id) : id === gameId);
+    for (const id of gameIconCacheOrder.filter(wanted)) {
+        gameIconMemoryCache.delete(id);
+        gameIconSource.delete(id);
+        gameIconCacheOrder.splice(gameIconCacheOrder.indexOf(id), 1);
+    }
+    for (const key of gameImageCacheOrder.filter((each) => wanted(Number(each.split(":")[0])))) {
+        gameImageMemoryCache.delete(key);
+        gameImageSource.delete(key);
+        gameImageCacheOrder.splice(gameImageCacheOrder.indexOf(key), 1);
+    }
+}
+
+async function changePictures<T>(ask: () => Promise<T>, gameId?: number): Promise<T> {
+    forgetGamePictures(gameId);
+    const answer = await ask();
+    forgetGamePictures(gameId);
+    return answer;
+}
+
+const setGamePictureCall = callable<[number, PictureSlot, "file", string], OwnGameInfo>("set_game_picture");
+const clearGamePictureCall = callable<[number, PictureSlot], OwnGameInfo>("clear_game_picture");
+const clearNonRaPicturesCall = callable<[], { ok: boolean; held: boolean }>("clear_non_ra_pictures");
+
+export function setGamePicture(gameId: number, slot: PictureSlot, source: "file", value: string) {
+    return changePictures(() => setGamePictureCall(gameId, slot, source, value), gameId);
+}
+
+export function clearGamePicture(gameId: number, slot: PictureSlot) {
+    return changePictures(() => clearGamePictureCall(gameId, slot), gameId);
+}
+
+export function clearNonRaPictures() {
+    return changePictures(() => clearNonRaPicturesCall());
 }
 
 export function clearGameImageMemoryCache() {

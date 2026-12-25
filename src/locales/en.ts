@@ -4392,4 +4392,12 @@ export const EN: LocaleTable = {
     "Couldn't save your collections.": "Couldn't save your collections.",
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.",
     "Press again to remove": "Press again to remove",
+    "Icon": "Icon",
+    "Gameplay Picture": "Gameplay Picture",
+    "Box Art": "Box Art",
+    "Choose an Image": "Choose an Image",
+    "Image on This Device": "Image on This Device",
+    "Couldn't use that image.": "Couldn't use that image.",
+    "Clear Non-RA Game Images": "Clear Non-RA Game Images",
+    "help_clear_non_ra_game_images": "Removes the images of every game RetroAchievements doesn't support, including the ones you chose yourself. Unlike with Clear Images, they don't come back as you browse. If ES-DE is linked, its images are copied again the next time Cheevo Check runs. Names and details stay.",
 };

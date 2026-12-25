@@ -255,10 +255,13 @@ export type EsDeInfo = {
 
 export type OwnInfoField = "title" | "developer" | "publisher" | "genre" | "released" | "players";
 
+export type PictureSlot = "icon" | "ingame" | "boxart";
+
 export type OwnGameInfo = {
     ok: boolean;
     title: string;
     typed: Partial<Record<OwnInfoField, string>>;
+    pictures: Record<PictureSlot, string | null>;
 };
 
 export type EsDeLink = {

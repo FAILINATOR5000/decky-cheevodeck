@@ -88,6 +88,7 @@ import { videoMoveErrorKey } from "../utils/memoriesTransferErrors";
 import { armMainListOpenAt, type MainListOpenTarget } from "../utils/mainListOpenAt";
 import { changeUnreadyStartWarning } from "../utils/multiplayerRoomState";
 import { changeInputProfile } from "../utils/steamInputProfile";
+import { ClearNonRaPicturesRow } from "../components/options/ClearNonRaPicturesRow";
 import { LeverToggle, LEVER_ROWS } from "../components/options/SteadyWifiOptions";
 import { OptionsTabBody, type OptionsLandingWindows, type RowSpec } from "../components/options/OptionsTabBody";
 import type { OptionsSectionId } from "../components/options/optionsSections";
@@ -2693,6 +2694,14 @@ const CACHE_SPECS: RowSpec[] = [
             help={t(state.language, "help_clear_images")}
         />
     ) },
+    {
+        key: "options:clear-non-ra-images",
+        section: "cache-clear",
+        when: ({ state }) => state.showPlayButtonMain || state.showPlayButtonGameOverview || state.showPlayButtonSearchGames || state.showPlayTogether,
+        render: ({ state, clearCacheDisabled, row }) => (
+            <ClearNonRaPicturesRow {...row} language={state.language} buttonSpacing={state.buttonSpacing} disabled={clearCacheDisabled} />
+        )
+    },
     { key: "options:clear-other-icons", section: "cache-clear", render: ({ state, actions, buttonOuterStyle, clearCacheDisabled, row }) => (
         <OptionButton
             {...row}

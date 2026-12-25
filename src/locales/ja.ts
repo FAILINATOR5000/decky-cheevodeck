@@ -4232,6 +4232,14 @@ const JA: LocaleTable = {
     "Couldn't save your collections.": "コレクションを保存できませんでした。",
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "このコレクションにはまだゲームがありません。「自分のゲーム」か「全ゲーム (RA)」でゲームを選んでL2を押すと追加できます。",
     "Press again to remove": "もう一度押すと削除します",
+    "Icon": "アイコン",
+    "Gameplay Picture": "ゲーム画面",
+    "Box Art": "ボックスアート",
+    "Choose an Image": "画像を選ぶ",
+    "Image on This Device": "このデバイスの画像",
+    "Couldn't use that image.": "その画像は使えませんでした。",
+    "Clear Non-RA Game Images": "Non-RA ゲームの画像を削除",
+    "help_clear_non_ra_game_images": "RetroAchievements 非対応のすべてのゲームの画像を、自分で選んだものも含めて削除します。「画像を削除」とは違い、見て回っても戻ってきません。ES-DE と連携している場合は、次に Cheevo Check を実行したときに ES-DE の画像がもう一度コピーされます。名前と詳細は残ります。",
 };
 
 export default JA;

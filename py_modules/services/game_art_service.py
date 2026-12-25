@@ -3,6 +3,7 @@ import hashlib
 import os
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
 import decky
@@ -17,6 +18,7 @@ QUIESCE_TIMEOUT_SECONDS = 30
 RA_PLACEHOLDERS = ("/Images/000001.png", "/Images/000002.png")
 FFMPEG = "/usr/bin/ffmpeg"
 CONVERT_TIMEOUT_SECONDS = 30
+MAX_PIXELS = 100_000_000
 TELL_EVERY_SECONDS = 3
 FROM_ES_DE = {
     "icon": ("covers", "titlescreens"),
@@ -24,8 +26,10 @@ FROM_ES_DE = {
     "boxart": ("covers",),
 }
 ES_DE_KINDS = ("covers", "screenshots", "titlescreens")
-_READERS = ((b"\x89PNG", "png_pipe"), (b"\xff\xd8\xff", "jpeg_pipe"), (b"RIFF", "webp_pipe"))
-_SQUARE = "crop='min(iw,ih)':'min(iw,ih)',scale='min(iw,192)':'min(ih,192)':flags=lanczos"
+_READERS = (
+    (b"\x89PNG", "png_pipe"), (b"\xff\xd8\xff", "jpeg_pipe"), (b"RIFF", "webp_pipe"), (b"\x00\x00\x01\x00", "ico"),
+)
+_SQUARE = "crop='min(iw,ih)':'min(iw,ih)',scale='min(iw,256)':'min(ih,256)':flags=lanczos"
 _WHOLE = "scale='min(iw,960)':'min(ih,480)':force_original_aspect_ratio=decrease:flags=lanczos"
 
 
@@ -56,13 +60,16 @@ class GameArtService:
         self._scratch_dir = Path(scratch_dir)
         self._user_home = user_home
         self._lock = threading.Lock()
+        self._own_lock = threading.Lock()
         self._thread = None
         self._again = False
+        self._fill = False
         self._stop = threading.Event()
 
-    def start(self) -> None:
+    def start(self, fill=True) -> None:
         with self._lock:
             self._again = True
+            self._fill = self._fill or fill
             if self._thread is None and not self._stop.is_set():
                 self._thread = threading.Thread(target=self._work, args=(self._stop,), name="game-art", daemon=True)
                 self._thread.start()
@@ -75,6 +82,8 @@ class GameArtService:
         thread = self._thread
         if thread is not None:
             thread.join(QUIESCE_TIMEOUT_SECONDS)
+        if self._own_lock.acquire(timeout=QUIESCE_TIMEOUT_SECONDS):
+            self._own_lock.release()
 
     def resume(self) -> None:
         with self._lock:
@@ -83,6 +92,22 @@ class GameArtService:
             self._stop = threading.Event()
             self._thread = None
             self._again = False
+            self._fill = False
+
+    def keep_own(self, game_id: int, slot: str, path: str) -> bool:
+        stop = self._stop
+        with self._own_lock:
+            return self._keep_own(stop, game_id, slot, Path(path))
+
+    def _keep_own(self, stop, game_id: int, slot: str, source: Path) -> bool:
+        try:
+            blob = self._converted(source, slot, "own-art.webp") if source.is_file() else None
+            if not blob or stop.is_set():
+                return False
+            return self._store.put(game_id, slot, "user", hashlib.sha1(blob).hexdigest()[:12], blob)
+        except OSError as exc:
+            decky.logger.warning("game art: couldn't keep a chosen image (%s)", type(exc).__name__)
+            return False
 
     def _work(self, stop) -> None:
         while True:
@@ -92,8 +117,12 @@ class GameArtService:
                         self._thread = None
                     return
                 self._again = False
+                steps = [self._follow_ids, self._keep_ra_images]
+                if self._fill:
+                    steps.append(self._fill_from_es_de)
+                self._fill = False
             run = _Run(stop)
-            for step in (self._follow_ids, self._keep_ra_images, self._fill_from_es_de):
+            for step in steps:
                 try:
                     step(run)
                 except Exception as exc:
@@ -114,11 +143,11 @@ class GameArtService:
             except Exception:
                 run.failed += 1
 
-    def _put(self, run, game_id: int, slot: str, source: str, stamp: str, blob) -> bool:
+    def _put(self, run, game_id: int, slot: str, source: str, stamp: str, blob, still=None) -> bool:
         if run.is_over():
             return False
         try:
-            kept = bool(blob) and self._store.put(game_id, slot, source, stamp, blob)
+            kept = bool(blob) and self._store.put(game_id, slot, source, stamp, blob, still)
         except OSError:
             kept = False
         if not kept:
@@ -162,10 +191,15 @@ class GameArtService:
             if not path or path in RA_PLACEHOLDERS or run.is_over() or (held is not None and held[0] in KEPT):
                 continue
             found = self._fetch_ra_image(ra_id, slot, path) or ""
+            blob = base64.b64decode(found.partition(";base64,")[2])
             stamp = hashlib.sha1(path.encode()).hexdigest()[:12]
-            if self._put(run, game_id, slot, "ra", stamp, base64.b64decode(found.partition(";base64,")[2])):
+            if self._put(run, game_id, slot, "ra", stamp, blob, partial(self._still_named, ra_id, slot, path)):
                 changed = game_id
         return changed
+
+    def _still_named(self, ra_id: int, slot: str, path: str) -> bool:
+        row = self._index.demoted_rows().get(ra_id)
+        return row is not None and row["images"][slot] == path
 
     def _linked_folder(self):
         cfg = self._settings_store.load_config()
@@ -224,12 +258,12 @@ class GameArtService:
                 continue
             if not may_go_on():
                 break
-            blob = self._converted(images[kind], _SQUARE if slot == "icon" else _WHOLE)
+            blob = self._converted(images[kind], slot, "game-art.webp")
             if self._put(run, game_id, slot, kind, stamp, blob):
                 changed = game_id
         return changed
 
-    def _converted(self, source: Path, picture_filter: str):
+    def _converted(self, source: Path, slot: str, scratch_name: str):
         try:
             with open(source, "rb") as handle:
                 magic = handle.read(4)
@@ -239,11 +273,12 @@ class GameArtService:
         if reader is None:
             return None
         ensure_dir(self._scratch_dir)
-        made = self._scratch_dir / "game-art.webp"
+        made = self._scratch_dir / scratch_name
         made.unlink(missing_ok=True)
         code, _out, _err = subprocess_util.run_command([
-            "/usr/bin/nice", "-n", "19", FFMPEG, "-y", "-v", "error", "-threads", "1", "-f", reader, "-i", str(source),
-            "-vf", picture_filter, "-frames:v", "1", "-c:v", "libwebp", "-q:v", "82", str(made),
+            "/usr/bin/nice", "-n", "19", FFMPEG, "-y", "-v", "error", "-threads", "1", "-max_pixels", str(MAX_PIXELS),
+            "-f", reader, "-i", str(source), "-vf", _SQUARE if slot == "icon" else _WHOLE,
+            "-frames:v", "1", "-c:v", "libwebp", "-q:v", "82", str(made),
         ], timeout=CONVERT_TIMEOUT_SECONDS, as_data_owner=True)
         try:
             return made.read_bytes() if code == 0 else None

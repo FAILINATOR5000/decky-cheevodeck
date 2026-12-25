@@ -74,7 +74,7 @@ const ROM_EXTENSIONS = new Set([
     ".gcm", ".rvz", ".wbfs", ".md", ".gen", ".sms", ".gg", ".pce", ".ws", ".wsc", ".a26",
     ".lnx", ".ngp", ".ngc", ".32x", ".col", ".int", ".vec", ".vb", ".j64"
 ]);
-const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".avif"]);
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".avif", ".ico"]);
 const AUDIO_EXTENSIONS = new Set([".mp3", ".ogg", ".flac", ".wav", ".m4a", ".opus"]);
 const VIDEO_EXTENSIONS = new Set([".mp4", ".mkv", ".avi", ".webm", ".mov"]);
 const TEXT_EXTENSIONS = new Set([".txt", ".nfo", ".log", ".xml", ".json", ".ini", ".cfg", ".dat", ".m3u"]);

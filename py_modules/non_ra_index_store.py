@@ -759,21 +759,8 @@ class NonRaIndexStore:
                 demoted[game_id] = dict(plan["demote"][game_id])
             if not added and not moved and not dropped and not settled and not demoting:
                 return True
-            body = {"schemaVersion": SCHEMA_VERSION, "aliases": {str(key): rows[key] for key in sorted(rows)}}
-            if demoted:
-                body["demoted"] = {str(key): demoted[key] for key in sorted(demoted)}
-            blob = json.dumps(body, separators=(",", ":")).encode("utf-8")
-            try:
-                ensure_dir(self._dir())
-                with atomic_file(self._aliases_path()) as fh:
-                    fh.write(blob)
-                    fh.flush()
-                    os.fsync(fh.fileno())
-                self._sync_dir(self._dir())
-            except OSError as exc:
-                decky.logger.warning("non-ra: writing the index failed: %s", type(exc).__name__)
+            if not self._save_aliases_unlocked(rows, demoted):
                 return False
-            self._set_aliases(rows, demoted)
             if added or moved:
                 decky.logger.info("non-ra: %d game(s) now on RetroAchievements (%d moved)", added, moved)
             if demoting:
@@ -781,6 +768,38 @@ class NonRaIndexStore:
             if dropped:
                 decky.logger.info("non-ra: %d non-RA game(s) on their own again", dropped)
             return True
+
+    def _save_aliases_unlocked(self, rows: dict, demoted: dict) -> bool:
+        body = {"schemaVersion": SCHEMA_VERSION, "aliases": {str(key): rows[key] for key in sorted(rows)}}
+        if demoted:
+            body["demoted"] = {str(key): demoted[key] for key in sorted(demoted)}
+        blob = json.dumps(body, separators=(",", ":")).encode("utf-8")
+        try:
+            ensure_dir(self._dir())
+            with atomic_file(self._aliases_path()) as fh:
+                fh.write(blob)
+                fh.flush()
+                os.fsync(fh.fileno())
+            self._sync_dir(self._dir())
+        except OSError as exc:
+            decky.logger.warning("non-ra: writing the index failed: %s", type(exc).__name__)
+            return False
+        self._set_aliases(rows, demoted)
+        return True
+
+    def forget_ra_images(self, game_id, slots) -> bool:
+        with self._lock:
+            loaded = self._load_aliases_unlocked()
+            final = self._final_unlocked()
+            demoted = dict(self._demoted)
+            for ra_id, row in self._demoted.items():
+                if game_id is None or final.get(row["to"], row["to"]) == game_id:
+                    demoted[ra_id] = {**row, "images": {**row["images"], **dict.fromkeys(slots, "")}}
+            if demoted == self._demoted:
+                return True
+            if not loaded or self._read_only or self._aliases_read_only:
+                return False
+            return self._save_aliases_unlocked(self._aliases, demoted)
 
     def absorb_scan(self, results: dict, copies: list, walked: set, fingerprint, generation: int) -> None:
         with self._lock:

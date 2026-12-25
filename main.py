@@ -1069,7 +1069,7 @@ class Plugin(
             tracked_sets_store=self.tracked_sets_store,
             friends_service=self.friends_service,
             emit=self._emit_from_thread,
-            on_done=self.game_art.start,
+            on_done=functools.partial(self.game_art.start, fill=False),
         )
         for store in (
             self.notes_store, self.guides_store, self.memories_store, self.game_collections_store,

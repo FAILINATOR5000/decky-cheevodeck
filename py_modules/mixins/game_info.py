@@ -1,5 +1,8 @@
 import asyncio
 
+import decky
+
+from game_art_store import SLOTS
 from game_info_store import FIELDS
 from mixins._context import PluginContext
 from utils import is_non_ra_game, norm_game_id
@@ -11,6 +14,18 @@ class GameInfoMixin(PluginContext):
 
     async def save_own_game_info(self, game_id=None, field="", text=""):
         return await asyncio.to_thread(self._save_own_game_info, game_id, field, text)
+
+    async def set_game_picture(self, game_id=None, slot="", source="", value=""):
+        return await asyncio.to_thread(self._set_game_picture, game_id, slot, source, value)
+
+    async def clear_game_picture(self, game_id=None, slot=""):
+        return await asyncio.to_thread(self._clear_game_picture, game_id, slot)
+
+    async def non_ra_pictures_held(self):
+        return {"ok": True, "held": await asyncio.to_thread(self._pictures_held)}
+
+    async def clear_non_ra_pictures(self):
+        return await asyncio.to_thread(self._clear_non_ra_pictures)
 
     def _non_ra_id_now(self, game_id):
         game_id = self.non_ra_index.resolve(norm_game_id(game_id))
@@ -25,6 +40,7 @@ class GameInfoMixin(PluginContext):
             "ok": True,
             "title": typed.get("title") or self._non_ra_entry(game_id).get("title", ""),
             "typed": typed,
+            "pictures": {slot: self.game_art_store.token(game_id, slot) for slot in SLOTS},
         }
 
     def _save_own_game_info(self, game_id, field, text) -> dict:
@@ -33,6 +49,46 @@ class GameInfoMixin(PluginContext):
             return {"ok": False}
         self._tell_game_changed(game_id)
         return self._own_game_info(game_id)
+
+    def _set_game_picture(self, game_id, slot, source, value) -> dict:
+        game_id = self._non_ra_id_now(game_id)
+        if game_id is None or slot not in SLOTS or source != "file" or not str(value).startswith("/"):
+            return {"ok": False}
+        if not self.game_art.keep_own(game_id, slot, value):
+            return {"ok": False}
+        self._tell_game_changed(game_id)
+        return self._own_game_info(game_id)
+
+    def _clear_game_picture(self, game_id, slot) -> dict:
+        game_id = self._non_ra_id_now(game_id)
+        if game_id is None or slot not in SLOTS:
+            return {"ok": False}
+        if not self.non_ra_index.forget_ra_images(game_id, (slot,)) or not self._drop_pictures([game_id], (slot,)):
+            return {"ok": False}
+        self._tell_game_changed(game_id)
+        return self._own_game_info(game_id)
+
+    def _pictures_held(self) -> bool:
+        return bool(self.game_art_store.game_ids())
+
+    def _clear_non_ra_pictures(self) -> dict:
+        if not self.non_ra_index.forget_ra_images(None, SLOTS):
+            return {"ok": False, "held": self._pictures_held()}
+        cleared = self._drop_pictures(self.game_art_store.game_ids(), SLOTS)
+        shown = (self._shown_payload() or {}).get("gameId")
+        if is_non_ra_game(shown):
+            self._tell_new_images(shown)
+        self._tell_images_made()
+        return {"ok": cleared, "held": self._pictures_held()}
+
+    def _drop_pictures(self, game_ids, slots) -> bool:
+        try:
+            for game_id in game_ids:
+                self.game_art_store.drop(game_id, slots=slots)
+        except OSError as exc:
+            decky.logger.warning("game art: couldn't remove an image (%s)", type(exc).__name__)
+            return False
+        return True
 
     def _tell_game_changed(self, game_id) -> None:
         self._tell_new_images(game_id)

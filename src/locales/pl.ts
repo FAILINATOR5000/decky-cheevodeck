@@ -4505,6 +4505,14 @@ const PL: LocaleTable = {
     "Couldn't save your collections.": "Nie udało się zapisać kolekcji.",
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "W tej kolekcji nie ma jeszcze gier. Naciśnij L2 na grze w „Moje gry” lub „Wszystkie gry (RA)”, aby ją dodać.",
     "Press again to remove": "Naciśnij ponownie, aby usunąć",
+    "Icon": "Ikona",
+    "Gameplay Picture": "Obraz z gry",
+    "Box Art": "Okładka",
+    "Choose an Image": "Wybierz obraz",
+    "Image on This Device": "Obraz na tym urządzeniu",
+    "Couldn't use that image.": "Nie udało się użyć tego obrazu.",
+    "Clear Non-RA Game Images": "Wyczyść obrazy gier Non-RA",
+    "help_clear_non_ra_game_images": "Usuwa obrazy wszystkich gier, których RetroAchievements nie obsługuje, także te wybrane przez ciebie. Inaczej niż przy „Wyczyść obrazy” nie wracają podczas przeglądania. Jeśli ES-DE jest połączone, jego obrazy zostaną skopiowane ponownie przy następnym uruchomieniu Cheevo Check. Nazwy i szczegóły zostają.",
 };
 
 export default PL;

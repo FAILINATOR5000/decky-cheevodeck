@@ -1,10 +1,10 @@
 import { Focusable } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { getOwnGameInfo, saveOwnGameInfo } from "../../api";
+import { clearGamePicture, getOwnGameInfo, saveOwnGameInfo, setGamePicture } from "../../api";
 import { useEsDeInfo } from "../../hooks/useEsDeInfo";
 import { t, type LanguageCode } from "../../locales";
-import type { OwnGameInfo, OwnInfoField } from "../../types";
+import type { OwnGameInfo, OwnInfoField, PictureSlot } from "../../types";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { formatReleaseDate } from "../../utils/format";
@@ -13,6 +13,18 @@ import { ButtonHints, type ButtonHint } from "../ui/ButtonHints";
 import { ErrorText } from "../ui/ErrorText";
 import { FocusableItem } from "../ui/FocusableItem";
 import { showGameInfoEdit } from "./GameInfoEditModal";
+import { PictureBox } from "./PictureBox";
+import { choosePicture } from "./PictureSourceModal";
+
+const NAV_ENTER_MAINTAIN_X = 2;
+
+type InfoItem = OwnInfoField | PictureSlot;
+
+const PICTURES: { slot: PictureSlot; label: string }[] = [
+    { slot: "icon", label: "Icon" },
+    { slot: "ingame", label: "Gameplay Picture" },
+    { slot: "boxart", label: "Box Art" }
+];
 
 const DETAILS: { field: OwnInfoField; label: string }[] = [
     { field: "developer", label: "Developer" },
@@ -34,7 +46,8 @@ export function InfoBody(props: InfoBodyProps) {
     const { language, gameId, title, onLoaded } = props;
     const [info, setInfo] = useState<OwnGameInfo | null>(props.initial ?? null);
     const [failed, setFailed] = useState("");
-    const [at, setAt] = useState<OwnInfoField | null>(null);
+    const [at, setAt] = useState<InfoItem | null>(null);
+    const [making, setMaking] = useState<PictureSlot | null>(null);
     const { info: esDe } = useEsDeInfo(gameId, true);
     const changesRef = useRef(0);
 
@@ -76,10 +89,21 @@ export function InfoBody(props: InfoBodyProps) {
         return saved.ok;
     }
 
-    async function clear(field: OwnInfoField) {
-        playOkSound();
-        const cleared = await save(field, "");
-        if (!cleared) {
+    async function setPicture(slot: PictureSlot, source: "file", value: string) {
+        setMaking(slot);
+        const kept = await change(slot, () => setGamePicture(gameId, slot, source, value));
+        setMaking(null);
+        if (!kept.ok) {
+            setFailed("Couldn't use that image.");
+        }
+    }
+
+    async function clear(item: InfoItem) {
+        const slot = PICTURES.find((each) => each.slot === item)?.slot;
+        const cleared = await change(item, () => (
+            slot ? clearGamePicture(gameId, slot) : saveOwnGameInfo(gameId, item as OwnInfoField, "")
+        ));
+        if (!cleared.ok) {
             setFailed("Couldn't save");
         }
     }
@@ -98,7 +122,7 @@ export function InfoBody(props: InfoBodyProps) {
         return field === "released" ? formatReleaseDate(esDe.released, esDe.releasedAtGranularity) : esDe[field];
     }
 
-    function leave(item: OwnInfoField) {
+    function leave(item: InfoItem) {
         setAt((was) => (was === item ? null : was));
     }
 
@@ -128,8 +152,10 @@ export function InfoBody(props: InfoBodyProps) {
         );
     }
 
-    const clearable = at !== null && info?.typed[at] ? at : null;
-    const hints: ButtonHint[] = [{ button: "a", label: t(language, "Edit") }];
+    const held: Partial<Record<InfoItem, string | null>> = { ...info?.typed, ...(making ? null : info?.pictures) };
+    const clearable = at !== null && held[at] ? at : null;
+    const onPicture = PICTURES.some(({ slot }) => slot === at);
+    const hints: ButtonHint[] = [{ button: "a", label: t(language, onPicture ? "Choose" : "Edit") }];
     if (clearable) {
         hints.push({ button: "y", label: t(language, "Clear") });
     }
@@ -137,10 +163,40 @@ export function InfoBody(props: InfoBodyProps) {
     return (
         <Focusable
             flow-children="column"
-            onOptionsButton={clearable ? () => void clear(clearable) : undefined}
+            onOptionsButton={clearable ? () => {
+                playOkSound();
+                void clear(clearable);
+            } : undefined}
             style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}
         >
             {row("title", "Name")}
+            <Focusable
+                flow-children="row"
+                resetNavOnEntry
+                navEntryPreferPosition={NAV_ENTER_MAINTAIN_X}
+                style={{ display: "flex", gap: "14px", padding: "6px" }}
+            >
+                {PICTURES.map(({ slot, label }) => (
+                    <PictureBox
+                        key={slot}
+                        language={language}
+                        gameId={gameId}
+                        slot={slot}
+                        label={t(language, label)}
+                        token={info?.pictures[slot] ?? null}
+                        loading={making === slot}
+                        disabled={!info}
+                        onChoose={info && !making ? () => choosePicture({
+                            language,
+                            held: Boolean(info.pictures[slot]),
+                            onPicked: (source, value) => void setPicture(slot, source, value),
+                            onClear: () => void clear(slot)
+                        }) : undefined}
+                        onEnter={() => setAt(slot)}
+                        onLeave={() => leave(slot)}
+                    />
+                ))}
+            </Focusable>
             <div style={{ visibility: at && info ? "visible" : "hidden" }}>
                 <ButtonHints style={getCurrentControllerGlyphStyle()} hints={hints} dense />
             </div>
