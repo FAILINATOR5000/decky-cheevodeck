@@ -10,6 +10,7 @@ from game_art_store import SLOTS
 from game_info_store import FIELDS
 from mixins._context import PluginContext
 from ra_client import build_user_agent
+from services.game_art_service import AnimatedImageError
 from services.game_hashes_service import PatchDownloadError, _PatchRedirect
 from utils import is_non_ra_game, norm_game_id
 
@@ -108,8 +109,13 @@ class GameInfoMixin(PluginContext):
 
     def _keep_picture(self, game_id, slot, keep, *picture) -> dict:
         game_id = self._non_ra_id_now(game_id)
-        if game_id is None or slot not in SLOTS or not keep(game_id, slot, *picture):
+        if game_id is None or slot not in SLOTS:
             return {"ok": False}
+        try:
+            if not keep(game_id, slot, *picture):
+                return {"ok": False}
+        except AnimatedImageError:
+            return {"ok": False, "error": "animated"}
         self._tell_game_changed(game_id)
         return self._own_game_info(game_id)
 

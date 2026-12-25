@@ -4430,6 +4430,7 @@ const ES: LocaleTable = {
     "Choose an Image": "Elegir una imagen",
     "Image on This Device": "Imagen en este dispositivo",
     "Couldn't use that image.": "No se pudo usar esa imagen.",
+    "Only still images are currently supported.": "Por ahora solo se admiten imágenes fijas.",
     "Clear Non-RA Game Images": "Borrar imágenes de juegos Non-RA",
     "help_clear_non_ra_game_images": "Quita las imágenes de todos los juegos que RetroAchievements no admite, también las que elegiste tú. A diferencia de «Borrar imágenes», no vuelven a medida que navegas. Si ES-DE está vinculado, sus imágenes se copian de nuevo la próxima vez que se ejecute Cheevo Check. Los nombres y los detalles se quedan.",
     "Press Download on an image to use it.": "Pulsa «Download» en una imagen para usarla.",

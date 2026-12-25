@@ -35,6 +35,11 @@ const DETAILS: { field: OwnInfoField; label: string }[] = [
     { field: "players", label: "Players" }
 ];
 
+const PICTURE_ERRORS: Record<string, string> = {
+    network: "Couldn't reach the server. Check your internet connection and try again.",
+    animated: "Only still images are currently supported."
+};
+
 type InfoBodyProps = {
     language: LanguageCode;
     gameId: number;
@@ -95,9 +100,7 @@ export function InfoBody(props: InfoBodyProps) {
         const kept = await change(slot, () => setGamePicture(gameId, slot, source, value));
         setMaking(null);
         if (!kept.ok) {
-            setFailed(kept.error === "network"
-                ? "Couldn't reach the server. Check your internet connection and try again."
-                : "Couldn't use that image.");
+            setFailed(PICTURE_ERRORS[kept.error ?? ""] ?? "Couldn't use that image.");
         }
     }
 

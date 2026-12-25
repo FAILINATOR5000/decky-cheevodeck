@@ -4398,6 +4398,7 @@ export const EN: LocaleTable = {
     "Choose an Image": "Choose an Image",
     "Image on This Device": "Image on This Device",
     "Couldn't use that image.": "Couldn't use that image.",
+    "Only still images are currently supported.": "Only still images are currently supported.",
     "Clear Non-RA Game Images": "Clear Non-RA Game Images",
     "help_clear_non_ra_game_images": "Removes the images of every game RetroAchievements doesn't support, including the ones you chose yourself. Unlike with Clear Images, they don't come back as you browse. If ES-DE is linked, its images are copied again the next time Cheevo Check runs. Names and details stay.",
     "Press Download on an image to use it.": "Press Download on an image to use it.",

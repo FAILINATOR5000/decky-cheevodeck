@@ -4511,6 +4511,7 @@ const PL: LocaleTable = {
     "Choose an Image": "Wybierz obraz",
     "Image on This Device": "Obraz na tym urządzeniu",
     "Couldn't use that image.": "Nie udało się użyć tego obrazu.",
+    "Only still images are currently supported.": "Obecnie obsługiwane są tylko obrazy nieruchome.",
     "Clear Non-RA Game Images": "Wyczyść obrazy gier Non-RA",
     "help_clear_non_ra_game_images": "Usuwa obrazy wszystkich gier, których RetroAchievements nie obsługuje, także te wybrane przez ciebie. Inaczej niż przy „Wyczyść obrazy” nie wracają podczas przeglądania. Jeśli ES-DE jest połączone, jego obrazy zostaną skopiowane ponownie przy następnym uruchomieniu Cheevo Check. Nazwy i szczegóły zostają.",
     "Press Download on an image to use it.": "Naciśnij „Download” przy obrazie, aby go użyć.",

@@ -33,6 +33,16 @@ _SQUARE = "crop='min(iw,ih)':'min(iw,ih)',scale='min(iw,256)':'min(ih,256)':flag
 _WHOLE = "scale='min(iw,960)':'min(ih,480)':force_original_aspect_ratio=decrease:flags=lanczos"
 
 
+class AnimatedImageError(ValueError):
+    pass
+
+
+def _is_animated_webp(source: Path) -> bool:
+    with open(source, "rb") as handle:
+        head = handle.read(21)
+    return len(head) == 21 and head[:4] == b"RIFF" and head[8:16] == b"WEBPVP8X" and bool(head[20] & 2)
+
+
 class _Run:
     def __init__(self, stop):
         self._stop = stop
@@ -116,7 +126,11 @@ class GameArtService:
             if new_blob is not None:
                 ensure_dir(self._scratch_dir)
                 write_file_atomic(source, new_blob)
-            blob = self._converted(source, slot, "own-art.webp") if source.is_file() else None
+            if not source.is_file():
+                return False
+            if _is_animated_webp(source):
+                raise AnimatedImageError
+            blob = self._converted(source, slot, "own-art.webp")
             if not blob or stop.is_set():
                 return False
             return self._store.put(game_id, slot, "user", hashlib.sha1(blob).hexdigest()[:12], blob)
