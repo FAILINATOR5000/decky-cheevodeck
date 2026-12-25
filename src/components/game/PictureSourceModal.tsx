@@ -3,6 +3,7 @@ import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useModalBack } from "../../hooks/useModalBack";
 import { t, type LanguageCode } from "../../locales";
 import type { PictureSlot, PictureSource } from "../../types";
+import { openGoogleImages } from "../../utils/googleImages";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
 import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
@@ -61,6 +62,10 @@ function PictureSourceModal(props: { choice: PictureChoice; close: () => void })
         openSteamGrid(language, slot, title, (url) => onPicked("steamgriddb", url));
     }
 
+    function search() {
+        openGoogleImages(language, slot, title, (base64) => onPicked("google", base64));
+    }
+
     function button(focusKey: string, label: string, onClick: () => void) {
         return (
             <FocusTarget focusKey={focusKey} style={{ display: "flex" }}>
@@ -79,6 +84,7 @@ function PictureSourceModal(props: { choice: PictureChoice; close: () => void })
             >
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>{t(language, "Choose an Image")}</div>
                 {verifyBrowserAvailable() && button("picturesource:steamgriddb", "SteamGridDB", () => answer(browse))}
+                {verifyBrowserAvailable() && button("picturesource:google", "Google Images", () => answer(search))}
                 {button("picturesource:file", t(language, "Image on This Device"), () => answer(() => pickFile(choice)))}
                 {held && button("picturesource:clear", t(language, "Clear"), () => answer(onClear))}
                 {button("picturesource:cancel", t(language, "Cancel"), close)}

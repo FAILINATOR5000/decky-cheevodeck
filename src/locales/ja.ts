@@ -4242,6 +4242,9 @@ const JA: LocaleTable = {
     "Clear Non-RA Game Images": "Non-RA ゲームの画像を削除",
     "help_clear_non_ra_game_images": "RetroAchievements 非対応のすべてのゲームの画像を、自分で選んだものも含めて削除します。「画像を削除」とは違い、見て回っても戻ってきません。ES-DE と連携している場合は、次に Cheevo Check を実行したときに ES-DE の画像がもう一度コピーされます。名前と詳細は残ります。",
     "Press Download on an image to use it.": "画像の「Download」を押すと、その画像を使えます。",
+    "Use This Image": "この画像を使う",
+    "Open an image, then press Use This Image.": "画像を開いてから「この画像を使う」を押してください。",
+    "Open an image first.": "先に画像を開いてください。",
     "Regroup Discs": "ディスクをまとめ直す",
     "help_regroup_discs": "このゲームにどのディスクが含まれるかを忘れます。次に Cheevo Check を実行すると、ファイル名と .m3u プレイリストをもとにまとめ直します。それまでは何も変わりません。別々のゲームに分かれた場合、メモと画像はそのうちの1つに残ります。",
 };

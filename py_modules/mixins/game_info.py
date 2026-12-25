@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import http.client
 import os
 import urllib.parse
@@ -49,6 +50,8 @@ class GameInfoMixin(PluginContext):
     async def set_game_picture(self, game_id=None, slot="", source="", value=""):
         if source == "steamgriddb":
             return await self._set_steam_grid_picture(game_id, slot, value)
+        if source == "google":
+            return await asyncio.to_thread(self._set_page_picture, game_id, slot, value)
         return await asyncio.to_thread(self._set_game_picture, game_id, slot, source, value)
 
     async def clear_game_picture(self, game_id=None, slot=""):
@@ -101,6 +104,14 @@ class GameInfoMixin(PluginContext):
             decky.logger.warning("game art: couldn't get an image from SteamGridDB (%s)", type(exc).__name__)
             return {"ok": False, "error": "network"}
         return await asyncio.to_thread(self._keep_picture, game_id, slot, self.game_art.keep_own_blob, blob, stop)
+
+    def _set_page_picture(self, game_id, slot, value) -> dict:
+        stop = self.game_art.stop_event
+        try:
+            blob = base64.b64decode(str(value), validate=True)
+        except ValueError:
+            return {"ok": False}
+        return self._keep_picture(game_id, slot, self.game_art.keep_own_blob, blob, stop)
 
     def _set_game_picture(self, game_id, slot, source, value) -> dict:
         if source != "file" or not str(value).startswith("/"):

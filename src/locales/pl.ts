@@ -4515,6 +4515,9 @@ const PL: LocaleTable = {
     "Clear Non-RA Game Images": "Wyczyść obrazy gier Non-RA",
     "help_clear_non_ra_game_images": "Usuwa obrazy wszystkich gier, których RetroAchievements nie obsługuje, także te wybrane przez ciebie. Inaczej niż przy „Wyczyść obrazy” nie wracają podczas przeglądania. Jeśli ES-DE jest połączone, jego obrazy zostaną skopiowane ponownie przy następnym uruchomieniu Cheevo Check. Nazwy i szczegóły zostają.",
     "Press Download on an image to use it.": "Naciśnij „Download” przy obrazie, aby go użyć.",
+    "Use This Image": "Użyj tego obrazu",
+    "Open an image, then press Use This Image.": "Otwórz obraz, a potem naciśnij Użyj tego obrazu.",
+    "Open an image first.": "Najpierw otwórz obraz.",
     "Regroup Discs": "Pogrupuj płyty ponownie",
     "help_regroup_discs": "Zapomina, które płyty należą do tej gry. Przy następnym uruchomieniu Cheevo Check pogrupuje je ponownie według nazw plików i playlist .m3u. Do tego czasu nic się nie zmienia. Jeśli staną się osobnymi grami, notatki i obrazy zostaną przy jednej z nich.",
 };

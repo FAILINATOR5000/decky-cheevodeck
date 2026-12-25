@@ -1,7 +1,8 @@
-import { ModalRoot } from "@decky/ui";
-import { useEffect, useRef } from "react";
+import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
+import { useEffect, useRef, useState } from "react";
 
 import { logFocusDebug } from "../../api";
+import { useBrowserPress } from "../../hooks/useBrowserPress";
 import { useModalBack } from "../../hooks/useModalBack";
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
@@ -33,8 +34,14 @@ const UNASKED_QUIET_MS = 60000;
 
 const VERIFY_CSS = `
 .cd-verify-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     padding: 6px 12px;
     font-size: 14px;
+}
+.cd-verify-title > span {
     opacity: 0.85;
 }
 .cd-browser-stage.cd-verify-stage {
@@ -48,6 +55,8 @@ const VERIFY_CSS = `
 }
 `;
 
+const USE_BUTTON_STYLE = { width: "auto", minWidth: "0", flex: "0 0 auto", height: "34px", padding: "0 16px", fontSize: "14px" };
+
 type VerifySite = {
     url: string;
     title: string;
@@ -55,6 +64,13 @@ type VerifySite = {
     take?: (url: string) => boolean;
     wide?: boolean;
     adFree?: string;
+    use?: {
+        label: string;
+        none: string;
+        failed: string;
+        redraw: (base64: string) => Promise<string>;
+        take: (base64: string) => void;
+    };
 };
 
 type OpenVerify = {
@@ -235,6 +251,10 @@ export function closeVerifyForUnload(): void {
 function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () => void }) {
     const { verify, site, close } = props;
     const stageRef = useRef<HTMLDivElement | null>(null);
+    const [said, setSaid] = useState("");
+    const usingRef = useRef(false);
+    const backedOutRef = useRef(false);
+    const press = useBrowserPress();
 
     const finish = () => {
         if (verify.released) {
@@ -244,12 +264,44 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
     };
 
     const back = useModalBack(() => {
+        backedOutRef.current = true;
         if (!verify.canGoBack) {
             return false;
         }
         verify.host.browser?.GoBack?.();
         return true;
     }, finish);
+
+    async function takeLargest(use: NonNullable<VerifySite["use"]>) {
+        if (usingRef.current || verify.released) {
+            return;
+        }
+        usingRef.current = true;
+        backedOutRef.current = false;
+        try {
+            const found = await verify.ads?.largestImage();
+            const base64 = found ? await use.redraw(found) : "";
+            if (verify.released || backedOutRef.current) {
+                return;
+            }
+            if (base64) {
+                use.take(base64);
+                verify.onTaken?.();
+            }
+            else {
+                setSaid(use.none);
+            }
+        }
+        catch (e) {
+            logFocusDebug("browser-verify", "use failed", String((e as Error)?.message ?? e));
+            if (!verify.released && !backedOutRef.current) {
+                setSaid(use.failed);
+            }
+        }
+        finally {
+            usingRef.current = false;
+        }
+    }
 
     useEffect(() => {
         const host = verify.host;
@@ -326,7 +378,7 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
             host.loadUrl(site.url);
             logFocusDebug("browser-verify", "opened", site.url);
         };
-        if (site.adFree) {
+        if (site.adFree !== undefined) {
             const marker = newViewMarker();
             verify.ads = new AdFreeView();
             host.loadUrl(marker);
@@ -348,15 +400,23 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
         };
     }, []);
 
+    const { use } = site;
     const components = resolveBrowserComponents();
     const wrapper = verify.host.browser;
     const raw = verify.host.view;
 
     return (
-        <ModalRoot closeModal={site.take ? back : finish} className="cd-browser-dialog cd-browser-expanded">
+        <ModalRoot closeModal={site.wide ? back : finish} className="cd-browser-dialog cd-browser-expanded">
             <style>{BROWSER_MODAL_CSS}{VERIFY_CSS}</style>
             <div className="cd-browser-outer">
-                <div className="cd-verify-title">{site.title}</div>
+                <Focusable focusable={false} childFocusDisabled className="cd-verify-title">
+                    <span>{said || site.title}</span>
+                    {use && (
+                        <DialogButton focusable={false} {...press("use", () => void takeLargest(use))} style={USE_BUTTON_STYLE}>
+                            {use.label}
+                        </DialogButton>
+                    )}
+                </Focusable>
                 <div className={site.wide ? "cd-browser-stage" : "cd-browser-stage cd-verify-stage"} ref={stageRef}>
                     <ErrorBoundary where="verify browser">
                         {components && wrapper && raw && (

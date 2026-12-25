@@ -257,7 +257,7 @@ export type OwnInfoField = "title" | "developer" | "publisher" | "genre" | "rele
 
 export type PictureSlot = "icon" | "ingame" | "boxart";
 
-export type PictureSource = "file" | "steamgriddb";
+export type PictureSource = "file" | "steamgriddb" | "google";
 
 export type OwnGameInfo = {
     ok: boolean;

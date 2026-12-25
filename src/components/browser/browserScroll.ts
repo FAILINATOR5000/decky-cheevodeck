@@ -637,6 +637,29 @@ export function hideScript(selectors: string): string {
 })();`;
 }
 
+const PREVIEW = "https://encrypted-tbn";
+const SMALLEST_AREA_PX = 10000;
+
+export const LARGEST_IMAGE = `(() => {
+    let best = null;
+    let most = ${SMALLEST_AREA_PX};
+    for (const image of document.images) {
+        const url = image.currentSrc;
+        if (!url.startsWith("http") || url.startsWith("${PREVIEW}") || !image.naturalWidth
+            || !image.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+            continue;
+        }
+        const rect = image.getBoundingClientRect();
+        const width = Math.min(rect.right, innerWidth) - Math.max(rect.left, 0);
+        const height = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
+        if (width > 0 && height > 0 && width * height >= most) {
+            best = { url, pixels: image.naturalWidth * image.naturalHeight };
+            most = width * height;
+        }
+    }
+    return best;
+})()`;
+
 const YOUTUBE_STYLE_ID = "__cheevodeckYouTube";
 
 const YOUTUBE_CSS = "ytd-watch-flexy[theater] #full-bleed-container { min-height: 0 !important; }";

@@ -194,7 +194,7 @@ function seededRandom(seed: string): () => number {
     };
 }
 
-async function iconBitmap(uri: string): Promise<ImageBitmap> {
+export async function imageBitmap(uri: string): Promise<ImageBitmap> {
     const comma = uri.indexOf(",");
     const type = uri.slice(5, uri.indexOf(";"));
     const binary = atob(uri.slice(comma + 1));
@@ -205,7 +205,7 @@ async function iconBitmap(uri: string): Promise<ImageBitmap> {
     return createImageBitmap(new Blob([bytes], { type }));
 }
 
-function dataUri(blob: Blob): Promise<string> {
+export function dataUri(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -215,7 +215,7 @@ function dataUri(blob: Blob): Promise<string> {
 }
 
 async function composite(key: string, icons: string[]): Promise<CardCollage | null> {
-    const decoded = await Promise.allSettled(icons.map((uri) => iconBitmap(uri)));
+    const decoded = await Promise.allSettled(icons.map((uri) => imageBitmap(uri)));
     const order: Array<{ uri: string; bitmap: ImageBitmap }> = [];
     decoded.forEach((result, index) => {
         if (result.status === "fulfilled") {
