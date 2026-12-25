@@ -59,6 +59,9 @@ class GameInfoMixin(PluginContext):
     async def clear_non_ra_pictures(self):
         return await asyncio.to_thread(self._clear_non_ra_pictures)
 
+    async def regroup_discs(self, game_id=None):
+        return await asyncio.to_thread(self._regroup_discs, game_id)
+
     def _non_ra_id_now(self, game_id):
         game_id = self.non_ra_index.resolve(norm_game_id(game_id))
         return game_id if is_non_ra_game(game_id) else None
@@ -68,11 +71,14 @@ class GameInfoMixin(PluginContext):
         if game_id is None:
             return {"ok": False}
         typed = self.game_info_store.get(game_id)
+        entry = self._non_ra_entry(game_id)
         return {
             "ok": True,
-            "title": typed.get("title") or self._non_ra_entry(game_id).get("title", ""),
+            "title": typed.get("title") or entry.get("title", ""),
             "typed": typed,
             "pictures": {slot: self.game_art_store.token(game_id, slot) for slot in SLOTS},
+            "discs": bool(entry.get("discs")),
+            "regrouping": self.non_ra_index.is_regrouping(game_id),
         }
 
     def _save_own_game_info(self, game_id, field, text) -> dict:
@@ -137,6 +143,12 @@ class GameInfoMixin(PluginContext):
             decky.logger.warning("game art: couldn't remove an image (%s)", type(exc).__name__)
             return False
         return True
+
+    def _regroup_discs(self, game_id) -> dict:
+        game_id = self._non_ra_id_now(game_id)
+        if game_id is None or not self.non_ra_index.regroup(game_id):
+            return {"ok": False}
+        return self._own_game_info(game_id)
 
     def _tell_game_changed(self, game_id) -> None:
         self._tell_new_images(game_id)

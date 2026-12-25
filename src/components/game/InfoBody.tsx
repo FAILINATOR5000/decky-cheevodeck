@@ -1,7 +1,7 @@
 import { Focusable } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { clearGamePicture, getOwnGameInfo, saveOwnGameInfo, setGamePicture } from "../../api";
+import { clearGamePicture, getOwnGameInfo, regroupDiscs, saveOwnGameInfo, setGamePicture } from "../../api";
 import { useEsDeInfo } from "../../hooks/useEsDeInfo";
 import { t, type LanguageCode } from "../../locales";
 import type { OwnGameInfo, OwnInfoField, PictureSlot, PictureSource } from "../../types";
@@ -10,6 +10,7 @@ import { logError } from "../../utils/errors";
 import { formatReleaseDate } from "../../utils/format";
 import { playOkSound } from "../../utils/navSound";
 import { ButtonHints, type ButtonHint } from "../ui/ButtonHints";
+import { ConfirmRow } from "../ui/ConfirmRow";
 import { ErrorText } from "../ui/ErrorText";
 import { FocusableItem } from "../ui/FocusableItem";
 import { showGameInfoEdit } from "./GameInfoEditModal";
@@ -110,6 +111,13 @@ export function InfoBody(props: InfoBodyProps) {
         }
     }
 
+    async function regroup() {
+        const marked = await change("discs", () => regroupDiscs(gameId));
+        if (!marked.ok) {
+            setFailed("Couldn't save");
+        }
+    }
+
     function shown(field: OwnInfoField): string {
         if (!info) {
             return "";
@@ -206,6 +214,19 @@ export function InfoBody(props: InfoBodyProps) {
             </div>
             {failed && <ErrorText modal>{t(language, failed)}</ErrorText>}
             {DETAILS.map(({ field, label }) => row(field, label))}
+            {info?.discs && (
+                <ConfirmRow
+                    focusKey="pgs:info:regroup"
+                    focusFallback={["pgs:tab:info"]}
+                    idleLabel={t(language, "Regroup Discs")}
+                    armedLabel={t(language, "Press again to confirm")}
+                    disabled={info.regrouping}
+                    onConfirm={regroup}
+                    bottomSeparator="none"
+                    help={t(language, "help_regroup_discs")}
+                    modalHelp
+                />
+            )}
         </Focusable>
     );
 }

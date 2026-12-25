@@ -650,6 +650,7 @@ export const getCheevoCheckState = callable<[], CheevoCheckState>("get_cheevo_ch
 export const getEsDeInfo = callable<[number], { ok: boolean; info?: EsDeInfo | null }>("get_es_de_info");
 export const getOwnGameInfo = callable<[number], OwnGameInfo>("get_own_game_info");
 export const saveOwnGameInfo = callable<[number, OwnInfoField, string], OwnGameInfo>("save_own_game_info");
+export const regroupDiscs = callable<[number], OwnGameInfo>("regroup_discs");
 export const nonRaPicturesHeld = callable<[], { ok: boolean; held: boolean }>("non_ra_pictures_held");
 export const saveEsDeLink = callable<[boolean, string?], { ok: boolean; esDe?: EsDeLink }>("save_es_de_link");
 export const cancelCheevoCheckScan = callable<[], { ok: boolean; running: boolean }>(

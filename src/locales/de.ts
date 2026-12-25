@@ -4389,6 +4389,8 @@ const DE: LocaleTable = {
     "Clear Non-RA Game Images": "Bilder von Non-RA-Spielen löschen",
     "help_clear_non_ra_game_images": "Entfernt die Bilder aller Spiele, die RetroAchievements nicht unterstützt, auch die selbst ausgewählten. Anders als bei „Bilder löschen“ kommen sie beim Umschauen nicht zurück. Ist ES-DE verknüpft, werden dessen Bilder beim nächsten Lauf von Cheevo Check wieder kopiert. Namen und Details bleiben.",
     "Press Download on an image to use it.": "Drücke bei einem Bild auf „Download“, um es zu verwenden.",
+    "Regroup Discs": "Discs neu gruppieren",
+    "help_regroup_discs": "Vergisst, welche Discs zu diesem Spiel gehören. Beim nächsten Lauf gruppiert Cheevo Check sie neu, nach ihren Dateinamen und .m3u-Wiedergabelisten. Bis dahin ändert sich nichts. Werden daraus getrennte Spiele, bleiben Notizen und Bilder bei einem davon.",
 };
 
 export default DE;

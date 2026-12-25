@@ -265,6 +265,8 @@ export type OwnGameInfo = {
     title: string;
     typed: Partial<Record<OwnInfoField, string>>;
     pictures: Record<PictureSlot, string | null>;
+    discs: boolean;
+    regrouping: boolean;
 };
 
 export type EsDeLink = {

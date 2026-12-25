@@ -97,6 +97,8 @@ def _clean_id_row(game_id: int, row):
         clean["set"] = row["set"]
     if row.get("provisional") is True:
         clean["provisional"] = True
+    if row.get("regroup") is True:
+        clean["regroup"] = True
     return clean
 
 
@@ -344,6 +346,13 @@ class _Registry:
         if (row is not None and "set" in row) or game_id in self._named:
             return self.resolve(game_id)
         return None
+
+    def unlink(self, members: set) -> None:
+        for member in members:
+            row = self.edit(member)
+            for key in ("set", "provisional", "regroup"):
+                row.pop(key, None)
+        self._named -= members
 
     def provisional(self, game_id: int) -> bool:
         row = self.ids.get(game_id)
@@ -897,6 +906,7 @@ class NonRaIndexStore:
             fresh = kept
 
         registry = _Registry(self._ids, self._seeds, self._games, non_ra_ids.derive_id, non_ra_ids.METHOD_RA)
+        regrouped = {} if keep_unseen else self._forget_discs(registry, fresh)
         found_units = non_ra_ids.units(fresh, playlists, registry)
 
         for unit in found_units:
@@ -916,6 +926,16 @@ class NonRaIndexStore:
 
         games = dict(self._games)
         changed = set()
+        unit_of = {node: unit["id"] for unit in found_units for node in unit["nodes"]}
+        placed_ids = {own for unit in found_units for own in unit["members"].values()}
+        for game_id, (members, first_disc) in regrouped.items():
+            heir = unit_of[first_disc]
+            for member in members - placed_ids - {heir}:
+                registry.edit(member)["set"] = heir
+            if game_id in games:
+                entry = {key: value for key, value in games[game_id].items() if key != "playlist"}
+                games[game_id] = {**entry, "files": list(entry["files"])}
+                changed.add(game_id)
 
         def files_of(game_id):
             if game_id not in changed:
@@ -1005,6 +1025,25 @@ class NonRaIndexStore:
 
         self._write(registry, games, root, completed_at, fingerprint, len(found_units))
 
+    def _forget_discs(self, registry: _Registry, fresh: list) -> dict:
+        import non_ra_ids
+        first_paths = {}
+        for item in sorted(fresh, key=lambda item: item["path"]):
+            first_paths.setdefault((item["systemId"], item["hash"]), item["path"])
+        regrouped = {}
+        for game_id in [each for each, row in registry.ids.items() if row.get("regroup")]:
+            members = {each for each in registry.ids if registry.resolve(each) == game_id}
+            seeds = {registry.ids[member]["seed"] for member in members}
+            found = [node for node in first_paths if non_ra_ids.seed_key(*node) in seeds]
+            if not found:
+                continue
+            order = self._games.get(game_id, {}).get("discs", [])
+            found.sort(key=lambda node: (order.index(node[1]) if node[1] in order else len(order), first_paths[node]))
+            regrouped[game_id] = (members, found[0])
+        for members, _first_disc in regrouped.values():
+            registry.unlink(members)
+        return regrouped
+
     def _rebuilt(self, game_id: int, entry: dict, registry: _Registry, unit, rom_titles) -> dict:
         files = entry["files"]
         first_path = {}
@@ -1061,22 +1100,7 @@ class NonRaIndexStore:
         )
         try:
             if ids_changed:
-                ensure_dir(self._ids_dir())
-                for name in ids_changed:
-                    rows = new_ids.get(name, {})
-                    blob = json.dumps(
-                        {"schemaVersion": SCHEMA_VERSION, "ids": {str(key): rows[key] for key in sorted(rows)}},
-                        separators=(",", ":"),
-                    ).encode("utf-8")
-                    with atomic_file(self._ids_dir() / f"{name}.json") as fh:
-                        fh.write(blob)
-                        fh.flush()
-                        os.fsync(fh.fileno())
-                    for key in old_ids.get(name, {}):
-                        self._ids.pop(key, None)
-                    self._ids.update(rows)
-                self._sync_dir(self._ids_dir())
-                self._seeds = self._seed_index(self._ids)
+                self._write_ids(ids_changed, old_ids, new_ids)
             if games_changed:
                 ensure_dir(self._games_dir())
                 for name in games_changed:
@@ -1110,6 +1134,47 @@ class NonRaIndexStore:
             )
         if ids_changed:
             self._notify_registry()
+
+    def _write_ids(self, names: list, old_ids: dict, new_ids: dict) -> None:
+        ensure_dir(self._ids_dir())
+        for name in names:
+            rows = new_ids.get(name, {})
+            blob = json.dumps(
+                {"schemaVersion": SCHEMA_VERSION, "ids": {str(key): rows[key] for key in sorted(rows)}},
+                separators=(",", ":"),
+            ).encode("utf-8")
+            with atomic_file(self._ids_dir() / f"{name}.json") as fh:
+                fh.write(blob)
+                fh.flush()
+                os.fsync(fh.fileno())
+            for key in old_ids.get(name, {}):
+                self._ids.pop(key, None)
+            self._ids.update(rows)
+        self._sync_dir(self._ids_dir())
+        self._seeds = self._seed_index(self._ids)
+
+    def regroup(self, game_id: int) -> bool:
+        with self._lock:
+            self._load_unlocked()
+            if self._read_only or self._ids is None or self._games is None:
+                return False
+            if game_id not in self._ids or not self._games.get(game_id, {}).get("discs"):
+                return False
+            old_ids = _group(self._ids)
+            new_ids = _group({**self._ids, game_id: {**self._ids[game_id], "regroup": True}})
+            try:
+                self._write_ids([shard(game_id)], old_ids, new_ids)
+            except OSError as exc:
+                decky.logger.warning("non-ra: writing the index failed: %s", type(exc).__name__)
+                self._drop_memory()
+                return False
+            self._ids_stamp = self._stamp(self._ids_dir())
+            return True
+
+    def is_regrouping(self, game_id: int) -> bool:
+        with self._lock:
+            self._load_unlocked()
+            return bool((self._ids or {}).get(game_id, {}).get("regroup"))
 
     def listen_for_registry(self, callback) -> None:
         self._registry_listener = callback
