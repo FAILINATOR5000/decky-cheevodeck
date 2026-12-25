@@ -2,9 +2,12 @@ import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 
 import { useModalBack } from "../../hooks/useModalBack";
 import { t, type LanguageCode } from "../../locales";
+import type { PictureSlot, PictureSource } from "../../types";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
 import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
+import { openSteamGrid } from "../../utils/steamGrid";
+import { verifyBrowserAvailable } from "../browser/VerifyBrowserModal";
 import { openPathPicker } from "../pickers/FilePickerModal";
 import { FocusTarget } from "../ui/FocusTarget";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
@@ -16,8 +19,10 @@ let lastFolder = "";
 
 type PictureChoice = {
     language: LanguageCode;
+    slot: PictureSlot;
+    title: string;
     held: boolean;
-    onPicked: (source: "file", value: string) => void;
+    onPicked: (source: PictureSource, value: string) => void;
     onClear: () => void;
 };
 
@@ -44,12 +49,16 @@ function pickFile(choice: PictureChoice) {
 
 function PictureSourceModal(props: { choice: PictureChoice; close: () => void }) {
     const { choice, close } = props;
-    const { language, onClear } = choice;
+    const { language, slot, title, held, onPicked, onClear } = choice;
     const back = useModalBack(() => false, close);
 
     function answer(act: () => void) {
         close();
         act();
+    }
+
+    function browse() {
+        openSteamGrid(language, slot, title, (url) => onPicked("steamgriddb", url));
     }
 
     function button(focusKey: string, label: string, onClick: () => void) {
@@ -70,7 +79,8 @@ function PictureSourceModal(props: { choice: PictureChoice; close: () => void })
             >
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>{t(language, "Choose an Image")}</div>
                 {button("picturesource:file", t(language, "Image on This Device"), () => answer(() => pickFile(choice)))}
-                {button("picturesource:clear", t(language, "Clear"), () => answer(onClear))}
+                {verifyBrowserAvailable() && button("picturesource:steamgriddb", "SteamGridDB", () => answer(browse))}
+                {held && button("picturesource:clear", t(language, "Clear"), () => answer(onClear))}
                 {button("picturesource:cancel", t(language, "Cancel"), close)}
             </Focusable>
         </ModalRoot>
@@ -78,7 +88,7 @@ function PictureSourceModal(props: { choice: PictureChoice; close: () => void })
 }
 
 export function choosePicture(choice: PictureChoice) {
-    if (!choice.held) {
+    if (!choice.held && !verifyBrowserAvailable()) {
         pickFile(choice);
         return;
     }

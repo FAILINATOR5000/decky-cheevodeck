@@ -11,7 +11,7 @@ import decky
 import subprocess_util
 from es_de_library import EsDeLibrary
 from game_art_store import KEPT, SLOTS
-from utils import ensure_dir, is_non_ra_game
+from utils import ensure_dir, is_non_ra_game, write_file_atomic
 
 FETCH_TIMEOUT_SECONDS = 60
 QUIESCE_TIMEOUT_SECONDS = 30
@@ -94,13 +94,28 @@ class GameArtService:
             self._again = False
             self._fill = False
 
+    @property
+    def stop_event(self) -> threading.Event:
+        return self._stop
+
     def keep_own(self, game_id: int, slot: str, path: str) -> bool:
         stop = self._stop
         with self._own_lock:
             return self._keep_own(stop, game_id, slot, Path(path))
 
-    def _keep_own(self, stop, game_id: int, slot: str, source: Path) -> bool:
+    def keep_own_blob(self, game_id: int, slot: str, blob: bytes, stop) -> bool:
+        fetched = self._scratch_dir / "own-art.img"
+        with self._own_lock:
+            try:
+                return self._keep_own(stop, game_id, slot, fetched, blob)
+            finally:
+                fetched.unlink(missing_ok=True)
+
+    def _keep_own(self, stop, game_id: int, slot: str, source: Path, new_blob=None) -> bool:
         try:
+            if new_blob is not None:
+                ensure_dir(self._scratch_dir)
+                write_file_atomic(source, new_blob)
             blob = self._converted(source, slot, "own-art.webp") if source.is_file() else None
             if not blob or stop.is_set():
                 return False

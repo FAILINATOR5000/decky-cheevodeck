@@ -167,6 +167,7 @@ import type {
     OwnGameInfo,
     OwnInfoField,
     PictureSlot,
+    PictureSource,
     CheevoCheckSystem,
     DirectoryListing,
     DirectorySort,
@@ -2907,11 +2908,11 @@ async function changePictures<T>(ask: () => Promise<T>, gameId?: number): Promis
     return answer;
 }
 
-const setGamePictureCall = callable<[number, PictureSlot, "file", string], OwnGameInfo>("set_game_picture");
+const setGamePictureCall = callable<[number, PictureSlot, PictureSource, string], OwnGameInfo>("set_game_picture");
 const clearGamePictureCall = callable<[number, PictureSlot], OwnGameInfo>("clear_game_picture");
 const clearNonRaPicturesCall = callable<[], { ok: boolean; held: boolean }>("clear_non_ra_pictures");
 
-export function setGamePicture(gameId: number, slot: PictureSlot, source: "file", value: string) {
+export function setGamePicture(gameId: number, slot: PictureSlot, source: PictureSource, value: string) {
     return changePictures(() => setGamePictureCall(gameId, slot, source, value), gameId);
 }
 

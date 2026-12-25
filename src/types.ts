@@ -257,8 +257,11 @@ export type OwnInfoField = "title" | "developer" | "publisher" | "genre" | "rele
 
 export type PictureSlot = "icon" | "ingame" | "boxart";
 
+export type PictureSource = "file" | "steamgriddb";
+
 export type OwnGameInfo = {
     ok: boolean;
+    error?: string;
     title: string;
     typed: Partial<Record<OwnInfoField, string>>;
     pictures: Record<PictureSlot, string | null>;

@@ -4240,6 +4240,7 @@ const JA: LocaleTable = {
     "Couldn't use that image.": "その画像は使えませんでした。",
     "Clear Non-RA Game Images": "Non-RA ゲームの画像を削除",
     "help_clear_non_ra_game_images": "RetroAchievements 非対応のすべてのゲームの画像を、自分で選んだものも含めて削除します。「画像を削除」とは違い、見て回っても戻ってきません。ES-DE と連携している場合は、次に Cheevo Check を実行したときに ES-DE の画像がもう一度コピーされます。名前と詳細は残ります。",
+    "Press Download on an image to use it.": "画像の「Download」を押すと、その画像を使えます。",
 };
 
 export default JA;

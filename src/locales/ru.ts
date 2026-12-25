@@ -4482,6 +4482,7 @@ const RU: LocaleTable = {
     "Couldn't use that image.": "Не удалось использовать это изображение.",
     "Clear Non-RA Game Images": "Очистить изображения игр Non-RA",
     "help_clear_non_ra_game_images": "Удаляет изображения всех игр, которые RetroAchievements не поддерживает, включая выбранные тобой. В отличие от «Очистить изображения», они не вернутся, пока ты листаешь страницы. Если ES-DE связан, его изображения снова скопируются при следующем запуске Cheevo Check. Названия и сведения остаются.",
+    "Press Download on an image to use it.": "Нажми «Download» у изображения, чтобы использовать его.",
 };
 
 export default RU;

@@ -2,6 +2,7 @@ import { ModalRoot } from "@decky/ui";
 import { useEffect, useRef } from "react";
 
 import { logFocusDebug } from "../../api";
+import { useModalBack } from "../../hooks/useModalBack";
 import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { openInSteamBrowser } from "../../utils/steamBrowser";
@@ -50,6 +51,8 @@ type VerifySite = {
     url: string;
     title: string;
     isCleared: (url: string, title: string) => boolean;
+    take?: (url: string) => boolean;
+    wide?: boolean;
 };
 
 type OpenVerify = {
@@ -61,6 +64,8 @@ type OpenVerify = {
     unloading: boolean;
     onLoad: ((url: string, title: string) => void) | null;
     onTitle: ((title: string) => void) | null;
+    onTaken: (() => void) | null;
+    canGoBack: boolean;
     parked: (() => void) | null;
     close: (() => void) | null;
 };
@@ -96,6 +101,7 @@ async function release(verify: OpenVerify, waitForPark: boolean): Promise<void> 
     verify.released = true;
     verify.onLoad = null;
     verify.onTitle = null;
+    verify.onTaken = null;
     const host = verify.host;
     host.setExternalUrlHandler(() => undefined);
     const marker = newViewMarker();
@@ -157,6 +163,8 @@ export function openVerifyBrowser(site: VerifySite, onClosed: (cleared: boolean)
         unloading: false,
         onLoad: null,
         onTitle: null,
+        onTaken: null,
+        canGoBack: false,
         parked: null,
         close: null
     };
@@ -177,9 +185,15 @@ export function openVerifyBrowser(site: VerifySite, onClosed: (cleared: boolean)
         }
         verify.onTitle?.(title);
     });
-    host.setHistoryHandler(() => undefined);
+    host.setHistoryHandler((index, urls) => {
+        verify.canGoBack = urls.slice(0, index).some((url) => url.startsWith("https:"));
+    });
     const siteHost = hostOf(site.url);
     host.setExternalUrlHandler((url) => {
+        if (site.take?.(url)) {
+            verify.onTaken?.();
+            return;
+        }
         const target = hostOf(url);
         if (isChallengeUrl(url) || target === siteHost || target === CHALLENGE_HOST) {
             logFocusDebug("browser-verify", "followed", url);
@@ -224,6 +238,14 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
         void release(verify, true).then(close);
     };
 
+    const back = useModalBack(() => {
+        if (!verify.canGoBack) {
+            return false;
+        }
+        verify.host.browser?.GoBack?.();
+        return true;
+    }, finish);
+
     useEffect(() => {
         const host = verify.host;
         const stage = stageRef.current;
@@ -250,6 +272,17 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
                 }
             }, BOUNDS_SETTLE_STEP_MS);
 
+            const end = () => {
+                if (closeFrame || verify.released) {
+                    return;
+                }
+                closeFrame = parkPointerThenClose(win, () => {
+                    closeFrame = 0;
+                    finish();
+                });
+            };
+            verify.onTaken = end;
+
             const checkCleared = (url: string, shown: string) => {
                 if (verify.cleared || !url || isViewMarker(url) || isChallengeUrl(url)) {
                     return;
@@ -262,12 +295,13 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
                     return;
                 }
                 verify.cleared = true;
-                closeFrame = parkPointerThenClose(win, () => {
-                    closeFrame = 0;
-                    finish();
-                });
+                end();
             };
             verify.onLoad = (url, title) => {
+                if (site.take?.(url)) {
+                    end();
+                    return;
+                }
                 const container = stage.querySelector<HTMLElement>(".cd-browser-container");
                 if (container && !container.classList.contains("gpfocuswithin")) {
                     requestGamepadFocus(container);
@@ -300,11 +334,11 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
     const raw = verify.host.view;
 
     return (
-        <ModalRoot closeModal={finish} className="cd-browser-dialog cd-browser-expanded">
+        <ModalRoot closeModal={site.take ? back : finish} className="cd-browser-dialog cd-browser-expanded">
             <style>{BROWSER_MODAL_CSS}{VERIFY_CSS}</style>
             <div className="cd-browser-outer">
                 <div className="cd-verify-title">{site.title}</div>
-                <div className="cd-browser-stage cd-verify-stage" ref={stageRef}>
+                <div className={site.wide ? "cd-browser-stage" : "cd-browser-stage cd-verify-stage"} ref={stageRef}>
                     <ErrorBoundary where="verify browser">
                         {components && wrapper && raw && (
                             <components.GamepadHost

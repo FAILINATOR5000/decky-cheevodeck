@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { clearGamePicture, getOwnGameInfo, saveOwnGameInfo, setGamePicture } from "../../api";
 import { useEsDeInfo } from "../../hooks/useEsDeInfo";
 import { t, type LanguageCode } from "../../locales";
-import type { OwnGameInfo, OwnInfoField, PictureSlot } from "../../types";
+import type { OwnGameInfo, OwnInfoField, PictureSlot, PictureSource } from "../../types";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { formatReleaseDate } from "../../utils/format";
@@ -68,7 +68,7 @@ export function InfoBody(props: InfoBodyProps) {
         }
     }, [info]);
 
-    async function change(what: string, ask: () => Promise<OwnGameInfo>): Promise<{ ok: boolean }> {
+    async function change(what: string, ask: () => Promise<OwnGameInfo>): Promise<{ ok: boolean; error?: string }> {
         changesRef.current += 1;
         setFailed("");
         try {
@@ -89,12 +89,14 @@ export function InfoBody(props: InfoBodyProps) {
         return saved.ok;
     }
 
-    async function setPicture(slot: PictureSlot, source: "file", value: string) {
+    async function setPicture(slot: PictureSlot, source: PictureSource, value: string) {
         setMaking(slot);
         const kept = await change(slot, () => setGamePicture(gameId, slot, source, value));
         setMaking(null);
         if (!kept.ok) {
-            setFailed("Couldn't use that image.");
+            setFailed(kept.error === "network"
+                ? "Couldn't reach the server. Check your internet connection and try again."
+                : "Couldn't use that image.");
         }
     }
 
@@ -188,6 +190,8 @@ export function InfoBody(props: InfoBodyProps) {
                         disabled={!info}
                         onChoose={info && !making ? () => choosePicture({
                             language,
+                            slot,
+                            title: shown("title"),
                             held: Boolean(info.pictures[slot]),
                             onPicked: (source, value) => void setPicture(slot, source, value),
                             onClear: () => void clear(slot)

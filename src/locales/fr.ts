@@ -4421,6 +4421,7 @@ const FR: LocaleTable = {
     "Couldn't use that image.": "Impossible d'utiliser cette image.",
     "Clear Non-RA Game Images": "Effacer les images des jeux Non-RA",
     "help_clear_non_ra_game_images": "Supprime les images de tous les jeux que RetroAchievements ne prend pas en charge, y compris celles que tu as choisies. Contrairement à « Effacer les images », elles ne reviennent pas au fil de ta navigation. Si ES-DE est lié, ses images sont de nouveau copiées au prochain passage de Cheevo Check. Les noms et les détails restent.",
+    "Press Download on an image to use it.": "Appuie sur « Download » sur une image pour l'utiliser.",
 };
 
 export default FR;

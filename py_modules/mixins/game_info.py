@@ -1,11 +1,41 @@
 import asyncio
+import http.client
+import os
+import urllib.parse
+import urllib.request
 
 import decky
 
 from game_art_store import SLOTS
 from game_info_store import FIELDS
 from mixins._context import PluginContext
+from ra_client import build_user_agent
+from services.game_hashes_service import PatchDownloadError, _PatchRedirect
 from utils import is_non_ra_game, norm_game_id
+
+STEAM_GRID_HOST = "steamgriddb.com"
+STEAM_GRID_IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".ico")
+STEAM_GRID_TIMEOUT_SECONDS = 30
+
+
+def _steam_grid_image(url):
+    try:
+        parts = urllib.parse.urlsplit(str(url or ""))
+        host = parts.hostname or ""
+    except ValueError:
+        return None
+    if parts.scheme != "https" or not (host == STEAM_GRID_HOST or host.endswith("." + STEAM_GRID_HOST)):
+        return None
+    return url if os.path.splitext(parts.path)[1].lower() in STEAM_GRID_IMAGES else None
+
+
+def _fetch_steam_grid_image(url: str, ssl_context) -> bytes:
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ssl_context), _PatchRedirect(_steam_grid_image)
+    )
+    request = urllib.request.Request(url, headers={"User-Agent": build_user_agent()})
+    with opener.open(request, timeout=STEAM_GRID_TIMEOUT_SECONDS) as response:
+        return response.read()
 
 
 class GameInfoMixin(PluginContext):
@@ -16,6 +46,8 @@ class GameInfoMixin(PluginContext):
         return await asyncio.to_thread(self._save_own_game_info, game_id, field, text)
 
     async def set_game_picture(self, game_id=None, slot="", source="", value=""):
+        if source == "steamgriddb":
+            return await self._set_steam_grid_picture(game_id, slot, value)
         return await asyncio.to_thread(self._set_game_picture, game_id, slot, source, value)
 
     async def clear_game_picture(self, game_id=None, slot=""):
@@ -50,11 +82,27 @@ class GameInfoMixin(PluginContext):
         self._tell_game_changed(game_id)
         return self._own_game_info(game_id)
 
-    def _set_game_picture(self, game_id, slot, source, value) -> dict:
-        game_id = self._non_ra_id_now(game_id)
-        if game_id is None or slot not in SLOTS or source != "file" or not str(value).startswith("/"):
+    async def _set_steam_grid_picture(self, game_id, slot, url) -> dict:
+        game_id = await asyncio.to_thread(self._non_ra_id_now, game_id)
+        if game_id is None or slot not in SLOTS or _steam_grid_image(url) is None:
             return {"ok": False}
-        if not self.game_art.keep_own(game_id, slot, value):
+        stop = self.game_art.stop_event
+        try:
+            async with self._image_slot():
+                blob = await self.run_cdn(_fetch_steam_grid_image, url, self._ssl_ctx)
+        except (OSError, ValueError, http.client.HTTPException, PatchDownloadError) as exc:
+            decky.logger.warning("game art: couldn't get an image from SteamGridDB (%s)", type(exc).__name__)
+            return {"ok": False, "error": "network"}
+        return await asyncio.to_thread(self._keep_picture, game_id, slot, self.game_art.keep_own_blob, blob, stop)
+
+    def _set_game_picture(self, game_id, slot, source, value) -> dict:
+        if source != "file" or not str(value).startswith("/"):
+            return {"ok": False}
+        return self._keep_picture(game_id, slot, self.game_art.keep_own, value)
+
+    def _keep_picture(self, game_id, slot, keep, *picture) -> dict:
+        game_id = self._non_ra_id_now(game_id)
+        if game_id is None or slot not in SLOTS or not keep(game_id, slot, *picture):
             return {"ok": False}
         self._tell_game_changed(game_id)
         return self._own_game_info(game_id)
