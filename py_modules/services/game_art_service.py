@@ -25,7 +25,7 @@ FROM_ES_DE = {
 }
 ES_DE_KINDS = ("covers", "screenshots", "titlescreens")
 _READERS = ((b"\x89PNG", "png_pipe"), (b"\xff\xd8\xff", "jpeg_pipe"), (b"RIFF", "webp_pipe"))
-_SQUARE = "crop='min(iw,ih)':'min(iw,ih)',scale=192:192:flags=lanczos"
+_SQUARE = "crop='min(iw,ih)':'min(iw,ih)',scale='min(iw,192)':'min(ih,192)':flags=lanczos"
 _WHOLE = "scale='min(iw,960)':'min(ih,480)':force_original_aspect_ratio=decrease:flags=lanczos"
 
 
