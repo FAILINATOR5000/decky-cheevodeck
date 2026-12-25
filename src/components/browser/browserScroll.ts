@@ -626,6 +626,17 @@ export const AD_SLOT_EARLY = `(() => {
     window.${AD_SHEET_KEY} = sheet;
 })();`;
 
+export function hideScript(selectors: string): string {
+    return `(() => {
+    if (window !== window.top) {
+        return;
+    }
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(${JSON.stringify(`${selectors} { display: none !important; }`)});
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+})();`;
+}
+
 const YOUTUBE_STYLE_ID = "__cheevodeckYouTube";
 
 const YOUTUBE_CSS = "ytd-watch-flexy[theater] #full-bleed-container { min-height: 0 !important; }";

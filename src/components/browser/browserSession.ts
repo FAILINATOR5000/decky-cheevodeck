@@ -1,6 +1,6 @@
 import { fetchBrowserLegacySite, logFocusDebug, reportVideoFilter } from "../../api";
 import { AD_SKIP_BINDING, AD_SKIP_SELECTOR, AD_SLOT_EARLY, claimTarget, releaseTarget, setActiveTarget, socketOfTarget, targetForUrl } from "./browserScroll";
-import { AD_BLOCK_HOSTS, AD_BLOCK_PATTERNS } from "./adBlockHosts";
+import { adBlockUrls } from "./adBlockHosts";
 import { isAdExempt, replaceAdExemptionHosts } from "./adExemptions";
 import { isLegacySite, legacySitePatterns, plainUrlOf, replaceLegacySiteHosts } from "./legacySites";
 import { AD_LIBRARY_STAND_IN } from "./adStandIns";
@@ -109,19 +109,6 @@ const LEGACY_SENT_HEADERS = ["User-Agent", "Accept", "Accept-Language", "Range"]
 let zoomPercent = 100;
 let viewSize: { width: number; height: number } | null = null;
 let windowDpr = 1;
-
-let blockPatterns: string[] | null = null;
-
-function patterns(): string[] {
-    if (blockPatterns === null) {
-        blockPatterns = [];
-        for (const host of AD_BLOCK_HOSTS) {
-            blockPatterns.push(`*://${host}/*`, `*://*.${host}/*`);
-        }
-        blockPatterns.push(...AD_BLOCK_PATTERNS);
-    }
-    return blockPatterns;
-}
 
 export class ViewSession {
     private socket: WebSocket | null = null;
@@ -410,9 +397,9 @@ export class ViewSession {
         try {
             const wanted = blockAds && !isAdExempt(this.pendingUrl || this.committedUrl);
             if (this.blockingSent !== wanted) {
-                await this.send("Network.setBlockedURLs", { urls: wanted ? patterns() : [] });
+                await this.send("Network.setBlockedURLs", { urls: wanted ? adBlockUrls() : [] });
                 this.blockingSent = wanted;
-                logFocusDebug("browser-session", "blocking", `${wanted ? patterns().length : 0} patterns ${(this.pendingUrl || this.committedUrl).slice(0, 60)}`);
+                logFocusDebug("browser-session", "blocking", `${wanted ? adBlockUrls().length : 0} patterns ${(this.pendingUrl || this.committedUrl).slice(0, 60)}`);
             }
             await this.applyStandIns(wanted);
             await this.applyVideoFilter();

@@ -7,6 +7,7 @@ import { logError } from "../../utils/errors";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { openInSteamBrowser } from "../../utils/steamBrowser";
 import { ErrorBoundary } from "../panel/ErrorBoundary";
+import { AdFreeView } from "./adFreeView";
 import { BROWSER_MODAL_CSS } from "./browserDialogCss";
 import {
     BrowserViewHost,
@@ -53,6 +54,7 @@ type VerifySite = {
     isCleared: (url: string, title: string) => boolean;
     take?: (url: string) => boolean;
     wide?: boolean;
+    adFree?: string;
 };
 
 type OpenVerify = {
@@ -68,6 +70,7 @@ type OpenVerify = {
     canGoBack: boolean;
     parked: (() => void) | null;
     close: (() => void) | null;
+    ads: AdFreeView | null;
 };
 
 let current: OpenVerify | null = null;
@@ -119,6 +122,7 @@ async function release(verify: OpenVerify, waitForPark: boolean): Promise<void> 
     else {
         host.loadUrl(marker);
     }
+    verify.ads?.close();
     host.destroy();
     releaseWebBrowserActionset();
     if (current === verify) {
@@ -166,7 +170,8 @@ export function openVerifyBrowser(site: VerifySite, onClosed: (cleared: boolean)
         onTaken: null,
         canGoBack: false,
         parked: null,
-        close: null
+        close: null,
+        ads: null
     };
     current = verify;
     host.setLoadHandler((url, title, _loading, finished) => {
@@ -314,8 +319,22 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
                 checkCleared(host.currentUrl, title);
             };
         }
-        host.loadUrl(site.url);
-        logFocusDebug("browser-verify", "opened", site.url);
+        const open = () => {
+            if (verify.released) {
+                return;
+            }
+            host.loadUrl(site.url);
+            logFocusDebug("browser-verify", "opened", site.url);
+        };
+        if (site.adFree) {
+            const marker = newViewMarker();
+            verify.ads = new AdFreeView();
+            host.loadUrl(marker);
+            void verify.ads.attach(marker, site.adFree).then(open);
+        }
+        else {
+            open();
+        }
 
         return () => {
             observer?.disconnect();

@@ -1,4 +1,4 @@
-export const AD_BLOCK_HOSTS: readonly string[] = [
+const AD_BLOCK_HOSTS: readonly string[] = [
     "doubleclick.net",
     "googlesyndication.com",
     "googleadservices.com",
@@ -979,7 +979,7 @@ export const AD_BLOCK_HOSTS: readonly string[] = [
     "consensu.org"
 ];
 
-export const AD_BLOCK_PATTERNS: readonly string[] = [
+const AD_BLOCK_PATTERNS: readonly string[] = [
     "https://stg.*",
     "https://0.stg.*",
     "https://1.stg.*",
@@ -1024,3 +1024,16 @@ export const AD_BLOCK_PATTERNS: readonly string[] = [
     "http://cdn.indie.io/campaigns/*",
     "http://qsearch-a.akamaihd.net/log*"
 ];
+
+let blockUrls: string[] | null = null;
+
+export function adBlockUrls(): string[] {
+    if (blockUrls === null) {
+        blockUrls = [];
+        for (const host of AD_BLOCK_HOSTS) {
+            blockUrls.push(`*://${host}/*`, `*://*.${host}/*`);
+        }
+        blockUrls.push(...AD_BLOCK_PATTERNS);
+    }
+    return blockUrls;
+}
