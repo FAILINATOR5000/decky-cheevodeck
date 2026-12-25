@@ -4425,7 +4425,7 @@ const ES: LocaleTable = {
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "Aún no hay juegos en esta colección. Pulsa L2 sobre un juego en «Mis juegos» o «Todos los juegos (RA)» para añadirlo.",
     "Press again to remove": "Pulsa de nuevo para quitar",
     "Icon": "Icono",
-    "Gameplay Picture": "Imagen de juego",
+    "Gameplay/Action": "Juego/Acción",
     "Box Art": "Carátula",
     "Choose an Image": "Elegir una imagen",
     "Image on This Device": "Imagen en este dispositivo",

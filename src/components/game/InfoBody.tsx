@@ -17,13 +17,13 @@ import { showGameInfoEdit } from "./GameInfoEditModal";
 import { PictureBox } from "./PictureBox";
 import { choosePicture } from "./PictureSourceModal";
 
-const NAV_ENTER_MAINTAIN_X = 2;
+const NAV_ENTER_FIRST = 0;
 
 type InfoItem = OwnInfoField | PictureSlot;
 
 const PICTURES: { slot: PictureSlot; label: string }[] = [
     { slot: "icon", label: "Icon" },
-    { slot: "ingame", label: "Gameplay Picture" },
+    { slot: "ingame", label: "Gameplay/Action" },
     { slot: "boxart", label: "Box Art" }
 ];
 
@@ -186,7 +186,7 @@ export function InfoBody(props: InfoBodyProps) {
             <Focusable
                 flow-children="row"
                 resetNavOnEntry
-                navEntryPreferPosition={NAV_ENTER_MAINTAIN_X}
+                navEntryPreferPosition={NAV_ENTER_FIRST}
                 style={{ display: "flex", gap: "14px", padding: "6px" }}
             >
                 {PICTURES.map(({ slot, label }) => (

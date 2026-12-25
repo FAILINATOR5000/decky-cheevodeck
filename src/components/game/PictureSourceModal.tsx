@@ -78,8 +78,8 @@ function PictureSourceModal(props: { choice: PictureChoice; close: () => void })
                 style={{ display: "flex", flexDirection: "column", gap: "8px" }}
             >
                 <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>{t(language, "Choose an Image")}</div>
-                {button("picturesource:file", t(language, "Image on This Device"), () => answer(() => pickFile(choice)))}
                 {verifyBrowserAvailable() && button("picturesource:steamgriddb", "SteamGridDB", () => answer(browse))}
+                {button("picturesource:file", t(language, "Image on This Device"), () => answer(() => pickFile(choice)))}
                 {held && button("picturesource:clear", t(language, "Clear"), () => answer(onClear))}
                 {button("picturesource:cancel", t(language, "Cancel"), close)}
             </Focusable>

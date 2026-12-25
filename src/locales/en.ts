@@ -4393,7 +4393,7 @@ export const EN: LocaleTable = {
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.",
     "Press again to remove": "Press again to remove",
     "Icon": "Icon",
-    "Gameplay Picture": "Gameplay Picture",
+    "Gameplay/Action": "Gameplay/Action",
     "Box Art": "Box Art",
     "Choose an Image": "Choose an Image",
     "Image on This Device": "Image on This Device",

@@ -4233,7 +4233,7 @@ const JA: LocaleTable = {
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "このコレクションにはまだゲームがありません。「自分のゲーム」か「全ゲーム (RA)」でゲームを選んでL2を押すと追加できます。",
     "Press again to remove": "もう一度押すと削除します",
     "Icon": "アイコン",
-    "Gameplay Picture": "ゲーム画面",
+    "Gameplay/Action": "ゲーム画面/アクション",
     "Box Art": "ボックスアート",
     "Choose an Image": "画像を選ぶ",
     "Image on This Device": "このデバイスの画像",

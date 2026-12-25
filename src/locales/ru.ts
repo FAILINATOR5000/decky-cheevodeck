@@ -4475,7 +4475,7 @@ const RU: LocaleTable = {
     "No games in this collection yet. Press L2 on a game in My Games or All Games (RA) to add it.": "В этой коллекции пока нет игр. Нажми L2 на игре в «Мои игры» или «Все игры (RA)», чтобы добавить её.",
     "Press again to remove": "Нажми ещё раз, чтобы убрать",
     "Icon": "Иконка",
-    "Gameplay Picture": "Кадр из игры",
+    "Gameplay/Action": "Геймплей/Экшен",
     "Box Art": "Обложка",
     "Choose an Image": "Выбери изображение",
     "Image on This Device": "Изображение на этом устройстве",
