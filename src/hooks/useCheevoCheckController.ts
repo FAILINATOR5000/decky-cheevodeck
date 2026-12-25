@@ -270,8 +270,8 @@ export function useCheevoCheckController({ isActive, language }: UseCheevoCheckC
             return;
         }
         showToastAfter({
-            title: t(language, "That isn't ES-DE's folder"),
-            body: t(language, "Pick the folder named ES-DE. It has the settings and gamelists folders in it.")
+            title: t(language, "Invalid Folder"),
+            body: t(language, "Not a valid ES-DE folder")
         }, AFTER_DIALOG_TOAST_DELAY_MS);
     }, [language, showEsDe]);
 
