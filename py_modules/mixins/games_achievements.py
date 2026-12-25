@@ -724,10 +724,14 @@ class GamesAchievementsMixin(PluginContext):
     def _non_ra_payload(self, game_id, title, system_id):
         system = by_console_id(system_id)
         entry = self._non_ra_entry(game_id)
+        details = self.game_info_store.get(game_id)
+        typed_title = details.pop("title", None)
+        if "released" in details:
+            details["releasedAtGranularity"] = "text"
         return {
             **self.current_game_service.empty_game_payload(),
             "gameId": game_id,
-            "title": entry.get("title") or title,
+            "title": typed_title or entry.get("title") or title,
             "consoleName": system.name if system is not None else "",
             "consoleId": system_id,
             "imageIcon": self.game_art_store.token(game_id, "icon"),
@@ -735,18 +739,24 @@ class GamesAchievementsMixin(PluginContext):
             "imageBoxArt": self.game_art_store.token(game_id, "boxart"),
             "status": None,
             "tags": [text for _kind, text in entry.get("tags", ())],
+            **details,
         }
 
     def _dress(self, row, title_key="title"):
         game_id = row["gameId"]
         if not is_non_ra_game(game_id):
             return row
-        entry = self.non_ra_index.entries().get(game_id) or {}
         return {
             **row,
             "imageIcon": self.game_art_store.token(game_id, "icon") or "",
-            title_key: entry.get("title") or row[title_key],
+            title_key: self._title_now(game_id, row[title_key]),
         }
+
+    def _title_now(self, game_id, saved: str) -> str:
+        if not is_non_ra_game(game_id):
+            return saved
+        entry = self.non_ra_index.entries().get(game_id) or {}
+        return self.game_info_store.get(game_id).get("title") or entry.get("title") or saved
 
     def _cached_game_payload_sync(self, game_id):
         cfg = self.settings_store.load_config()

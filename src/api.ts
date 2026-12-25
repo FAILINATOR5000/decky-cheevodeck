@@ -164,6 +164,8 @@ import type {
     CheevoCheckState,
     EsDeInfo,
     EsDeLink,
+    OwnGameInfo,
+    OwnInfoField,
     CheevoCheckSystem,
     DirectoryListing,
     DirectorySort,
@@ -644,6 +646,8 @@ export const linkSmbMountsToDesktop = callable<[], { ok: boolean; linked?: numbe
 // Cheevo Check
 export const getCheevoCheckState = callable<[], CheevoCheckState>("get_cheevo_check_state");
 export const getEsDeInfo = callable<[number], { ok: boolean; info?: EsDeInfo | null }>("get_es_de_info");
+export const getOwnGameInfo = callable<[number], OwnGameInfo>("get_own_game_info");
+export const saveOwnGameInfo = callable<[number, OwnInfoField, string], OwnGameInfo>("save_own_game_info");
 export const saveEsDeLink = callable<[boolean, string?], { ok: boolean; esDe?: EsDeLink }>("save_es_de_link");
 export const cancelCheevoCheckScan = callable<[], { ok: boolean; running: boolean }>(
     "cancel_cheevo_check_scan"

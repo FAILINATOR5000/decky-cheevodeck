@@ -63,8 +63,9 @@ class MultiplayerMixin(PluginContext):
     def _pick_non_ra_file(self, game_id: int, path: str) -> dict:
         system_id = self.non_ra_index.console_of(game_id)
         entry = self.non_ra_index.entries().get(game_id) or picked_entry({"path": path, "systemId": system_id})
+        title = self.game_info_store.get(game_id).get("title") or entry["title"]
         hashes = [{"md5": digest} for digest in self.non_ra_index.hashes_of(game_id)]
-        return self.multiplayer_service.pick_game_file(game_id, path, {"ConsoleID": system_id, "Title": entry["title"]}, hashes)
+        return self.multiplayer_service.pick_game_file(game_id, path, {"ConsoleID": system_id, "Title": title}, hashes)
 
     def _picked_game_ra_data(self, game_id: int, web_api_key: str):
         game = self.ra.get_game(game_id, web_api_key)

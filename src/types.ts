@@ -253,6 +253,14 @@ export type EsDeInfo = {
     releasedAtGranularity: string;
 };
 
+export type OwnInfoField = "title" | "developer" | "publisher" | "genre" | "released" | "players";
+
+export type OwnGameInfo = {
+    ok: boolean;
+    title: string;
+    typed: Partial<Record<OwnInfoField, string>>;
+};
+
 export type EsDeLink = {
     linked: boolean;
     folder: string;
@@ -1306,6 +1314,7 @@ export type Payload = {
     genre?: string | null;
     released?: string | null;
     releasedAtGranularity?: string | null;
+    players?: string | null;
     imageIcon?: string | null;
     imageIngame?: string | null;
     imageBoxArt?: string | null;

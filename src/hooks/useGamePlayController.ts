@@ -14,6 +14,7 @@ import { logMultiplayer, useMultiplayerRoomRole } from "../utils/multiplayerRoom
 import { anyGameRunning, runningAppSnapshot, subscribeRunningApp } from "../utils/multiplayerSession";
 import { cachedPlayInfo, fetchVersionNames, rememberPlayInfo } from "../utils/playInfoCache";
 import { anotherGameRunning, playChosen, stopRunningGame } from "../utils/playLaunch";
+import { isNonRaGame } from "../utils/raGame";
 
 export type PlayMode = "play" | "host" | "settings";
 
@@ -159,7 +160,7 @@ export function useGamePlayController(props: {
     }
     else if (mode === "settings") {
         label = t(language, "Per-Game Settings");
-        if ((shown?.launchable || shown?.versions?.anyLaunchable) && launchId != null) {
+        if (shown && launchId != null && (shown.launchable || shown.versions?.anyLaunchable || isNonRaGame(launchId))) {
             const about = { language, gameId: launchId, title: launchTitle, info: shown };
             press = () => showPerGameSettings(about);
         }

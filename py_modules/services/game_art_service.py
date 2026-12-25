@@ -43,9 +43,10 @@ class _Run:
 
 
 class GameArtService:
-    def __init__(self, *, store, non_ra_index, fetch_ra_image, on_changed, on_made, first_games, settings_store,
+    def __init__(self, *, store, info_store, non_ra_index, fetch_ra_image, on_changed, on_made, first_games, settings_store,
                  scratch_dir, user_home):
         self._store = store
+        self._info_store = info_store
         self._index = non_ra_index
         self._fetch_ra_image = fetch_ra_image
         self._on_changed = on_changed
@@ -78,6 +79,7 @@ class GameArtService:
     def resume(self) -> None:
         with self._lock:
             self._store.forget()
+            self._info_store.forget()
             self._stop = threading.Event()
             self._thread = None
             self._again = False
@@ -131,15 +133,17 @@ class GameArtService:
         return True
 
     def _follow_ids(self, run) -> None:
-        self._for_each(run, self._store.game_ids(), self._follow_id)
+        self._for_each(run, sorted({*self._store.game_ids(), *self._info_store.game_ids()}), self._follow_id)
 
     def _follow_id(self, _run, game_id):
         target = self._index.resolve(game_id)
         if target == game_id:
             return None
         if is_non_ra_game(target):
+            self._info_store.hand_over(game_id, target)
             self._store.hand_over(game_id, target)
             return target
+        self._info_store.drop(game_id)
         self._store.drop(game_id)
         return None
 

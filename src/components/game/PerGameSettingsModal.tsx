@@ -2,9 +2,10 @@ import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import {
-    dolphinGameMappings, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetDisc, multiplayerSetSkipBootLogo,
+    dolphinGameMappings, getOwnGameInfo, multiplayerPlayChoices, multiplayerPlayInfo, multiplayerSetDisc, multiplayerSetSkipBootLogo,
     multiplayerSetVersion, saveBackupsInfo, type PlayInstallRow
 } from "../../api";
+import { useModalBack } from "../../hooks/useModalBack";
 import { useModalFloor } from "../../hooks/useModalFloor";
 import { useTabsScrollToTop } from "../../hooks/useTabsScrollToTop";
 import { t, type LanguageCode } from "../../locales";
@@ -16,6 +17,7 @@ import type {
     FakeHdr,
     MultiplayerAdapter,
     MultiplayerMode,
+    OwnGameInfo,
     PlayChoices,
     PlayInfo,
     PlayPick,
@@ -33,6 +35,7 @@ import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp
 import { playOkSound } from "../../utils/navSound";
 import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
 import { chooseVersion, launchPick } from "../../utils/playLaunch";
+import { isNonRaGame } from "../../utils/raGame";
 import { modalSize } from "../../utils/scale";
 import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { modalBodyStyle } from "../../utils/style";
@@ -47,11 +50,12 @@ import { ToggleRow } from "../ui/ToggleRow";
 import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
+import { InfoBody } from "./InfoBody";
 import { PlayWithBody } from "./PlayWithModal";
 import { SaveBackupsBody } from "./SaveBackupsModal";
 import { hasDiscSet, VersionsBody } from "./VersionsBody";
 
-type SettingsTab = "controls" | "backups" | "emulator" | "effects" | "versions";
+type SettingsTab = "controls" | "backups" | "emulator" | "effects" | "versions" | "info";
 
 const TABS: SettingsTab[] = ["controls", "backups", "emulator", "effects"];
 
@@ -60,7 +64,8 @@ const TAB_LABELS: Record<SettingsTab, string> = {
     backups: "pgs_tab_backups",
     emulator: "pgs_tab_emulator",
     effects: "Effects",
-    versions: "Versions"
+    versions: "Versions",
+    info: "Info"
 };
 
 type PerGameRoomContext = {
@@ -78,12 +83,17 @@ type PerGameSettingsProps = {
 };
 
 function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => void; close: () => void }) {
-    const { language, gameId, title, close, context } = props;
+    const { language, gameId, close, context } = props;
+    const [title, setTitle] = useState(props.title);
     const [info, setInfo] = useState(props.info);
     const baseId = props.info.coreGameId ?? null;
     const versions = info.versions && (info.versions.count >= 2 || hasDiscSet(info.versions)) ? info.versions : null;
-    const tabs: SettingsTab[] = context ? ["controls"] : versions ? [...TABS, "versions"] : TABS;
-    const [openTab, setTab] = useState<SettingsTab>("controls");
+    const withInfo = !context && isNonRaGame(gameId);
+    const gameTabs: SettingsTab[] = versions ? [...TABS, "versions"] : TABS;
+    const tabs: SettingsTab[] = context ? ["controls"] : withInfo ? [...gameTabs, "info"] : gameTabs;
+    const canLaunch = props.info.launchable || props.info.versions?.anyLaunchable;
+    const firstTab: SettingsTab = withInfo && !canLaunch ? "info" : "controls";
+    const [openTab, setTab] = useState<SettingsTab>(firstTab);
     const tab: SettingsTab = tabs.includes(openTab) ? openTab : "controls";
     const [asked, setAsked] = useState(0);
     const fixPlan = useFixPlan();
@@ -94,7 +104,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     const frameRef = useRef<HTMLDivElement | null>(null);
     const floor = useModalFloor(frameRef, !context);
 
-    const loaded = useRef<{ choices?: PlayChoices; installs?: PlayInstallRow[]; backups?: SaveBackupsInfo; dolphin?: DolphinGameMappings }>({});
+    const loaded = useRef<{ choices?: PlayChoices; installs?: PlayInstallRow[]; backups?: SaveBackupsInfo; dolphin?: DolphinGameMappings; own?: OwnGameInfo }>({});
     useEffect(() => {
         if (context) {
             return;
@@ -114,6 +124,15 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                     }
                 })
                 .catch((e) => logError("per-game settings: couldn't list this game's backups", e));
+        }
+        if (withInfo) {
+            getOwnGameInfo(gameId)
+                .then((found) => {
+                    if (found.ok && !loaded.current.own) {
+                        loaded.current.own = found;
+                    }
+                })
+                .catch((e) => logError("per-game settings: couldn't read this game's own name and details", e));
         }
         if (info.dolphinMappings) {
             dolphinGameMappings(gameId)
@@ -147,6 +166,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             alive = false;
         };
     }, [gameId, fixPlan.finished, gameFilesChanged, asked]);
+
+    const back = useModalBack(() => false, close);
 
     const allowTemporary = !anyGameRunning() && !launchInFlight();
 
@@ -437,6 +458,20 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
             />
         );
     }
+    else if (tab === "info") {
+        body = (
+            <InfoBody
+                language={language}
+                gameId={gameId}
+                title={title}
+                initial={loaded.current.own}
+                onLoaded={(found) => {
+                    loaded.current.own = found;
+                    setTitle(found.title || props.title);
+                }}
+            />
+        );
+    }
     else if (!info.launchable) {
         body = (
             <>
@@ -484,7 +519,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     }
 
     return (
-        <ModalRoot onCancel={close} onEscKeypress={close}>
+        <ModalRoot onCancel={back} onEscKeypress={back}>
             <SnapshotHotkey language={language} />
             {context && <RoomCloser role={context.role} close={close} />}
             <Focusable
@@ -509,7 +544,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                                 active={tab === each}
                                 compact={tabs.length > TABS.length}
                                 onClick={() => goToTab(each)}
-                                autoFocus={each === "controls"}
+                                autoFocus={each === firstTab}
                             />
                         ))}
                     </Focusable>

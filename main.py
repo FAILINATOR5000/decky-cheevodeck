@@ -99,6 +99,7 @@ from video_filter_store import VideoFilterStore
 from cheevo_check_store import CheevoCheckStore
 from non_ra_index_store import NonRaIndexStore
 from game_art_store import GameArtStore
+from game_info_store import GameInfoStore
 from game_sets import GameSets
 from calculator_store import CalculatorStore
 from browser_store import DEFAULT_PAGE_ZOOM, DOWNLOADS_FILENAME, STEAM_MACHINE_PAGE_ZOOM, BrowserStore
@@ -132,6 +133,7 @@ from mixins.players_near_you import PlayersNearYouMixin
 from mixins.icons_media import IconsMediaMixin
 from mixins.news_events import NewsEventsMixin
 from mixins.games_achievements import GamesAchievementsMixin
+from mixins.game_info import GameInfoMixin
 from mixins.hashes import GameHashesMixin
 from mixins.options import OptionsMixin
 from mixins.dolphin_mapper import DolphinMapperMixin
@@ -225,6 +227,7 @@ class Plugin(
     IconsMediaMixin,
     NewsEventsMixin,
     GamesAchievementsMixin,
+    GameInfoMixin,
     GameHashesMixin,
     OptionsMixin,
     DolphinMapperMixin,
@@ -338,6 +341,7 @@ class Plugin(
         self.friends_cache_file = self.runtime_dir / "friends_cache.json"
         self.game_icons_dir = self.runtime_dir / "gameicons"
         self.game_art_dir = self.runtime_dir / "game_art"
+        self.game_info_dir = self.runtime_dir / "game_info"
         self.user_avatars_dir = self.runtime_dir / "user_avatars"
         self.award_icons_dir = self.runtime_dir / "award_icons"
         self.friend_games_dir = self.runtime_dir / "friend_games"
@@ -450,6 +454,7 @@ class Plugin(
         self.cheevo_check_store = CheevoCheckStore(
             base_dir=self.cheevo_check_dir,
         )
+        self.game_info_store = GameInfoStore(self.game_info_dir)
         self.non_ra_index = NonRaIndexStore(base_dir=self.cheevo_check_dir)
         self.game_art_store = GameArtStore(self.game_art_dir)
         self.file_watcher_store = FileWatcherStore(
@@ -763,6 +768,7 @@ class Plugin(
             notifications_store=self.notifications_store,
             home=self.user_home,
             scratch_dir=self.memories_transfer_scratch_dir,
+            title_now=self._title_now,
             on_finished=self._memories_job_finished,
             on_capture_turned_on=self.milestones_service.state_changed,
         )
@@ -1028,6 +1034,7 @@ class Plugin(
 
         self.game_art = GameArtService(
             store=self.game_art_store,
+            info_store=self.game_info_store,
             non_ra_index=self.non_ra_index,
             fetch_ra_image=self._fetch_ra_image,
             on_changed=self._tell_new_images,

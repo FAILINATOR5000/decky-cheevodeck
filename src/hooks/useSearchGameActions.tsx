@@ -227,6 +227,9 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         }
         const collect: ButtonHint = { button: "l2", label: collectLabel };
         if (!canPlay(game.gameId) || !props.showPlayButton) {
+            if (isNonRaGame(game.gameId)) {
+                shown.push({ button: "r2", label: withMark(t(language, "game_card_settings"), false) });
+            }
             shown.push(collect);
             return shown;
         }
@@ -239,7 +242,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
                 shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
             }
         }
-        shown.push({ button: "r2", label: withMark(t(language, "game_card_settings"), unplayable) });
+        shown.push({ button: "r2", label: withMark(t(language, "game_card_settings"), unplayable && !isNonRaGame(game.gameId)) });
         shown.push(collect);
         return shown;
     }
@@ -255,7 +258,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             if (!alive) {
                 return;
             }
-            if (info.launchable || (settings && info.versions?.anyLaunchable)) {
+            if (info.launchable || (settings && (info.versions?.anyLaunchable || isNonRaGame(gameId)))) {
                 go(info);
                 return;
             }
@@ -364,14 +367,16 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
             return;
         }
         const { showPlayButton, showHost } = live.current.props;
-        if (busy || !showPlayButton || !canPlay(game.gameId)) {
+        if (busy || !canPlay(game.gameId)) {
             return;
         }
         if (button === BUTTON_TRIGGER_RIGHT) {
-            openSettings(game);
+            if (showPlayButton || isNonRaGame(game.gameId)) {
+                openSettings(game);
+            }
             return;
         }
-        if (anyGameRunning() || launchInFlight()) {
+        if (!showPlayButton || anyGameRunning() || launchInFlight()) {
             return;
         }
         if (button === BUTTON_OPTIONS) {

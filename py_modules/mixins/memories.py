@@ -297,16 +297,27 @@ class MemoriesMixin(PluginContext):
         The All Games sentinel asks for every game at once instead, which is the
         one read in the feature that lists anything.
         """
+        return await asyncio.to_thread(self._load_memories_sync, game_id, order)
+
+    def _load_memories_sync(self, game_id, order):
         if to_int(game_id, ALL_GAMES_ID) == ALL_GAMES_ID:
-            return await asyncio.to_thread(self.memories_store.load_all, order == "asc")
-        picked = self.settings_store.get_memories_video_path(self.settings_store.load_config())
-        reachable = memories_video_service.root_available(self.memories_store.videos_root(), picked != "")
-        return await asyncio.to_thread(
-            self.memories_store.load_for_game, game_id, clips_reachable=reachable
-        )
+            found = self.memories_store.load_all(order == "asc")
+        else:
+            picked = self.settings_store.get_memories_video_path(self.settings_store.load_config())
+            reachable = memories_video_service.root_available(self.memories_store.videos_root(), picked != "")
+            found = self.memories_store.load_for_game(game_id, clips_reachable=reachable)
+        return {**found, "memories": [self._titled(memory) for memory in found["memories"]]}
+
+    def _titled(self, memory):
+        return {**memory, "gameTitle": self._title_now(memory["gameId"], memory["gameTitle"])}
 
     async def load_latest_memory(self):
-        return await asyncio.to_thread(self.memories_store.latest_memory)
+        return await asyncio.to_thread(self._load_latest_memory_sync)
+
+    def _load_latest_memory_sync(self):
+        latest = self.memories_store.latest_memory()
+        memory = latest["memory"]
+        return {**latest, "memory": self._titled(memory) if memory else None}
 
     async def load_memory_games(self):
         """Every game this account has memories for, with its count."""
@@ -314,7 +325,9 @@ class MemoriesMixin(PluginContext):
 
     def _load_memory_games_sync(self):
         listing = self.memories_store.games_with_memories()
-        return {**listing, "games": [self._dress(row, "gameTitle") for row in listing["games"]]}
+        games = [self._dress(row, "gameTitle") for row in listing["games"]]
+        games.sort(key=lambda row: (row["gameId"] == MISC_GAME_ID, row["gameTitle"].lower()))
+        return {**listing, "games": games}
 
     async def load_memory_thumbs(self, items=None):
         """Grid tiles for a page of memories, as data URIs.
@@ -475,7 +488,7 @@ class MemoriesMixin(PluginContext):
     def _find_memory(self, game_id, memory_id: str):
         for memory in self.memories_store.load_for_game(game_id).get("memories", []):
             if memory.get("id") == memory_id:
-                return memory
+                return self._titled(memory)
         return None
 
     def _save_memory_bookmark_clip_sync(self, game_id, memory_id: str, bookmark_id: str, folder: str):

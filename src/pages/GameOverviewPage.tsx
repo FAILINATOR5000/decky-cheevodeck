@@ -382,7 +382,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         released: raInfo.released || esDeInfo.released,
         releasedAtGranularity: raInfo.released ? raInfo.releasedAtGranularity : esDeInfo.releasedAtGranularity
     } : raInfo;
-    const players = raInfo ? esDeInfo?.players ?? "" : "";
+    const players = raInfo ? shownPayload?.players || esDeInfo?.players || "" : "";
     const summary = shownPayload ? esDeInfo?.summary ?? "" : "";
     const switchRow = switchingSet ? sets.find((set) => set.gameId === gameId) : undefined;
     const collectGame = payloadHere && gameId != null && loadedPayload?.title ? {

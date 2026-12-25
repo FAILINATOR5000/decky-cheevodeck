@@ -105,8 +105,8 @@ def _same_disk(first: Path, second: Path) -> bool:
 class MemoriesTransferService:
 
     def __init__(
-        self, *, store, settings_store, notifications_store, home: Path, scratch_dir: Path, on_finished=None,
-        on_capture_turned_on=None,
+        self, *, store, settings_store, notifications_store, home: Path, scratch_dir: Path, title_now,
+        on_finished=None, on_capture_turned_on=None,
     ):
         self._store = store
         self._settings_store = settings_store
@@ -116,6 +116,7 @@ class MemoriesTransferService:
         self._event_loop = None
         self._on_finished = on_finished
         self._on_capture_turned_on = on_capture_turned_on
+        self._title_now = title_now
         self._lock = threading.Lock()
         self._thread = None
         self._stop = threading.Event()
@@ -811,6 +812,7 @@ class MemoriesTransferService:
                         continue
 
                     record = memories_transfer.portable_record(memory, account)
+                    record["gameTitle"] = self._title_now(memory["gameId"], memory["gameTitle"])
                     tail = memories_transfer.safe_tail(record["path"])
                     if not tail:
                         missing_pictures += 1
@@ -842,10 +844,11 @@ class MemoriesTransferService:
 
                 if not bundled:
                     continue
+                title = self._title_now(entry["gameId"], entry["gameTitle"])
                 writer.add_json(memories_transfer.records_arcname(key), {
                     "gameId": entry["gameId"],
                     "schemaVersion": entry["schemaVersion"],
-                    "gameTitle": entry["gameTitle"],
+                    "gameTitle": title,
                     "consoleName": entry["consoleName"],
                     "imageIcon": entry["imageIcon"],
                     "tagVocabulary": list(entry["tagVocabulary"]),
@@ -853,7 +856,7 @@ class MemoriesTransferService:
                 })
                 games.append({
                     "gameId": entry["gameId"],
-                    "gameTitle": entry["gameTitle"],
+                    "gameTitle": title,
                     "count": len(bundled),
                 })
         except OSError as e:
