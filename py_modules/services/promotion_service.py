@@ -515,9 +515,8 @@ class PromotionService:
         if isinstance(cached, dict) and cached.get("gameId") == game_id:
             payloads.append(cached)
         for record in self._settings_store.normalize_user_records(self._settings_store.load_config()):
-            name = str(record.get("username") or "")
-            if name:
-                payloads.append(self._friends.cached_game_payload(name, game_id))
+            if record.get("ulid"):
+                payloads.append(self._friends.cached_game_payload(record["ulid"], game_id))
         for payload in payloads:
             if not isinstance(payload, dict):
                 continue
