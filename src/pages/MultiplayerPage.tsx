@@ -136,7 +136,6 @@ const DIR_UP = 9;
 
 const DOLPHIN_CONSOLES = ["GameCube", "Wii"];
 const GBA_SYSTEM = 5;
-const HANDHELD_LINK_CORES = ["gambatte", "gpsp", "melondsds"];
 const LINK_INSTALLS: Record<string, { core: string; name: string }> = {
     link_needs_gambatte: { core: "gambatte", name: "Gambatte" },
     link_needs_gpsp: { core: "gpsp", name: "gpSP" },
@@ -665,13 +664,12 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         ...(runsPpsspp ? [t(language, "PSP multiplayer is experimental. Some games lose the connection when a match starts.")] : []),
         ...(screenHz !== null && (screenHz === 0 || screenHz > 60) ? [sixtyHzNote()] : []),
         ...(runsRmg ? [t(language, "rmg_heads_up")] : []),
-        ...(mp.mode === "link" ? [t(language, "link_trade_heads_up")] : []),
+        ...(mp.mode === "link" ? [t(language, "link_latency_heads_up"), t(language, "link_trade_heads_up")] : []),
         ...(mp.mode === "stream" && joined ? [] : [t(language, "safe_close_note_body")]),
         ...(exitHeadsUp ? [exitHeadsUp] : []),
         ...(dreamcastHost ? [t(language, "dreamcast_exit_heads_up")] : []),
         ...(mp.mode === "stream" && !joined
-            ? [t(language, streamRetroArchHost ? "Shaders are off while you host, so the stream stays sharp." : "stream_shaders_heads_up_plain")] : []),
-        ...(mp.mode === "link" && HANDHELD_LINK_CORES.includes(roomCore) ? [t(language, "link_online_heads_up")] : [])
+            ? [t(language, streamRetroArchHost ? "Shaders are off while you host, so the stream stays sharp." : "stream_shaders_heads_up_plain")] : [])
     ];
     const tips = [
         ...(mp.mode === "link" ? [problemText(language, "link_system")] : []),
