@@ -19,13 +19,13 @@ export class AdFreeView {
     private nextId = 1;
     private readonly waiting = new Map<number, (message: any) => void>();
 
-    attach(marker: string, hide: string): Promise<void> {
+    attach(marker: string, hide: string, minWidth: number): Promise<void> {
         return new Promise((resolve) => {
             const timer = window.setTimeout(() => {
                 logFocusDebug("browser-verify", "ads", "not attached in time");
                 resolve();
             }, READY_TIMEOUT_MS);
-            this.connect(marker, hide)
+            this.connect(marker, hide, minWidth)
                 .catch((e) => logFocusDebug("browser-verify", "ads", String((e as Error)?.message ?? e)))
                 .finally(() => {
                     window.clearTimeout(timer);
@@ -57,7 +57,7 @@ export class AdFreeView {
         }
     }
 
-    private async connect(marker: string, hide: string): Promise<void> {
+    private async connect(marker: string, hide: string, minWidth: number): Promise<void> {
         let found: { id: string; socket: string } | null = null;
         for (let attempt = 0; attempt < FIND_TRIES && !found && !this.closed; attempt++) {
             if (attempt > 0) {
@@ -93,9 +93,24 @@ export class AdFreeView {
             this.send("Network.enable", { maxTotalBufferSize: 0, maxResourceBufferSize: 0 }),
             this.send("Network.setBlockedURLs", { urls: adBlockUrls() }),
             this.send("Page.enable"),
+            this.widen(minWidth),
             this.send("Page.addScriptToEvaluateOnNewDocument", { source: hide ? `${AD_SLOT_EARLY}\n${hideScript(hide)}` : AD_SLOT_EARLY })
         ]);
         logFocusDebug("browser-verify", "ads", "blocked");
+    }
+
+    private async widen(minWidth: number): Promise<void> {
+        const measured = await this.send("Runtime.evaluate", { expression: "innerWidth", returnByValue: true });
+        const width = Number(measured.result?.value) || 0;
+        if (width > 0 && width < minWidth) {
+            await this.send("Emulation.setDeviceMetricsOverride", {
+                width: minWidth,
+                height: 0,
+                deviceScaleFactor: 0,
+                mobile: false,
+                scale: width / minWidth
+            });
+        }
     }
 
     private send(method: string, params: Record<string, unknown> = {}): Promise<any> {

@@ -4,6 +4,7 @@ import type { PictureSlot } from "../types";
 
 const HOST = "steamgriddb.com";
 const HIDDEN = ".cancer, .noty_type__info";
+const MIN_WIDTH = 1120;
 const IMAGE_FILE = /\.(png|jpe?g|webp|ico)$/i;
 const SEARCHES: Record<PictureSlot, string> = {
     icon: "icons",
@@ -37,7 +38,8 @@ export function openSteamGrid(language: LanguageCode, slot: PictureSlot, title: 
             return picked !== "";
         },
         wide: true,
-        adFree: HIDDEN
+        adFree: HIDDEN,
+        minWidth: MIN_WIDTH
     }, () => {
         if (picked) {
             onPicked(picked);

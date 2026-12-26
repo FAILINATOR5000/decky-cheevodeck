@@ -64,6 +64,7 @@ type VerifySite = {
     take?: (url: string) => boolean;
     wide?: boolean;
     adFree?: string;
+    minWidth?: number;
     use?: {
         label: string;
         none: string;
@@ -382,7 +383,7 @@ function VerifyBrowser(props: { verify: OpenVerify; site: VerifySite; close: () 
             const marker = newViewMarker();
             verify.ads = new AdFreeView();
             host.loadUrl(marker);
-            void verify.ads.attach(marker, site.adFree).then(open);
+            void verify.ads.attach(marker, site.adFree, site.minWidth ?? 0).then(open);
         }
         else {
             open();
