@@ -885,6 +885,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const checkedTitle = nonRa && local?.gameId !== mp.gameId ? null : local?.title;
     const title = shown?.title ?? (nonRa ? listed?.title : null) ?? checkedTitle ?? listed?.title ?? roomSays;
     const consoleName = shown?.consoleName ?? (nonRa ? listed?.system ?? joined?.system : null) ?? null;
+    const artKnown = nonRa && (Boolean(shown) || mp.games !== null);
+    const expectedArt = {
+        icon: !artKnown || Boolean(shown?.imageIcon || listed?.imageIcon),
+        ingame: !artKnown || Boolean(shown?.imageIngame)
+    };
 
     const hostHardcore = nonRa ? "" : t(language, joined?.status?.hardcore ? "Host: Hardcore on" : "Host: Hardcore off");
     const hostShares = joined?.room.share && joined.room.emulator === "retroarch" ? t(language, "Controls shared") : "";
@@ -2539,6 +2544,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                     consoleName={consoleName}
                                     completion={shown?.userCompletion ?? null}
                                     nonRa={nonRa}
+                                    expected={expectedArt}
                                     highestAwardKind={shown?.highestAwardKind}
                                     aside={sosSquare || undefined}
                                     focus={headerFocus}

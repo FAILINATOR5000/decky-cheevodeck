@@ -100,6 +100,7 @@ type GameHeaderCardProps = GameHeaderArt & {
     consoleName: string | null;
     completion: string | null;
     nonRa: boolean;
+    expected: { icon: boolean; ingame: boolean };
     highestAwardKind: string | null | undefined;
     language: LanguageCode;
 };
@@ -124,7 +125,9 @@ function CardStop(props: { focus: GameHeaderFocus; style: CSSProperties; childre
 }
 
 export function GameHeaderCard(props: GameHeaderCardProps) {
-    const { language, iconUri, ingameUri, focus } = props;
+    const { language, iconUri, ingameUri, focus, expected } = props;
+    const iconHeld = Boolean(focus) && expected.icon;
+    const rowHeld = iconHeld || (Boolean(focus) && expected.ingame);
     const aside = focus ? undefined : props.aside;
     const standing = props.nonRa ? t(language, "Non-RA")
         : props.completion ? t(language, "Completion: {{value}}", { value: props.completion }) : "";
@@ -139,7 +142,7 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
     const columnStyle: CSSProperties = { width: "100%", display: "flex", flexDirection: "column", gap: `${textSize(6)}px`, alignItems: "flex-start" };
     const body = (
         <>
-            {(iconUri || ingameUri || aside || focus) && (
+            {(iconUri || ingameUri || aside || rowHeld) && (
                 <div
                     style={{
                         display: "flex",
@@ -147,6 +150,7 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
                         alignItems: "center",
                         gap: `${gap}px`,
                         minWidth: 0,
+                        minHeight: rowHeld ? `${artHeight}px` : undefined,
                         ...(aside ? { alignSelf: "stretch" } : null)
                     }}
                 >
@@ -157,8 +161,8 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
                             style={{ ...imageStyle, width: `${artHeight}px`, objectFit: "cover" }}
                         />
                     )}
-                    {!iconUri && focus && <div style={{ ...imageStyle, width: `${artHeight}px` }} />}
-                    {(iconUri || focus) && ingameUri && (
+                    {!iconUri && iconHeld && <div style={{ ...imageStyle, width: `${artHeight}px` }} />}
+                    {(iconUri || iconHeld) && ingameUri && (
                         <div style={{ width: "1px", alignSelf: "stretch", background: "rgba(255,255,255,0.18)", flexShrink: 0 }} />
                     )}
                     {ingameUri && (
