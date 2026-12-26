@@ -591,21 +591,20 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
             },
             detail: (game) => {
                 const counts = progress.get(game.gameId);
-                const gameTags = tags.get(game.gameId);
-                const system = (
-                    <div style={pickerDetailStyle(metrics)}>
-                        {systemLine(language, game.consoleName || t(language, "Unknown console"), versions.get(game.gameId))}
-                    </div>
-                );
+                const nonRa = isNonRaGame(game.gameId);
+                const about = [
+                    systemLine(language, game.consoleName || t(language, "Unknown console"), versions.get(game.gameId)),
+                    tags.get(game.gameId)
+                ].filter(Boolean).join(" • ");
+                const line = <div style={pickerDetailStyle(metrics)}>{nonRa ? `• ${about}` : about}</div>;
                 return (
                     <>
-                        {isNonRaGame(game.gameId) ? (
+                        {nonRa ? (
                             <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "6px", minWidth: 0 }}>
                                 <NonRaTag language={language} fontSize={metrics.bodyFontSize * 0.85} style={{ flexShrink: 0 }} />
-                                {system}
+                                {line}
                             </div>
-                        ) : system}
-                        {gameTags && <div style={pickerDetailStyle(metrics)}>{gameTags}</div>}
+                        ) : line}
                         {counts && (
                             <div style={pickerDetailStyle(metrics)}>
                                 {counts.maxPossible > 0
