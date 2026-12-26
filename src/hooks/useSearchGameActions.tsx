@@ -238,7 +238,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         if (!blocked) {
             const hostMark = inRoom || (known?.host !== undefined && known.host !== null);
             shown.push({ button: "y", label: withMark(t(language, "play_game"), unplayable) });
-            if (props.showHost && !isNonRaGame(game.gameId)) {
+            if (props.showHost) {
                 shown.push({ button: "x", label: withMark(t(language, "Host"), hostMark) });
             }
         }
@@ -382,7 +382,7 @@ function searchCalls(live: MutableRefObject<Live>, changed: () => void) {
         if (button === BUTTON_OPTIONS) {
             play(game);
         }
-        else if (button === BUTTON_SECONDARY && showHost && !isNonRaGame(game.gameId)) {
+        else if (button === BUTTON_SECONDARY && showHost) {
             void host(game);
         }
     }

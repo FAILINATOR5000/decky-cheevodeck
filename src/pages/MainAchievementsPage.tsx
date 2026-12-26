@@ -1241,7 +1241,7 @@ function MainAchievementsPage(props: MainAchievementsPageProps) {
         isActive: view === "achievements" && showPlayButton,
         language,
         openMultiplayer,
-        showHost: showHost && !nonRa
+        showHost
     });
     usePageLanding({
         view: "achievements",

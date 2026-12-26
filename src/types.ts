@@ -202,6 +202,7 @@ export type CheevoCheckBrowseRow = {
     imageIcon: string;
     searchTitle: string;
     extra?: string[];
+    tags?: string[];
 };
 
 export type CheevoCheckResults = {
@@ -3379,6 +3380,7 @@ export type MultiplayerRoomStatus =
         seq: number;
         role: "guest";
         room: MultiplayerRoomRow;
+        system: string;
         seat: number;
         ip: string;
         status: MultiplayerGuestStatus | null;
@@ -3579,6 +3581,7 @@ export type MultiplayerGame = {
     launchable: boolean;
     canLink: boolean;
     canCouch: boolean;
+    tags?: string[];
 };
 
 export type MultiplayerRestoreRecord = {
@@ -3708,6 +3711,6 @@ export type SaveBackupsInfo = {
     running?: boolean;
 };
 
-export type MultiplayerGuestGame = { gameId: number; title: string; systemId: number; system: string; imageIcon: string };
+export type MultiplayerGuestGame = { gameId: number; title: string; systemId: number; system: string; imageIcon: string; tags?: string[] };
 
 export type HideableGameButton = "tracked" | "notes" | "guides" | "history" | "leaderboards";

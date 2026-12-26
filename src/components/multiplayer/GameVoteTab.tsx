@@ -5,10 +5,11 @@ import { FaCheck } from "react-icons/fa";
 import { multiplayerVote, multiplayerVoteCancel, multiplayerVoteStart } from "../../api";
 import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
 import { t, type LanguageCode } from "../../locales";
-import type { MultiplayerVote } from "../../types";
+import type { MultiplayerGame, MultiplayerVote } from "../../types";
 import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { roomGameWhy } from "../../utils/multiplayerProblems";
+import { isNonRaGame } from "../../utils/raGame";
 import { textSize } from "../../utils/scale";
 import { achievementGreen, bodyTextStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { ButtonHints } from "../ui/ButtonHints";
@@ -98,6 +99,7 @@ export function GameVoteTab(props: {
     host: boolean;
     inLobby: boolean;
     vote: MultiplayerVote | null;
+    games: MultiplayerGame[] | null;
     buttonStyle: React.CSSProperties;
     exitKey: string;
     onPickGames: (onDone: (gameIds: number[]) => void) => void;
@@ -118,7 +120,11 @@ export function GameVoteTab(props: {
 
     const voteOpen = Boolean(vote?.open);
     const shown = vote !== null && vote.ended !== "canceled" && vote.ended !== "started" ? vote : null;
-    const banners: Banner[] = shown?.games.map((game) => ({ gameId: game.gameId, title: game.title, icon: game.icon })) ?? [];
+    function titleOf(gameId: number, sent: string): string {
+        const own = isNonRaGame(gameId) ? props.games?.find((game) => game.gameId === gameId) : undefined;
+        return own?.title ?? sent;
+    }
+    const banners: Banner[] = shown?.games.map((game) => ({ gameId: game.gameId, title: titleOf(game.gameId, game.title), icon: game.icon })) ?? [];
 
     function explain(titleKey: string, code: string, vars?: Record<string, string>) {
         showMultiplayerProblem(language, titleKey, roomGameWhy(language, code, vars));

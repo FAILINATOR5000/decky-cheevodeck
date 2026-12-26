@@ -7,6 +7,7 @@ import type { MultiplayerGuestStatus, MultiplayerRoomRow } from "../../types";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { playOkSound } from "../../utils/navSound";
 import { logError } from "../../utils/errors";
+import { isNonRaGame } from "../../utils/raGame";
 import { useMultiplayerRoomMarker } from "../../utils/multiplayerRoomState";
 import { modalSize, textSize } from "../../utils/scale";
 import { bodyTextStyle, modalBodyStyle } from "../../utils/style";
@@ -35,7 +36,7 @@ function hostOptionRows(language: LanguageCode, room: MultiplayerRoomRow, status
     const rows: HostOptionRow[] = [];
     const couch = room.mode === "couch";
     const shared = !couch || room.emulator === "retroarch";
-    if (couch && room.core !== "rmg-standalone") {
+    if (couch && room.core !== "rmg-standalone" && !isNonRaGame(room.gameId)) {
         rows.push({ id: "hardcore", label: t(language, "Hardcore"), value: onOff(status?.hardcore ?? room.hardcore) });
     }
     if (couch && shared) {

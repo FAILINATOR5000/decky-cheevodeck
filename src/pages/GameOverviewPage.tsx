@@ -412,7 +412,7 @@ function GameOverviewPage(props: GameOverviewPageProps) {
         isActive: view === "gameOverview" && showPlayButton,
         language,
         openMultiplayer: onOpenMultiplayer,
-        showHost: showHost && !nonRa
+        showHost
     });
     usePageLanding({
         view: "gameOverview",

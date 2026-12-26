@@ -11,15 +11,17 @@ import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { useModalBack } from "../../hooks/useModalBack";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SetMosaicSquare, type SetMosaicEntry } from "../mastery/SetMosaicBanner";
+import { KindFilterButton, rowsOfKind } from "./KindFilterButton";
 import { AllSystemsIcon } from "./PickerConsoleRow";
 import { consolesWithoutRecent, RecentConsoleSection, resolveRecentConsole } from "./RecentConsoleSection";
 import { FadeImage } from "../ui/FadeImage";
 import { FocusableItem } from "../ui/FocusableItem";
+import { NonRaTag } from "../ui/NonRaTag";
 import { t, type LanguageCode } from "../../locales";
-import type { CheevoCheckBrowseRow, CheevoCheckListKind } from "../../types";
+import type { CheevoCheckBrowseRow, CheevoCheckListKind, GameKindFilter } from "../../types";
 import { MOSAIC_TILES, todaysAllSystemsGames } from "../../utils/allSystemsMosaic";
 import { logError } from "../../utils/errors";
-import { isGameId } from "../../utils/raGame";
+import { isGameId, isNonRaGame } from "../../utils/raGame";
 import { readMyGames, useMyGames } from "../../utils/myGames";
 import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
@@ -117,6 +119,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
 
     const myGames = useMyGames();
     const listing = props.recentGames ? myGames.listing : null;
+    const kindFilter = listing?.kindFilter ?? null;
     const recentIds = Array.isArray(listing?.recentGameIds) ? listing.recentGameIds : NO_IDS;
 
     const [listingRead, setListingRead] = useState(!props.recentGames || myGames.listing !== null);
@@ -140,7 +143,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
 
     const allGames = listing?.games;
     const mosaics = useMemo<Mosaics>(() => {
-        const recentTiles = recentRows.slice(0, MOSAIC_TILES);
+        const recentTiles = recentRows.filter((row) => row.imageIcon).slice(0, MOSAIC_TILES);
         return {
             recent: recentTiles.map(mosaicEntry),
             all: allGames ? todaysAllSystemsGames(allGames, recentTiles.map((row) => row.gameId)).map(mosaicEntry) : NO_ENTRIES
@@ -324,15 +327,16 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
         onWebSearch(row.searchTitle);
     }
 
-    const titleKeys = useMemo(() => systemRows.map((row) => searchKey(row.title)), [systemRows]);
+    const kindRows = useMemo(() => (kindFilter === null ? systemRows : rowsOfKind(systemRows, kindFilter)), [systemRows, kindFilter]);
+    const titleKeys = useMemo(() => kindRows.map((row) => searchKey(row.title)), [kindRows]);
 
     const filteredRows = useMemo(() => {
         const trimmed = searchKey(query.trim());
         if (!trimmed) {
-            return systemRows;
+            return kindRows;
         }
-        return systemRows.filter((_row, index) => titleKeys[index].includes(trimmed));
-    }, [systemRows, titleKeys, query]);
+        return kindRows.filter((_row, index) => titleKeys[index].includes(trimmed));
+    }, [kindRows, titleKeys, query]);
 
     return (
         <ModalRoot onCancel={handleCancel} onEscKeypress={handleCancel}>
@@ -368,6 +372,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
                                 rows={filteredRows}
                                 query={query}
                                 onQueryChange={setQuery}
+                                kindFilter={kindFilter}
                                 consoleIcons={catalogIconsById}
                                 language={language}
                                 showIcons={showIcons}
@@ -671,6 +676,7 @@ type GameStepProps = {
     rows: CheevoCheckBrowseRow[];
     query: string;
     onQueryChange: (next: string) => void;
+    kindFilter: GameKindFilter | null;
     consoleIcons: Record<number, string>;
     language: LanguageCode;
     showIcons: boolean;
@@ -685,6 +691,7 @@ function GameStep(props: GameStepProps) {
         rows,
         query,
         onQueryChange,
+        kindFilter,
         consoleIcons,
         language,
         showIcons,
@@ -705,7 +712,7 @@ function GameStep(props: GameStepProps) {
         fullSteps: true,
         prefetchDistance: ROW_LOAD_AHEAD,
         sentinelRootMarginPx: SENTINEL_ROOT_MARGIN_PX,
-        resetKey: `${systemName}|${query}|${rows.length > 0}`,
+        resetKey: `${systemName}|${query}|${kindFilter}|${rows.length > 0}`,
         debugLabel: "cheevocheck:games"
     });
     const mountedRows = rowWindow.mountedItems;
@@ -768,6 +775,13 @@ function GameStep(props: GameStepProps) {
         }
     }), [language, showIcons]);
 
+    const searchField = (
+        <TextField
+            value={query}
+            onChange={(e: any) => onQueryChange(e?.target?.value ?? "")}
+        />
+    );
+
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <Focusable
@@ -793,14 +807,21 @@ function GameStep(props: GameStepProps) {
                 </div>
             </Focusable>
 
-            <TextField
-                value={query}
-                onChange={(e: any) => onQueryChange(e?.target?.value ?? "")}
-            />
+            {kindFilter === null ? searchField : (
+                <Focusable
+                    style={{ display: "flex", flexDirection: "row", gap: "8px", alignItems: "center" }}
+                    flow-children="row"
+                >
+                    <div style={{ flex: 1, minWidth: 0 }}>{searchField}</div>
+                    <KindFilterButton language={language} kind={kindFilter} focusKey="searchgame:kind" />
+                </Focusable>
+            )}
 
             {rows.length === 0 && (
                 <div style={modalBodyStyle()}>
-                    {t(language, "Nothing here matches what you typed.")}
+                    {t(language, kindFilter !== null && !query.trim()
+                        ? "No games match this filter."
+                        : "Nothing here matches what you typed.")}
                 </div>
             )}
 
@@ -849,8 +870,9 @@ const ResultRow = React.memo(function ResultRow(props: ResultRowProps) {
 
     const openable = isGameId(row.gameId);
     const searchable = !openable && row.searchTitle.length > 0;
+    const nonRa = isNonRaGame(row.gameId);
     const { iconDataUri, cold } = useResilientGameIcon(
-        openable ? row.gameId : null,
+        openable && (!nonRa || row.imageIcon) ? row.gameId : null,
         row.imageIcon || null,
         "getGameIconCached (cheevo check browse row)"
     );
@@ -867,6 +889,21 @@ const ResultRow = React.memo(function ResultRow(props: ResultRowProps) {
     function handleFocus() {
         list.onRowFocus(props.index);
     }
+
+    const systemLine = (
+        <div
+            style={{
+                ...smallTextStyle(),
+                fontSize: `${metrics.bodyFontSize}px`,
+                lineHeight: metrics.bodyLineHeight,
+                opacity: 1,
+                minWidth: 0,
+                wordBreak: "break-word"
+            }}
+        >
+            {nonRa ? `• ${[row.system, ...(row.tags ?? [])].join(" • ")}` : row.system}
+        </div>
+    );
 
     return (
         <FocusableItem
@@ -959,18 +996,12 @@ const ResultRow = React.memo(function ResultRow(props: ResultRowProps) {
                     >
                         {row.title}
                     </div>
-                    <div
-                        style={{
-                            ...smallTextStyle(),
-                            fontSize: `${metrics.bodyFontSize}px`,
-                            lineHeight: metrics.bodyLineHeight,
-                            opacity: 1,
-                            minWidth: 0,
-                            wordBreak: "break-word"
-                        }}
-                    >
-                        {row.system}
-                    </div>
+                    {nonRa ? (
+                        <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "6px", minWidth: 0 }}>
+                            <NonRaTag language={language} fontSize={metrics.bodyFontSize * 0.85} style={{ flexShrink: 0 }} />
+                            {systemLine}
+                        </div>
+                    ) : systemLine}
                     {row.detail && (
                         <div
                             style={{

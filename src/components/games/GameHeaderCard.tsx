@@ -99,6 +99,7 @@ type GameHeaderCardProps = GameHeaderArt & {
     focus?: GameHeaderFocus;
     consoleName: string | null;
     completion: string | null;
+    nonRa: boolean;
     highestAwardKind: string | null | undefined;
     language: LanguageCode;
 };
@@ -125,6 +126,8 @@ function CardStop(props: { focus: GameHeaderFocus; style: CSSProperties; childre
 export function GameHeaderCard(props: GameHeaderCardProps) {
     const { language, iconUri, ingameUri, focus } = props;
     const aside = focus ? undefined : props.aside;
+    const standing = props.nonRa ? t(language, "Non-RA")
+        : props.completion ? t(language, "Completion: {{value}}", { value: props.completion }) : "";
     const artHeight = bannerSize(64);
     const gap = textSize(8);
     const imageStyle = {
@@ -182,9 +185,9 @@ export function GameHeaderCard(props: GameHeaderCardProps) {
             <AwardStatusBadge language={language} kind={props.highestAwardKind} />
             <div style={{ ...bodyTextStyle(), textAlign: "left" }}>
                 {props.consoleName ? consoleInlineName(props.consoleName) : ""}
-                {props.consoleName && props.completion ? " • " : ""}
-                {props.completion ? t(language, "Completion: {{value}}", { value: props.completion }) : ""}
-                {!props.consoleName && !props.completion ? "\u00a0" : ""}
+                {props.consoleName && standing ? " • " : ""}
+                {standing}
+                {!props.consoleName && !standing ? "\u00a0" : ""}
             </div>
             {focus && <ButtonHints style={getCurrentControllerGlyphStyle()} hints={focus.hints} />}
         </>

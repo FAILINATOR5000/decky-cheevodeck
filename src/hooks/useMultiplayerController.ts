@@ -58,6 +58,7 @@ import { refreshStreamStatus, useStreamSetup } from "../utils/streamPlay";
 import { useEmulatorJobsFinished } from "../utils/emulatorJobs";
 import { useFixPlan, type FixAnswer } from "../utils/fixPlan";
 import { useGameFilePick } from "../utils/gameFilePick";
+import { isNonRaGame } from "../utils/raGame";
 
 const TICK_MS = 2000;
 const DEFAULT_CHECK_FRAMES = 600;
@@ -249,11 +250,14 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             ? joined.local?.gameId ?? joined.room.gameId
             : ownGameId;
     const roomGameId = hosted || joined ? gameId : null;
+    const keepsRoomGame = !isNonRaGame(roomGameId) || Boolean(games?.some((game) => game.gameId === roomGameId));
     const lastRoomGameRef = useRef<number | null>(null);
     useEffect(() => {
         if (roomGameId !== null) {
-            lastRoomGameRef.current = roomGameId;
-            rememberMultiplayerGame(roomGameId);
+            if (keepsRoomGame) {
+                lastRoomGameRef.current = roomGameId;
+                rememberMultiplayerGame(roomGameId);
+            }
             return;
         }
         const last = lastRoomGameRef.current;
@@ -262,7 +266,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
             rememberMultiplayerGame(last);
             setPickedGameId(last);
         }
-    }, [roomGameId]);
+    }, [roomGameId, keepsRoomGame]);
     const inRoom = hosted !== null || joined !== null;
     useEffect(() => {
         if (!isActive || inRoom || ownGameId === null) {
@@ -558,7 +562,7 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         }
         const cached = headerPayloads.get(gameId);
         setHeaderPayload(cached ?? null);
-        if (cached) {
+        if (cached && !isNonRaGame(gameId)) {
             return;
         }
         let cancelled = false;

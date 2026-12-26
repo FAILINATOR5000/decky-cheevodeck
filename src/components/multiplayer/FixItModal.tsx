@@ -618,11 +618,14 @@ async function fetchFixAnswer(about: FixItFor): Promise<Fetched | null> {
     }
     const state = checked.state ?? (checked.gate ? "setup" : "ready");
     const answer: FixAnswer = { state, gate: checked.gate, detail: checked.detail ?? {}, plan: checked.plan };
-    return { answer: about.host ? hostAnswer(answer) : answer, tools: about.tools ?? null };
+    return { answer: about.host ? hostAnswer(answer, isNonRaGame(about.gameId)) : answer, tools: about.tools ?? null };
 }
 
-function hostAnswer(answer: FixAnswer): FixAnswer {
+function hostAnswer(answer: FixAnswer, nonRa: boolean): FixAnswer {
     const first = answer.plan.stages[0];
+    if (nonRa && !first && answer.gate && HOST_GATES.includes(answer.gate)) {
+        return answer;
+    }
     if (!answer.gate || !HOST_GATES.includes(answer.gate) || !first) {
         return { state: "ready", gate: null, detail: {}, plan: { outcome: "ready", stages: [], steps: [], blocker: null } };
     }

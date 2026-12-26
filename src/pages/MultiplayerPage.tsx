@@ -55,6 +55,7 @@ import { requestRoute } from "../utils/pendingPanelEntry";
 import { t, type LanguageCode } from "../locales";
 import type {
     ButtonSpacing,
+    CheevoCheckBrowseRow,
     MultiplayerCoreChoice,
     MultiplayerGuestGame,
     MultiplayerAdapter,
@@ -386,7 +387,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             .catch((e) => logError("multiplayer: the 60 Hz note", e));
     }, [visible]);
 
-    const payloadGameId = isNonRaGame(state.payload?.gameId) ? null : state.payload?.gameId ?? null;
+    const payloadGameId = state.payload?.gameId ?? null;
     const viewedSetId = useMainViewedSet(payloadGameId)?.gameId ?? null;
     const [viewedLaunch, setViewedLaunch] = useState<{ gameId: number; launchId: number } | null>(null);
     const viewedLaunchId = viewedSetId === null ? null
@@ -878,9 +879,24 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const slotButtonStyle = { width: "100%", minWidth: 0 };
     const showMapper = inSession && Boolean(local?.dolphinMappings);
 
-    const title = shown?.title ?? local?.title ?? mp.games?.find((game) => game.gameId === mp.gameId)?.title ?? null;
+    const nonRa = isNonRaGame(mp.gameId);
+    const listed = mp.games?.find((game) => game.gameId === mp.gameId);
+    const roomSays = nonRa ? (hosted?.title ?? joined?.room.title) || null : null;
+    const checkedTitle = nonRa && local?.gameId !== mp.gameId ? null : local?.title;
+    const title = shown?.title ?? (nonRa ? listed?.title : null) ?? checkedTitle ?? listed?.title ?? roomSays;
+    const consoleName = shown?.consoleName ?? (nonRa ? listed?.system ?? joined?.system : null) ?? null;
 
-    const settingsOffered = Boolean(mp.games?.some((game) => game.gameId === mp.gameId))
+    const hostHardcore = nonRa ? "" : t(language, joined?.status?.hardcore ? "Host: Hardcore on" : "Host: Hardcore off");
+    const hostShares = joined?.room.share && joined.room.emulator === "retroarch" ? t(language, "Controls shared") : "";
+    const hostLine = [hostHardcore, hostShares].filter(Boolean).join(" · ");
+
+    function seatGame(sent: string): string {
+        const ofRoom = joined === null || joined.room.gameId === mp.gameId;
+        const same = sent !== "" && (sent === joined?.local?.title || (ofRoom && sent === roomTitle));
+        return nonRa && same && title !== null ? title : sent;
+    }
+
+    const settingsOffered = Boolean(listed)
         && !hosted && !joined && !playing && !anyGameRunning();
     const askingSettings = useRef(false);
     async function openGameSettings() {
@@ -892,7 +908,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         try {
             const info = await multiplayerPlayInfo(gameId, null, "", payloadGameId);
             const launchId = info.launchGameId ?? gameId;
-            if (info.launchable || info.versions?.anyLaunchable) {
+            if (info.launchable || info.versions?.anyLaunchable || isNonRaGame(launchId)) {
                 showPerGameSettings({ language, gameId: launchId, title, info });
             }
             else {
@@ -911,7 +927,6 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         if (evt.detail?.button !== BUTTON_TRIGGER_LEFT || mp.gameId === null || title === null) {
             return;
         }
-        const listed = mp.games?.find((game) => game.gameId === mp.gameId);
         showAddToCollection({
             language,
             showIcons: state.showIcons,
@@ -919,7 +934,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 gameId: mp.gameId,
                 title,
                 imageIcon: shown?.imageIcon ?? listed?.imageIcon ?? "",
-                consoleName: shown?.consoleName ?? listed?.system ?? "",
+                consoleName: consoleName ?? listed?.system ?? "",
                 maxPossible: shown?.numAchievements ?? 0
             }
         });
@@ -980,8 +995,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         });
     }
 
-    function pickerRows() {
-        return (mp.games ?? []).map((game) => ({
+    function pickerRows(games: MultiplayerGuestGame[]): CheevoCheckBrowseRow[] {
+        return games.map((game) => ({
             key: `${game.systemId}:${game.gameId}`,
             system: game.system,
             systemId: game.systemId,
@@ -990,7 +1005,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             note: "",
             gameId: game.gameId,
             imageIcon: game.imageIcon,
-            searchTitle: ""
+            searchTitle: "",
+            tags: game.tags
         }));
     }
 
@@ -1001,7 +1017,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 showIcons={state.showIcons}
                 kind="supported"
                 recentGames
-                rows={pickerRows()}
+                rows={pickerRows(mp.games ?? [])}
                 onPick={(gameId) => {
                     pick(gameId);
                     close();
@@ -1022,7 +1038,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 showIcons={state.showIcons}
                 kind="supported"
                 recentGames
-                rows={pickerRows()}
+                rows={pickerRows(mp.games ?? [])}
                 onPick={() => undefined}
                 onWebSearch={(search) => {
                     close();
@@ -1093,31 +1109,20 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     }
 
     async function openGuestGames() {
-        let listed: MultiplayerGuestGame[] = [];
+        let games: MultiplayerGuestGame[] = [];
         try {
-            listed = (await multiplayerGuestGames()).games ?? [];
+            games = (await multiplayerGuestGames()).games ?? [];
         }
         catch (e) {
             logError("multiplayerGuestGames", e);
         }
-        const rows = listed.map((game) => ({
-            key: `${game.systemId}:${game.gameId}`,
-            system: game.system,
-            systemId: game.systemId,
-            title: game.title,
-            detail: "",
-            note: "",
-            gameId: game.gameId,
-            imageIcon: game.imageIcon,
-            searchTitle: ""
-        }));
         showManagedModal((close) => (
             <CheevoCheckGamesModal
                 language={language}
                 showIcons={state.showIcons}
                 kind="supported"
                 recentGames
-                rows={rows}
+                rows={pickerRows(games)}
                 onPick={(gameId) => {
                     actions.changeGame(gameId);
                     close();
@@ -1859,7 +1864,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 language={language}
                 seats={hosted.seats.map((seat, index) => ({
                     name: seat?.name ?? "",
-                    game: seat?.title ?? "",
+                    game: seatGame(seat?.title ?? ""),
                     tag: index === 0 ? "host" : "",
                     mark: !seat ? "" : index === 0 ? hosted.hostState : seatMark(seat.ready, seat.seatState, seat.can),
                     activity: !seat ? "" : index === 0 ? (hosted.state === "lobby" ? "" : "game")
@@ -1874,7 +1879,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 onSeat={(index) => {
                     const seat = hosted.seats[index];
                     if (seat) {
-                        openSeat(index, seat.name, seat.title, seat.ulid, seat.pic);
+                        openSeat(index, seat.name, seatGame(seat.title), seat.ulid, seat.pic);
                     }
                 }}
                 exitKey="multiplayer:host"
@@ -1892,9 +1897,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     ) : joined && (
         <>
             <PanelSectionRow>
-                <div style={{ ...bodyTextStyle(), visibility: mp.mode === "couch" && !runsRmg ? "visible" : "hidden" }}>
-                    {t(language, joined.status?.hardcore ? "Host: Hardcore on" : "Host: Hardcore off")}
-                    {joined.room.share && joined.room.emulator === "retroarch" ? ` · ${t(language, "Controls shared")}` : ""}
+                <div style={{ ...bodyTextStyle(), visibility: mp.mode === "couch" && !runsRmg && hostLine ? "visible" : "hidden" }}>
+                    {hostLine || "\u00a0"}
                 </div>
             </PanelSectionRow>
             <RoomTable
@@ -1905,7 +1909,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                     const pic = joined.status?.ids[index]?.pic ?? "";
                     return {
                         name,
-                        game: index === 0 ? joined.room.title : flags?.title ?? "",
+                        game: seatGame(index === 0 ? joined.room.title : flags?.title ?? ""),
                         tag: index === 0 ? "host" : "",
                         mark: !name ? "" : index === 0 ? joined.room.hostState : !flags ? "" : seatMark(flags.ready, flags.seatState, flags.can),
                         activity: !name ? "" : index === 0 ? (roomState === "lobby" ? "" : "game")
@@ -1921,8 +1925,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 })}
                 onSeat={(index) => {
                     const ids = joined.status?.ids[index];
-                    openSeat(index, joined.status?.members[index] ?? "", index === 0 ? joined.room.title
-                        : joined.status?.seats[index]?.title ?? "", ids?.ulid ?? "", ids?.pic ?? "");
+                    openSeat(index, joined.status?.members[index] ?? "", seatGame(index === 0 ? joined.room.title
+                        : joined.status?.seats[index]?.title ?? ""), ids?.ulid ?? "", ids?.pic ?? "");
                 }}
                 exitKey="multiplayer:leave"
                 voice={tableVoice}
@@ -1987,7 +1991,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         </PanelSectionRow>
     );
 
-    const showHardcore = (mp.mode === "link" || !couchGuest) && !runsRmg && mp.mode !== "stream";
+    const showHardcore = (mp.mode === "link" || !couchGuest) && !runsRmg && !nonRa && mp.mode !== "stream";
     const showShare = mp.mode === "couch" && !joined && (hosted?.emulator ?? local?.emulator) === "retroarch";
     const showWatch = showShare || (mp.mode === "stream" && !joined);
     const showChangeGame = hosted !== null || (joined !== null && mp.mode === "link");
@@ -2227,6 +2231,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             host={hosted !== null}
             inLobby={inLobby}
             vote={vote}
+            games={mp.games}
             buttonStyle={buttonStyle}
             exitKey={exitKey}
             onPickGames={openVotePicker}
@@ -2531,8 +2536,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                     {...art}
                                     language={language}
                                     title={title}
-                                    consoleName={shown?.consoleName ?? null}
+                                    consoleName={consoleName}
                                     completion={shown?.userCompletion ?? null}
+                                    nonRa={nonRa}
                                     highestAwardKind={shown?.highestAwardKind}
                                     aside={sosSquare || undefined}
                                     focus={headerFocus}
@@ -2563,7 +2569,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                                             {gameFilePick.state === "running" ? (
                                                 <>
                                                     <div style={bodyTextStyle()}>
-                                                        {t(language, "Checking {{file}} with RetroAchievements...", { file: gameFilePick.fileName })}
+                                                        {isNonRaGame(gameFilePick.gameId)
+                                                            ? t(language, "Checking...")
+                                                            : t(language, "Checking {{file}} with RetroAchievements...", { file: gameFilePick.fileName })}
                                                     </div>
                                                     <div style={{ marginTop: "6px" }}>
                                                         <ProgressBar fraction={null} />

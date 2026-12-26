@@ -5,10 +5,10 @@ import type { SearchGameActions } from "../../hooks/useSearchGameActions";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
 import { highestAwardLabel } from "../../pages/AllGamesPage";
-import type { GameKindFilter, MyGame, TrackedSetConsole, TrackedSetPickerGame } from "../../types";
+import type { MyGame, TrackedSetConsole, TrackedSetPickerGame } from "../../types";
 import { MOSAIC_TILES, todaysAllSystemsGames } from "../../utils/allSystemsMosaic";
 import { formatInteger } from "../../utils/format";
-import { fetchMyGames, myGamesLoading, rememberMyGamesSystem, setGameKindFilter, useMyGames } from "../../utils/myGames";
+import { fetchMyGames, myGamesLoading, rememberMyGamesSystem, useMyGames } from "../../utils/myGames";
 import { requestRoute } from "../../utils/pendingPanelEntry";
 import { isNonRaGame } from "../../utils/raGame";
 import { getCurrentModalScale } from "../../utils/scale";
@@ -20,6 +20,7 @@ import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
 import { NonRaTag } from "../ui/NonRaTag";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
+import { KindFilterButton, rowsOfKind } from "./KindFilterButton";
 import { ConsoleRow, type ConsoleRowListProps } from "./PickerConsoleRow";
 import {
     PickerGameRow,
@@ -40,9 +41,6 @@ const INITIAL_ROWS = 40;
 const ROW_STEP = 40;
 const ROW_LOAD_AHEAD = 12;
 const SENTINEL_ROOT_MARGIN_PX = 600;
-
-const KIND_BUTTON_WIDTH = "100px";
-const NEXT_KIND: Record<GameKindFilter, GameKindFilter> = { ra: "nonRa", nonRa: "all", all: "ra" };
 
 const NO_GAMES: MyGame[] = [];
 const NO_ROWS: TrackedSetPickerGame[] = [];
@@ -77,13 +75,6 @@ export function tagLine(tags: string[]): string {
 
 function systemKeyOf(game: MyGame): string {
     return game.systemId > 0 ? String(game.systemId) : `name:${game.system}`;
-}
-
-function kindLabel(language: LanguageCode, kind: GameKindFilter): string {
-    if (kind === "ra") {
-        return "RA";
-    }
-    return t(language, kind === "nonRa" ? "Non-RA" : "All");
 }
 
 function mosaicEntry(row: TrackedSetPickerGame): SetMosaicEntry {
@@ -535,7 +526,7 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
     const prefix = props.keyPrefix ?? "mygames";
     const kindFilter = useMyGames().listing?.kindFilter ?? null;
     const filtered = useMemo(() => {
-        const ofKind = kindFilter === "all" ? rows : rows.filter((row) => isNonRaGame(row.gameId) === (kindFilter === "nonRa"));
+        const ofKind = rowsOfKind(rows, kindFilter);
         const wanted = searchKey(query.trim());
         return wanted ? ofKind.filter((row) => (titleKeys.get(row.gameId) ?? "").includes(wanted)) : ofKind;
     }, [rows, titleKeys, query, kindFilter]);
@@ -665,14 +656,7 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
                     />
                 </div>
                 {kindFilter !== null && (
-                    <FocusTarget focusKey={`${prefix}:kind`}>
-                        <DialogButton
-                            onClick={() => setGameKindFilter(NEXT_KIND[kindFilter])}
-                            style={{ ...fieldButtonStyle, minWidth: KIND_BUTTON_WIDTH }}
-                        >
-                            {kindLabel(language, kindFilter)}
-                        </DialogButton>
-                    </FocusTarget>
+                    <KindFilterButton language={language} kind={kindFilter} focusKey={`${prefix}:kind`} />
                 )}
                 {props.refresh}
             </Focusable>

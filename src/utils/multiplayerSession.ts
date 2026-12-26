@@ -1,5 +1,5 @@
 import { addEventListener, removeEventListener, toaster } from "@decky/api";
-import { isRaGame } from "./raGame";
+import { isNonRaGame, isRaGame } from "./raGame";
 import { runningAppId } from "./steam/runningApp";
 import { SHORTCUT_APP_TYPE } from "./steam/shortcuts";
 import { readSteamPads } from "./steamControllers";
@@ -732,7 +732,7 @@ function followCurrentGame() {
     window.clearTimeout(followTimer);
     const since = Date.now();
     followTimer = window.setTimeout(async () => {
-        if (!registered || currentGameMovedSince(since)) {
+        if (!registered || isNonRaGame(roundGameId) || currentGameMovedSince(since)) {
             return;
         }
         try {
