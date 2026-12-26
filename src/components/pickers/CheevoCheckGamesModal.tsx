@@ -1002,7 +1002,7 @@ const ResultRow = React.memo(function ResultRow(props: ResultRowProps) {
                         {row.title}
                     </div>
                     {nonRa ? (
-                        <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "6px", minWidth: 0 }}>
+                        <div style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: "6px", minWidth: 0 }}>
                             <NonRaTag language={language} fontSize={metrics.bodyFontSize * 0.85} style={{ flexShrink: 0 }} />
                             {systemLine}
                         </div>
