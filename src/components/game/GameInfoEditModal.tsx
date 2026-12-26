@@ -5,6 +5,7 @@ import { t, type LanguageCode } from "../../locales";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
 import { ErrorText } from "../ui/ErrorText";
+import { MultilineField } from "../ui/MultilineField";
 import { SaveOnStart } from "../ui/SaveOnStart";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 
@@ -14,11 +15,12 @@ type GameInfoEditProps = {
     language: LanguageCode;
     label: string;
     initial: string;
+    multiline: boolean;
     onSave: (text: string) => Promise<boolean>;
 };
 
 function GameInfoEditModal(props: GameInfoEditProps & { close: () => void }) {
-    const { language, label, initial, onSave, close } = props;
+    const { language, label, initial, multiline, onSave, close } = props;
     const [text, setText] = useState(initial);
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -43,6 +45,11 @@ function GameInfoEditModal(props: GameInfoEditProps & { close: () => void }) {
         setFailed(true);
     }
 
+    function edit(next: string) {
+        setText(multiline ? next : next.slice(0, TEXT_MAX));
+        setFailed(false);
+    }
+
     function cancel() {
         doneRef.current = true;
         close();
@@ -54,13 +61,9 @@ function GameInfoEditModal(props: GameInfoEditProps & { close: () => void }) {
             <SaveOnStart canSave={canSave} label={t(language, "Save")} onSave={() => void submit()}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                     <div style={{ fontSize: `${modalSize(18)}px`, fontWeight: 700 }}>{label}</div>
-                    <TextField
-                        value={text}
-                        onChange={(e: { target: { value: string } }) => {
-                            setText(e.target.value.slice(0, TEXT_MAX));
-                            setFailed(false);
-                        }}
-                    />
+                    {multiline ? <MultilineField value={text} onChange={edit} /> : (
+                        <TextField value={text} onChange={(e: { target: { value: string } }) => edit(e.target.value)} />
+                    )}
                     {failed && <ErrorText modal>{t(language, "Couldn't save")}</ErrorText>}
                     <Focusable flow-children="row" style={{ display: "flex", gap: "8px" }}>
                         <DialogButton onClick={() => void submit()} disabled={!canSave}>

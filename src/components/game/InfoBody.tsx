@@ -1,5 +1,5 @@
 import { Focusable } from "@decky/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { clearGamePicture, getOwnGameInfo, regroupDiscs, saveOwnGameInfo, setGamePicture } from "../../api";
 import { useEsDeInfo } from "../../hooks/useEsDeInfo";
@@ -9,6 +9,7 @@ import { getCurrentControllerGlyphStyle } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { formatReleaseDate } from "../../utils/format";
 import { playOkSound } from "../../utils/navSound";
+import { modalBodyStyle } from "../../utils/style";
 import { ButtonHints, type ButtonHint } from "../ui/ButtonHints";
 import { ConfirmRow } from "../ui/ConfirmRow";
 import { ErrorText } from "../ui/ErrorText";
@@ -34,6 +35,14 @@ const DETAILS: { field: OwnInfoField; label: string }[] = [
     { field: "released", label: "Released" },
     { field: "players", label: "Players" }
 ];
+
+const SUMMARY_LINES: CSSProperties = {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 4,
+    overflow: "hidden",
+    overflowWrap: "anywhere"
+};
 
 const PICTURE_ERRORS: Record<string, string> = {
     network: "Couldn't reach the server. Check your internet connection and try again.",
@@ -139,7 +148,7 @@ export function InfoBody(props: InfoBodyProps) {
         setAt((was) => (was === item ? null : was));
     }
 
-    function row(field: OwnInfoField, label: string) {
+    function row(field: OwnInfoField, label: string, children?: ReactNode) {
         const text = shown(field);
         return (
             <FocusableItem
@@ -150,6 +159,7 @@ export function InfoBody(props: InfoBodyProps) {
                     language,
                     label: t(language, label),
                     initial: text,
+                    multiline: field === "summary",
                     onSave: (next) => save(field, next)
                 })}
                 onGamepadFocus={() => setAt(field)}
@@ -157,14 +167,17 @@ export function InfoBody(props: InfoBodyProps) {
                 disabled={!info}
                 bottomSeparator="none"
             >
-                <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
-                    <span style={{ flexShrink: 0, fontWeight: 700 }}>{t(language, label)}</span>
-                    <span style={{ flex: 1, minWidth: 0, textAlign: "right", overflowWrap: "anywhere" }}>{text}</span>
-                </div>
+                {children ?? (
+                    <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
+                        <span style={{ flexShrink: 0, fontWeight: 700 }}>{t(language, label)}</span>
+                        <span style={{ flex: 1, minWidth: 0, textAlign: "right", overflowWrap: "anywhere" }}>{text}</span>
+                    </div>
+                )}
             </FocusableItem>
         );
     }
 
+    const summary = shown("summary");
     const held: Partial<Record<InfoItem, string | null>> = { ...info?.typed, ...(making ? null : info?.pictures) };
     const clearable = at !== null && held[at] ? at : null;
     const onPicture = PICTURES.some(({ slot }) => slot === at);
@@ -216,6 +229,12 @@ export function InfoBody(props: InfoBodyProps) {
                 <ButtonHints style={getCurrentControllerGlyphStyle()} hints={hints} dense />
             </div>
             {failed && <ErrorText modal>{t(language, failed)}</ErrorText>}
+            {row("summary", "Summary", (
+                <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                    <span style={{ fontWeight: 700 }}>{t(language, "Summary")}</span>
+                    {summary !== "" && <span style={{ ...modalBodyStyle(), ...SUMMARY_LINES }}>{summary}</span>}
+                </div>
+            ))}
             {DETAILS.map(({ field, label }) => row(field, label))}
             {info?.discs && (
                 <ConfirmRow

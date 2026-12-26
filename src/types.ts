@@ -253,7 +253,7 @@ export type EsDeInfo = {
     releasedAtGranularity: string;
 };
 
-export type OwnInfoField = "title" | "developer" | "publisher" | "genre" | "released" | "players";
+export type OwnInfoField = "title" | "summary" | "developer" | "publisher" | "genre" | "released" | "players";
 
 export type PictureSlot = "icon" | "ingame" | "boxart";
 
@@ -1323,6 +1323,7 @@ export type Payload = {
     released?: string | null;
     releasedAtGranularity?: string | null;
     players?: string | null;
+    summary?: string | null;
     imageIcon?: string | null;
     imageIngame?: string | null;
     imageBoxArt?: string | null;

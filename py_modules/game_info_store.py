@@ -9,19 +9,30 @@ from utils import is_non_ra_game, read_store_file, save_json_file
 
 SCHEMA_VERSION = 1
 TEXT_MAX_LEN = 200
-FIELDS = ("title", "developer", "publisher", "genre", "released", "players")
+FIELDS = ("title", "summary", "developer", "publisher", "genre", "released", "players")
 _NAME = re.compile(r"(-\d{15})\.json")
+
+
+def _clean_line(value: str) -> str:
+    spaced = "".join(" " if char.isspace() else char for char in value)
+    return "".join(char for char in spaced if char.isprintable()).rstrip()
 
 
 def _clean_text(value) -> str:
     if not isinstance(value, str):
         return ""
-    spaced = "".join(" " if char.isspace() else char for char in value)
-    return "".join(char for char in spaced if char.isprintable()).strip()[:TEXT_MAX_LEN].strip()
+    return _clean_line(value).strip()[:TEXT_MAX_LEN].strip()
+
+
+def _clean_summary(value) -> str:
+    if not isinstance(value, str):
+        return ""
+    lines = value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join(_clean_line(line) for line in lines).strip()
 
 
 def _clean_fields(raw: dict) -> dict:
-    texts = {name: _clean_text(raw.get(name)) for name in FIELDS}
+    texts = {name: _clean_summary(raw.get(name)) if name == "summary" else _clean_text(raw.get(name)) for name in FIELDS}
     return {name: text for name, text in texts.items() if text}
 
 
