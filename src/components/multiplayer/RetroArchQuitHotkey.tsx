@@ -30,9 +30,9 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
     const { language, focusKey, modal = false } = props;
     const [status, setStatus] = useState<RetroArchQuitStatus | null>(lastStatus);
     const [failure, setFailure] = useState("");
-    const [saving, setSaving] = useState(false);
     const [loaded, setLoaded] = useState(lastStatus !== null);
     const opening = useRef(false);
+    const saving = useRef(false);
 
     useEffect(() => {
         let live = true;
@@ -123,10 +123,10 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
     }
 
     async function changeConfirm(on: boolean) {
-        if (saving) {
+        if (saving.current) {
             return;
         }
-        setSaving(true);
+        saving.current = true;
         setFailure("");
         try {
             const result = await setRetroarchQuitConfirm(on);
@@ -142,7 +142,7 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
             setFailure(problemText(undefined));
         }
         finally {
-            setSaving(false);
+            saving.current = false;
         }
     }
 
@@ -219,7 +219,7 @@ export function RetroArchQuitHotkey(props: RetroArchQuitHotkeyProps) {
                         </>
                     )}
                     value={t(language, status.confirm ? "On" : "Off")}
-                    disabled={props.disabled || saving}
+                    disabled={props.disabled}
                     onClick={() => void changeConfirm(!status.confirm)}
                 />
             )}
