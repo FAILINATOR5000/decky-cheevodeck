@@ -118,6 +118,7 @@ GC_LAN_GAMES = {
     6151: "Kirby Air Ride",
     28426: "1080° Avalanche",
 }
+GC_LAN_CODES = ("GM4", "GKY", "GTE")
 
 DOLPHIN_BBA_BUILT_IN = 12
 

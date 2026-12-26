@@ -36,7 +36,7 @@ import rom_headers
 import rtc_formats
 import steam_shortcuts
 import subprocess_util
-from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id, is_arcade_device
+from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id, hashes_the_name, is_arcade_device
 from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore, clean_option
 from multitap_games import FOUR_WAY_GAMES, MULTITAP_GAMES, SINGLE_TAP_GAMES
 from play_picks_store import PlayPicksStore, clean_pick
@@ -45,6 +45,7 @@ from non_ra_index_store import picked_entry
 from nearby_protocol import FrameError, clean_title, is_nonce, verify
 from notifications import emit_notification
 from services import lobby_client, lobby_tunnel
+from services.cheevo_check_service import arcade_hash
 from services.file_watcher_service import steam_game_running
 from services.round_saves import _write_real
 from services.stream_host import graphics_drivers, has_amd_graphics
@@ -586,6 +587,7 @@ class MultiplayerService:
         self._library_cache = (None, None)
         self._library_root = ""
         self._games_by_path = (None, None, {})
+        self._games_by_hash = (None, {})
         self._library_lock = threading.RLock()
         self._picked_cache = (None, {})
         self._picked_watch = ()
@@ -1445,13 +1447,6 @@ class MultiplayerService:
             "paths": [],
         }
 
-    def _ra_library(self):
-        library = self._library()
-        if library is None:
-            return None
-        found = {game_id: game for game_id, game in library.items() if is_ra_game(game_id)}
-        return found if found or self._cheevo_check_store.results_fingerprint() is not None else None
-
     def _picked_path(self, row: dict, by_rom: dict, held) -> dict:
         path = row["path"]
         known = self._picked_real[1]
@@ -1825,7 +1820,7 @@ class MultiplayerService:
     def games(self) -> dict:
         ra = self._retroarch()
         installed = ra.installed_cores() if ra.found else []
-        library = self._ra_library()
+        library = self._library()
         if library is None:
             return {"ok": True, "scanned": False, "games": [], "installedCores": installed}
         games = []
@@ -1853,11 +1848,11 @@ class MultiplayerService:
             can_couch = self._can_couch(ra, couch_systems, system_id, emulator)
             can_link = system_id in session.LINK_CORES
             if system_id == session.GAMECUBE_SYSTEM:
-                can_link = entry["gameId"] in session.GC_LAN_GAMES
+                can_link = self._gc_can_link(entry["gameId"], path["real"] if path is not None else None)
             if can_link and system_id == session.GBA_SYSTEM:
                 can_link = path is not None \
                     and self._game_code_of(path["real"], session.GBA_SYSTEM) in session.GBA_LINK_CODES
-            games.append({
+            row = {
                 "gameId": entry["gameId"],
                 "title": entry["title"],
                 "systemId": system_id,
@@ -1867,7 +1862,10 @@ class MultiplayerService:
                 "launchable": launchable,
                 "canLink": can_link,
                 "canCouch": can_couch,
-            })
+            }
+            if "tags" in entry:
+                row["tags"] = entry["tags"]
+            games.append(row)
         games.sort(key=lambda row: row["title"].lower())
         return {"ok": True, "scanned": True, "games": games, "installedCores": installed}
 
@@ -1911,7 +1909,68 @@ class MultiplayerService:
         if self._joined is not None:
             return self._joined["row"]
         seen = self._rooms.get(room_id) if room_id else None
-        return seen[0] if seen else None
+        return self._as_here(seen[0]) if seen else None
+
+    def _as_here(self, row: dict) -> dict:
+        host_game = row["gameId"]
+        game_id = self._game_by_hash(row["systemId"], row["hash"], is_non_ra_game(host_game))
+        if game_id is None or not (is_non_ra_game(game_id) or is_non_ra_game(host_game)):
+            game_id = self._own_id(host_game)
+        elif not is_non_ra_game(host_game) and self._holds_hash(host_game, row["hash"]):
+            game_id = host_game
+        return {**row, "gameId": game_id, "hostGameId": host_game}
+
+    def _holds_hash(self, game_id: int, digest: str) -> bool:
+        game = (self._library() or {}).get(game_id) or {"paths": []}
+        return any(self._scanned_hash(entry, game["systemId"]) == digest for entry in game["paths"])
+
+    def _scanned_hash(self, entry: dict, system_id: int) -> str:
+        if entry["hash"]:
+            return entry["hash"]
+        system = by_console_id(system_id)
+        if system is not None and hashes_the_name(system):
+            return arcade_hash(Path(entry["path"]))
+        return self._cheevo_check.cached_room_hash(entry["real"], system_id) if self._cheevo_check is not None else ""
+
+    def _own_id(self, game_id: int) -> int:
+        return self._non_ra_index.resolve(game_id) if is_non_ra_game(game_id) else game_id
+
+    def _game_by_hash(self, system_id: int, digest: str, unhashed: bool):
+        if not digest:
+            return None
+        library = self._library() or {}
+        held, maps = self._games_by_hash
+        if held is not library:
+            maps = {}
+            self._games_by_hash = (library, maps)
+        by_hash = maps.get((system_id, unhashed))
+        if by_hash is None:
+            by_hash = {}
+            for game in library.values():
+                if game["systemId"] != system_id:
+                    continue
+                for entry in game["paths"]:
+                    held_hash = self._scanned_hash(entry, system_id) if unhashed else entry["hash"]
+                    by_hash.setdefault(held_hash, game["gameId"])
+            maps[(system_id, unhashed)] = by_hash
+        return by_hash.get(digest)
+
+    def non_ra_file(self, game_id: int) -> tuple:
+        if not self._settings_store.front_end_on(self._pass_config()):
+            return 0, set()
+        system_id = self._non_ra_index.console_of(game_id)
+        if system_id:
+            return system_id, self._non_ra_index.hashes_of(game_id)
+        picked = self._cheevo_check_store.load_picked().get(str(game_id))
+        if picked is not None:
+            return picked["systemId"], {picked["raHash"]}
+        joined = self._joined
+        rows = [] if joined is None else [joined["row"]]
+        rows += [row for row, _seen, _manual in list(self._rooms.values())]
+        for row in rows:
+            if row["gameId"] == game_id and row["hash"]:
+                return row["systemId"], {row["hash"]}
+        return 0, set()
 
     def _launch_local(self, mode: str, game_id: int, core: str, room):
         self._fresh_shortcuts()
@@ -1989,7 +2048,8 @@ class MultiplayerService:
         system_id = game["systemId"]
         if mode == "link" and system_id not in session.LINK_CORES:
             return None, "link_system", {}
-        if mode == "link" and system_id == session.GAMECUBE_SYSTEM and game_id not in session.GC_LAN_GAMES:
+        if mode == "link" and system_id == session.GAMECUBE_SYSTEM and game_id not in session.GC_LAN_GAMES \
+                and not is_non_ra_game(game_id):
             return None, "link_gc_no_lan", {}
         if mode == "couch" and system_id == session.DS_SYSTEM:
             return None, "ds_no_couch", {}
@@ -1998,6 +2058,9 @@ class MultiplayerService:
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
+        if mode == "link" and system_id == session.GAMECUBE_SYSTEM \
+                and not any(self._gc_can_link(game_id, entry["real"]) for entry in on_disk):
+            return None, "link_gc_no_lan", {}
         guest = room is not None and mode == "couch"
         if not guest and version is None:
             key, how, versions = self._active_version(game_id, game)
@@ -2183,10 +2246,15 @@ class MultiplayerService:
             return None, "emulator_missing", gone
         return None, "no_emulator_shortcut", {"emulator": FALLBACK_NAMES["retroarch"]}
 
+    def _gc_can_link(self, game_id: int, rom) -> bool:
+        if not is_non_ra_game(game_id):
+            return game_id in session.GC_LAN_GAMES
+        return rom is not None and self._disc_id(rom)[:3] in session.GC_LAN_CODES
+
     def _dolphin_local(self, mode: str, local: dict, pick: dict, vehicle=None):
         if mode == "couch":
             return self._dolphin_netplay_local(local, pick, vehicle)
-        if local["gameId"] not in session.GC_LAN_GAMES:
+        if not self._gc_can_link(local["gameId"], pick["real"]):
             return None, "link_gc_no_lan", {}
         install = session.dolphin_install(pick["shortcut"]["exe"], pick["shortcut"]["launchOptions"], self._user_home)
         disc = rom_headers.disc_game_id(pick["real"])
@@ -2686,7 +2754,8 @@ class MultiplayerService:
                 "files": files}
 
     def _library_files(self) -> set:
-        return {entry["real"] for game in (self._ra_library() or {}).values() for entry in game["paths"]}
+        return {entry["real"] for game in (self._library() or {}).values() if is_ra_game(game["gameId"])
+                for entry in game["paths"]}
 
     def _folder_names(self, folder: str) -> list:
         try:
@@ -3229,16 +3298,14 @@ class MultiplayerService:
         for game_id in game_ids:
             launch_id = self._launch_id(game_id, self._strip(game_id))
             route, _gate, _detail = self._play_route(launch_id)
-            local, gate = None, None
-            if not is_non_ra_game(launch_id):
-                local, gate, _detail = self._local("couch", launch_id, "", None)
+            local, gate, _detail = self._local("couch", launch_id, "", None)
             marks.append({"gameId": game_id, "launchable": route is not None, "host": gate if local is None else None})
         return {"ok": True, "marks": marks, "tools": self.desktop_tools()}
 
     def _strip(self, game_id: int, base_id=None) -> list:
         if self._set_index is None or game_id <= 0:
             return []
-        if base_id is None:
+        if base_id is None or is_non_ra_game(base_id):
             base_id = self._own_core(game_id)
         try:
             return self._set_index.sets_for(game_id, base_id)
@@ -4377,7 +4444,8 @@ class MultiplayerService:
             elif room["systemId"] == session.GAMECUBE_SYSTEM or system_id == session.GAMECUBE_SYSTEM:
                 if room["systemId"] != system_id:
                     return ("different_game", {}), warnings
-                if room["gameId"] == local["gameId"] and room["gameCode"][3:] and local["gameCode"][3:] \
+                same = room["gameId"] == local["gameId"] or room["gameCode"][:3] == local["gameCode"][:3]
+                if same and room["gameCode"][3:] and local["gameCode"][3:] \
                         and room["gameCode"][3:] != local["gameCode"][3:]:
                     return ("region_differs", {}), warnings
             elif room["systemId"] == session.DS_SYSTEM or system_id == session.DS_SYSTEM:
@@ -4609,7 +4677,8 @@ class MultiplayerService:
                 if not gate:
                     outcome = "ready"
                     break
-                pickable = gate in PICK_GATES and (is_ra_game(fix_game) or (target == "play" and is_non_ra_game(fix_game)))
+                pickable = gate in PICK_GATES and (
+                    is_ra_game(fix_game) or (is_non_ra_game(fix_game) and self.non_ra_file(fix_game)[0] > 0))
                 tried = self._dolphin_picks.get(fix_game) if pickable else None
                 if tried is not None and self._flatpak_installed(session.DOLPHIN_FLATPAK) is False:
                     gate, detail = "needs_dolphin", {}
@@ -4775,7 +4844,7 @@ class MultiplayerService:
         current = room["vote"]
         if current is not None and not current["ended"]:
             return {"ok": False, "error": ERROR_VOTE_OPEN}
-        library = await asyncio.to_thread(self._ra_library) or {}
+        library = await asyncio.to_thread(self._library) or {}
         ids = list(dict.fromkeys(game_ids))
         if not lounge.VOTE_GAMES_MIN <= len(ids) <= lounge.VOTE_GAMES_MAX or any(game not in library for game in ids):
             return {"ok": False, "error": ERROR_VOTE_GAMES}
@@ -4955,7 +5024,7 @@ class MultiplayerService:
                 return {"ok": False, "error": refused}
             if self._room is not None or self._joined is not None:
                 return {"ok": False, "error": ERROR_BUSY}
-            if mode not in proto.MODES or is_non_ra_game(game_id):
+            if mode not in proto.MODES:
                 return {"ok": False, "error": ERROR_NO_GAME}
             online = where == "online"
             server = self._lobby_server() if online else None
@@ -6986,7 +7055,7 @@ class MultiplayerService:
                 return None
         return {"room": row["room"], "name": row["name"], "title": row["title"], "where": row["where"],
                 "exp": reply["exp"], "key": key, "address": row["address"] if row["door"] == "lan" else "",
-                "gameId": row["gameId"]}
+                "gameId": row["hostGameId"]}
 
     def current_room(self):
         room = self._room
@@ -7343,7 +7412,7 @@ class MultiplayerService:
             seeking = self._spawn(self._seek())
             if listing is not None:
                 await asyncio.wait({listing}, timeout=SEEK_SECONDS)
-                online = list(self._online.values())
+                online = [dict(row) for row in self._online.values()]
                 if listing.done() and online and self._room is None and self._joined is None:
                     await asyncio.to_thread(self._verdicts, online)
             found = await seeking
@@ -7466,15 +7535,18 @@ class MultiplayerService:
             census = await lobby_client.list_rooms(server, ulid, census=_wire_filters(page))
             if census["total"] == 0:
                 return {"rooms": [], "ids": [], "total": 0, "next": None}
-            have = await asyncio.to_thread(self._game_ids)
-            games = sorted(set(census["ids"]) & have)
+            games = await asyncio.to_thread(self._census_games, census["ids"])
             if len(",".join(str(game) for game in games)) > GAMES_BYTES_MAX:
                 listing = await lobby_client.list_rooms(server, ulid, page=_wire_page(page, None))
                 return {**listing, "checkHere": True}
         return {**await lobby_client.list_rooms(server, ulid, page=_wire_page(page, games))}
 
     def _game_ids(self) -> set:
-        return set(self._ra_library() or {})
+        return set(self._library() or {})
+
+    def _census_games(self, wire_ids: list) -> list:
+        have = self._game_ids()
+        return sorted(game_id for game_id in set(wire_ids) if self._own_id(game_id) in have)
 
     def _verdicts(self, rows: list) -> dict:
         with self._verdict_lock:
@@ -7490,6 +7562,7 @@ class MultiplayerService:
             self._verdict_memo.clear()
         found = {}
         for row in rows:
+            row.update(self._as_here(row))
             key = (json.dumps(row, sort_keys=True, separators=(",", ":")), stamp)
             verdict = self._verdict_memo.get(key)
             if verdict is None or not verdict["can"]:
@@ -7552,7 +7625,7 @@ class MultiplayerService:
             seen = self._rooms.get(room_id)
             if seen is None:
                 return {"ok": False, "error": ERROR_ROOM_GONE}
-            row = dict(seen[0])
+            row = await asyncio.to_thread(self._as_here, seen[0])
             if row["private"] and invite is None and not proto.is_password(password):
                 return {"ok": False, "error": ERROR_NEEDS_CODE}
             pair = self._friend_pair(row["owner"]) if row["friends"] and invite is None else None
@@ -7810,7 +7883,7 @@ class MultiplayerService:
             if (decided and joined["ready"] and joined["can"] and before["hostState"]
                     and status["state"] == "lobby"
                     and joined["readyRev"] == readied_on and joined["readyRound"] == status["round"]
-                    and (before["mode"], before["gameId"]) == (joined["row"]["mode"], joined["row"]["gameId"])):
+                    and (before["mode"], before["hostGameId"]) == (joined["row"]["mode"], joined["row"]["hostGameId"])):
                 joined["readyRev"] = status["rev"]
                 self._spawn(self._push_ready(joined))
         elif status["room"]["seats"] != joined["row"]["seats"]:
@@ -7820,9 +7893,13 @@ class MultiplayerService:
         self._take_status(joined, status)
 
     async def _follow_room(self, joined: dict, status: dict) -> bool:
-        row = {**status["room"], "address": joined["row"]["address"], "door": joined["row"]["door"], "away": False}
+        row = await asyncio.to_thread(self._as_here, {
+            **status["room"], "address": joined["row"]["address"], "door": joined["row"]["door"], "away": False,
+        })
+        if self._joined is not joined:
+            return False
         rev = status["rev"]
-        if (row["mode"], row["gameId"]) != (joined["row"]["mode"], joined["row"]["gameId"]):
+        if (row["mode"], row["hostGameId"]) != (joined["row"]["mode"], joined["row"]["hostGameId"]):
             joined.update(own=0, core="")
         stream = joined.get("stream")
         if row["mode"] == "stream" and stream is None and self._stream_setup is not None:
@@ -8158,7 +8235,7 @@ class MultiplayerService:
         if joined is None or joined["row"]["mode"] != "link":
             return {"ok": False, "error": ERROR_NO_ROOM}
         row = joined["row"]
-        library = self._ra_library() or {}
+        library = self._library() or {}
         players = self._players("link", row)
         games = []
         fallback_on = self._fallback_on()
@@ -8170,8 +8247,11 @@ class MultiplayerService:
             local, _gate, _detail = self._local("link", entry["gameId"], "", row)
             if local is None or self._gates("link", local, row, players)[0] is not None:
                 continue
-            games.append({"gameId": entry["gameId"], "title": entry["title"], "systemId": entry["systemId"],
-                          "system": entry["system"], "imageIcon": entry["imageIcon"]})
+            game = {"gameId": entry["gameId"], "title": entry["title"], "systemId": entry["systemId"],
+                    "system": entry["system"], "imageIcon": entry["imageIcon"]}
+            if "tags" in entry:
+                game["tags"] = entry["tags"]
+            games.append(game)
         games.sort(key=lambda game: game["title"].lower())
         return {"ok": True, "games": games}
 
@@ -8293,8 +8373,10 @@ class MultiplayerService:
 
     def _guest_view(self, joined: dict) -> dict:
         status = joined["status"]
+        system = by_console_id(joined["row"]["systemId"])
         return {
             "room": dict(joined["row"]),
+            "system": system.name if system is not None else "",
             "seat": joined["seat"],
             "ip": joined["ip"],
             "status": {name: value for name, value in status.items()

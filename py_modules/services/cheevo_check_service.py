@@ -1489,11 +1489,10 @@ class CheevoCheckService:
         """
         path = candidate["path"]
         system = candidate["systems"][0]
-        name = _arcade_set_directory(path)
-        if not self._arcade_container_opens(path, candidate["kind"], name is not None):
+        is_disc = _arcade_set_directory(path) is not None
+        if not self._arcade_container_opens(path, candidate["kind"], is_disc):
             return {**candidate, "system": system, "hash": None}
-        stem = (name if name is not None else path.stem).encode("utf-8", "surrogateescape")
-        return {**candidate, "system": system, "hash": hashlib.md5(stem).hexdigest()}
+        return {**candidate, "system": system, "hash": arcade_hash(path)}
 
     def _arcade_container_opens(self, path: Path, kind: str, is_disc: bool) -> bool:
         """The gate that stops a name being credited to a file that isn't one.
@@ -3918,6 +3917,11 @@ def _arcade_set_directory(path: Path):
         return None
     parent = path.parent.name
     return parent if systems.is_arcade_set_folder(parent) else None
+
+
+def arcade_hash(path: Path) -> str:
+    stem = _arcade_set_directory(path) or path.stem
+    return hashlib.md5(stem.encode("utf-8", "surrogateescape")).hexdigest()
 
 
 def _is_wii_wad(path: Path) -> bool:

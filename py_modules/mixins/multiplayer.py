@@ -24,7 +24,7 @@ class MultiplayerMixin(PluginContext):
         return await self.multiplayer_service.lookup(str(address or "").strip())
 
     async def multiplayer_games(self):
-        return await asyncio.to_thread(self.multiplayer_service.games)
+        return await asyncio.to_thread(self._dressed_games, self.multiplayer_service.games)
 
     async def multiplayer_installed_cores(self):
         return {"ok": True, "cores": await asyncio.to_thread(self.multiplayer_service.installed_cores)}
@@ -61,11 +61,13 @@ class MultiplayerMixin(PluginContext):
         return await asyncio.to_thread(self.multiplayer_service.pick_game_file, game_id, path, game, hashes)
 
     def _pick_non_ra_file(self, game_id: int, path: str) -> dict:
-        system_id = self.non_ra_index.console_of(game_id)
-        entry = self.non_ra_index.entries().get(game_id) or picked_entry({"path": path, "systemId": system_id})
-        title = self.game_info_store.get(game_id).get("title") or entry["title"]
-        hashes = [{"md5": digest} for digest in self.non_ra_index.hashes_of(game_id)]
-        return self.multiplayer_service.pick_game_file(game_id, path, {"ConsoleID": system_id, "Title": title}, hashes)
+        system_id, digests = self.multiplayer_service.non_ra_file(game_id)
+        entry = self.non_ra_index.entries().get(game_id)
+        title = self.game_info_store.get(game_id).get("title") \
+            or (entry or picked_entry({"path": path, "systemId": system_id}))["title"]
+        hashes = [{"md5": digest} for digest in digests]
+        picked = self.multiplayer_service.pick_game_file(game_id, path, {"ConsoleID": system_id, "Title": title}, hashes)
+        return picked if picked["ok"] or entry else {**picked, "title": ""}
 
     def _picked_game_ra_data(self, game_id: int, web_api_key: str):
         game = self.ra.get_game(game_id, web_api_key)
@@ -126,7 +128,15 @@ class MultiplayerMixin(PluginContext):
         return await self.multiplayer_service.change_game(str(mode or ""), to_int(game_id, 0), str(core or ""))
 
     async def multiplayer_guest_games(self):
-        return await asyncio.to_thread(self.multiplayer_service.guest_games)
+        return await asyncio.to_thread(self._dressed_games, self.multiplayer_service.guest_games)
+
+    def _dressed_games(self, listing) -> dict:
+        found = listing()
+        if not found["ok"]:
+            return found
+        games = [self._dress(game) for game in found["games"]]
+        games.sort(key=lambda game: game["title"].lower())
+        return {**found, "games": games}
 
     async def multiplayer_guest_game(self, game_id: int = 0):
         return await self.multiplayer_service.guest_game(to_int(game_id, 0))
