@@ -9,6 +9,7 @@ import {
 import { useResilientGameIcon } from "../../hooks/useResilientGameIcon";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { useModalBack } from "../../hooks/useModalBack";
+import { useModalFloor } from "../../hooks/useModalFloor";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SetMosaicSquare, type SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { KindFilterButton, rowsOfKind } from "./KindFilterButton";
@@ -206,6 +207,8 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
         };
     }, []);
 
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const floor = useModalFloor(frameRef, props.recentGames === true);
     const bodyRef = useRef<HTMLDivElement | null>(null);
     const focusedTopForStepRef = useRef<Step | null>(null);
     const returnKeyRef = useRef<string | null>(null);
@@ -343,60 +346,62 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
             <SnapshotHotkey language={language} />
             <style>{FADE_IN_KEYFRAMES}</style>
             <SaveOnStart canSave={multi !== undefined} label={t(language, "Done")} onSave={close}>
-                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                    {t(language, headingKey(kind))}
-                    {multi ? ` (${picked.length}/${multi.max})` : ""}
+                <div ref={frameRef} style={{ display: "flex", flexDirection: "column", minHeight: floor }}>
+                    <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                        {t(language, headingKey(kind))}
+                        {multi ? ` (${picked.length}/${multi.max})` : ""}
+                    </div>
+
+                    <div ref={bodyRef} style={{ flex: 1 }}>
+                        {step === "console" && listingRead && (
+                            <Focusable key="step:console">
+                                <ConsoleStep
+                                    systems={systemGroups}
+                                    recentGroup={recentGroup}
+                                    mosaics={mosaics}
+                                    categories={props.recentGames === true}
+                                    recentSystemId={recentSystemId}
+                                    consoleIcons={catalogIconsById}
+                                    language={language}
+                                    showIcons={showIcons}
+                                    onPick={handlePickSystem}
+                                />
+                            </Focusable>
+                        )}
+
+                        {step === "games" && selectedSystem && (
+                            <Focusable key="step:games">
+                                <GameStep
+                                    systemName={selectedSystem.name}
+                                    rows={filteredRows}
+                                    query={query}
+                                    onQueryChange={setQuery}
+                                    kindFilter={kindFilter}
+                                    consoleIcons={catalogIconsById}
+                                    language={language}
+                                    showIcons={showIcons}
+                                    onPickRow={handlePickRow}
+                                    onBack={handleBackToSystems}
+                                    pickedIds={multi ? pickedIds : null}
+                                />
+                            </Focusable>
+                        )}
+                    </div>
+
+                    <Focusable
+                        style={{
+                            display: "flex",
+                            justifyContent: "flex-start",
+                            gap: "8px",
+                            marginTop: "16px"
+                        }}
+                        flow-children="row"
+                    >
+                        <DialogButton onClick={close}>
+                            {t(language, multi ? "Done" : "Cancel")}
+                        </DialogButton>
+                    </Focusable>
                 </div>
-
-                <div ref={bodyRef}>
-                    {step === "console" && listingRead && (
-                        <Focusable key="step:console">
-                            <ConsoleStep
-                                systems={systemGroups}
-                                recentGroup={recentGroup}
-                                mosaics={mosaics}
-                                categories={props.recentGames === true}
-                                recentSystemId={recentSystemId}
-                                consoleIcons={catalogIconsById}
-                                language={language}
-                                showIcons={showIcons}
-                                onPick={handlePickSystem}
-                            />
-                        </Focusable>
-                    )}
-
-                    {step === "games" && selectedSystem && (
-                        <Focusable key="step:games">
-                            <GameStep
-                                systemName={selectedSystem.name}
-                                rows={filteredRows}
-                                query={query}
-                                onQueryChange={setQuery}
-                                kindFilter={kindFilter}
-                                consoleIcons={catalogIconsById}
-                                language={language}
-                                showIcons={showIcons}
-                                onPickRow={handlePickRow}
-                                onBack={handleBackToSystems}
-                                pickedIds={multi ? pickedIds : null}
-                            />
-                        </Focusable>
-                    )}
-                </div>
-
-                <Focusable
-                    style={{
-                        display: "flex",
-                        justifyContent: "flex-start",
-                        gap: "8px",
-                        marginTop: "16px"
-                    }}
-                    flow-children="row"
-                >
-                    <DialogButton onClick={close}>
-                        {t(language, multi ? "Done" : "Cancel")}
-                    </DialogButton>
-                </Focusable>
             </SaveOnStart>
         </ModalRoot>
     );
