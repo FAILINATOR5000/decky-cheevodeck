@@ -1284,7 +1284,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                         focusFallback={perGameFallback("multiplayer:core", Boolean(joined))}
                         disabled={roomLocked}
                         onClick={openCores}
-                        help={roomLocked ? t(language, "Close the room to change it") : undefined}
+                        help={roomLocked ? t(language, "Close the game to change it") : undefined}
                     >
                         {coreLabel}
                     </FocusableItem>
@@ -1393,7 +1393,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 focusFallback={perGameFallback("multiplayer:runswith", Boolean(joined))}
                 disabled={roomLocked}
                 onClick={openRunsWith}
-                help={roomLocked ? t(language, "Close the room to change it") : undefined}
+                help={roomLocked ? t(language, "Close the game to change it") : undefined}
             >
                 {local.picked
                     ? t(language, "Runs with: {{core}} (your pick)", { core: local.coreName })
@@ -1412,7 +1412,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 focusFallback={perGameFallback("multiplayer:streambitrate", Boolean(joined))}
                 disabled={roomLocked}
                 onClick={() => openStreamBitrate({ language, chosen: mp.streamBitrate, fourK: Boolean(hosted?.uhd), onPick: actions.setStreamBitrate })}
-                help={t(language, roomLocked ? "Close the room to change it"
+                help={t(language, roomLocked ? "Close the game to change it"
                     : "The most each guest's stream can use for this game. Auto picks the best quality for each guest's connection and screen. Simple games need far less, so a lower setting leaves room for more guests. Guests online may get less if your connection can't carry it.")}
             >
                 {t(language, "Stream Bitrate: {{rate}}", { rate: bitrateLabel(language, mp.streamBitrate) })}
@@ -1430,7 +1430,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             focusKey="multiplayer:toggle:hardcore"
             focusFallback={[...[...PER_GAME_KEYS].reverse(), joined ? "multiplayer:leave" : "multiplayer:host"]}
             onChange={actions.setHardcore}
-            help={t(language, hardcoreLocked ? "Close the room to change it" : "help_multiplayer_hardcore")}
+            help={t(language, hardcoreLocked ? "Close the game to change it" : "help_multiplayer_hardcore")}
         />
     );
 
@@ -1445,7 +1445,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             focusKey="multiplayer:toggle:share"
             focusFallback={perGameFallback("multiplayer:toggle:share", Boolean(joined))}
             onChange={actions.setShare}
-            help={t(language, roomLocked ? "Close the room to change it"
+            help={t(language, roomLocked ? "Close the game to change it"
                 : mp.watchOnly ? "Watch Only is on, so nobody else controls the game" : "help_multiplayer_share")}
         />
     );
@@ -1461,7 +1461,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             focusKey="multiplayer:toggle:watch"
             focusFallback={perGameFallback("multiplayer:toggle:watch", Boolean(joined))}
             onChange={actions.setWatch}
-            help={t(language, roomLocked ? "Close the room to change it" : "help_multiplayer_watch")}
+            help={t(language, roomLocked ? "Close the game to change it" : "help_multiplayer_watch")}
         />
     );
 
@@ -1476,7 +1476,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             focusKey="multiplayer:toggle:synccheck"
             focusFallback={perGameFallback("multiplayer:toggle:synccheck", Boolean(joined))}
             onChange={(next) => actions.setSyncCheck(next ? 0 : 600)}
-            help={t(language, roomLocked ? "Close the room to change it"
+            help={t(language, roomLocked ? "Close the game to change it"
                 : "Fixes audio stutter for some games, but risks desync between players if core versions or settings differ.")}
         />
     );
@@ -1491,7 +1491,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 disabled={roomLocked || mp.checkFrames === 0}
                 onClick={() => actions.setSyncCheck(
                     SYNC_FREQUENCIES[(SYNC_FREQUENCIES.indexOf(mp.checkFrames) + 1) % SYNC_FREQUENCIES.length])}
-                help={t(language, roomLocked ? "Close the room to change it"
+                help={t(language, roomLocked ? "Close the game to change it"
                     : "How often RetroArch checks that players are in sync. If turning the check off causes desyncs, keep it on and make it less frequent: the audio stutter happens less often.")}
             >
                 <div style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px" }}>
@@ -1520,7 +1520,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 focusFallback={perGameFallback("multiplayer:adapter", Boolean(joined))}
                 disabled={roomLocked}
                 onClick={() => actions.setAdapter(adapterCycle[(adapterCycle.indexOf(hosted.adapter) + 1) % adapterCycle.length])}
-                help={t(language, roomLocked ? "Close the room to change it" : adapterHelp)}
+                help={t(language, roomLocked ? "Close the game to change it" : adapterHelp)}
             >
                 {t(language, ADAPTER_LABELS[adapterKey] ?? ADAPTER_LABELS["auto:4way"])}
             </FocusableItem>

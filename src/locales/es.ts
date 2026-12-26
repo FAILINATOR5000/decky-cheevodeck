@@ -3292,7 +3292,7 @@ const ES: LocaleTable = {
     "Watch Me Play!": "¡Mírame jugar!",
     "Close Room": "Cerrar la sala",
     "help_multiplayer_hardcore": "En el juego en el sofá todos usan el ajuste del anfitrión. En el juego enlazado, cada dispositivo elige el suyo.",
-    "Close the room to change it": "Cierra la sala para cambiarlo",
+    "Close the game to change it": "Cierra el juego para cambiarlo",
     "Pick Another Game": "Elegir otro juego",
     "help_multiplayer_password": "Quien se una tendrá que escribirla. No se guarda ni se vuelve a mostrar. Para una sala en línea, usa una larga.",
     "Share Controls": "Compartir controles",

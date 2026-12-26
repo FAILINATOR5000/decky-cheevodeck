@@ -91,7 +91,7 @@ const PROBLEM_TEXT: Record<string, string> = {
     shortcut_gone: "Steam can't find this game's shortcut anymore. Run Steam ROM Manager again.",
     host_start_failed: "The host's game didn't start. Ready up to try again.",
     seat_not_taken: "The host's game didn't let you in. Try again.",
-    seated: "Close the room to change it",
+    seated: "Close the game to change it",
     unavailable: "Couldn't open a room on this network",
     lobby_unreachable: "Couldn't reach the online lobby",
     update_required: "Update CheevoDeck to use Play Together.",
