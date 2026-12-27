@@ -10,8 +10,7 @@ extension.
 
 Not every system RAHasher prints is here. This is the set worth answering
 confidently for; anything missing simply doesn't get scanned, which is a far
-better failure than a wrong verdict. What stays out is the consoles RAHasher
-lists with a blank group, which its own help text says RA does not support yet.
+better failure than a wrong verdict.
 
 Arcade is the odd one. RA identifies an arcade game by its filename with the
 extension taken off, and nothing else, so an arcade zip is the one file in a
@@ -30,12 +29,12 @@ class System:
 
     __slots__ = (
         "console_id", "dat_files", "dat_key", "extensions", "folders", "hasher_key",
-        "name", "needs_dolphin", "ra_hash", "self_check",
+        "name", "needs_dolphin", "own_files", "ra_hash", "self_check",
     )
 
     def __init__(self, console_id, hasher_key, name, *, folders, extensions,
                  needs_dolphin=False, dat_key=None, dat_files=(), ra_hash="partial",
-                 self_check=None):
+                 self_check=None, own_files=False):
         self.console_id = console_id
         self.hasher_key = hasher_key
         self.name = name
@@ -46,9 +45,11 @@ class System:
         self.dat_files = dat_files
         self.ra_hash = ra_hash
         self.self_check = self_check
+        self.own_files = own_files
 
 
 RAW_DISC_EXTENSIONS = (".iso", ".gcm")
+COMPRESSED_3DS_EXTENSIONS = (".zcci", ".zcxi", ".z3dsx")
 
 SYSTEMS = (
     System(7, "NES", "NES/Famicom",
@@ -142,6 +143,16 @@ SYSTEMS = (
            extensions=(".dsi",),
            dat_key="dsi",
            dat_files=(("no-intro", "Nintendo - Nintendo DSi.dat"),),
+    ),
+    System(62, "3DS", "Nintendo 3DS",
+           folders=("n3ds", "3ds", "nintendo3ds"),
+           extensions=(".3ds", ".cci", ".cxi", ".3dsx", *COMPRESSED_3DS_EXTENSIONS),
+           dat_key="n3ds",
+           dat_files=(
+               ("no-intro", "Nintendo - Nintendo 3DS.dat"),
+               ("no-intro", "Nintendo - New Nintendo 3DS.dat"),
+           ),
+           own_files=True,
     ),
     System(24, "MINI", "Pokemon Mini",
            folders=("pokemini", "pokemonmini"),
@@ -466,14 +477,6 @@ SYSTEMS = (
 )
 
 VERIFY_ONLY_SYSTEMS = (
-    System(0, "3DS", "Nintendo 3DS",
-           folders=("n3ds", "3ds", "nintendo3ds"),
-           extensions=(".3ds", ".cci", ".cxi"),
-           dat_key="n3ds",
-           dat_files=(
-               ("no-intro", "Nintendo - Nintendo 3DS.dat"),
-               ("no-intro", "Nintendo - New Nintendo 3DS.dat"),
-           )),
     System(0, "PS3", "PlayStation 3",
            folders=("ps3", "playstation3"),
            extensions=(".iso",),
@@ -507,13 +510,14 @@ def _fold(value) -> str:
 
 UNSUPPORTED_FOLDERS = frozenset(_fold(name) for name in (
     "amiga", "amigacd32", "atarist", "atari5200", "c64", "commodore64", "vic20",
-    "cdimono1", "cdi", "philipscdi", "dos", "msdos", "fmtowns", "n3ds", "3ds",
+    "cdimono1", "cdi", "philipscdi", "dos", "msdos", "fmtowns",
     "ngage", "oric", "pc98", "pc9800", "pc6000", "segapico", "ti83", "tic80",
     "x1", "x68000", "xbox", "xbox360", "zeebo", "zx81", "zxspectrum", "wiiu",
     "ps3", "playstation3", "psvita", "vita", "playstationvita",
 ))
 
 ARCADE = 27
+NINTENDO_3DS = 62
 ARCADE_DEVICE_SETS = frozenset((
     "neogeo", "aes", "neocd", "neocdz", "pgm", "qsound", "naomi", "naomi2", "naomigd", "hod2bios", "f355bios",
     "airlbios", "awbios", "atarisy1", "stvbios", "decocass", "isgsm", "midssio", "nmk004", "skns", "ym2608", "cchip",
@@ -550,6 +554,11 @@ DAT_SYSTEMS = tuple(
 )
 
 ROM_EXTENSIONS = frozenset(_BY_EXTENSION)
+
+_OWN_FILES = frozenset(
+    extension for system in SYSTEMS if system.own_files for extension in system.extensions
+)
+ARCHIVED_ROM_EXTENSIONS = ROM_EXTENSIONS - _OWN_FILES
 
 JUNK_EXTENSIONS = frozenset((
     ".txt", ".url", ".nfo", ".diz", ".md5", ".sfv", ".dat", ".xml", ".log", ".cfg",
@@ -626,6 +635,12 @@ def is_arcade_set_folder(name) -> bool:
     if text != text.lower():
         return False
     return by_folder_name(text) is None
+
+
+def takes_file(system, suffix) -> bool:
+    if system.own_files or suffix in _OWN_FILES:
+        return suffix in system.extensions
+    return True
 
 
 def related_console_ids(console_id):
@@ -761,11 +776,7 @@ def is_container_dump(entry_names) -> bool:
 
 
 def verify_only_by_folder_name(name):
-    """The verify-only system a directory named ``name`` holds, or None.
-
-    Asked before folder_is_unsupported, since both of these are in that list on
-    purpose: the scan has to keep skipping them.
-    """
+    """The verify-only system a directory named ``name`` holds, or None."""
     folded = _fold(name)
     found = _VERIFY_BY_FOLDER.get(folded)
     if found is not None:
@@ -777,7 +788,7 @@ def verify_only_by_folder_name(name):
     return None
 
 
-FOLDER_ONLY_EXTENSIONS = frozenset((".wad",))
+FOLDER_ONLY_EXTENSIONS = frozenset((".wad", ".cci", ".3ds"))
 
 
 def by_extension(extension):

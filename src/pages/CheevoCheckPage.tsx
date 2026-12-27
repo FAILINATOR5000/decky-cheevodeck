@@ -1244,6 +1244,9 @@ function failReasonKey(reason: string): string {
     if (reason === "archive") {
         return "This archive wouldn't unpack.";
     }
+    if (reason === "encrypted") {
+        return "This dump is encrypted. Azahar only runs decrypted ones.";
+    }
     return "Couldn't read this file. It may be a bad dump.";
 }
 

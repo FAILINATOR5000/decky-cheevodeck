@@ -49,6 +49,8 @@ _NCSD_FIRST_OFFSET = 0x120
 _NCCH_MAGIC_OFFSET = 0x100
 _NCCH_TITLE_OFFSET = 0x118
 N3DS_HEAD_BYTES = 0x4200
+_NCCH_FLAGS_OFFSET = 0x18F
+_NCCH_DECRYPTED = 0x04
 
 _Z3DS_HEADER = struct.Struct("<4s4sBBHI")
 
@@ -89,6 +91,19 @@ def ncsd_full_size(data):
         return None
     units = _u32(data, _NCSD_SIZE_OFFSET)
     return units * _MEDIA_UNIT if units else None
+
+
+def ncch_encrypted(path):
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read(_HEADER_BYTES)
+            if data[_NCSD_MAGIC_OFFSET:_NCSD_MAGIC_OFFSET + 4] == b"NCSD":
+                handle.seek((_u32(data, _NCSD_FIRST_OFFSET) or 0) * _MEDIA_UNIT)
+                data = handle.read(_HEADER_BYTES)
+    except OSError:
+        return False
+    return len(data) == _HEADER_BYTES and data[_NCCH_MAGIC_OFFSET:_NCCH_MAGIC_OFFSET + 4] == b"NCCH" \
+        and not data[_NCCH_FLAGS_OFFSET] & _NCCH_DECRYPTED
 
 
 def z3ds_start(path):

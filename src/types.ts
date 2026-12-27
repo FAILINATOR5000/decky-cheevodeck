@@ -102,7 +102,7 @@ export type SmbSharePayload = {
     softMount?: boolean;
 };
 
-type CheevoCheckFailReason = "unreadable" | "ambiguous" | "no_space" | "archive";
+type CheevoCheckFailReason = "unreadable" | "ambiguous" | "no_space" | "archive" | "encrypted";
 
 // Cheevo Check
 export type CheevoCheckRow = {

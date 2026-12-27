@@ -66,6 +66,8 @@ FETCH_ATTEMPTS = len(FETCH_NETWORK_BACKOFF_SECONDS) + 1
 
 SCRATCH_HEADROOM = 1.10
 
+HEAD_3DS_BYTES = 68 << 20
+
 _HASH_RE = re.compile(r"^[0-9a-f]{32}$")
 
 _CUE_EXTENSIONS = (".cue", ".gdi", ".m3u", ".ccd", ".toc")
@@ -85,7 +87,8 @@ FAILED_UNREADABLE = "unreadable"
 FAILED_AMBIGUOUS = "ambiguous"
 FAILED_NO_SPACE = "no_space"
 FAILED_ARCHIVE = "archive"
-FAILED_MARKERS = (FAILED_UNREADABLE, FAILED_AMBIGUOUS, FAILED_NO_SPACE, FAILED_ARCHIVE)
+FAILED_ENCRYPTED = "encrypted"
+FAILED_MARKERS = (FAILED_UNREADABLE, FAILED_AMBIGUOUS, FAILED_NO_SPACE, FAILED_ARCHIVE, FAILED_ENCRYPTED)
 
 PASS_THROUGH = "passthrough"
 
@@ -858,15 +861,7 @@ class CheevoCheckService:
         return found, verify_only
 
     def _verify_only_in(self, root: Path, files: list) -> list:
-        """The files under a console only verification has an answer for.
-
-        3DS and Switch are both in UNSUPPORTED_FOLDERS and stay there: the scan
-        needs an RA console number for everything it touches and RA has no sets
-        for either. Verification asks a different question, so it gets to look.
-
-        Folder name only, never the extension. .cci and .xci name no console on
-        their own, and a folder called n3ds does.
-        """
+        """The files under a console only verification has an answer for."""
         out = []
         for path in files:
             system = self._verify_only_system(root, path)
@@ -1025,6 +1020,8 @@ class CheevoCheckService:
             return ()
         suffix = path.suffix.lower()
         if folder is not None:
+            if not systems.takes_file(folder, suffix):
+                return ()
             if kind == "plain" and systems.hashes_the_name(folder):
                 if _arcade_set_directory(path):
                     return (folder,)
@@ -1035,7 +1032,7 @@ class CheevoCheckService:
             return systems.by_extension(suffix)
 
         inner = self._archive_rom_suffix(path, kind)
-        return systems.by_extension(inner) if inner else ()
+        return tuple(system for system in systems.by_extension(inner) if systems.takes_file(system, suffix))
 
     def _system_from_folders(self, root: Path, path: Path, overrides=None):
         """The console this file's folders name, or None to fall back to the
@@ -1188,13 +1185,19 @@ class CheevoCheckService:
 
         rows = {}
         undecided = {}
+        held = self._preview_held(root, found, overrides)
         for directory, suffixes in found.items():
-            folder, source, system = self._preview_decides(root, directory, overrides, suffixes)
+            folder, source, system = self._preview_decides(root, directory, overrides, suffixes, held)
             if folder is None:
                 undecided[directory] = suffixes
                 continue
+            everything = suffixes
+            if system is not None:
+                suffixes = [suffix for suffix in suffixes if systems.takes_file(system, suffix)]
+            if not suffixes and source != "override" and not system.own_files:
+                continue
             row = rows.setdefault(folder, _preview_row(source, system))
-            _preview_add(row, suffixes)
+            _preview_add(row, suffixes, everything)
 
         own = {directory: _extension_keys(suffixes) for directory, suffixes in undecided.items()}
         below = {}
@@ -1211,7 +1214,7 @@ class CheevoCheckService:
                 key = next(iter(own[directory]))
                 while folder != root and folder.parent != root and below.get(folder.parent) == {key}:
                     folder = folder.parent
-            _preview_add(rows.setdefault(folder, _preview_row(None, None)), suffixes)
+            _preview_add(rows.setdefault(folder, _preview_row(None, None)), suffixes, suffixes)
 
         def answer(source, system):
             return {
@@ -1229,7 +1232,7 @@ class CheevoCheckService:
             auto = None
             if source in ("override", "skip"):
                 others = {path: chosen for path, chosen in overrides.items() if path != str(folder)}
-                _decider, auto_source, auto_system = self._preview_decides(root, folder, others, row["extensions"])
+                _decider, auto_source, auto_system = self._preview_decides(root, folder, others, row["held"], held)
                 if auto_source is None:
                     auto_source, auto_system = _types_answer(row["keys"])
                 auto = answer(auto_source, auto_system)
@@ -1246,7 +1249,21 @@ class CheevoCheckService:
         out.sort(key=lambda item: item["label"].casefold())
         return out
 
-    def _preview_decides(self, root: Path, directory: Path, overrides: dict, suffixes):
+    def _preview_held(self, root: Path, found: dict, overrides: dict) -> dict:
+        held = {}
+        for directory, suffixes in found.items():
+            decider, source, _system = self._deciding_folder(root, directory, overrides)
+            if source not in (None, "override", "skip"):
+                continue
+            current = directory
+            while True:
+                held.setdefault(current, set()).update(suffixes)
+                if current in (root, decider) or current.parent == current:
+                    break
+                current = current.parent
+        return held
+
+    def _preview_decides(self, root: Path, directory: Path, overrides: dict, suffixes, held: dict):
         folder, source, system = self._deciding_folder(root, directory, overrides)
         if source is not None:
             return folder, source, system
@@ -1254,8 +1271,11 @@ class CheevoCheckService:
         while True:
             guessed = _word_guess(current.name)
             if guessed is not None and any(
-                suffix in guessed.extensions or suffix in systems.CONTAINER_EXTENSIONS for suffix in suffixes
-            ):
+                (suffix in guessed.extensions or suffix in systems.CONTAINER_EXTENSIONS)
+                and systems.takes_file(guessed, suffix) for suffix in suffixes
+            ) and (not guessed.own_files or all(
+                systems.takes_file(guessed, suffix) for suffix in held.get(current, set()).union(suffixes)
+            )):
                 return current, "guess", guessed
             if current == root or current.parent == current:
                 return None, None, None
@@ -1606,13 +1626,45 @@ class CheevoCheckService:
                     self._remember(cache, console_id, path, prepared)
                     yield (candidate, prepared)
                     continue
+            if suffix in systems.COMPRESSED_3DS_EXTENSIONS:
+                digest = self._hash_compressed_3ds(path)
+                self._remember(cache, console_id, path, digest)
+                yield (candidate, digest)
+                continue
             direct.append(candidate)
 
         digests = self._run_hasher(console_id, [item["path"] for item in direct])
         for index, candidate in enumerate(direct):
             digest = digests[index]
+            if digest is None and console_id == systems.NINTENDO_3DS and rom_headers.ncch_encrypted(candidate["path"]):
+                digest = FAILED_ENCRYPTED
             self._remember(cache, console_id, candidate["path"], digest)
             yield (candidate, digest)
+
+    def _hash_compressed_3ds(self, path: Path):
+        start = rom_headers.z3ds_start(path)
+        if start is None:
+            return None
+        base = self._scratch_base(HEAD_3DS_BYTES)
+        if base is None:
+            return FAILED_NO_SPACE
+        scratch = base / f"3ds-{threading.get_ident()}"
+        head = scratch / f"head{path.suffix.lower().replace('.z', '.', 1)}"
+        try:
+            self._reset_scratch(scratch)
+            subprocess_util.run_command(
+                ["sh", "-c", 'tail -c "+$1" -- "$2" | zstd -dqc | head -c "$3" > "$4"',
+                 "sh", str(start + 1), str(path), str(HEAD_3DS_BYTES), str(head)],
+                timeout=HASHER_TIMEOUT_SECONDS,
+            )
+            digest = self._run_hasher(systems.NINTENDO_3DS, [head])[0]
+            if digest is None and rom_headers.ncch_encrypted(head):
+                return FAILED_ENCRYPTED
+            return digest
+        except OSError:
+            return None
+        finally:
+            self._remove_scratch(scratch)
 
     def _recover_disc(self, candidate, cache):
         """Last chance for a disc, once every console has turned it down.
@@ -2072,7 +2124,7 @@ class CheevoCheckService:
         path that calls this to work out the console, which has nothing to
         tie-break with and so keeps the conservative answer.
         """
-        roms = [name for name in names if Path(name).suffix.lower() in systems.ROM_EXTENSIONS]
+        roms = [name for name in names if Path(name).suffix.lower() in systems.ARCHIVED_ROM_EXTENSIONS]
         sheets = [name for name in roms if Path(name).suffix.lower() in _CUE_EXTENSIONS]
         if len(sheets) == 1:
             return sheets[0]
@@ -2298,9 +2350,9 @@ class CheevoCheckService:
 
     def hash_rom_for_room(self, path, console_id: int) -> str:
         system = systems.by_console_id(console_id)
-        if system is None:
-            return ""
         rom = Path(path)
+        if system is None or not systems.takes_file(system, rom.suffix.lower()):
+            return ""
         cached = self._cached_hash(self._store.hash_cache_view(), self._cache_key(console_id, rom), rom)
         if cached is not None:
             return cached
@@ -3155,6 +3207,8 @@ class CheevoCheckService:
             return VERIFY_DISCS_OFF
         if suffix in CART_IMAGE_EXTENSIONS and self._skip_cart_verify_enabled():
             return VERIFY_CARTS_OFF
+        if suffix in systems.COMPRESSED_3DS_EXTENSIONS:
+            return VERIFY_NO_TOOL
 
         speed = self._verify_speed()
 
@@ -3891,13 +3945,15 @@ def _types_answer(keys: set):
 
 
 def _preview_row(source, system) -> dict:
-    return {"source": source, "system": system, "files": 0, "extensions": set(), "keys": set(), "likely": set()}
+    return {"source": source, "system": system, "files": 0, "extensions": set(), "keys": set(), "likely": set(),
+            "held": set()}
 
 
-def _preview_add(row: dict, suffixes: list) -> None:
+def _preview_add(row: dict, suffixes: list, everything: list) -> None:
     row["files"] += len(suffixes)
     row["extensions"].update(suffixes)
-    for key in _extension_keys(suffixes):
+    row["held"].update(everything)
+    for key in _extension_keys(everything):
         row["keys"].add(key)
         row["likely"].update(key)
 

@@ -10,6 +10,7 @@ const CONSOLE_RELEASE_YEARS: Record<string, number> = {
     "Game Boy Advance": 2001,
     "Nintendo DS": 2004,
     "Nintendo DSi": 2008,
+    "Nintendo 3DS": 2011,
     "Virtual Boy": 1995,
     "Pokemon Mini": 2001,
     "Game & Watch": 1980,
@@ -97,6 +98,7 @@ export const GAMEFAQS_PLATFORM_SLUGS: Record<string, string> = {
     "Game Boy Color": "gbc",
     "Game Boy Advance": "gba",
     "Nintendo DS": "ds",
+    "Nintendo 3DS": "3ds",
     "Virtual Boy": "virtualboy",
 
     "Master System": "sms",
@@ -142,6 +144,7 @@ const CONSOLE_MAKERS: Record<string, string> = {
     "Game Boy Advance": "Nintendo",
     "Nintendo DS": "Nintendo",
     "Nintendo DSi": "Nintendo",
+    "Nintendo 3DS": "Nintendo",
     "Virtual Boy": "Nintendo",
     "Pokemon Mini": "Nintendo",
     "Game & Watch": "Nintendo",
