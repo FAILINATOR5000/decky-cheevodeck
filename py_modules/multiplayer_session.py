@@ -1338,7 +1338,7 @@ def retroarch_session(ra, *, core: str, rom: Path, mode: str, role: str, hardcor
     if mode == "link" and core == GPSP and game_code[:3] in GEN3_POKEMON_CODES:
         options["gpsp_serial"] = "mul_poke"
     if mode == "link" and core == MELONDS_DS:
-        options["melonds_mac_address_mode"] = "from-username"
+        options["melonds_mac_address_mode"] = "from-username" if role == "guest" and players > 2 else "firmware"
         if options.get("melonds_console_mode", "auto") == "auto":
             options["melonds_console_mode"] = "ds"
     options.update(taps.get("options", {}))
