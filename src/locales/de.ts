@@ -4288,6 +4288,7 @@ const DE: LocaleTable = {
     "Session Overrides": "Sitzungseinstellungen",
     "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games.": "Diese Einstellungen gelten nur für Spiele, die du aus CheevoDeck startest, und nur, solange das Spiel läuft. Deine RetroArch-Einstellungen werden nie geändert, außer durch die Beenden-Kombination und die Menü-Kombination, die RetroArchs eigene Einstellungen für alle Spiele ändern.",
     "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.": "Diese Einstellungen gelten nur für Spiele, die du aus CheevoDeck startest, und nur, solange das Spiel läuft. Deine RetroArch-Einstellungen werden nie geändert.",
+    "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings.": "Diese Einstellungen gelten nur für Spiele, die du aus CheevoDeck startest, und nur, solange dein Spiel läuft. Der Tastentausch wird nie in deine Azahar-Einstellungen geschrieben.",
     "Save backups aren't available for this game.": "Für dieses Spiel sind keine Spielstand-Sicherungen verfügbar.",
     "Play Backups": "Sicherungen beim Spielen",
     "Play Together Backups": "Play-Together-Sicherungen",

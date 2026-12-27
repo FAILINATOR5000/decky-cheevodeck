@@ -334,6 +334,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         else {
             const sections: ReactNode[] = [];
             const playToo = info.launchable && info.kind === "retroarch";
+            const azahar = info.swapEmulator === "azahar";
             const rows: ControlsRows = !context ? "both" : context.mode === "stream" ? "stream" : "device";
             if (info.stickShown) {
                 sections.push(
@@ -357,7 +358,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         gameId={gameId}
                         play={info.faceSwap ?? ""}
                         stream={info.streamFaceSwap ?? ""}
-                        playToo={playToo}
+                        playToo={playToo || azahar}
+                        azahar={azahar}
                         rows={rows}
                         onSaved={savedControls}
                     />
@@ -409,7 +411,9 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                             title={t(language, "Session Overrides")}
                             note={t(language, info.quitShown
                                 ? "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games."
-                                : "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.")}
+                                : azahar
+                                    ? "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings."
+                                    : "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.")}
                         />
                     )}
                     {sections.length ? sections : <div style={modalBodyStyle()}>{t(language, "No control options for this game.")}</div>}

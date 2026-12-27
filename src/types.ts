@@ -3621,6 +3621,7 @@ export type PlayInfo = {
     playAdapter?: MultiplayerAdapter;
     stickShown?: boolean;
     swapShown?: boolean;
+    swapEmulator?: string;
     quitShown?: boolean;
     stickDpad?: StickDpad;
     faceSwap?: FaceSwap;
