@@ -1,6 +1,8 @@
 import copy
 import fnmatch
+import gzip
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -53,6 +55,8 @@ WATCH_SECONDS = 1.0
 APPIMAGE_MAX = 512 << 20
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 RELEASES_URL = "https://api.github.com/repos/{repo}/releases/{which}"
+RELEASE_LIST_URL = "https://api.github.com/repos/{repo}/releases?per_page=100"
+RELEASE_LIST_MAX = 32 << 20
 SPACE_MARGIN = 64 << 20
 NIGHTLY_URL = "https://buildbot.libretro.com/nightly/linux/x86_64/latest/"
 NIGHTLY_HOST = "https://buildbot.libretro.com/"
@@ -65,6 +69,7 @@ PROCESS_NAMES = {
     "ppsspp": ("PPSSPPSDL", "PPSSPPQt", "ppsspp"),
     "rmg": ("RMG",),
     "melonds": ("melonDS",),
+    "azahar": ("azahar",),
 }
 
 LINK_GATES = {"link_needs_gambatte": "gambatte", "link_needs_gpsp": "gpsp", "link_needs_melondsds": "melondsds",
@@ -118,8 +123,11 @@ def running(kind: str) -> bool:
             continue
         try:
             with open(f"/proc/{entry}/comm", encoding="utf-8", errors="replace") as handle:
-                if handle.read().strip() in names:
-                    return True
+                name = handle.read().strip()
+            if name.startswith("AppRun"):
+                name = os.path.basename(os.readlink(f"/proc/{entry}/exe"))[:15]
+            if name in names:
+                return True
         except OSError:
             continue
     return False
@@ -162,7 +170,10 @@ class EmulatorService:
         self._match_asked = {}
         self._flathub = (0.0, None)
         self._sha256s = {}
+        self._digest_versions = {}
+        self._unlisted = set()
         self._check_failed = set()
+        self._late = set()
         self._index_tried = None
         self._plan_run = None
         self.changed = 0
@@ -207,7 +218,9 @@ class EmulatorService:
         key = (image, st.st_mtime_ns, st.st_size)
         if key not in self._versions:
             self._versions[key] = self._read_appimage_version(image) or catalog.version_from_name(Path(image).name)
-        return self._versions[key]
+        if self._versions[key] or not self._digest_versions:
+            return self._versions[key]
+        return self._digest_versions.get(self._sha256(image), "")
 
     def _read_appimage_version(self, image: str) -> str:
         work = self._work_dir() / ".work"
@@ -376,13 +389,15 @@ class EmulatorService:
         if session.retroarch(self._user_home).found:
             checks["nightly"] = lambda: self._nightly(True, refresh, CHECK_SECONDS)
         age = RECHECK_SECONDS if refresh else RELEASE_SECONDS
+        images_of = {}
         for kind, images in rows.items():
             for row in images:
                 if row["missing"]:
                     continue
                 source = self._release_source(kind, row["path"])
-                checks.setdefault(self._release_key(source),
-                                  lambda kind=kind, path=row["path"]: self._release_for(kind, path, True, CHECK_SECONDS, age))
+                images_of.setdefault(self._release_key(source), []).append((kind, row["path"]))
+        for key, found in images_of.items():
+            checks[key] = lambda key=key, found=found: self._check_images(key, found, age)
         if not checks:
             return
         pool = ThreadPoolExecutor(max_workers=len(checks), thread_name_prefix="emulator-check")
@@ -396,11 +411,44 @@ class EmulatorService:
                                   type(future.exception()).__name__)
                 self._check_failed.add(futures[future])
         for future in late:
-            self._check_failed.add(futures[future])
-            future.add_done_callback(self._late_answer)
+            key = futures[future]
+            self._late.add(key)
+            future.add_done_callback(lambda future, key=key: self._late_answer(key, future))
 
-    def _late_answer(self, _future) -> None:
+    def _check_images(self, key: tuple, images: list, age: int) -> None:
+        kind, path = images[0]
+        release = self._release_for(kind, path, True, CHECK_SECONDS, age)
+        if release is None or release["dated"] or release["zip"]:
+            return
+        unknown = {self._sha256(path) for _kind, path in images if not self._appimage_version(path)}
+        unknown -= {"", *self._unlisted}
+        if not unknown:
+            return
+        repo = release["repo"]
+        try:
+            versions = self._release_versions(repo, CHECK_SECONDS)
+        except (urllib.error.URLError, http.client.HTTPException, OSError, EOFError, zlib.error, ValueError) as e:
+            decky.logger.info("emulators: couldn't read %s's releases (%s)", repo, type(e).__name__)
+            self._check_failed.add(("releases", repo))
+            self._late.discard(key)
+            return
+        self._digest_versions.update(versions)
+        self._unlisted |= unknown - versions.keys()
+        self._check_failed.discard(("releases", repo))
+        self._late.discard(key)
+
+    def _late_answer(self, key, future) -> None:
+        if future.exception() is not None and key in self._late:
+            self._check_failed.add(key)
+        self._late.discard(key)
         self._inventory = None
+
+    def _check_answered(self, key) -> None:
+        self._check_failed.discard(key)
+        self._late.discard(key)
+
+    def _check_missed(self, key) -> bool:
+        return key in self._check_failed or key in self._late
 
     def _standalones(self, record: dict, flatpaks, rows: dict) -> list:
         emulators = []
@@ -413,10 +461,14 @@ class EmulatorService:
                     continue
                 source = self._release_source(kind, row["path"])
                 release = self._release_for(kind, row["path"], False)
-                row["checkFailed"] = self._release_key(source) in self._check_failed
+                row["version"] = row["version"] or self._appimage_version(row["path"])
                 if release is not None:
                     row["latest"] = release["version"]
                     row.update(self._appimage_compare(row, release))
+                unknown = not row["version"] and not row["update"]
+                row["checkFailed"] = self._check_missed(self._release_key(source)) \
+                    or (unknown and ("releases", source["repo"]) in self._check_failed
+                        and self._sha256(row["path"]) not in self._unlisted)
             flatpak = self._flatpak_row(entry, flatpaks)
             flatpak["steam"] = self._steam(f"{kind}:flatpak", shortcuts, record)
             listed = {row["path"] for row in rows[kind]}
@@ -452,7 +504,7 @@ class EmulatorService:
             "size": remote.get("download", 0),
             "update": False,
             "newerThanStable": False,
-            "checkFailed": installed is not None and "flathub" in self._check_failed,
+            "checkFailed": installed is not None and self._check_missed("flathub"),
         }
         if installed and remote.get("commit"):
             row.update(self._flatpak_compare(installed, remote))
@@ -542,7 +594,7 @@ class EmulatorService:
         except OSError:
             return state
         state["installed"] = True
-        state["checkFailed"] = "nightly" in self._check_failed
+        state["checkFailed"] = self._check_missed("nightly")
         latest = nightly.get(core)
         record = ours.get(core)
         crc = self._crc(path, st)
@@ -749,7 +801,7 @@ class EmulatorService:
             decky.logger.info("emulators: couldn't read the nightly core index (%s: %s)", type(e).__name__, e)
             self._check_failed.add("nightly")
             return index
-        self._check_failed.discard("nightly")
+        self._check_answered("nightly")
         try:
             self._fetch_info(timeout)
         except (StepFailed, urllib.error.URLError, OSError) as e:
@@ -1367,7 +1419,7 @@ class EmulatorService:
             if self._flathub[1] is None:
                 self._flathub = (time.monotonic(), {})
             return
-        self._check_failed.discard("flathub")
+        self._check_answered("flathub")
         remote = {}
         wanted = {row["flatpak"] for row in catalog.CATALOG}
         for line in out.splitlines():
@@ -1418,8 +1470,10 @@ class EmulatorService:
             decky.logger.info("emulators: couldn't read %s's latest release (%s)", source["repo"], type(e).__name__)
             self._check_failed.add(key)
             return cached[1] if cached is not None else None
-        self._check_failed.discard(key)
+        self._check_answered(key)
         self._releases[key] = (time.monotonic(), release)
+        if release is not None and release["sha256"] and not release["dated"]:
+            self._digest_versions[release["sha256"]] = release["version"]
         return release
 
     def _github_release(self, repo: str, tag: str, asset: str, timeout=FETCH_SECONDS):
@@ -1451,6 +1505,21 @@ class EmulatorService:
             return {"version": version, "url": url, "sha256": digest[7:].lower(), "size": size, "name": name,
                     "zip": name.lower().endswith(".zip"), "repo": repo, "dated": bool(tag)}
         return None
+
+    def _release_versions(self, repo: str, timeout=FETCH_SECONDS) -> dict:
+        with self._open(RELEASE_LIST_URL.format(repo=repo),
+                        {"Accept": "application/vnd.github+json", "Accept-Encoding": "gzip"}, timeout) as response:
+            packed = response.headers.get("Content-Encoding") == "gzip"
+            raw = json.loads((gzip.GzipFile(fileobj=response) if packed else response).read(RELEASE_LIST_MAX))
+        versions = {}
+        for release in raw if isinstance(raw, list) else []:
+            if not isinstance(release, dict):
+                continue
+            for row in release.get("assets") or []:
+                digest = str(row.get("digest") or "") if isinstance(row, dict) else ""
+                if digest.startswith("sha256:"):
+                    versions.setdefault(digest[7:].lower(), catalog.tag_version(str(release.get("tag_name") or "")))
+        return versions
 
     def _sha256(self, path: str) -> str:
         try:

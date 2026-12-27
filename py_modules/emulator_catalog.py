@@ -30,6 +30,9 @@ CATALOG = (
     {"kind": "melonds", "name": "melonDS", "flatpak": "net.kuribo64.melonDS", "repo": "melonDS-emu/melonDS",
      "tag": "", "asset": "melonDS-*-appimage-x86_64.zip", "fileName": "melonDS.AppImage", "systems": (18, 78),
      "achievements": False, "via": "flatpak"},
+    {"kind": "azahar", "name": "Azahar", "flatpak": session.AZAHAR_FLATPAK, "repo": "azahar-emu/azahar", "tag": "",
+     "asset": "azahar.AppImage", "fileName": "azahar.AppImage", "systems": (62,), "achievements": False,
+     "via": "appimage"},
 )
 BY_KIND = {row["kind"]: row for row in CATALOG}
 STANDALONES = tuple(row["kind"] for row in CATALOG if row["kind"] != RETROARCH)
@@ -66,6 +69,7 @@ _NAMES = (
     ("ppsspp", re.compile(r"ppsspp", re.I)),
     ("rmg", re.compile(r"(^|[^a-z])rmg([^a-z]|$)|rosalie|mupen", re.I)),
     ("melonds", re.compile(r"melon[ _-]?ds", re.I)),
+    ("azahar", re.compile(r"azahar(?![ _-]?room)", re.I)),
 )
 _NOT_THESE = re.compile(r"primehack", re.I)
 _SKIPPED = re.compile(r"\.bak|\.old$|\.zsync$", re.I)
@@ -334,13 +338,20 @@ def listing_sizes(html: str) -> dict:
 _PRERELEASE = re.compile(r"(?i)nightly|dev|alpha|beta|rc\d*$|preview")
 _REPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 _VERSION_TOKEN = re.compile(r"\d+|[a-z]+")
+_BEFORE_RELEASE = ("alpha", "beta", "rc")
 
 
 def version_key(version: str):
     tokens = _VERSION_TOKEN.findall((version or "").lower().lstrip("v"))
     if not any(token.isdigit() for token in tokens):
         return None
-    return tuple((0, int(token), "") if token.isdigit() else (1, 0, token) for token in tokens)
+    key = []
+    for token in tokens:
+        if token.isdigit():
+            key.append((0, int(token), ""))
+        else:
+            key.append((-1 if token in _BEFORE_RELEASE else 1, 0, token))
+    return (*key, (0, -1, ""))
 
 
 def tag_version(tag: str) -> str:

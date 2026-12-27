@@ -37,6 +37,7 @@ MELONDS_DS = "melondsds"
 DOLPHIN_STANDALONE = "dolphin-standalone"
 DOLPHIN_FLATPAK = "org.DolphinEmu.dolphin-emu"
 RMG_FLATPAK = "com.github.Rosalie241.RMG"
+AZAHAR_FLATPAK = "org.azahar_emu.Azahar"
 RMG_STANDALONE = "rmg-standalone"
 RMG_SERVER = "CheevoDeck"
 RMG_SERVER_PORT = 45000
@@ -264,6 +265,7 @@ _STANDALONE_NAMES = (
     ("pcsx2", ("pcsx2", "pcsx2-qt", "pcsx2-qt.sh", "net.pcsx2.pcsx2")),
     ("melonds", ("melonds", "melonds.sh", "net.kuribo64.melonds")),
     ("rmg", ("rmg", "rmg.sh", "rosaliesmupengui", "rosaliesmupengui.sh", "com.github.rosalie241.rmg")),
+    ("azahar", ("azahar", "azahar.sh", "org.azahar_emu.azahar")),
 )
 _CPU_FLAGS = {0: "-i", 1: "-j", 2: "-r", 3: "-J"}
 _SAVE_FLAGS = {"savefiles_in_content_dir": "inContentDir", "sort_savefiles_enable": "byCore",
@@ -773,6 +775,7 @@ def _script_install(path, emulator: str, flatpak_id: str, wrapper_arm: bool) -> 
 _FLATPAKS = {
     "dolphin": DOLPHIN_FLATPAK, "rmg": RMG_FLATPAK, "ppsspp": PPSSPP_FLATPAK,
     "duckstation": "org.duckstation.DuckStation", "pcsx2": "net.pcsx2.PCSX2", "melonds": "net.kuribo64.melonDS",
+    "azahar": AZAHAR_FLATPAK,
 }
 
 
