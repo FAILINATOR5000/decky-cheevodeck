@@ -214,8 +214,12 @@ DIR_CACHE_MAX = 64
 FALLBACK_NAMES = {"retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG",
                   "duckstation": "DuckStation", "pcsx2": "PCSX2", "melonds": "melonDS", "azahar": "Azahar"}
 SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-qt": "pcsx2", "PPSSPPSDL": "ppsspp",
-              "PPSSPPQt": "ppsspp", "dolphin-emu": "dolphin", "RMG": "rmg", "melonDS": "melonds"}
+              "PPSSPPQt": "ppsspp", "dolphin-emu": "dolphin", "RMG": "rmg", "melonDS": "melonds",
+              "azahar": "azahar"}
 SAFE_CLOSE_REFUSED = ("melonds",)
+SAFE_CLOSE_WINDOW = ("azahar",)
+WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
+WINDOW_CLOSE_SECONDS = 15
 SAFE_CLOSE_WAIT_SECONDS = 10
 
 RMG_SERVER_NAME = "rmg-netplay-server"
@@ -4134,7 +4138,28 @@ class MultiplayerService:
         target = _safe_close_target(appid)
         if "pid" not in target:
             return {"ok": False, **target}
+        if target["kind"] in SAFE_CLOSE_WINDOW and not self._window_close("find", target["pid"], target["reaper"]):
+            decky.logger.info("safe close: no window of %s to close, left alone (app %s)", target["kind"], appid)
+            return {"ok": False, "error": "unsupported", "emulator": target["kind"]}
         return {"ok": True}
+
+    def _window_close(self, action: str, pid: int, reaper: int) -> bool:
+        try:
+            with open(f"/proc/{reaper}/environ", "rb") as handle:
+                display = next((value[8:].decode("ascii") for value in handle.read().split(b"\0")
+                                if value.startswith(b"DISPLAY=")), "")
+            with open(f"/proc/{pid}/status", "r", encoding="utf-8", errors="replace") as handle:
+                own_pid = next((line.split()[-1] for line in handle if line.startswith("NSpid:")), str(pid))
+            code, _out, err = subprocess_util.run_command(
+                ["/usr/bin/python3", "-I", str(WINDOW_CLOSE_SCRIPT), action, own_pid],
+                timeout=WINDOW_CLOSE_SECONDS, env={"PATH": "/usr/bin:/bin", "DISPLAY": display}, as_data_owner=True,
+            )
+        except Exception as e:
+            decky.logger.warning("safe close: couldn't ask the window (%s)", type(e).__name__)
+            return False
+        if code != 0 and err.strip():
+            decky.logger.warning("safe close: couldn't ask the window (%s)", err.strip().splitlines()[-1][:200])
+        return code == 0
 
     def close_running_game(self, appid: int) -> dict:
         if self._moonlight_round(appid):
@@ -4153,12 +4178,16 @@ class MultiplayerService:
         except OSError:
             return {"ok": False, "error": "not_running"}
         try:
-            decky.logger.info("safe close: SIGTERM to %s pid %s (app %s)", kind, pid, appid)
             began = time.monotonic()
-            try:
-                signal.pidfd_send_signal(fd, signal.SIGTERM)
-            except ProcessLookupError:
-                return {"ok": True}
+            if kind in SAFE_CLOSE_WINDOW:
+                decky.logger.info("safe close: closing the window of %s pid %s (app %s)", kind, pid, appid)
+                self._window_close("close", pid, target["reaper"])
+            else:
+                decky.logger.info("safe close: SIGTERM to %s pid %s (app %s)", kind, pid, appid)
+                try:
+                    signal.pidfd_send_signal(fd, signal.SIGTERM)
+                except ProcessLookupError:
+                    return {"ok": True}
             ready, _, _ = select.select([fd], [], [], SAFE_CLOSE_WAIT_SECONDS)
         finally:
             os.close(fd)
@@ -10576,7 +10605,7 @@ def _safe_close_target(appid: int) -> dict:
     if kind in SAFE_CLOSE_REFUSED:
         decky.logger.info("safe close: %s ignores SIGTERM, left alone (app %s)", kind, appid)
         return {"error": "unsupported", "emulator": kind}
-    return {"pid": pid, "kind": kind}
+    return {"pid": pid, "kind": kind, "reaper": reaper}
 
 
 def _descendants(root: int) -> list:
