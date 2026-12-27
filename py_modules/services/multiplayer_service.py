@@ -4894,7 +4894,7 @@ class MultiplayerService:
                                 joined["row"]),
         }, joined["row"]["mode"], joined["own"] or joined["row"]["gameId"], "", joined["row"], joined=joined)
 
-    def _decide(self, row: dict, own_game: int, core: str):
+    def _decide(self, row: dict, own_game: int, core: str, alone: bool = False):
         mode = row["mode"]
         players = self._players(mode, row)
         if row["hostState"] and mode != "stream":
@@ -4916,9 +4916,9 @@ class MultiplayerService:
         tries = []
         if own is not None and session.same_link_family(row["systemId"], own["systemId"]):
             tries.append((own_game, core))
-        if row["gameId"] != own_game:
+        if row["gameId"] != own_game and not alone:
             tries.append((row["gameId"], ""))
-        failed = None
+        failed = None if tries else ("not_in_results", {})
         for game_id, chosen in tries:
             local, gate, detail = self._local(mode, game_id, chosen, row)
             if local is not None:
@@ -5106,6 +5106,13 @@ class MultiplayerService:
             plan = self._plan_ahead(row["mode"], game, "", row, (reason, detail, answer["fix"]), joined=joined)
             state = "setup" if plan["steps"] else "never"
         return None, reason, detail, state
+
+    def _pick_verdict(self, row: dict, game_id: int):
+        self._fresh_shortcuts()
+        found = self._decide(row, game_id, "", alone=True)
+        if found[0] is not None and self._rom_moved(found[0]["gameId"], found[0].get("path")):
+            found = self._decide(row, game_id, "", alone=True)
+        return found
 
     async def host(self, mode: str, game_id: int, hardcore: bool, core: str = "", share: bool = False,
                    name: str = "", size: int = proto.DEFAULT_SEATS, password: str = "", status: str = "",
@@ -8330,7 +8337,6 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_NO_ROOM}
         row = joined["row"]
         library = self._library() or {}
-        players = self._players("link", row)
         games = []
         fallback_on = self._fallback_on()
         for entry in library.values():
@@ -8338,8 +8344,8 @@ class MultiplayerService:
                 continue
             if not session.same_link_family(row["systemId"], entry["systemId"]):
                 continue
-            local, _gate, _detail = self._local("link", entry["gameId"], "", row)
-            if local is None or self._gates("link", local, row, players)[0] is not None:
+            if entry["systemId"] == session.GAMECUBE_SYSTEM and entry["gameId"] not in session.GC_LAN_GAMES \
+                    and not is_non_ra_game(entry["gameId"]):
                 continue
             game = {"gameId": entry["gameId"], "title": entry["title"], "systemId": entry["systemId"],
                     "system": entry["system"], "imageIcon": entry["imageIcon"]}
@@ -8353,14 +8359,17 @@ class MultiplayerService:
         joined = self._joined
         if joined is None or joined["row"]["mode"] != "link":
             return {"ok": False, "error": ERROR_NO_ROOM}
-        joined.update(own=game_id, core="", ready=False, consentRound=0)
-        rev = joined["rowRev"]
-        local, reason, detail, state = await asyncio.to_thread(self._verdict, joined)
-        if self._joined is not joined:
-            return {"ok": False, "error": ERROR_NO_ROOM}
-        if joined["own"] == game_id and joined["rowRev"] == rev:
-            joined.update(local=local, can=local is not None, reason=reason, detail=detail, seatState=state,
-                          notice="" if local is not None else reason)
+        while True:
+            rev = joined["rowRev"]
+            local, reason, detail = await asyncio.to_thread(self._pick_verdict, joined["row"], game_id)
+            if self._joined is not joined or joined["row"]["mode"] != "link":
+                return {"ok": False, "error": ERROR_NO_ROOM}
+            if joined["rowRev"] == rev:
+                break
+        if local is None:
+            return {"ok": False, "error": ERROR_GATE, "gate": reason, "detail": detail}
+        joined.update(own=game_id, core="", ready=False, consentRound=0, local=local, can=True, reason="", detail={},
+                      seatState="", notice="")
         self._spawn(self._push_ready(joined))
         self._announce()
         return {"ok": True, **self._guest_view(joined)}

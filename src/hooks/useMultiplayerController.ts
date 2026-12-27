@@ -638,8 +638,18 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
     }
 
     function changeGame(next: number, nextMode?: MultiplayerMode) {
-        rememberMultiplayerGame(next);
         pressed();
+        if (joined) {
+            multiplayerGuestGame(next)
+                .then((changed) => {
+                    if (!changed.ok) {
+                        showProblem("Couldn't Change the Game", failureOf(changed));
+                    }
+                })
+                .catch((e) => logError("multiplayerGuestGame", e));
+            return;
+        }
+        rememberMultiplayerGame(next);
         if (hosted) {
             const toMode = nextMode ?? hosted.mode;
             multiplayerChangeGame(toMode, next, "")
@@ -653,9 +663,6 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
                     }
                 })
                 .catch((e) => logError("multiplayerChangeGame", e));
-        }
-        else if (joined) {
-            void multiplayerGuestGame(next).catch((e) => logError("multiplayerGuestGame", e));
         }
     }
 
