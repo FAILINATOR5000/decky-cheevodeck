@@ -45,6 +45,13 @@ _MEDIA_UNIT = 0x200
 
 _HEADER_BYTES = 0x200
 
+_NCSD_FIRST_OFFSET = 0x120
+_NCCH_MAGIC_OFFSET = 0x100
+_NCCH_TITLE_OFFSET = 0x118
+N3DS_HEAD_BYTES = 0x4200
+
+_Z3DS_HEADER = struct.Struct("<4s4sBBHI")
+
 
 def _head(path):
     try:
@@ -82,6 +89,26 @@ def ncsd_full_size(data):
         return None
     units = _u32(data, _NCSD_SIZE_OFFSET)
     return units * _MEDIA_UNIT if units else None
+
+
+def z3ds_start(path):
+    data = _head(path)
+    if data is None or len(data) < _Z3DS_HEADER.size:
+        return None
+    magic, _inner, version, _unused, header, metadata = _Z3DS_HEADER.unpack_from(data)
+    if magic != b"Z3DS" or version != 1:
+        return None
+    return header + metadata
+
+
+def n3ds_title(data):
+    if data[_NCSD_MAGIC_OFFSET:_NCSD_MAGIC_OFFSET + 4] == b"NCSD":
+        start = (_u32(data, _NCSD_FIRST_OFFSET) or 0) * _MEDIA_UNIT
+        data = data[start:start + _HEADER_BYTES]
+    if len(data) < _HEADER_BYTES or data[_NCCH_MAGIC_OFFSET:_NCCH_MAGIC_OFFSET + 4] != b"NCCH":
+        return ""
+    title = data[_NCCH_TITLE_OFFSET:_NCCH_TITLE_OFFSET + 8][::-1].hex()
+    return title if title.startswith("0004") else ""
 
 
 def xci_full_size(data):

@@ -975,6 +975,22 @@ def dolphin_nand(user_dir, config) -> Path:
     return Path(root) if root.startswith("/") else Path(user_dir) / "Wii"
 
 
+def azahar_folders(home, install: str, start_dir: str = ""):
+    home, own = Path(home), Path(start_dir) / "user"
+    if install and start_dir.startswith("/") and own.is_dir():
+        return own / "config", own
+    if install == "flatpak":
+        app = home / ".var/app" / AZAHAR_FLATPAK
+        return app / "config/azahar-emu", app / "data/azahar-emu"
+    if install == "appimage":
+        return home / ".config/azahar-emu", home / ".local/share/azahar-emu"
+    return None
+
+
+def azahar_save(sdmc, title: str) -> Path:
+    return Path(sdmc) / "Nintendo 3DS" / ("0" * 32) / ("0" * 32) / "title" / title[:8] / title[8:] / "data"
+
+
 def dolphin_game_settings(home, install: str) -> list:
     folder = dolphin_user_dir(home, install)
     return [folder / "GameSettings"] if folder is not None else []

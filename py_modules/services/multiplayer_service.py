@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import contextlib
 import functools
 import hashlib
@@ -303,6 +304,7 @@ PSP_SYSTEM = session.PSP_SYSTEM
 PS2_SYSTEM = 21
 DSI_SYSTEM = 78
 N3DS_SYSTEM = 62
+N3DS_HEAD_SECONDS = 10
 MASTER_SYSTEM = 11
 PLAY_DATABASES = {**session.DATABASES, PS2_SYSTEM: ("Sony - PlayStation 2",)}
 GCI_REGIONS = {"E": ("USA", "USA"), "J": ("JAP", "JPN"),
@@ -3952,6 +3954,8 @@ class MultiplayerService:
             core = owner or local["core"]
             return {"gameId": local["gameId"], "systemId": system_id, "emulator": "retroarch", "core": core,
                     "coreName": ra.core_name(core), "paths": ra.save_paths(core, Path(local["path"]))}
+        if emulator == "azahar" and system_id == N3DS_SYSTEM:
+            return self._azahar_target(local)
         if emulator != "dolphin" or system_id not in session.DOLPHIN_SYSTEMS:
             return None
         install = local.get("install")
@@ -3973,6 +3977,32 @@ class MultiplayerService:
             return None
         return {"gameId": local["gameId"], "systemId": system_id, "emulator": "dolphin", "install": install,
                 "title": wii_saves.DISC_TYPE + data.parent.name, "paths": [data]}
+
+    def _azahar_target(self, local: dict):
+        shortcut = self._route_shortcut(local.get("route"))
+        if shortcut is None:
+            return None
+        install = session.install_type("azahar", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+        sdmc = self._azahar_sdmc(install, steam_shortcuts.start_dir(shortcut["appid"], self._user_home))
+        title = _n3ds_title(local.get("real") or local.get("path") or "") if sdmc is not None else ""
+        if not title:
+            return None
+        return {"gameId": local["gameId"], "systemId": local["systemId"], "emulator": "azahar", "install": install,
+                "title": title, "paths": [session.azahar_save(sdmc, title)]}
+
+    def _azahar_sdmc(self, install: str, start_dir: str):
+        folders = session.azahar_folders(self._user_home, install, start_dir)
+        if folders is None:
+            return None
+        config, data = folders
+        storage = _ini_section(config / "qt-config.ini", "Data%20Storage")
+        chosen = _qt_value(storage, "sdmc_directory") if _qt_value(storage, "use_custom_storage") == "true" else ""
+        if not chosen:
+            return data / "sdmc"
+        if not os.path.isdir(chosen):
+            self._debug("Azahar's SD card folder isn't there or can't be read, no save backup")
+            return None
+        return Path(chosen)
 
     def _gci_folder(self, install: str, disc: str):
         config = session.dolphin_config(self._user_home, install)
@@ -10451,6 +10481,31 @@ def _read_quietly(path: Path):
         return path.read_bytes()
     except OSError:
         return None
+
+
+def _n3ds_title(rom: str) -> str:
+    start = rom_headers.z3ds_start(rom)
+    if start is None:
+        try:
+            with open(rom, "rb") as handle:
+                return rom_headers.n3ds_title(handle.read(rom_headers.N3DS_HEAD_BYTES))
+        except OSError:
+            return ""
+    _code, out, _err = subprocess_util.run_command(
+        ["sh", "-c", 'tail -c "+$1" -- "$2" | zstd -dqc | head -c "$3" | base64 -w0',
+         "sh", str(start + 1), rom, str(rom_headers.N3DS_HEAD_BYTES)],
+        timeout=N3DS_HEAD_SECONDS, as_data_owner=True,
+    )
+    return rom_headers.n3ds_title(base64.b64decode(out))
+
+
+def _qt_value(values: dict, key: str) -> str:
+    if values.get(f"{key}\\default") == "true":
+        return ""
+    value = values.get(key, "")
+    if len(value) > 1 and value[0] == value[-1] == '"':
+        value = value[1:-1]
+    return re.sub(r'\\(["\\])', r"\1", value)
 
 
 def _ini_section(path: Path, name: str) -> dict:

@@ -809,6 +809,11 @@ def _row_for_app(app_id, home):
     return by_appid.get(wanted) or by_appid.get(signed)
 
 
+def start_dir(app_id, home=None) -> str:
+    row = _row_for_app(app_id, home)
+    return (row["key"][2] or "").strip('"') if row is not None else ""
+
+
 def shortcuts_by_rom(home=None):
     return current(home).by_rom
 

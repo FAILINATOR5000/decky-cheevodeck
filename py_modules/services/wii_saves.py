@@ -139,7 +139,7 @@ def _game_titles(session: Path) -> list:
 def _put_title_back(nand: Path, session: Path, kind: str, title: str, back_up, untouched_since=None) -> int:
     linked = nand / "title" / kind / title / "data"
     if untouched_since is not None and os.path.lexists(linked) \
-            and _changed_since(user_file_target(linked, child_owner()), untouched_since):
+            and changed_since(user_file_target(linked, child_owner()), untouched_since):
         raise Refused("the real save changed after the round started")
     if not os.path.lexists(linked):
         ensure_dir(linked, trusted=nand / "title" / kind)
@@ -162,7 +162,7 @@ def match_folder(source: Path, linked: Path, before=None, exact: bool = False) -
     if not changed and not (exact and extra):
         return 0
     for relative in changed:
-        _no_clash(real, relative)
+        no_clash(real, relative)
 
     if have and changed and before is not None:
         before()
@@ -200,7 +200,7 @@ def match_folder(source: Path, linked: Path, before=None, exact: bool = False) -
     return len(changed)
 
 
-def _no_clash(real: Path, relative: str) -> None:
+def no_clash(real: Path, relative: str) -> None:
     folder = real
     for part in Path(relative).parts[:-1]:
         folder = folder / part
@@ -249,7 +249,7 @@ def _no_links(folder: Path) -> None:
                 raise Refused(f"{name} is a link")
 
 
-def _changed_since(real: Path, since: float) -> bool:
+def changed_since(real: Path, since: float) -> bool:
     try:
         if os.lstat(real).st_mtime > since:
             return True

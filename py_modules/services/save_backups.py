@@ -10,7 +10,7 @@ from pathlib import Path
 
 import decky
 import rtc_formats
-from services import wii_saves
+from services import emulator_service, wii_saves
 from utils import (
     atomic_file,
     child_owner,
@@ -110,15 +110,20 @@ class SaveBackups:
                 self._debug("%s's save is still being written, no mid-session copy this time", game_id)
                 return True
         with self._lock:
+            look_again = reason == "mid" and target["emulator"] == "azahar"
+            started = time.time() if look_again else 0
             try:
-                sources = _snapshot(target["paths"], reads, target.get("match", ""))
+                sources = _snapshot(target["paths"], reads, target.get("match", ""), target["emulator"] == "azahar")
+                if look_again and sources and _just_written(reads, started):
+                    self._debug("%s's save was written while it was copied, no mid-session copy this time", game_id)
+                    return True
             except (OSError, wii_saves.Refused) as e:
                 decky.logger.warning("save backups: couldn't read the save for %s (%s)", game_id, type(e).__name__)
                 return False
             if not sources:
                 return True
             folder = self._root / str(game_id) / group
-            newest = self._newest(folder)
+            newest = self._newest(folder, self._own_backups(folder, target))
             if reason != "restore" and newest is not None and _same(newest["sources"], sources):
                 self._debug("%s's save hasn't changed since the last backup (%s)", game_id, reason)
                 return True
@@ -128,7 +133,7 @@ class SaveBackups:
                 decky.logger.warning("save backups: couldn't back up the save for %s (%s)", game_id, type(e).__name__)
                 return False
             decky.logger.info("save backups: backed up %s (%s, %s)", game_id, group, reason)
-            self._prune(folder, spare)
+            self._prune(folder, self._own_backups(folder, target), spare)
         return True
 
     def _write(self, folder: Path, target: dict, reason: str, sources: list) -> None:
@@ -155,6 +160,8 @@ class SaveBackups:
                     path = building / source["file"] / relative
                     ensure_dir(path.parent)
                     _write_bytes(path, data)
+                for relative in source.get("dirs", ()):
+                    ensure_dir(building / source["file"] / relative)
             save_json_file(building / META, {
                 "schemaVersion": SCHEMA_VERSION,
                 "raGameId": target["gameId"],
@@ -181,15 +188,22 @@ class SaveBackups:
         except OSError:
             return []
 
-    def _newest(self, folder: Path):
-        for name in reversed(self._backups_in(folder)):
+    def _own_backups(self, folder: Path, target: dict) -> list:
+        names = self._backups_in(folder)
+        if target["emulator"] != "azahar":
+            return names
+        path = str(target["paths"][0])
+        metas = {name: self._meta(folder / name) for name in names}
+        return [name for name in names if metas[name] is None or metas[name]["sources"][0]["path"] == path]
+
+    def _newest(self, folder: Path, names: list):
+        for name in reversed(names):
             meta = self._meta(folder / name)
             if meta is not None:
                 return meta
         return None
 
-    def _prune(self, folder: Path, spare: str) -> None:
-        names = self._backups_in(folder)
+    def _prune(self, folder: Path, names: list, spare: str) -> None:
         extra = len(names) - KEPT
         for name in names:
             if extra <= 0:
@@ -315,7 +329,7 @@ class SaveBackups:
         except OSError:
             return 0
         for group in groups:
-            meta = self._newest(base / group)
+            meta = self._newest(base / group, self._backups_in(base / group))
             if meta is not None and meta["systemId"]:
                 return meta["systemId"]
         return 0
@@ -326,7 +340,7 @@ class SaveBackups:
         group, _sep, name = str(backup_id).partition("/")
         if not is_game_id(game_id) or not _GROUP.fullmatch(group) or not _STAMP.fullmatch(name):
             return {"ok": False, "error": "gone"}
-        if emulator_running():
+        if emulator_running() or azahar_running([group]):
             return {"ok": False, "error": "running"}
         with self._lock:
             folder = self._root / str(game_id) / group / name
@@ -335,6 +349,8 @@ class SaveBackups:
                 return {"ok": False, "error": "gone"}
             for source in meta["sources"]:
                 where = source["path"] if source["kind"] == "files" else os.path.dirname(source["path"])
+                if meta["emulator"] == "azahar":
+                    where = os.path.dirname(where)
                 if not os.path.isdir(where):
                     return {"ok": False, "error": "missing_folder"}
             target = {"gameId": game_id, "systemId": meta["systemId"], "emulator": meta["emulator"],
@@ -378,7 +394,10 @@ class SaveBackups:
                     else:
                         if not os.path.lexists(path):
                             ensure_dir(path, trusted=path.parent)
-                        wii_saves.match_folder(folder / source["file"], path, exact=True)
+                        if meta["emulator"] == "azahar":
+                            _swap_in(folder / source["file"], path)
+                        else:
+                            wii_saves.match_folder(folder / source["file"], path, exact=True)
             except (OSError, wii_saves.Refused) as e:
                 decky.logger.warning("save backups: couldn't restore %s for %s (%s: %s)", name, game_id,
                                      type(e).__name__, e)
@@ -495,26 +514,99 @@ def group_name(target: dict):
         if target["gameId"] == 0 and _TITLE.fullmatch(title):
             group = f"{group}-{title}"
         return group
+    if emulator == "azahar" and target.get("install") in ("flatpak", "appimage"):
+        return f"azahar-{target['install']}"
     return None
 
 
 def group_label(meta: dict) -> str:
     if meta["emulator"] == "retroarch":
         return f"RetroArch · {meta['coreName'] or meta['core']}"
+    name = "Azahar" if meta["emulator"] == "azahar" else "Dolphin"
     if meta["install"]:
-        return f"Dolphin ({'Flatpak' if meta['install'] == 'flatpak' else 'AppImage'})"
-    return "Dolphin"
+        return f"{name} ({'Flatpak' if meta['install'] == 'flatpak' else 'AppImage'})"
+    return name
 
 
 def emulator_running() -> bool:
     return wii_saves.running(RUNNING_NAMES)
 
 
+def azahar_running(groups) -> bool:
+    return any(group.startswith("azahar-") for group in groups) and emulator_service.running("azahar")
+
+
 def _plain_name(name: str) -> bool:
     return bool(name) and "/" not in name and "\0" not in name and not name.startswith(".") and len(name) <= 255
 
 
-def _snapshot(paths, reads, match: str = "") -> list:
+def _dirs_in(folder: Path) -> list:
+    return [os.path.relpath(os.path.join(top, name), folder) for top, names, _files in os.walk(folder) for name in names]
+
+
+def _swap_in(source: Path, path: Path) -> None:
+    real = user_file_target(path, child_owner())
+    wanted, have = wii_saves.contents(source), wii_saves.contents(real)
+    changed = sorted(relative for relative, digest in wanted.items() if have.get(relative) != digest)
+    extra = [relative for relative in have if relative not in wanted and wii_saves.CONFLICT_MARK not in relative]
+    for relative in changed:
+        wii_saves.no_clash(real, relative)
+    staged = real.parent / f".{real.name}{TMP_SUFFIX}"
+    if os.path.lexists(staged):
+        shutil.rmtree(staged)
+    try:
+        ensure_dir(staged, trusted=real.parent)
+        for relative in changed:
+            ensure_dir((staged / relative).parent, trusted=staged)
+            keep = stat.S_IMODE(os.lstat(real / relative).st_mode) if relative in have else None
+            with atomic_file(staged / relative, trusted=staged, keep_mode=keep) as out:
+                out.write(wii_saves.read_plain(source / relative))
+                out.flush()
+                os.fsync(out.fileno())
+        for relative in changed:
+            ensure_dir((real / relative).parent, trusted=real)
+        for relative in changed:
+            _move(staged / relative, staged, real / relative, real)
+        for relative in extra:
+            try:
+                _drop(os.unlink, real / relative, real)
+            except FileNotFoundError:
+                pass
+        dirs = _dirs_in(source)
+        for relative in dirs:
+            ensure_dir(real / relative, trusted=real)
+        for relative in sorted(set(_dirs_in(real)) - set(dirs), reverse=True):
+            try:
+                _drop(os.rmdir, real / relative, real)
+            except OSError:
+                pass
+        for folder in {real, *((real / relative).parent for relative in changed)}:
+            _sync_dir(folder)
+    finally:
+        shutil.rmtree(staged, ignore_errors=True)
+
+
+def _move(source: Path, below: Path, target: Path, trusted: Path) -> None:
+    from_fd = open_dir(source.parent, below)
+    try:
+        to_fd = open_dir(target.parent, trusted)
+        try:
+            os.replace(source.name, target.name, src_dir_fd=from_fd, dst_dir_fd=to_fd)
+        finally:
+            os.close(to_fd)
+    finally:
+        os.close(from_fd)
+
+
+def _drop(remove, target: Path, trusted: Path) -> None:
+    fd = open_dir(target.parent, trusted)
+    try:
+        remove(target.name, dir_fd=fd)
+    finally:
+        os.close(fd)
+
+
+def _snapshot(paths, reads, match: str = "", with_dirs: bool = False) -> list:
     owner = child_owner()
     sources = []
     for path, read in zip(paths, reads, strict=True):
@@ -537,9 +629,11 @@ def _snapshot(paths, reads, match: str = "") -> list:
                 continue
             summary = "".join(f"{relative}\0{hashlib.sha1(data).hexdigest()}\n" for relative, data in files.items())
             source = {"path": str(path), "file": path.name, "kind": "files" if match else "folder", "files": files,
-                      "sha256": hashlib.sha256(summary.encode("utf-8")).hexdigest()}
+                      "sha256": hashlib.sha256(summary.encode("utf-8", "surrogateescape")).hexdigest()}
             if match:
                 source["match"] = match
+            if with_dirs:
+                source["dirs"] = _dirs_in(real)
             sources.append(source)
             continue
         if not stat.S_ISREG(st.st_mode) or st.st_size == 0:
@@ -627,6 +721,11 @@ def _steady(paths) -> bool:
         if attempt + 1 < STEADY_TRIES:
             time.sleep(STEADY_SECONDS)
     return False
+
+
+def _just_written(paths, started: float) -> bool:
+    return any(wii_saves.changed_since(user_file_target(path, child_owner()), started - STEADY_SECONDS)
+               for path in paths)
 
 
 def _write_bytes(path: Path, data: bytes) -> None:
