@@ -38,6 +38,7 @@ const PROBLEM_TEXT: Record<string, string> = {
     link_system: "Link Play works with Game Boy, Game Boy Color, Game Boy Advance, DS, PSP and GameCube games",
     ds_no_couch: "DS games can't do Couch Play. Use Link Play.",
     psp_no_couch: "PSP games can't do Couch Play. Use Link Play.",
+    n3ds_no_couch: "3DS games can't do Couch Play. Use Stream Play.",
     duckstation_no_multiplayer: "DuckStation can't do Couch Play. A RetroArch shortcut with Beetle PSX HW can.",
     pcsx2_no_multiplayer: "PCSX2 has no Link Play or Couch Play",
     override: "A RetroArch override for this game sets {{key}}",

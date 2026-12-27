@@ -302,13 +302,14 @@ GB_SYSTEMS = session.GB_SYSTEMS
 PSP_SYSTEM = session.PSP_SYSTEM
 PS2_SYSTEM = 21
 DSI_SYSTEM = 78
+N3DS_SYSTEM = 62
 MASTER_SYSTEM = 11
 PLAY_DATABASES = {**session.DATABASES, PS2_SYSTEM: ("Sony - PlayStation 2",)}
 GCI_REGIONS = {"E": ("USA", "USA"), "J": ("JAP", "JPN"),
                **{letter: ("EUR", "EUR") for letter in "PDFSIHUXYZ"}}
 GCI_FOLDER_DEVICE = "8"
 NO_SAVE_BACKUP_SYSTEMS = frozenset({9, 39, 40, 27, 81, 14, 29, 43, 24, PS2_SYSTEM, PSP_SYSTEM,
-                                    25, 51, 13, 45, 46, 23, 57, 63})
+                                    25, 51, 13, 45, 46, 23, 57, 63, N3DS_SYSTEM})
 VIRTUAL_PADS = ".local/share/Steam/config/virtualgamepadinfo.txt"
 SUNSHINE_PAD = ("0x045e", "0x0b13")
 INPUT_DEVICES = Path("/proc/bus/input/devices")
@@ -2055,6 +2056,8 @@ class MultiplayerService:
             return None, "ds_no_couch", {}
         if mode == "couch" and system_id == PSP_SYSTEM:
             return None, "psp_no_couch", {}
+        if mode == "couch" and system_id == N3DS_SYSTEM:
+            return None, "n3ds_no_couch", {}
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
@@ -2906,7 +2909,8 @@ class MultiplayerService:
             label = _emulator_label(kind, install) if install in INSTALL_NAMES \
                 else shortcut["name"] or STREAM_EMULATOR_NAMES.get(kind, kind)
             entries.append({"appid": shortcut["appid"], "kind": kind, "core": "", "label": label, "install": install,
-                            "noAchievements": kind in ("rmg", "melonds"), "gone": self._gone(shortcut) is not None})
+                            "noAchievements": not catalog.BY_KIND[kind]["achievements"],
+                            "gone": self._gone(shortcut) is not None})
         return entries
 
     def play_choices(self, game_id: int) -> dict:
@@ -4278,6 +4282,8 @@ class MultiplayerService:
             return ("ppsspp", "retroarch")
         if system_id in (session.DS_SYSTEM, DSI_SYSTEM):
             return ("retroarch", "melonds")
+        if system_id == N3DS_SYSTEM:
+            return ("azahar",)
         return self._fallback_kinds("link", system_id)
 
     def _couch_kinds(self, system_id: int) -> tuple:
@@ -4330,9 +4336,12 @@ class MultiplayerService:
 
     def _emulator_shortcut(self, kind: str, install=""):
         first = None
-        for shortcut in self._emulator_shortcuts():
-            if session.emulator_kind(shortcut["exe"], shortcut["launchOptions"]) != kind:
-                continue
+        shortcuts = [row for row in self._emulator_shortcuts()
+                     if session.emulator_kind(row["exe"], row["launchOptions"]) == kind]
+        if kind == "azahar" and len(shortcuts) > 1:
+            shortcuts.sort(key=lambda row: session.install_type(kind, row["exe"], row["launchOptions"],
+                                                                self._user_home) != "appimage")
+        for shortcut in shortcuts:
             if kind == "dolphin" and install is not None and session.dolphin_install(
                     shortcut["exe"], shortcut["launchOptions"], self._user_home) != install:
                 continue
@@ -10669,7 +10678,7 @@ def _fallback_args(route: dict) -> str:
         return f"-batch -fullscreen -nogui {rom}"
     if route["kind"] == "ppsspp":
         return f"--fullscreen {rom}"
-    if route["kind"] == "melonds":
+    if route["kind"] in ("melonds", "azahar"):
         return f"-f {rom}"
     return rom
 
