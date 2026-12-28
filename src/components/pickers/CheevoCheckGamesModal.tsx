@@ -397,7 +397,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
                         }}
                         flow-children="row"
                     >
-                        <DialogButton onClick={close}>
+                        <DialogButton onClick={close} focusable={listingRead}>
                             {t(language, multi ? "Done" : "Cancel")}
                         </DialogButton>
                     </Focusable>
