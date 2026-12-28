@@ -1,9 +1,11 @@
+import hashlib
 import json
 import os
 import re
 import shlex
 import shutil
 import stat
+import struct
 import threading
 import time
 from pathlib import Path
@@ -27,6 +29,18 @@ EXIT_POLL_SECONDS = 2
 _FOLDER = re.compile(r"^session-([0-9a-f]{16})\.azahar$")
 _PROFILES_MOVED = re.compile(r"profiles\\(size|\d+\\name)")
 
+CONSOLE = Path("data", "0" * 32, "sysdata", "00010017", "00000000", "config")
+EXTDATA = Path("data", "0" * 32, "extdata")
+STORAGE = "Data%20Storage"
+DIRECT_CONNECT = "Shortcuts\\Main%20Window\\Multiplayer%20Direct%20Connect%20to%20Room"
+CONSOLE_SIZE = 0x8000
+CONSOLE_BLOCKS_MAX = 1479
+NAME_BLOCK = 0x000A0000
+NAME_BYTES = 0x14
+ID_BLOCKS = (0x00090000, 0x00090001)
+RANDOM_BLOCK = 0x00090002
+PLAYER_NAME = re.compile(r"[A-Za-z0-9_]{4,10}")
+
 
 class AzaharHome:
 
@@ -46,20 +60,59 @@ class AzaharHome:
         except OSError:
             return False
 
-    def build(self, sid: str, shortcut, swap: str):
+    def link_check(self, shortcut) -> tuple:
+        if self._install(shortcut) != "appimage":
+            return "link_needs_azahar_appimage", ""
+        found = self._config(shortcut)
+        if found is None:
+            return "azahar_portable", ""
+        try:
+            text = self._real_text(found[1])
+        except FileNotFoundError:
+            return "azahar_first_start", ""
+        except OSError:
+            return "", ""
+        data = self._data(found[0])
+        nand = storage(text, data)[0]
+        try:
+            return "", console_id(self._console(nand))
+        except FileNotFoundError:
+            return "azahar_first_start" if nand.is_dir() or nand == data / "nand" else "", ""
+        except OSError:
+            return "", ""
+
+    def build(self, sid: str, shortcut, swap: str, link=None):
         found = self._config(shortcut)
         if found is None:
             return None
         install, real = found
-        changed = swapped(self._real_text(real), swap)
-        if changed is None:
+        text = self._real_text(real)
+        changed = swapped(text, swap) if swap else None
+        if changed is None and link is None:
             return None
-        text, keys = changed
+        keys = set()
+        if changed is not None:
+            text, keys = changed
         home = self._session_dir / f"session-{sid}{SUFFIX}"
+        if link is not None:
+            nand, sdmc = storage(text, self._data(install))
+            for folder in (nand, sdmc):
+                if not folder.is_dir():
+                    raise FileNotFoundError(folder)
+            console = consoled(self._console(nand), link["name"], link["standIn"])
+            text, link_keys = linked(text, link, home / "nand", sdmc)
+            keys = keys | link_keys
         folder = home / real.parent.name
         for path in (self._session_dir, home, folder):
             ensure_dir(path)
             chown_to_data_owner(path)
+        if link is not None:
+            extdata = nand / EXTDATA
+            if not os.path.lexists(extdata):
+                user_file_target(extdata, child_owner())
+                ensure_dir(extdata)
+            _link_around(nand, home / "nand", CONSOLE.parts)
+            _write(home / "nand" / CONSOLE, console)
         _write(home / NOTE_NAME, json.dumps({"install": install, "keys": sorted(keys), "made": text}).encode("utf-8"))
         _write(folder / CONFIG_NAME, _encode(text))
         custom = real.parent / "custom"
@@ -112,7 +165,8 @@ class AzaharHome:
     def _carry_back(self, home: Path) -> None:
         try:
             note = json.loads(_read_owned(home / NOTE_NAME))
-            made, keys = note["made"], set(note["keys"])
+            made = note["made"]
+            keys = {("Controls", key) if isinstance(key, str) else tuple(key) for key in note["keys"]}
             folders = session.azahar_folders(self._user_home, note["install"])
             real = folders[0] / CONFIG_NAME
             after = _decode(_read_owned(home / folders[0].name / CONFIG_NAME))
@@ -133,6 +187,12 @@ class AzaharHome:
 
     def _install(self, shortcut) -> str:
         return session.install_type("azahar", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+
+    def _data(self, install: str) -> Path:
+        return session.azahar_folders(self._user_home, install)[1]
+
+    def _console(self, nand: Path) -> bytes:
+        return _read_owned(user_file_target(nand / CONSOLE, child_owner()))
 
     def _config(self, shortcut):
         if shortcut is None:
@@ -159,7 +219,103 @@ def swapped(text: str, swap: str):
             return None
         changes[first], changes[second] = controls[second], controls[first]
         changes[f"{first}\\default"] = changes[f"{second}\\default"] = "false"
-    return _edited(text, {("Controls", key): value for key, value in changes.items()}), set(changes)
+    changes = {("Controls", key): value for key, value in changes.items()}
+    return _edited(text, changes), set(changes)
+
+
+def qt_value(values: dict, key: str) -> str:
+    if values.get(f"{key}\\default") == "true":
+        return ""
+    value = values.get(key, "")
+    if len(value) > 1 and value[0] == value[-1] == '"':
+        value = value[1:-1]
+    return re.sub(r'\\(["\\])', r"\1", value)
+
+
+def _quoted(value) -> str:
+    escaped = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def storage(text: str, data: Path) -> tuple:
+    values = {key: value for (section, key), value in _values(text).items() if section == STORAGE}
+    custom = qt_value(values, "use_custom_storage") == "true"
+    nand = qt_value(values, "nand_directory") if custom else ""
+    sdmc = qt_value(values, "sdmc_directory") if custom else ""
+    return Path(nand or data / "nand"), Path(sdmc or data / "sdmc")
+
+
+def linked(text: str, link: dict, nand: Path, sdmc: Path) -> tuple:
+    wanted = {
+        (STORAGE, "use_custom_storage"): "true",
+        (STORAGE, "nand_directory"): _quoted(f"{nand}/"),
+        (STORAGE, "sdmc_directory"): _quoted(f"{sdmc}/"),
+        ("Miscellaneous", "check_for_update_on_start"): "false",
+        ("UI", "Multiplayer\\ip"): _quoted(link["address"]),
+        ("UI", "Multiplayer\\port"): str(link["port"]),
+        ("UI", "Multiplayer\\nickname"): _quoted(link["name"]),
+        ("UI", "Paths\\inserted_cartridge"): _quoted(link["rom"]),
+        ("UI", f"{DIRECT_CONNECT}\\KeySeq"): "F19",
+        ("UI", f"{DIRECT_CONNECT}\\Context"): "2",
+    }
+    changes = {}
+    for (section, key), value in wanted.items():
+        changes[(section, key)] = value
+        changes[(section, f"{key}\\default")] = "false"
+    return _edited(text, changes), set(changes)
+
+
+def _console_blocks(data: bytes) -> dict:
+    count = struct.unpack_from("<H", data)[0] if len(data) == CONSOLE_SIZE else 0
+    if not 0 < count <= CONSOLE_BLOCKS_MAX:
+        raise OSError("not a console file")
+    blocks = {}
+    for index in range(count):
+        entry = 4 + 12 * index
+        block, offset, size, _flags = struct.unpack_from("<IIHH", data, entry)
+        if size <= 4:
+            offset = entry + 4
+        if offset + size <= len(data):
+            blocks.setdefault(block, (offset, size))
+    for block, size in ((NAME_BLOCK, 0x1C), (ID_BLOCKS[0], 8), (ID_BLOCKS[1], 8), (RANDOM_BLOCK, 4)):
+        if blocks.get(block, (0, 0))[1] != size:
+            raise OSError(f"no block {block:#x} in the console file")
+    return blocks
+
+
+def console_id(data: bytes) -> str:
+    offset, size = _console_blocks(data)[ID_BLOCKS[1]]
+    return data[offset:offset + size].hex()
+
+
+def player_names(users: list) -> list:
+    names = []
+    for seat, user in enumerate(users):
+        base = name = re.sub(r"[^A-Za-z0-9]", "", user)[:10].ljust(4, "_") if user else ""
+        for number in (seat, *range(10)):
+            if not name or name not in names:
+                break
+            name = f"{base[:9]}{number}"
+        names.append(name)
+    return names
+
+
+def consoled(data: bytes, name: str, stand_in: str) -> bytes:
+    if PLAYER_NAME.fullmatch(name) is None:
+        raise OSError("not a name for a room")
+    blocks = _console_blocks(data)
+    out = bytearray(data)
+    at = blocks[NAME_BLOCK][0]
+    out[at:at + NAME_BYTES] = name.encode("utf-16-le").ljust(NAME_BYTES, b"\0")
+    if stand_in:
+        digest = hashlib.sha256(f"cheevodeck{stand_in}{console_id(data)}".encode()).digest()
+        number, random = struct.unpack_from("<QH", digest)
+        console = struct.pack("<Q", number & 0x3FFFFFFFF | random << 48)
+        for block in ID_BLOCKS:
+            at = blocks[block][0]
+            out[at:at + 8] = console
+        struct.pack_into("<I", out, blocks[RANDOM_BLOCK][0], random)
+    return bytes(out)
 
 
 def carried(real: str, made: str, after: str, keys: set) -> str:
@@ -175,7 +331,7 @@ def carried(real: str, made: str, after: str, keys: set) -> str:
     changes = {
         (section, key): value for (section, key), value in changes.items()
         if own.get((section, key)) == before.get((section, key))
-        and not (section == "Controls" and (moved or key in keys))
+        and (section, key) not in keys and not (section == "Controls" and moved)
     }
     return _edited(real, changes) if changes else real
 
@@ -243,12 +399,13 @@ def _encode(text: str) -> bytes:
     return text.encode("utf-8", "surrogateescape")
 
 
-def _read_owned(path: Path) -> bytes:
+def _read_owned(path: Path, start: int = 0) -> bytes:
     owner = child_owner()
     with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC), "rb") as handle:
         st = os.fstat(handle.fileno())
         if not stat.S_ISREG(st.st_mode) or (owner is not None and st.st_uid != owner[0]):
             raise PermissionError(path)
+        handle.seek(start)
         return handle.read()
 
 
@@ -261,3 +418,13 @@ def _link(target: Path, link: Path) -> None:
     if not os.path.lexists(link):
         os.symlink(target, link)
         chown_to_data_owner(link)
+
+
+def _link_around(real: Path, made: Path, parts: tuple) -> None:
+    ensure_dir(made)
+    chown_to_data_owner(made)
+    for entry in real.iterdir():
+        if entry.name != parts[0]:
+            _link(entry, made / entry.name)
+    if len(parts) > 1:
+        _link_around(real / parts[0], made / parts[0], parts[1:])

@@ -37,6 +37,7 @@ RETROARCH_NETPLAY_PORT = 55435
 GAMBATTE_LINK_PORT = 56400
 PPSSPP_ADHOC_SERVER_PORT = 27312
 DOLPHIN_NETPLAY_PORT = 2626
+AZAHAR_ROOM_PORT = 24873
 
 NETPACKET_CORES = ("gpsp", "melondsds")
 
@@ -50,6 +51,7 @@ _HASH = re.compile(r"[0-9a-f]{32}")
 _CRC = re.compile(r"[0-9a-f]{8}")
 _BUILD = re.compile(r"[0-9a-f]{16}")
 _GAME_CODE = re.compile(r"[A-Z0-9]{4}")
+_CONSOLE_MARK = re.compile(r"[0-9a-f]{4}")
 _ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 _PIC = re.compile(r"/UserPic/[A-Za-z0-9_]{1,32}\.png")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -222,6 +224,8 @@ def tunnel_ports(mode: str, emulator: str, core: str) -> list:
         return []
     if emulator == "dolphin":
         return [("udp", DOLPHIN_NETPLAY_PORT)] if mode == "couch" else []
+    if emulator == "azahar":
+        return [("udp", AZAHAR_ROOM_PORT)] if mode == "link" else []
     if emulator != "retroarch":
         return []
     if mode == "couch" or core in NETPACKET_CORES:
@@ -574,9 +578,17 @@ def tagged_ok(key: bytes, message, now: float) -> bool:
     )
 
 
+def console_mark(room: str, console: str) -> str:
+    return hmac.new(room.encode("ascii"), console.encode("ascii"), hashlib.sha256).hexdigest()[:4] if console else ""
+
+
+def clean_mark(value) -> str:
+    return value if isinstance(value, str) and _CONSOLE_MARK.fullmatch(value) is not None else ""
+
+
 def report(*, seq: int, ready: bool, rev: int, round_: int, can: bool, reason: str, game_id: int, title: str,
            launched: bool, hardcore: bool, seat_state: str = "", st: str = "", kb: int = 0, rank=None,
-           uhd: bool = False, pads: int = 0, rj: bool = False) -> dict:
+           uhd: bool = False, pads: int = 0, rj: bool = False, n3ds: str = "") -> dict:
     body = {"seq": seq, "ready": ready, "rev": rev, "round": round_, "can": can, "reason": reason,
             "gameId": game_id, "title": title[:_TITLE_MAX], "launched": launched, "hardcore": hardcore,
             "seatState": seat_state}
@@ -592,6 +604,8 @@ def report(*, seq: int, ready: bool, rev: int, round_: int, can: bool, reason: s
         body["pads"] = pads
     if rj:
         body["rj"] = True
+    if n3ds:
+        body["n3ds"] = n3ds
     return body
 
 
@@ -649,7 +663,7 @@ def read_report(raw):
             "title": _clean(raw["title"], _TITLE_MAX),
             "st": stream_state(raw.get("st")), "kb": kb if type(kb) is int and 0 <= kb <= 100000 else 0,
             "rank": clean_rank(raw.get("rank")), "uhd": raw.get("uhd") is True, "pads": clean_pads(raw.get("pads")),
-            "rj": raw.get("rj") is True}
+            "rj": raw.get("rj") is True, "n3ds": clean_mark(raw.get("n3ds"))}
 
 
 def status_reply(key: bytes, nonce: str, body: dict) -> dict:
@@ -704,6 +718,8 @@ def read_status_reply(key: bytes, message, nonce: str):
     models = models[:len(members)].ljust(len(members), "u")
     pads = message.get("pads")
     pads = [clean_pads(count) for count in pads[:len(members)]] if isinstance(pads, list) else []
+    n3ds = message.get("n3ds")
+    n3ds = [clean_mark(mark) for mark in n3ds[:len(members)]] if isinstance(n3ds, list) else []
     return {
         "state": message["state"],
         "hardcore": message["hardcore"],
@@ -711,6 +727,7 @@ def read_status_reply(key: bytes, message, nonce: str):
         "members": [_clean(name, _USER_MAX) or "" for name in members],
         "models": "".join(code if code in MODEL_CODES or code == "-" else "u" for code in models),
         "pads": pads + [0] * (len(members) - len(pads)),
+        "n3ds": n3ds + [""] * (len(members) - len(n3ds)),
         "rev": message["rev"],
         "round": message["round"],
         "start": message["start"],

@@ -16,7 +16,7 @@ type CompareRow = {
     id: string;
     label: string;
     cells: Record<MultiplayerMode, string>;
-    plain?: boolean;
+    plain?: MultiplayerMode[];
 };
 
 const MODES: MultiplayerMode[] = ["link", "couch", "stream"];
@@ -43,9 +43,9 @@ const COMPARE_ROWS: CompareRow[] = [
     {
         id: "players",
         label: "Players",
-        plain: true,
+        plain: ["couch", "stream"],
         cells: {
-            link: "2-4",
+            link: "2 to 10, by game",
             couch: "1-10",
             stream: "1-10"
         }
@@ -72,7 +72,7 @@ const COMPARE_ROWS: CompareRow[] = [
         id: "compat",
         label: "Game Compatibility",
         cells: {
-            link: "Limited; compatible with games that supported link multiplayer. Even then, the cores only support a limited handful of games. All linkable Pokémon games are supported, from Game Boy to Nintendo DS.",
+            link: "Limited; compatible with games that supported link multiplayer. Even then, the cores only support a limited handful of games. All linkable Pokémon games are supported, from Game Boy to Nintendo 3DS.",
             couch: "Moderate; almost all of your games should support Couch Play, as RetroArch drives most of it. Some standalone emulators like DuckStation and PCSX2 do not support this. That is where Stream Play steps in.",
             stream: "Full; every single game and emulator is supported."
         }
@@ -211,7 +211,7 @@ function ModeCompareModal(props: { language: LanguageCode; mode: MultiplayerMode
             cells.push(
                 <CompareCell key={`${row.id}:${each}`} focusKey={`modecompare:${row.id}:${each}`} row={rowIndex + 2} column={index + 2}
                     bold={false} onMoved={moved}>
-                    {row.plain ? row.cells[each] : t(language, row.cells[each])}
+                    {row.plain?.includes(each) ? row.cells[each] : t(language, row.cells[each])}
                 </CompareCell>
             );
         });

@@ -126,11 +126,16 @@ def running(kind: str) -> bool:
                 name = handle.read().strip()
             if name.startswith("AppRun"):
                 name = os.path.basename(os.readlink(f"/proc/{entry}/exe"))[:15]
-            if name in names:
+            if name in names and not _room_server(entry):
                 return True
         except OSError:
             continue
     return False
+
+
+def _room_server(pid: str) -> bool:
+    with open(f"/proc/{pid}/cmdline", "rb") as handle:
+        return handle.read().split(b"\0")[0].endswith(b" --room")
 
 
 def free_bytes(path) -> int:
@@ -1974,7 +1979,7 @@ class EmulatorService:
         choices = self._install_choices(inventory, kind, only, host_version)
         if not choices:
             return None
-        reason = "game_shortcut" if only else "host_version" if host_version else "single" if len(choices) == 1 else ""
+        reason = "game_shortcut" if only and kind != "azahar" else "host_version" if host_version else "single" if len(choices) == 1 else ""
         install = {"do": "install_emulator", "where": "backend", "kind": kind, "name": entry["name"],
                    "via": choices[0]["via"], "choices": choices, "reason": reason}
         if self._steam_for(row, choices[0]) is not None:
@@ -2158,6 +2163,8 @@ class EmulatorService:
             core = UPDATE_GATES[gate]
             step = self._core_step(inventory, core, "update_core")
             return [step] if step is not None and (self._cores_by_name(inventory).get(core) or {}).get("installed") else None
+        if gate == "link_needs_azahar_appimage":
+            return self._shortcut_plan(inventory, "azahar", "appimage")
         if gate == "no_emulator_shortcut":
             return self._shortcut_plan(inventory, str(context.get("kind") or ""), "")
         if gate == "no_dolphin_emulator_shortcut":

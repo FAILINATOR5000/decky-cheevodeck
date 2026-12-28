@@ -148,6 +148,9 @@ function fixDoneLine(language: LanguageCode, step: FixStep): string {
 
 function missingLine(language: LanguageCode, step: FixStep, gate: string, detail: Record<string, string>, game: string): string {
     const name = step.name ?? "";
+    if (gate === "link_needs_azahar_appimage") {
+        return gateText(language, "link", gate, detail);
+    }
     switch (step.do) {
         case "enable_shortcut_fallback":
         case "enable_play_shortcut_fallback":
@@ -197,7 +200,10 @@ function missingLines(language: LanguageCode, plan: FixPlan, game: string): stri
             const key = `${step.do}:${step.kind ?? step.core ?? ""}`;
             if (!seen.has(key)) {
                 seen.add(key);
-                lines.push(missingLine(language, step, stage.gate, stage.detail, game));
+                const line = missingLine(language, step, stage.gate, stage.detail, game);
+                if (!lines.includes(line)) {
+                    lines.push(line);
+                }
             }
         }
     }

@@ -27,6 +27,7 @@ stays drivable from a terminal. Every read is bounds-checked and every failure i
 None, which the caller reads as "could not tell" rather than as a fault.
 """
 
+import re
 import struct
 import zipfile
 
@@ -46,8 +47,11 @@ _MEDIA_UNIT = 0x200
 _HEADER_BYTES = 0x200
 
 _NCSD_FIRST_OFFSET = 0x120
+_NCSD_DLP_SIZE_OFFSET = 0x134
 _NCCH_MAGIC_OFFSET = 0x100
 _NCCH_TITLE_OFFSET = 0x118
+_NCCH_PRODUCT_OFFSET = 0x150
+_N3DS_CODE = re.compile(rb"[A-Z0-9]{4}")
 N3DS_HEAD_BYTES = 0x4200
 _NCCH_FLAGS_OFFSET = 0x18F
 _NCCH_DECRYPTED = 0x04
@@ -117,13 +121,28 @@ def z3ds_start(path):
 
 
 def n3ds_title(data):
+    game = _n3ds_game(data)
+    title = game[_NCCH_TITLE_OFFSET:_NCCH_TITLE_OFFSET + 8][::-1].hex()
+    return title if title.startswith("0004") else ""
+
+
+def n3ds_code(data):
+    game = _n3ds_game(data)
+    code = game[_NCCH_PRODUCT_OFFSET + 6:_NCCH_PRODUCT_OFFSET + 10]
+    return code.decode("ascii") if _N3DS_CODE.fullmatch(code) else ""
+
+
+def n3ds_download_play(data):
+    return data[_NCSD_MAGIC_OFFSET:_NCSD_MAGIC_OFFSET + 4] == b"NCSD" and bool(_u32(data, _NCSD_DLP_SIZE_OFFSET))
+
+
+def _n3ds_game(data):
     if data[_NCSD_MAGIC_OFFSET:_NCSD_MAGIC_OFFSET + 4] == b"NCSD":
         start = (_u32(data, _NCSD_FIRST_OFFSET) or 0) * _MEDIA_UNIT
         data = data[start:start + _HEADER_BYTES]
     if len(data) < _HEADER_BYTES or data[_NCCH_MAGIC_OFFSET:_NCCH_MAGIC_OFFSET + 4] != b"NCCH":
-        return ""
-    title = data[_NCCH_TITLE_OFFSET:_NCCH_TITLE_OFFSET + 8][::-1].hex()
-    return title if title.startswith("0004") else ""
+        return b""
+    return data
 
 
 def xci_full_size(data):

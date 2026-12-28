@@ -136,6 +136,7 @@ const DIR_UP = 9;
 
 const DOLPHIN_CONSOLES = ["GameCube", "Wii"];
 const GBA_SYSTEM = 5;
+const N3DS_SYSTEM = 62;
 const LINK_INSTALLS: Record<string, { core: string; name: string }> = {
     link_needs_gambatte: { core: "gambatte", name: "Gambatte" },
     link_needs_gpsp: { core: "gpsp", name: "gpSP" },
@@ -560,6 +561,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const roomCore = hosted?.core ?? joined?.room.core ?? local?.core ?? "";
     const runsPpsspp = roomCore === "ppsspp" || roomCore === "ppsspp-standalone";
     const runsRmg = mp.mode === "couch" && roomCore === "rmg-standalone";
+    const runs3ds = (hosted?.systemId ?? joined?.room.systemId
+        ?? mp.games?.find((game) => game.gameId === mp.gameId)?.systemId) === N3DS_SYSTEM;
     const pingsSaves = (hosted?.emulator ?? joined?.room.emulator ?? local?.emulator) === "retroarch"
         && (mp.mode === "couch" || roomCore === "gpsp" || roomCore === "melondsds");
     const savesOnClose = mp.mode === "couch"
@@ -890,7 +893,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         ingame: !artKnown || Boolean(shown?.imageIngame)
     };
 
-    const hostHardcore = nonRa ? "" : t(language, joined?.status?.hardcore ? "Host: Hardcore on" : "Host: Hardcore off");
+    const hostHardcore = nonRa || runs3ds ? "" : t(language, joined?.status?.hardcore ? "Host: Hardcore on" : "Host: Hardcore off");
     const hostShares = joined?.room.share && joined.room.emulator === "retroarch" ? t(language, "Controls shared") : "";
     const hostLine = [hostHardcore, hostShares].filter(Boolean).join(" · ");
 
@@ -1995,7 +1998,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         </PanelSectionRow>
     );
 
-    const showHardcore = (mp.mode === "link" || !couchGuest) && !runsRmg && !nonRa && mp.mode !== "stream";
+    const showHardcore = (mp.mode === "link" || !couchGuest) && !runsRmg && !runs3ds && !nonRa && mp.mode !== "stream";
     const showShare = mp.mode === "couch" && !joined && (hosted?.emulator ?? local?.emulator) === "retroarch";
     const showWatch = showShare || (mp.mode === "stream" && !joined);
     const showChangeGame = hosted !== null || (joined !== null && mp.mode === "link");
@@ -2431,7 +2434,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         </PanelSectionRow>
     );
     const perGameShown = !joined && (showControls || showCores || Boolean(linkMissing) || showRunsWith || showWatch || showAdapter);
-    const optionRows = (roomHasOptions || inSession) && (
+    const optionRows = (roomHasOptions || showControls || inSession) && (
         <>
             {(joined || perGameShown) && (
                 <SectionTitle label={t(language, joined ? "Options" : "Per-Game Options")} />

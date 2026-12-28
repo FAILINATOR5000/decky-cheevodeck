@@ -39,6 +39,7 @@ DOLPHIN_FLATPAK = "org.DolphinEmu.dolphin-emu"
 RMG_FLATPAK = "com.github.Rosalie241.RMG"
 AZAHAR_FLATPAK = "org.azahar_emu.Azahar"
 RMG_STANDALONE = "rmg-standalone"
+AZAHAR_STANDALONE = "azahar-standalone"
 RMG_SERVER = "CheevoDeck"
 RMG_SERVER_PORT = 45000
 RMG_AUTH = "RMG"
@@ -54,6 +55,7 @@ GB_SYSTEMS = (4, 6)
 GBA_SYSTEM = 5
 DS_SYSTEM = 18
 GAMECUBE_SYSTEM = 16
+N3DS_SYSTEM = 62
 PS1_SYSTEM = 12
 BEETLE_PSX_HW = "mednafen_psx_hw"
 WII_SYSTEM = 19
@@ -61,7 +63,7 @@ DOLPHIN_SYSTEMS = (GAMECUBE_SYSTEM, WII_SYSTEM)
 PSP_SYSTEM = 41
 
 LINK_CORES = {4: GAMBATTE, 6: GAMBATTE, GBA_SYSTEM: GPSP, DS_SYSTEM: MELONDS_DS, PSP_SYSTEM: PPSSPP_CORE,
-              GAMECUBE_SYSTEM: DOLPHIN_STANDALONE}
+              GAMECUBE_SYSTEM: DOLPHIN_STANDALONE, N3DS_SYSTEM: AZAHAR_STANDALONE}
 
 COUCH_CORES = {
     4: GAMBATTE, 6: GAMBATTE, GBA_SYSTEM: "mgba", NES_SYSTEM: "mesen", 3: "snes9x",
@@ -113,6 +115,8 @@ GBA_LINK_CODES = frozenset((
 ))
 
 GEN3_POKEMON_CODES = ("AXV", "AXP", "BPR", "BPG", "BPE")
+
+N3DS_POKEMON_CODES = (("EKJ", "EK2", "ECR", "ECL"), ("BND", "BNE", "A2A", "A2B"))
 
 GC_LAN_GAMES = {
     7693: "Mario Kart: Double Dash!!",
@@ -597,6 +601,10 @@ class RetroArch:
         if found["byCore"]:
             folder = folder / self.core_name(core)
         return [folder / f"{rom.stem}{suffix}" for suffix in (".srm", ".rtc")]
+
+
+def link_pair(first: str, second: str) -> bool:
+    return any(first[:3] in codes and second[:3] in codes for codes in (GEN3_POKEMON_CODES, *N3DS_POKEMON_CODES))
 
 
 def same_link_family(host_system: int, own_system: int) -> bool:

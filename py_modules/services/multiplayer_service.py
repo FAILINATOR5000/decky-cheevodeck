@@ -46,7 +46,8 @@ from non_ra_index_store import picked_entry
 from nearby_protocol import FrameError, clean_title, is_nonce, verify
 from notifications import emit_notification
 from services import lobby_client, lobby_tunnel
-from services.azahar_home import SUFFIX as AZAHAR_SUFFIX, AzaharHome
+from services.azahar_home import SUFFIX as AZAHAR_SUFFIX, AzaharHome, player_names, qt_value
+from services.azahar_room import ROOM_NAME as AZAHAR_ROOM_NAME, AzaharRoom
 from services.cheevo_check_service import arcade_hash
 from services.file_watcher_service import steam_game_running
 from services.round_saves import _write_real
@@ -119,6 +120,8 @@ INDEX_SETTLE_SECONDS = 30
 INDEX_CHECK_SECONDS = 3600
 
 DOLPHIN_TUNNEL_PORT = 2627
+AZAHAR_TUNNEL_PORT = 24874
+GUEST_UDP_PORTS = {proto.DOLPHIN_NETPLAY_PORT: DOLPHIN_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT: AZAHAR_TUNNEL_PORT}
 
 LIST_GRACE_SECONDS = 0.5
 PAGE_RENEW_ROUNDS = 3
@@ -207,7 +210,7 @@ HASH_WAIT_SECONDS = 900
 HASH_RETRY_SECONDS = 60
 CODE_RETRY_SECONDS = 60
 
-EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG")
+EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG", "azahar")
 GAME_AUDIO_BINARIES = (*EMULATOR_NAMES, "moonlight")
 PLAYLIST_KINDS = frozenset(("duckstation", "dolphin"))
 DIR_CACHE_MAX = 64
@@ -221,6 +224,11 @@ SAFE_CLOSE_REFUSED = ("melonds",)
 SAFE_CLOSE_WINDOW = ("azahar",)
 WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
 WINDOW_CLOSE_SECONDS = 15
+AZAHAR_WINDOW_SECONDS = 60
+AZAHAR_LINES = {
+    "failed": "Couldn't connect to the other players. Stop the game and start the round again.",
+    "lost": "The connection to the other players was lost.",
+}
 SAFE_CLOSE_WAIT_SECONDS = 10
 
 RMG_SERVER_NAME = "rmg-netplay-server"
@@ -230,7 +238,8 @@ RMG_SERVER_START_SECONDS = 3.0
 RMG_TCP_PORTS = tuple(range(session.RMG_SERVER_PORT, session.RMG_SERVER_PORT + RMG_SERVER_GAMES + 1))
 RMG_UDP_PORTS = RMG_TCP_PORTS[1:]
 PIPE_TCP_PORTS = (proto.RETROARCH_NETPLAY_PORT, proto.GAMBATTE_LINK_PORT, *RMG_TCP_PORTS)
-PIPE_UDP_PORTS = ((DOLPHIN_TUNNEL_PORT, proto.DOLPHIN_NETPLAY_PORT), *RMG_UDP_PORTS)
+PIPE_UDP_PORTS = ((DOLPHIN_TUNNEL_PORT, proto.DOLPHIN_NETPLAY_PORT), *RMG_UDP_PORTS,
+                  (AZAHAR_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT))
 SESSION_SUFFIXES = {".cfg": "retroarch", ".ini": "ppsspp", ".dolphin": "dolphin", ".rmg": "rmg"}
 GUEST_SAVES = ".saves"
 
@@ -266,6 +275,7 @@ ERROR_IN_GAME = "other_game"
 ERROR_NOT_LOBBY = "not_lobby"
 ERROR_LAUNCH_FAILED = "launch_failed"
 ERROR_RMG_SERVER = "rmg_server"
+ERROR_AZAHAR_ROOM = "azahar_room"
 ERROR_CHAT = "chat_refused"
 ERROR_NO_LOBBY = "no_lobby"
 ERROR_LOBBY_UNREACHABLE = "lobby_unreachable"
@@ -308,7 +318,7 @@ GB_SYSTEMS = session.GB_SYSTEMS
 PSP_SYSTEM = session.PSP_SYSTEM
 PS2_SYSTEM = 21
 DSI_SYSTEM = 78
-N3DS_SYSTEM = 62
+N3DS_SYSTEM = session.N3DS_SYSTEM
 N3DS_HEAD_SECONDS = 10
 MASTER_SYSTEM = 11
 PLAY_DATABASES = {**session.DATABASES, PS2_SYSTEM: ("Sony - PlayStation 2",)}
@@ -356,7 +366,7 @@ SETUP_GATES = {
     "stream_not_set_up", "stream_needs_update", "no_play_core", "emulator_missing", "retroarch_first_run", "needs_dolphin",
     "host_core_missing", "couch_core_missing", "no_couch_core", "core_cant_couch", "match_host_core",
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
-    "gpsp_too_old", "melondsds_too_old",
+    "link_needs_azahar_appimage", "azahar_first_start", "gpsp_too_old", "melondsds_too_old",
     "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
     "no_scan", "not_in_results", "rom_missing", "dolphin_game_list",
 }
@@ -370,7 +380,8 @@ STEP_ORDER = {"enable_shortcut_fallback": 0, "enable_play_shortcut_fallback": 0,
 PLANNED_GATES = {
     "stream_not_set_up", "no_shortcut", "host_core_missing", "couch_core_missing", "no_couch_core",
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
-    "gpsp_too_old", "melondsds_too_old", "no_emulator_shortcut", "no_dolphin_emulator_shortcut", "no_rmg_shortcut",
+    "link_needs_azahar_appimage", "gpsp_too_old", "melondsds_too_old",
+    "no_emulator_shortcut", "no_dolphin_emulator_shortcut", "no_rmg_shortcut",
     "duckstation_no_multiplayer", "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
     "no_play_core", "emulator_missing", "needs_dolphin", "dolphin_game_list",
 }
@@ -523,6 +534,9 @@ class MultiplayerService:
         self._azahar = AzaharHome(user_home=self._user_home, session_dir=self._session_dir,
                                   running=lambda: _running_sessions(str(self._session_dir)),
                                   stopping=lambda: self._stopping)
+        self._azahar_room = AzaharRoom(user_home=self._user_home, session_dir=self._session_dir,
+                                       room_open=self._is_room_open,
+                                       stopping=lambda: self._stopping)
         self._folder_cache = {}
         self._playlists_read = {}
         self._shader_backups = Path(runtime_dir) / SHADER_BACKUPS_DIR
@@ -619,6 +633,7 @@ class MultiplayerService:
         self._build_memo = {}
         self._code_memo = {}
         self._code_failed = {}
+        self._n3ds_memo = {}
         self._dolphin_skipped = False
         self._cable_memo = {}
         self._appimage_versions = {}
@@ -1020,7 +1035,7 @@ class MultiplayerService:
         loop = self._loop
         if server is None or loop is None or loop.is_closed():
             return False
-        ports = [(kind, DOLPHIN_TUNNEL_PORT if kind == "udp" else port, port)
+        ports = [(kind, GUEST_UDP_PORTS.get(port, port), port)
                  for kind, port in proto.tunnel_ports(mode, local["emulator"], local["core"])]
         if not ports:
             return True
@@ -2161,6 +2176,8 @@ class MultiplayerService:
             return None, "melonds_standalone", {}
         if emulator == "duckstation" and mode == "couch":
             return self._duckstation_couch_local(local, core, room, saved_core)
+        if emulator == "azahar" and mode == "link":
+            return self._azahar_link_local(local, pick["shortcut"], room is None)
         if mode == "link" and system_id == session.GBA_SYSTEM:
             local["gameCode"] = self._game_code_of(pick["real"], system_id)
             if not local["gameCode"]:
@@ -2357,6 +2374,48 @@ class MultiplayerService:
             coreBuild=self._core_build_of(ra.core_path(chosen)),
         )
         return local, None, {}
+
+    def _azahar_link_local(self, local: dict, shortcut: dict, hosting: bool):
+        def appimage(row) -> bool:
+            return session.install_type("azahar", row["exe"], row["launchOptions"], self._user_home) == "appimage"
+
+        route = {"appid": shortcut["appid"], "fallback": False, "shortcut": shortcut, "rom": local["path"]}
+        if local["fallback"] or not appimage(shortcut):
+            shortcut = self._emulator_shortcut("azahar")
+            if shortcut is None:
+                return None, "link_needs_azahar_appimage", {}
+            route = {"appid": shortcut["appid"], "fallback": True, "kind": "azahar", "rom": local["path"], "corePath": ""}
+        gate, console = self._azahar.link_check(shortcut)
+        if not gate and hosting and not self._azahar_image(shortcut):
+            gate = "link_needs_azahar_appimage"
+        if gate:
+            return None, gate, {}
+        code, download_play = self._n3ds_facts(local["real"])
+        local.update(
+            core=session.AZAHAR_STANDALONE, coreName=_emulator_label("azahar", "appimage"), shortcutCoreName="Azahar",
+            emuVersion="", install="appimage", route=route, fallback=route["fallback"], gameAppid=local["appid"],
+            appid=route["appid"], gameCode=code, downloadPlay=download_play, console=console,
+        )
+        return local, None, {}
+
+    def _azahar_image(self, shortcut) -> str:
+        if shortcut is None:
+            return ""
+        return catalog.shortcut_install("azahar", shortcut["exe"], shortcut["launchOptions"], self._user_home)[1]
+
+    def _n3ds_facts(self, path: str) -> tuple:
+        try:
+            st = os.stat(path)
+        except OSError:
+            return "", False
+        key = (path, st.st_mtime_ns, st.st_size)
+        if key in self._n3ds_memo:
+            return self._n3ds_memo[key]
+        head = _n3ds_head(path)
+        facts = (rom_headers.n3ds_code(head), rom_headers.n3ds_download_play(head))
+        if facts[0]:
+            self._n3ds_memo[key] = facts
+        return facts
 
     def _fallback_on(self) -> bool:
         overlay = self._overlay()
@@ -3446,7 +3505,7 @@ class MultiplayerService:
     def _room_controls(self, game_id: int, mode: str) -> dict:
         emulator, core, system_id, mappings, route = self._room_route(game_id, mode)
         cored = emulator == "retroarch" and bool(core)
-        azahar = mode == "stream" and self._swaps_azahar(route)
+        azahar = mode in ("stream", "link") and self._swaps_azahar(route)
         return {"stickShown": cored and system_id in session.STICK_DPAD,
                 "swapShown": azahar or (cored and session.swaps_faces(system_id)),
                 "swapEmulator": "azahar" if azahar else "",
@@ -4005,7 +4064,7 @@ class MultiplayerService:
             return None
         install = session.install_type("azahar", shortcut["exe"], shortcut["launchOptions"], self._user_home)
         sdmc = self._azahar_sdmc(install, steam_shortcuts.start_dir(shortcut["appid"], self._user_home))
-        title = _n3ds_title(local.get("real") or local.get("path") or "") if sdmc is not None else ""
+        title = rom_headers.n3ds_title(_n3ds_head(local.get("real") or local.get("path") or "")) if sdmc is not None else ""
         if not title:
             return None
         return {"gameId": local["gameId"], "systemId": local["systemId"], "emulator": "azahar", "install": install,
@@ -4017,7 +4076,7 @@ class MultiplayerService:
             return None
         config, data = folders
         storage = _ini_section(config / "qt-config.ini", "Data%20Storage")
-        chosen = _qt_value(storage, "sdmc_directory") if _qt_value(storage, "use_custom_storage") == "true" else ""
+        chosen = qt_value(storage, "sdmc_directory") if qt_value(storage, "use_custom_storage") == "true" else ""
         if not chosen:
             return data / "sdmc"
         if not os.path.isdir(chosen):
@@ -4162,15 +4221,8 @@ class MultiplayerService:
 
     def _window_close(self, action: str, pid: int, reaper: int) -> bool:
         try:
-            with open(f"/proc/{reaper}/environ", "rb") as handle:
-                display = next((value[8:].decode("ascii") for value in handle.read().split(b"\0")
-                                if value.startswith(b"DISPLAY=")), "")
-            with open(f"/proc/{pid}/status", "r", encoding="utf-8", errors="replace") as handle:
-                own_pid = next((line.split()[-1] for line in handle if line.startswith("NSpid:")), str(pid))
-            code, _out, err = subprocess_util.run_command(
-                ["/usr/bin/python3", "-I", str(WINDOW_CLOSE_SCRIPT), action, own_pid],
-                timeout=WINDOW_CLOSE_SECONDS, env={"PATH": "/usr/bin:/bin", "DISPLAY": display}, as_data_owner=True,
-            )
+            argv, env = _window_command(action, pid, reaper)
+            code, _out, err = subprocess_util.run_command(argv, timeout=WINDOW_CLOSE_SECONDS, env=env, as_data_owner=True)
         except Exception as e:
             decky.logger.warning("safe close: couldn't ask the window (%s)", type(e).__name__)
             return False
@@ -4356,6 +4408,8 @@ class MultiplayerService:
             return ("retroarch", "rmg")
         if system_id == PSP_SYSTEM and mode == "link":
             return ("ppsspp", "retroarch")
+        if system_id == N3DS_SYSTEM and mode == "link":
+            return ("azahar",)
         return ("retroarch",)
 
     def _play_kinds(self, system_id: int) -> tuple:
@@ -4545,6 +4599,9 @@ class MultiplayerService:
             elif room["systemId"] == session.DS_SYSTEM or system_id == session.DS_SYSTEM:
                 if room["systemId"] != system_id:
                     return ("different_game", {}), warnings
+            elif room["systemId"] == N3DS_SYSTEM or system_id == N3DS_SYSTEM:
+                if room["systemId"] != system_id:
+                    return ("different_game", {}), warnings
             elif room["systemId"] in GB_SYSTEMS or system_id in GB_SYSTEMS:
                 if system_id not in GB_SYSTEMS or room["systemId"] not in GB_SYSTEMS:
                     return ("link_gb_both", {}), warnings
@@ -4561,9 +4618,8 @@ class MultiplayerService:
                 if room["gameId"] == local["gameId"] and room["hash"] \
                         and self._hash_of_path(local, system_id) not in ("", room["hash"]):
                     warnings.append({"code": "revision_differs", "detail": {}})
-            gen3_pair = room["gameCode"][:3] in session.GEN3_POKEMON_CODES \
-                and local["gameCode"][:3] in session.GEN3_POKEMON_CODES
-            if mode == "link" and room["gameId"] != local["gameId"] and not gen3_pair:
+            if mode == "link" and room["gameId"] != local["gameId"] \
+                    and not session.link_pair(room["gameCode"], local["gameCode"]):
                 warnings.append({"code": "game_differs", "detail": {}})
             versions_differ = local["core"] not in proto.NETPACKET_CORES and local["emulator"] not in ("dolphin", "rmg") \
                 and _known(room["emuVersion"]) and _known(local["emuVersion"]) \
@@ -4581,6 +4637,10 @@ class MultiplayerService:
                 warnings.append({"code": "core_build_differs", "detail": {"core": room["coreName"]}})
             elif versions_differ:
                 warnings.append({"code": "version_mismatch", "detail": {}})
+
+        if mode == "link" and local["emulator"] == "azahar":
+            if local["downloadPlay"]:
+                warnings.append({"code": "n3ds_download_play", "detail": {}})
 
         if mode == "couch" and not local.get("automap") and self._mappings is not None \
                 and dolphin_game_mappings.takes_mappings(system_id, local["emulator"], local.get("install", "")) \
@@ -4622,6 +4682,16 @@ class MultiplayerService:
                 and not self._flatpak_reads_home(session.RMG_FLATPAK):
             return ("flatpak_permission", {}), warnings
         return None, warnings
+
+    def _console_marks(self, room, joined) -> list:
+        if room is not None:
+            return _room_marks(room)
+        if joined is None or joined["status"] is None:
+            return []
+        marks = list(joined["status"]["n3ds"])
+        if joined["seat"] < len(marks):
+            marks[joined["seat"]] = _console_mark(joined["row"]["room"], joined["local"])
+        return marks
 
     def _hash_of_path(self, local: dict, system_id: int) -> str:
         return self._hash_of({"hash": local["hash"], "real": local["real"]}, system_id)
@@ -6241,6 +6311,10 @@ class MultiplayerService:
             "lounge": lounge.lounge_view(room["lounge"]),
         }
 
+    def _is_room_open(self, room_id: str) -> bool:
+        room = self._room
+        return room is not None and room["id"] == room_id
+
     def _public_state(self, room: dict) -> str:
         if room["state"] == "lobby":
             return "lobby"
@@ -6253,6 +6327,8 @@ class MultiplayerService:
             return "playing"
         if room["emulator"] == "rmg":
             return "playing"
+        if room["emulator"] == "azahar":
+            return "playing" if _listening(proto.AZAHAR_ROOM_PORT, udp=True) else "starting"
         if room["where"] == "online" and room["emulator"] == "ppsspp" and room.get("pspRound") != room["round"]:
             return "playing"
         if room["emulator"] == "dolphin":
@@ -6617,6 +6693,7 @@ class MultiplayerService:
             "nra": params["nra"],
             "pads": 0,
             "rj": False,
+            "n3ds": "",
             "ip": address,
             "key": proto.seat_key(key, nc, ns, proto.dh_shared(private, opened["ga"])),
             "inbox": [],
@@ -7184,7 +7261,7 @@ class MultiplayerService:
         seat.update(seq=report["seq"], ready=report["ready"], rev=report["rev"], round=report["round"],
                     can=report["can"], reason=report["reason"], gameId=report["gameId"],
                     title=report["title"], launched=report["launched"], seatState=report["seatState"],
-                    rank=report["rank"], pads=report["pads"], rj=report["rj"])
+                    rank=report["rank"], pads=report["pads"], rj=report["rj"], n3ds=report["n3ds"])
         if room.get("streams") is not None:
             room["streams"].report(index, report["st"], report["kb"], report["uhd"])
         give = room["give"]
@@ -7293,6 +7370,9 @@ class MultiplayerService:
             body["rmg"] = room["rmgRound"]
         if room.get("pspRound"):
             body["psp"] = room["pspRound"]
+        marks = _room_marks(room)
+        if any(marks):
+            body["n3ds"] = marks
         if room["uhd"] and room["mode"] == "stream":
             body["uhd"] = True
         cred = room.get("turn", {}).get(index)
@@ -8305,9 +8385,10 @@ class MultiplayerService:
         game_id = local["gameId"] if local else 0
         if is_non_ra_game(game_id) and not joined["row"].get("nra"):
             game_id = 0
+        console = _console_mark(joined["row"]["room"], local)
         said = (joined["ready"], joined["readyRev"], joined["readyRound"], joined["can"], reason,
                 game_id, local["title"] if local else "", joined["launched"], joined["hardcore"],
-                joined["seatState"], rank, joined["uhd"], self._pads, joined["rejoining"])
+                joined["seatState"], rank, joined["uhd"], self._pads, joined["rejoining"], console)
         if said != joined["said"]:
             joined["said"] = said
             joined["seq"] += 1
@@ -8328,6 +8409,7 @@ class MultiplayerService:
             title=local["title"] if local else "", launched=joined["launched"], hardcore=joined["hardcore"],
             seat_state=joined["seatState"], st=state, kb=kb, rank=rank,
             uhd=joined["uhd"] and joined["row"]["mode"] == "stream", pads=self._pads, rj=joined["rejoining"],
+            n3ds=console,
         )
 
     @_in_one_pass
@@ -8483,7 +8565,7 @@ class MultiplayerService:
             "seat": joined["seat"],
             "ip": joined["ip"],
             "status": {name: value for name, value in status.items()
-                       if name not in ("inbox", "voice", "turn", "stream", "pipe")}
+                       if name not in ("inbox", "voice", "turn", "stream", "pipe", "n3ds")}
                       if status else None,
             "launched": joined["launched"],
             "error": joined["error"],
@@ -8627,6 +8709,11 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_RMG_SERVER}
         if local["emulator"] == "rmg" and room is not None and where == "online":
             room["rmgRound"] = room["round"] if self._rmg_round_here(room) else 0
+        if local["emulator"] == "azahar" and room is None:
+            self._azahar_room.end()
+        elif local["emulator"] == "azahar" and not self._azahar_room.start(
+                self._azahar_image(self._route_shortcut(local["route"])), room["id"]):
+            return {"ok": False, "error": ERROR_AZAHAR_ROOM}
         rmg_here = local["emulator"] == "rmg" and where == "online" and (
             room["rmgRound"] == room["round"] if room is not None else status["rmg"] == status["round"])
         if held is not None:
@@ -8766,6 +8853,16 @@ class MultiplayerService:
                 self._build_rmg_home(home, local, nick, rmg_server, rom)
                 files = [home]
                 options = session.rmg_launch_options(original, local["install"], home)
+            elif local["emulator"] == "azahar":
+                shortcut = self._route_shortcut(local["route"])
+                swap = self._azahar_swap(local["gameId"], local["route"], "faceSwap")
+                home = self._azahar.build(sid, shortcut, swap, self._azahar_link(room, joined, local, relayed, host_ip))
+                if home is None:
+                    raise OSError("no settings to join the room with")
+                files = [home]
+                options = self._azahar.launch_options(original, _route_args(local["route"]), shortcut, home, local["path"])
+                if swap:
+                    _log_azahar_swap("multiplayer", swap)
             else:
                 ini_path = self._session_dir / f"session-{sid}.ini"
                 text = session.ppsspp_session(role=role, host_ip=host_ip, nick=nick,
@@ -8785,8 +8882,11 @@ class MultiplayerService:
                 self._fill_save(fill_path, local["core"], local["systemId"], local["title"])
             rename = _status_title(local["title"], name) if local["fallback"] else ""
             self._write_restore(local["appid"], original, sid, name=name, renamed=rename)
+            if unlaunched:
+                self._azahar.finish_soon(stale["id"])
         except OSError as e:
             decky.logger.warning("multiplayer: couldn't write the session files (%s)", type(e).__name__)
+            self._azahar.finish_soon(sid)
             if save_dir is not None:
                 self._abandon_round_saves(sid)
             if clock_held:
@@ -8819,7 +8919,7 @@ class MultiplayerService:
             "wiiNand": wii_nand,
             "backup": backup,
         }
-        if local["emulator"] != "rmg":
+        if local["emulator"] not in ("rmg", "azahar"):
             options = session.compose_launch_options(original, args)
         if hidden is not None:
             options = session.hide_pad_names(options)
@@ -8835,6 +8935,22 @@ class MultiplayerService:
             "inputProfile": bool(rename) and self._input_profile_on(),
             **(hidden or {}),
         }
+
+    def _azahar_link(self, room, joined, local: dict, relayed: bool, host_ip: str) -> dict:
+        if room is not None:
+            seat, address = 0, "127.0.0.1"
+            users = [taken["name"] if taken else "" for taken in room["seats"]]
+        else:
+            seat, address = joined["seat"], host_ip
+            users = joined["status"]["members"]
+        if seat >= len(users):
+            raise OSError("the host's list of players has no place for this one")
+        marks = self._console_marks(room, joined)
+        shared = bool(marks[seat]) and marks[seat] in marks[:seat]
+        if shared:
+            decky.logger.info("azahar: another device here uses the same 3DS, joining with a stand-in id")
+        return {"address": address, "port": AZAHAR_TUNNEL_PORT if relayed else proto.AZAHAR_ROOM_PORT,
+                "name": player_names(users)[seat], "standIn": self._machine_id() if shared else "", "rom": local["path"]}
 
     def _prepare_moonlight(self, local: dict, original: str, screen: str, name: str) -> dict:
         joined = self._joined
@@ -9504,7 +9620,7 @@ class MultiplayerService:
             await self._follow_steam_game(current)
             return
         needle = str(current["files"][0])
-        pid = await asyncio.to_thread(self._find_emulator, needle, ARGV_SECONDS, current["emulator"] == "rmg")
+        pid = await asyncio.to_thread(self._find_emulator, needle, ARGV_SECONDS, current["emulator"] in ("rmg", "azahar"))
         if self._session is not current:
             return
         if pid is None:
@@ -9522,6 +9638,8 @@ class MultiplayerService:
                     "mode": current.get("mode", "")})
         if current["emulator"] in ("dolphin", "rmg") and current.get("mode") == "couch":
             self._notify_steps(current["role"], current["emulator"])
+        if current["emulator"] == "azahar":
+            threading.Thread(target=self._join_azahar_room, args=(current, needle), name="azahar-join", daemon=True).start()
         if current.get("savePort"):
             self._spawn(self._ping_saves(current))
         await asyncio.to_thread(self._wait_exit, pid)
@@ -9538,6 +9656,46 @@ class MultiplayerService:
                 await asyncio.to_thread(wii_saves.dolphin_gone)
             await self._end_backup(current)
             self._finish(current)
+
+    def _join_azahar_room(self, current: dict, needle: str) -> None:
+        try:
+            deadline = time.monotonic() + AZAHAR_WINDOW_SECONDS
+            pids = []
+            while not pids and time.monotonic() < deadline and not current["exited"] and not self._stopping:
+                pids = [pid for pid, name in _processes_naming(needle, True) if name == "azahar"]
+                if not pids:
+                    time.sleep(0.5)
+            if pids:
+                argv, env = _window_command("join", min(pids), next(iter(_launch_reapers(current["appid"])), 0),
+                                            AZAHAR_ROOM_NAME)
+                owner = child_owner()
+                with subprocess.Popen(
+                    argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env,
+                    user=owner[0] if owner else None, group=owner[1] if owner else None,
+                    extra_groups=[] if owner else None, start_new_session=True,
+                ) as proc:
+                    for line in proc.stdout:
+                        self._azahar_said(current, line.strip())
+            else:
+                self._azahar_said(current, "failed")
+        except (OSError, ValueError) as e:
+            decky.logger.warning("azahar: couldn't join the room (%s)", type(e).__name__)
+            self._azahar_said(current, "failed")
+
+    def _azahar_said(self, current: dict, word: str) -> None:
+        if current["exited"] or self._stopping:
+            return
+        decky.logger.info("azahar: joining the room, %s", word)
+        if word in AZAHAR_LINES:
+            emit_notification(
+                ntype="system",
+                settings_store=self._settings_store,
+                event_loop=self._loop,
+                title_key="Play Together",
+                line_key=AZAHAR_LINES[word],
+                force_toast=True,
+                dnd_exempt=True,
+            )
 
     async def _follow_steam_game(self, current: dict) -> None:
         reaper = 0
@@ -10022,6 +10180,8 @@ class MultiplayerService:
     def _drop_unlaunched(self, current: dict) -> None:
         self._session = None
         self._remove_session_files(current["id"])
+        if current["id"] not in self._restore_sessions():
+            self._azahar.finish_soon(current["id"])
         self._abandon_round_saves(current["id"])
         if current.pop("clockHeld", False):
             self._clock.put_back()
@@ -10409,6 +10569,7 @@ class MultiplayerService:
             if not self._session_dir.is_dir():
                 return
             self._azahar.finish_leftovers(self._restore_sessions())
+            self._azahar_room.adopt()
             running = _running_sessions(str(self._session_dir))
             keep = running | self._restore_sessions()
             for entry in self._session_dir.iterdir():
@@ -10558,29 +10719,20 @@ def _read_quietly(path: Path):
         return None
 
 
-def _n3ds_title(rom: str) -> str:
+def _n3ds_head(rom: str) -> bytes:
     start = rom_headers.z3ds_start(rom)
     if start is None:
         try:
             with open(rom, "rb") as handle:
-                return rom_headers.n3ds_title(handle.read(rom_headers.N3DS_HEAD_BYTES))
+                return handle.read(rom_headers.N3DS_HEAD_BYTES)
         except OSError:
-            return ""
+            return b""
     _code, out, _err = subprocess_util.run_command(
         ["sh", "-c", 'tail -c "+$1" -- "$2" | zstd -dqc | head -c "$3" | base64 -w0',
          "sh", str(start + 1), rom, str(rom_headers.N3DS_HEAD_BYTES)],
         timeout=N3DS_HEAD_SECONDS, as_data_owner=True,
     )
-    return rom_headers.n3ds_title(base64.b64decode(out))
-
-
-def _qt_value(values: dict, key: str) -> str:
-    if values.get(f"{key}\\default") == "true":
-        return ""
-    value = values.get(key, "")
-    if len(value) > 1 and value[0] == value[-1] == '"':
-        value = value[1:-1]
-    return re.sub(r'\\(["\\])', r"\1", value)
+    return base64.b64decode(out)
 
 
 def _ini_section(path: Path, name: str) -> dict:
@@ -10598,6 +10750,16 @@ def _ini_section(path: Path, name: str) -> dict:
     except OSError:
         return {}
     return values
+
+
+def _window_command(action: str, pid: int, reaper: int, *more) -> tuple:
+    with open(f"/proc/{reaper}/environ", "rb") as handle:
+        display = next((value[8:].decode("ascii") for value in handle.read().split(b"\0")
+                        if value.startswith(b"DISPLAY=")), "")
+    with open(f"/proc/{pid}/status", "r", encoding="utf-8", errors="replace") as handle:
+        own_pid = next((line.split()[-1] for line in handle if line.startswith("NSpid:")), str(pid))
+    return (["/usr/bin/python3", "-I", str(WINDOW_CLOSE_SCRIPT), action, own_pid, *more],
+            {"PATH": "/usr/bin:/bin", "DISPLAY": display})
 
 
 def _is_reaper(pid: int) -> bool:
@@ -10880,6 +11042,17 @@ def _route_emulator(route: dict):
     detected = session.detect(route["shortcut"]["exe"], route["shortcut"]["launchOptions"])
     emulator = detected["emulator"] if detected else ""
     return emulator, route.get("core") or (detected["core"] if detected and emulator == "retroarch" else "")
+
+
+def _console_mark(room_id: str, local) -> str:
+    return proto.console_mark(room_id, local.get("console", "")) if local is not None else ""
+
+
+def _room_marks(room: dict) -> list:
+    if room["emulator"] != "azahar" or room["mode"] != "link":
+        return []
+    return [_console_mark(room["id"], room["local"]) if index == 0 else seat["n3ds"] if seat is not None else ""
+            for index, seat in enumerate(room["seats"])]
 
 
 def _known(version: str) -> bool:
