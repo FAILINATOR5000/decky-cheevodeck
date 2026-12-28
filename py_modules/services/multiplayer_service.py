@@ -222,6 +222,7 @@ SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-
               "azahar": "azahar"}
 SAFE_CLOSE_REFUSED = ("melonds",)
 SAFE_CLOSE_WINDOW = ("azahar",)
+SAFE_CLOSE_QUESTION = ("dolphin", "rmg")
 WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
 WINDOW_CLOSE_SECONDS = 15
 AZAHAR_WINDOW_SECONDS = 60
@@ -4219,9 +4220,9 @@ class MultiplayerService:
             return {"ok": False, "error": "unsupported", "emulator": target["kind"]}
         return {"ok": True}
 
-    def _window_close(self, action: str, pid: int, reaper: int) -> bool:
+    def _window_close(self, action: str, pid: int, reaper: int, *more) -> bool:
         try:
-            argv, env = _window_command(action, pid, reaper)
+            argv, env = _window_command(action, pid, reaper, *more)
             code, _out, err = subprocess_util.run_command(argv, timeout=WINDOW_CLOSE_SECONDS, env=env, as_data_owner=True)
         except Exception as e:
             decky.logger.warning("safe close: couldn't ask the window (%s)", type(e).__name__)
@@ -4251,6 +4252,8 @@ class MultiplayerService:
             if kind in SAFE_CLOSE_WINDOW:
                 decky.logger.info("safe close: closing the window of %s pid %s (app %s)", kind, pid, appid)
                 self._window_close("close", pid, target["reaper"])
+            elif kind in SAFE_CLOSE_QUESTION and self._window_close("quit", pid, target["reaper"], str(pid)):
+                decky.logger.info("safe close: asked %s pid %s to quit (app %s)", kind, pid, appid)
             else:
                 decky.logger.info("safe close: SIGTERM to %s pid %s (app %s)", kind, pid, appid)
                 try:

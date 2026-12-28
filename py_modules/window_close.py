@@ -1,4 +1,5 @@
 import os
+import signal
 import socket
 import struct
 import sys
@@ -13,6 +14,7 @@ RETURN = 36
 F19 = 197
 DIALOG_SECONDS = 1
 QUESTION_SECONDS = 6
+FOCUS_SECONDS = 1
 LOOK_SECONDS = 0.1
 GAME_WINDOW_SECONDS = 60
 KEY_SECONDS = 3
@@ -98,6 +100,9 @@ class Display:
                 if self.numbers(window, "_NET_WM_PID") == [pid] and self._shown(window)
                 and self.atom("WM_DELETE_WINDOW") in self.numbers(window, "WM_PROTOCOLS")]
 
+    def focus(self) -> int:
+        return struct.unpack_from("<I", self._ask(struct.pack("<BxH", 43, 1)), 8)[0]
+
     def _send(self, window: int, mask: int, event: bytes) -> None:
         self._request(struct.pack("<BBHII", 25, 0, 11, window, mask) + event)
         self._ask(struct.pack("<BxH", 43, 1))
@@ -135,7 +140,7 @@ def _close_dialogs(display: Display, pid: int, dialogs: list) -> None:
         _wait(lambda: not left(), DIALOG_SECONDS)
 
 
-def _answer(display: Display, pid: int, asked: list) -> None:
+def _answer(display: Display, pid: int, asked: list, keys: tuple) -> None:
     question = []
 
     def answered() -> bool:
@@ -146,8 +151,9 @@ def _answer(display: Display, pid: int, asked: list) -> None:
         return bool(question) or not shown
 
     if _wait(answered, QUESTION_SECONDS) and question:
-        display.press(question[0], TAB)
-        display.press(question[0], RETURN)
+        _wait(lambda: display.focus() == question[0], FOCUS_SECONDS)
+        for key in keys:
+            display.press(question[0], key)
 
 
 class RoomJoin:
@@ -272,7 +278,13 @@ def main() -> int:
                 _close_dialogs(display, pid, dialogs)
             for window in games:
                 display.close(window)
-            _answer(display, pid, games)
+            _answer(display, pid, games, (TAB, RETURN))
+        except (OSError, struct.error):
+            pass
+    if action == "quit":
+        os.kill(int(sys.argv[3]), signal.SIGTERM)
+        try:
+            _answer(display, pid, windows, (RETURN,))
         except (OSError, struct.error):
             pass
     return 0
