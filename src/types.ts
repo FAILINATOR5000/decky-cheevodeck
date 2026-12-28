@@ -3531,7 +3531,7 @@ export type FixChoice = {
 
 export type FixStep = {
     do: "install_core" | "update_core" | "install_emulator" | "update_emulator" | "add_to_steam" | "enable_shortcut_fallback"
-        | "enable_play_shortcut_fallback" | "setup_streaming" | "pick_game_file" | "add_dolphin_folder";
+        | "enable_play_shortcut_fallback" | "setup_streaming" | "pick_game_file";
     where: "backend" | "client";
     core?: string;
     name?: string;

@@ -225,11 +225,14 @@ SAFE_CLOSE_WINDOW = ("azahar",)
 SAFE_CLOSE_QUESTION = ("dolphin", "rmg")
 WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
 WINDOW_CLOSE_SECONDS = 15
-AZAHAR_WINDOW_SECONDS = 60
+EMULATOR_WINDOW_SECONDS = 60
 AZAHAR_LINES = {
     "failed": "Couldn't connect. Start again.",
     "lost": "Lost connection to the players",
 }
+NETPLAY_WAIT_SECONDS = 60
+NETPLAY_HEARD_SECONDS = 20
+NETPLAY_CLOSING_SECONDS = 10
 SAFE_CLOSE_WAIT_SECONDS = 10
 
 RMG_SERVER_NAME = "rmg-netplay-server"
@@ -243,6 +246,7 @@ PIPE_UDP_PORTS = ((DOLPHIN_TUNNEL_PORT, proto.DOLPHIN_NETPLAY_PORT), *RMG_UDP_PO
                   (AZAHAR_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT))
 SESSION_SUFFIXES = {".cfg": "retroarch", ".ini": "ppsspp", ".dolphin": "dolphin", ".rmg": "rmg"}
 GUEST_SAVES = ".saves"
+ROUND_GAMES = ".games"
 
 ERROR_NOT_GAME_MODE = "not_game_mode"
 ERROR_NO_ACCOUNT = "no_account"
@@ -369,7 +373,7 @@ SETUP_GATES = {
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
     "link_needs_azahar_appimage", "azahar_first_start", "gpsp_too_old", "melondsds_too_old",
     "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
-    "no_scan", "not_in_results", "rom_missing", "dolphin_game_list",
+    "no_scan", "not_in_results", "rom_missing",
 }
 VERSION_GATES = {"dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch"}
 PICK_GATES = {"no_scan", "not_in_results", "rom_missing"}
@@ -377,14 +381,14 @@ PICK_STEP = {"do": "pick_game_file", "where": "client"}
 PLAN_STAGES = 6
 STEP_ORDER = {"enable_shortcut_fallback": 0, "enable_play_shortcut_fallback": 0, "setup_streaming": 0,
               "install_emulator": 1, "update_emulator": 1, "add_to_steam": 2, "install_core": 3, "update_core": 3,
-              "add_dolphin_folder": 3, "pick_game_file": 4}
+              "pick_game_file": 4}
 PLANNED_GATES = {
     "stream_not_set_up", "no_shortcut", "host_core_missing", "couch_core_missing", "no_couch_core",
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
     "link_needs_azahar_appimage", "gpsp_too_old", "melondsds_too_old",
     "no_emulator_shortcut", "no_dolphin_emulator_shortcut", "no_rmg_shortcut",
     "duckstation_no_multiplayer", "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
-    "no_play_core", "emulator_missing", "needs_dolphin", "dolphin_game_list",
+    "no_play_core", "emulator_missing", "needs_dolphin",
 }
 ROUND_KINDS = {"link": "pt_round_link", "couch": "pt_round_couch", "stream": "pt_round_stream"}
 LOUNGE_WIN_KINDS = {"ttt": "pt_win_ttt", "c4": "pt_win_c4", "rev": "pt_win_rev", "chk": "pt_win_chk"}
@@ -400,7 +404,6 @@ class _Overlay:
         self.cores = set()
         self.versions = {}
         self.files = set()
-        self.dolphin_folders = set()
 
 
 class _RetroArchAfter(session.RetroArch):
@@ -2311,10 +2314,6 @@ class MultiplayerService:
         local["vehicles"] = self._emulator_count("dolphin")
         if emulator is None:
             return None, "no_dolphin_emulator_shortcut", {"install": install}
-        folder = session.dolphin_missing_folder(self._user_home, install, pick["real"])
-        overlay = self._overlay()
-        if folder and not (overlay is not None and folder in overlay.dolphin_folders):
-            return None, "dolphin_game_list", {"folder": folder, "install": install}
         disc = rom_headers.disc_game_id(pick["real"])
         local.update(core=session.DOLPHIN_STANDALONE, coreName=_emulator_label("dolphin", install),
                      shortcutCoreName="Dolphin",
@@ -4895,8 +4894,6 @@ class MultiplayerService:
                 overlay.versions[key] = str(detail.get("version") or "")
             elif do == "add_to_steam":
                 overlay.shortcuts.append(_planned_shortcut(step, len(overlay.shortcuts)))
-            elif do == "add_dolphin_folder":
-                overlay.dolphin_folders.add(step["folder"])
 
     def _redecide(self, joined: dict, always: bool = False) -> None:
         changed = self._emulators.changed if self._emulators is not None else 0
@@ -5847,6 +5844,7 @@ class MultiplayerService:
         self._stop_announce_timer(room)
         self._tell_voice_room()
         self._closed_reason = reason
+        self._netplay_leave()
         self._host_tunnels.close()
         if room.get("streams") is not None:
             room["streams"].close()
@@ -6416,14 +6414,12 @@ class MultiplayerService:
                 if waiting:
                     decky.logger.info("multiplayer: seats %s never launched, no longer waiting for them", waiting)
                     room["roster"] = [index for index in room["roster"] if index not in waiting]
+        self._netplay_go(room)
 
         self._announce()
 
-    def _notify_steps(self, role: str, emulator: str) -> None:
-        if emulator == "rmg":
-            line = "Create Session in RMG Netplay" if role == "host" else "Join in RMG Netplay"
-        else:
-            line = "Host in NetPlay" if role == "host" else "Connect in NetPlay"
+    def _notify_steps(self, role: str) -> None:
+        line = "Create Session in RMG Netplay" if role == "host" else "Join in RMG Netplay"
         emit_notification(
             ntype="system",
             settings_store=self._settings_store,
@@ -6442,6 +6438,7 @@ class MultiplayerService:
         room["playingSince"] = None
         room["give"] = None
         room["giveBack"] = None
+        self._netplay_leave()
         if error:
             room["lastStart"] = {"round": room["round"], "ok": False, "error": error}
         decky.logger.info("multiplayer: the room is back in the lobby%s", f" ({error})" if error else "")
@@ -6697,6 +6694,7 @@ class MultiplayerService:
             "pads": 0,
             "rj": False,
             "n3ds": "",
+            "np": 0,
             "ip": address,
             "key": proto.seat_key(key, nc, ns, proto.dh_shared(private, opened["ga"])),
             "inbox": [],
@@ -6823,6 +6821,7 @@ class MultiplayerService:
             self._announce()
             return
         self._take_report(room, index, seat, proto.read_report(message.get("p")))
+        self._netplay_go(room)
         seat["since"] = proto.chat_since(message.get("p"))
         delivered = proto.inbox_since(message.get("p"))
         seat["inbox"] = [item for item in seat["inbox"] if item["seq"] > delivered]
@@ -7261,12 +7260,16 @@ class MultiplayerService:
         if report is None or report["seq"] <= seat["seq"]:
             return
         was_ready = self._seat_ready(room, seat)
+        quit_game = seat["launched"] and not report["launched"]
         seat.update(seq=report["seq"], ready=report["ready"], rev=report["rev"], round=report["round"],
                     can=report["can"], reason=report["reason"], gameId=report["gameId"],
                     title=report["title"], launched=report["launched"], seatState=report["seatState"],
-                    rank=report["rank"], pads=report["pads"], rj=report["rj"], n3ds=report["n3ds"])
+                    rank=report["rank"], pads=report["pads"], rj=report["rj"], n3ds=report["n3ds"], np=report["np"])
         if room.get("streams") is not None:
             room["streams"].report(index, report["st"], report["kb"], report["uhd"])
+        current = self._session
+        if quit_game and current is not None and current.get("netplay"):
+            self._roster_left(room, index)
         give = room["give"]
         if give is not None and give["seat"] == index and not seat["launched"] and not seat["rj"]:
             self._give_back(room, "left")
@@ -7527,6 +7530,7 @@ class MultiplayerService:
         if not room["roster"] and room["state"] != "lobby" and (current is None or not current["started"]):
             decky.logger.info("multiplayer: everyone in the start left before the game, back to the lobby")
             self._back_to_lobby(room)
+        self._netplay_go(room)
 
     async def _collect(self, packet: bytes, read) -> dict:
         found = {}
@@ -8142,6 +8146,7 @@ class MultiplayerService:
                 and (status["state"] == "lobby" or status["round"] != joined["launchedRound"])
                 and joined["hostLeftRound"] != joined["launchedRound"]):
             joined["hostLeftRound"] = joined["launchedRound"]
+            self._netplay_leave()
             couch = joined["row"]["mode"] == "couch"
             decky.logger.info("multiplayer: the host's round is over while this guest is still in it")
             emit_notification(
@@ -8389,9 +8394,12 @@ class MultiplayerService:
         if is_non_ra_game(game_id) and not joined["row"].get("nra"):
             game_id = 0
         console = _console_mark(joined["row"]["room"], local)
+        current = self._session
+        in_session = current is not None and current.get("netplay") in ("in", "playing")
+        netplay = joined["launchedRound"] if joined["launched"] and in_session else 0
         said = (joined["ready"], joined["readyRev"], joined["readyRound"], joined["can"], reason,
                 game_id, local["title"] if local else "", joined["launched"], joined["hardcore"],
-                joined["seatState"], rank, joined["uhd"], self._pads, joined["rejoining"], console)
+                joined["seatState"], rank, joined["uhd"], self._pads, joined["rejoining"], console, netplay)
         if said != joined["said"]:
             joined["said"] = said
             joined["seq"] += 1
@@ -8412,7 +8420,7 @@ class MultiplayerService:
             title=local["title"] if local else "", launched=joined["launched"], hardcore=joined["hardcore"],
             seat_state=joined["seatState"], st=state, kb=kb, rank=rank,
             uhd=joined["uhd"] and joined["row"]["mode"] == "stream", pads=self._pads, rj=joined["rejoining"],
-            n3ds=console,
+            n3ds=console, np=netplay,
         )
 
     @_in_one_pass
@@ -8530,6 +8538,7 @@ class MultiplayerService:
         self._tell_voice_room()
         self._steady_release_if_idle()
         self._closed_reason = reason
+        self._netplay_leave()
         self._close_guest_tunnels()
         if joined.get("gpipe") is not None:
             joined["gpipe"].close()
@@ -8836,8 +8845,12 @@ class MultiplayerService:
                                     "code": local["gameCode"]}
                 fake_hdr = self._fake_hdr(local["gameId"], local["install"], rom, "multiplayer")
                 if mode == "couch":
+                    games = self._session_dir / f"session-{sid}{ROUND_GAMES}"
+                    self._link_round_games(games, local)
+                    files.append(games)
                     args = session.dolphin_netplay_args(
                         host_ip=own_ip if role == "host" else host_ip, nick=nick, hardcore=hardcore, marker=marker,
+                        games=games,
                         connect_port=DOLPHIN_TUNNEL_PORT if relayed else proto.DOLPHIN_NETPLAY_PORT,
                         fake_hdr=fake_hdr,
                     )
@@ -8924,6 +8937,8 @@ class MultiplayerService:
         }
         if local["emulator"] not in ("rmg", "azahar"):
             options = session.compose_launch_options(original, args)
+        if local["emulator"] == "dolphin" and mode == "couch":
+            options = session.dolphin_english(options)
         if hidden is not None:
             options = session.hide_pad_names(options)
         decky.logger.info("multiplayer: session %s ready for %s as %s", sid, mode, role)
@@ -8938,6 +8953,23 @@ class MultiplayerService:
             "inputProfile": bool(rename) and self._input_profile_on(),
             **(hidden or {}),
         }
+
+    def _link_round_games(self, folder: Path, local: dict) -> None:
+        ensure_dir(folder)
+        chown_to_data_owner(folder)
+        paths = [local["path"]]
+        game = (self._library() or {}).get(local["gameId"])
+        if game is not None:
+            entries = next((entries for _key, entries in self._game_versions(game)
+                            if any(entry["path"] == local["path"] for entry in entries)), game["paths"])
+            discs = self._launch_discs(game, entries)
+            position = discs["files"].get(os.path.realpath(local["path"])) if discs is not None else None
+            if position is not None:
+                paths.extend(path for path, at in zip(discs["paths"], discs["positions"], strict=True) if at > position)
+        for path in paths:
+            link = folder / os.path.basename(path)
+            if not link.is_symlink():
+                link.symlink_to(path)
 
     def _azahar_link(self, room, joined, local: dict, relayed: bool, host_ip: str) -> dict:
         if room is not None:
@@ -9639,8 +9671,10 @@ class MultiplayerService:
         self._follow_backups(current)
         self._emit({"state": "playing", "session": current["id"], "emulator": current["emulator"],
                     "mode": current.get("mode", "")})
-        if current["emulator"] in ("dolphin", "rmg") and current.get("mode") == "couch":
-            self._notify_steps(current["role"], current["emulator"])
+        if current["emulator"] == "rmg" and current.get("mode") == "couch":
+            self._notify_steps(current["role"])
+        if current["emulator"] == "dolphin" and current.get("mode") == "couch":
+            threading.Thread(target=self._work_netplay, args=(current, needle), name="netplay", daemon=True).start()
         if current["emulator"] == "azahar":
             threading.Thread(target=self._join_azahar_room, args=(current, needle), name="azahar-join", daemon=True).start()
         if current.get("savePort"):
@@ -9662,21 +9696,9 @@ class MultiplayerService:
 
     def _join_azahar_room(self, current: dict, needle: str) -> None:
         try:
-            deadline = time.monotonic() + AZAHAR_WINDOW_SECONDS
-            pids = []
-            while not pids and time.monotonic() < deadline and not current["exited"] and not self._stopping:
-                pids = [pid for pid, name in _processes_naming(needle, True) if name == "azahar"]
-                if not pids:
-                    time.sleep(0.5)
-            if pids:
-                argv, env = _window_command("join", min(pids), next(iter(_launch_reapers(current["appid"])), 0),
-                                            AZAHAR_ROOM_NAME)
-                owner = child_owner()
-                with subprocess.Popen(
-                    argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env,
-                    user=owner[0] if owner else None, group=owner[1] if owner else None,
-                    extra_groups=[] if owner else None, start_new_session=True,
-                ) as proc:
+            pid = self._emulator_pid(current, needle, "azahar")
+            if pid:
+                with self._window_helper(current, "join", pid, AZAHAR_ROOM_NAME) as proc:
                     for line in proc.stdout:
                         self._azahar_said(current, line.strip())
             else:
@@ -9690,15 +9712,124 @@ class MultiplayerService:
             return
         decky.logger.info("azahar: joining the room, %s", word)
         if word in AZAHAR_LINES:
-            emit_notification(
-                ntype="system",
-                settings_store=self._settings_store,
-                event_loop=self._loop,
-                title_key="Error",
-                line_key=AZAHAR_LINES[word],
-                force_toast=True,
-                dnd_exempt=True,
-            )
+            self._toast_error(AZAHAR_LINES[word])
+
+    def _emulator_pid(self, current: dict, needle: str, program: str) -> int:
+        deadline = time.monotonic() + EMULATOR_WINDOW_SECONDS
+        while time.monotonic() < deadline and not current["exited"] and not self._stopping:
+            pids = [pid for pid, name in _processes_naming(needle, True) if name == program]
+            if pids:
+                return min(pids)
+            time.sleep(0.5)
+        return 0
+
+    def _window_helper(self, current: dict, action: str, pid: int, *more, stdin=subprocess.DEVNULL):
+        argv, env = _window_command(action, pid, next(iter(_launch_reapers(current["appid"])), 0), *more)
+        owner = child_owner()
+        return subprocess.Popen(
+            argv, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env,
+            user=owner[0] if owner else None, group=owner[1] if owner else None,
+            extra_groups=[] if owner else None, start_new_session=True,
+        )
+
+    def _toast_error(self, line: str) -> None:
+        emit_notification(
+            ntype="system",
+            settings_store=self._settings_store,
+            event_loop=self._loop,
+            title_key="Error",
+            line_key=line,
+            force_toast=True,
+            dnd_exempt=True,
+        )
+
+    def _work_netplay(self, current: dict, needle: str) -> None:
+        pid = 0
+        try:
+            pid = self._emulator_pid(current, needle, "dolphin-emu")
+            if pid:
+                with self._window_helper(current, "netplay", pid, str(pid), "dolphin", current["role"],
+                                         stdin=subprocess.PIPE) as proc:
+                    current["netplayPipe"] = proc.stdin
+                    if current.get("netplayLeft"):
+                        proc.stdin.close()
+                    for line in proc.stdout:
+                        self._on_loop(self._netplay_said, current, line.strip())
+        except (OSError, ValueError) as e:
+            decky.logger.warning("netplay: the helper stopped (%s)", type(e).__name__)
+        finally:
+            deadline = time.monotonic() + NETPLAY_CLOSING_SECONDS
+            while pid and os.path.exists(f"/proc/{pid}") and time.monotonic() < deadline:
+                time.sleep(0.5)
+            if not pid or os.path.exists(f"/proc/{pid}"):
+                self._on_loop(self._netplay_said, current, "")
+
+    def _on_loop(self, call, *args) -> None:
+        loop = self._loop
+        if loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(call, *args)
+
+    def _netplay_said(self, current: dict, word: str) -> None:
+        if current["exited"] or current.get("netplayLeft") or self._stopping:
+            return
+        if not word:
+            if current.get("netplay") in ("failed", "playing"):
+                return
+            word = "failed"
+        decky.logger.info("netplay: %s", word)
+        current["netplay"] = word
+        if word == "failed":
+            self._toast_error("Open Before You Play for help")
+        room, joined = self._room, self._joined
+        if word == "open" and room is not None:
+            if not current.get("netplayOpened"):
+                current["netplayOpened"] = True
+                self._loop.call_later(NETPLAY_WAIT_SECONDS, self._netplay_waited, room, current)
+            self._netplay_go(room)
+        if word in ("in", "out") and joined is not None:
+            self._spawn(self._ask(joined, "status"))
+
+    def _netplay_go(self, room: dict) -> None:
+        current = self._session
+        if current is None or current.get("netplay") != "open" or current.get("netplayWent") or room["state"] == "lobby":
+            return
+        seats = [room["seats"][index] for index in room["roster"]]
+        now = _boot_clock()
+        if not seats or any(seat is None or seat["np"] != room["round"] or now - seat["last"] > NETPLAY_HEARD_SECONDS
+                            for seat in seats):
+            return
+        current["netplayWent"] = True
+        decky.logger.info("netplay: everyone is in, starting the game")
+        try:
+            current["netplayPipe"].write("go\n")
+            current["netplayPipe"].flush()
+        except (OSError, ValueError) as e:
+            decky.logger.warning("netplay: the helper is gone (%s)", type(e).__name__)
+
+    def _netplay_waited(self, room: dict, current: dict) -> None:
+        if self._session is not current or current["netplay"] != "open" or current.get("netplayWent") or not room["roster"]:
+            return
+        emit_notification(
+            ntype="system",
+            settings_store=self._settings_store,
+            event_loop=self._loop,
+            title_key="Play Together",
+            line_key="Press Start in NetPlay",
+            force_toast=True,
+            dnd_exempt=True,
+        )
+
+    def _netplay_leave(self) -> None:
+        current = self._session
+        if current is None or current.get("netplayLeft"):
+            return
+        current["netplayLeft"] = True
+        pipe = current.get("netplayPipe")
+        if pipe is not None:
+            try:
+                pipe.close()
+            except OSError:
+                pass
 
     async def _follow_steam_game(self, current: dict) -> None:
         reaper = 0
@@ -10226,7 +10357,7 @@ class MultiplayerService:
         self._remove_session_files(current["id"])
 
     def _remove_session_files(self, sid: str) -> None:
-        for suffix in (".opt", ROUND_STATE, GUEST_SAVES, *SESSION_SUFFIXES):
+        for suffix in (".opt", ROUND_STATE, GUEST_SAVES, ROUND_GAMES, *SESSION_SUFFIXES):
             path = self._session_dir / f"session-{sid}{suffix}"
             try:
                 path.unlink()
@@ -11195,9 +11326,7 @@ def _broadcastable(room: dict) -> bool:
 
 
 def _steps(row: dict) -> str:
-    if row["mode"] == "couch" and row["emulator"] in ("dolphin", "rmg"):
-        return row["emulator"]
-    return ""
+    return "rmg" if row["mode"] == "couch" and row["emulator"] == "rmg" else ""
 
 
 def _gate_state(gate, fix=None, planned: bool = False) -> str:

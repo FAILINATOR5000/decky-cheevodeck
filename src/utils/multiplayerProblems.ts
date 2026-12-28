@@ -75,7 +75,6 @@ const PROBLEM_TEXT: Record<string, string> = {
     room_locked: "The host locked this room.",
     chat_refused: "Couldn't send that message",
     no_dolphin_emulator_shortcut: "Add Dolphin itself to Steam ROM Manager",
-    dolphin_game_list: "Dolphin's NetPlay offers games from folders you point Dolphin to look in. This folder isn't added yet.",
     dolphin_version_mismatch: "The host uses Dolphin {{version}}. Every device needs the same Dolphin version.",
     no_rmg_shortcut: "N64 Couch Play needs RMG itself in Steam. Add it with Steam ROM Manager.",
     rmg_version_mismatch: "The host uses RMG {{version}}. Every device needs the same RMG version.",

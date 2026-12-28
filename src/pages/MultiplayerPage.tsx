@@ -680,8 +680,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
         ...(modeFact && modeFact.code !== "link_system" ? [problemText(language, modeFact.code, modeFact.detail)] : []),
         ...(mp.mode === "couch" && local?.emulator === "dolphin"
             ? [t(language, joined
-                ? "In Dolphin, open Tools, then Start NetPlay, then Connect. The host's address is filled in."
-                : "In Dolphin, open Tools, then Start NetPlay, then Host. Pick the game and press Start once everyone has joined.")]
+                ? "CheevoDeck joins for you. If it gets stuck, open Tools, then Start NetPlay, then Connect. The host's address is filled in."
+                : "CheevoDeck opens NetPlay and starts the game for you. If it gets stuck, open Tools, then Start NetPlay, then Host. Pick the game and press Start once everyone has joined.")]
             : []),
         ...(runsRmg ? [t(language, joined ? "rmg_steps_guest" : "rmg_steps_host", { game: roomTitle })] : []),
         ...(mp.mode === "stream" && !joined ? [t(language, "stream_band_tip")] : [])

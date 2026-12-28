@@ -4,37 +4,19 @@ import { t, type LanguageCode } from "../../locales";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
 
-export type NetplaySteps = "dolphin" | "rmg";
-
-const STEPS: Record<NetplaySteps, { title: string; host: string; guest: string }> = {
-    dolphin: {
-        title: "Dolphin NetPlay",
-        host: "In Dolphin, open Tools, then Start NetPlay, then Host. Pick the game and press Start once everyone has joined.",
-        guest: "In Dolphin, open Tools, then Start NetPlay, then Connect. The host's address is filled in."
-    },
-    rmg: {
-        title: "RMG Netplay",
-        host: "rmg_steps_host",
-        guest: "rmg_steps_guest"
-    }
-};
-
-function NetplayStepsModal(props: { language: LanguageCode; emulator: NetplaySteps; host: boolean; game: string; close: () => void }) {
+function NetplayStepsModal(props: { language: LanguageCode; host: boolean; game: string; close: () => void }) {
     const { language, host, close } = props;
-    const steps = STEPS[props.emulator];
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                {t(language, steps.title)}
+                {t(language, "RMG Netplay")}
             </div>
             <div style={{ fontSize: `${modalSize(16)}px`, lineHeight: 1.4 }}>
-                {t(language, host ? steps.host : steps.guest, { game: props.game })}
+                {t(language, host ? "rmg_steps_host" : "rmg_steps_guest", { game: props.game })}
             </div>
-            {props.emulator === "rmg" && (
-                <div style={{ fontSize: `${modalSize(16)}px`, lineHeight: 1.4, marginTop: "10px" }}>
-                    {t(language, "rmg_steps_controls")}
-                </div>
-            )}
+            <div style={{ fontSize: `${modalSize(16)}px`, lineHeight: 1.4, marginTop: "10px" }}>
+                {t(language, "rmg_steps_controls")}
+            </div>
             <Focusable style={{ display: "flex", justifyContent: "flex-end", marginTop: "16px" }} flow-children="row">
                 <DialogButton onClick={close}>{t(language, host ? "Host & Play" : "Join & Play")}</DialogButton>
             </Focusable>
@@ -42,10 +24,10 @@ function NetplayStepsModal(props: { language: LanguageCode; emulator: NetplaySte
     );
 }
 
-export function showNetplaySteps(language: LanguageCode, emulator: NetplaySteps, host: boolean, game: string): Promise<void> {
+export function showNetplaySteps(language: LanguageCode, host: boolean, game: string): Promise<void> {
     return new Promise((resolve) => {
         showManagedModal((close) => (
-            <NetplayStepsModal language={language} emulator={emulator} host={host} game={game} close={close} />
+            <NetplayStepsModal language={language} host={host} game={game} close={close} />
         ), {
             onClose: resolve,
             returnToQam: false

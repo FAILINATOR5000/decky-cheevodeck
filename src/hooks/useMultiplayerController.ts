@@ -821,8 +821,8 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
     function start() {
         const roomId = hosted?.id ?? "";
         return run("Couldn't Start", async () => {
-            const steps = hosted?.mode === "couch" && (hosted.emulator === "dolphin" || hosted.emulator === "rmg") ? hosted.emulator : "";
-            const result = await startMultiplayerRound(steps, hosted?.title ?? "");
+            const rmgGame = hosted?.mode === "couch" && hosted.emulator === "rmg" ? hosted.title : "";
+            const result = await startMultiplayerRound(rmgGame);
             if (!result.ok && result.round) {
                 reported.add(`start:${roomId}:${result.round}`);
             }

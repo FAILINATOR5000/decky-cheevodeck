@@ -40,7 +40,7 @@ import {
 import { getCurrentLanguage, t } from "../locales";
 import type { InputProfileNote, MultiplayerRestoreRecord, Payload, PlayChoice } from "../types";
 
-import { showNetplaySteps, type NetplaySteps } from "../components/multiplayer/NetplayStepsModal";
+import { showNetplaySteps } from "../components/multiplayer/NetplayStepsModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { currentGameMovedSince, noteCurrentGameRefreshed } from "./currentGameCheck";
 import { LAUNCH_SOURCE } from "./emulatorShortcuts";
@@ -651,9 +651,9 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     return { ok: true };
 }
 
-export async function startMultiplayerRound(steps: NetplaySteps | "" = "", game = ""): Promise<MultiplayerLaunchResult> {
-    if (steps) {
-        await showNetplaySteps(getCurrentLanguage(), steps, true, game);
+export async function startMultiplayerRound(rmgGame = ""): Promise<MultiplayerLaunchResult> {
+    if (rmgGame) {
+        await showNetplaySteps(getCurrentLanguage(), true, rmgGame);
     }
     const started = await multiplayerStart(screenSize());
     if (!started.ok || !started.appid) {
@@ -699,8 +699,8 @@ async function autoStart(key: string, appid: number, steps: string, game: string
     if (wait > 0) {
         await new Promise((resolve) => window.setTimeout(resolve, wait));
     }
-    if (steps === "dolphin" || steps === "rmg") {
-        await showNetplaySteps(getCurrentLanguage(), steps, false, game);
+    if (steps === "rmg") {
+        await showNetplaySteps(getCurrentLanguage(), false, game);
     }
     if (anyGameRunning()) {
         toast("Close your game first");

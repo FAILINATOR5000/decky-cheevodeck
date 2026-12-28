@@ -588,7 +588,7 @@ def clean_mark(value) -> str:
 
 def report(*, seq: int, ready: bool, rev: int, round_: int, can: bool, reason: str, game_id: int, title: str,
            launched: bool, hardcore: bool, seat_state: str = "", st: str = "", kb: int = 0, rank=None,
-           uhd: bool = False, pads: int = 0, rj: bool = False, n3ds: str = "") -> dict:
+           uhd: bool = False, pads: int = 0, rj: bool = False, n3ds: str = "", np: int = 0) -> dict:
     body = {"seq": seq, "ready": ready, "rev": rev, "round": round_, "can": can, "reason": reason,
             "gameId": game_id, "title": title[:_TITLE_MAX], "launched": launched, "hardcore": hardcore,
             "seatState": seat_state}
@@ -606,6 +606,8 @@ def report(*, seq: int, ready: bool, rev: int, round_: int, can: bool, reason: s
         body["rj"] = True
     if n3ds:
         body["n3ds"] = n3ds
+    if np:
+        body["np"] = np
     return body
 
 
@@ -663,7 +665,8 @@ def read_report(raw):
             "title": _clean(raw["title"], _TITLE_MAX),
             "st": stream_state(raw.get("st")), "kb": kb if type(kb) is int and 0 <= kb <= 100000 else 0,
             "rank": clean_rank(raw.get("rank")), "uhd": raw.get("uhd") is True, "pads": clean_pads(raw.get("pads")),
-            "rj": raw.get("rj") is True, "n3ds": clean_mark(raw.get("n3ds"))}
+            "rj": raw.get("rj") is True, "n3ds": clean_mark(raw.get("n3ds")),
+            "np": raw["np"] if type(raw.get("np")) is int and 0 < raw["np"] < 2 ** 31 else 0}
 
 
 def status_reply(key: bytes, nonce: str, body: dict) -> dict:

@@ -1,4 +1,6 @@
+import math
 import os
+import select
 import signal
 import socket
 import struct
@@ -24,6 +26,24 @@ JOIN_TRIES = 2
 RETRY_SECONDS = 2
 SETTLE_SECONDS = 10
 WATCH_SECONDS = 2
+KEYS = {"Escape": 9, "Tab": TAB, "Return": RETURN, "space": 65, "Home": 110, "Right": 114}
+SHIFT, ALT = 1, 8
+START_SECONDS = 60
+MENU_TRIES = 3
+MENU_SECONDS = 2
+POINTER_SECONDS = 4
+MAIN_SECONDS = 20
+HOST_SECONDS = 45
+HOST_TRIES = 5
+LIST_SECONDS = 3
+CONNECT_SECONDS = 12
+JOIN_SECONDS = 60
+PLAY_SECONDS = 60
+GONE_SECONDS = 2
+CLOSING_SECONDS = 10
+IDLE_SECONDS = 0.25
+GAME_SECONDS = 1
+OVER_SECONDS = 3
 
 
 class Display:
@@ -100,8 +120,32 @@ class Display:
                 if self.numbers(window, "_NET_WM_PID") == [pid] and self._shown(window)
                 and self.atom("WM_DELETE_WINDOW") in self.numbers(window, "WM_PROTOCOLS")]
 
+    def letters(self) -> dict:
+        reply = self._ask(struct.pack("<BxHBBxx", 101, 2, 8, 248))
+        each, found = reply[1], {}
+        symbols = struct.unpack_from(f"<{248 * each}I", reply, 32)
+        for shift in range(min(each, 2)):
+            for key in range(248):
+                found.setdefault(symbols[key * each + shift], (key + 8, shift))
+        return found
+
     def focus(self) -> int:
         return struct.unpack_from("<I", self._ask(struct.pack("<BxH", 43, 1)), 8)[0]
+
+    def pointer(self) -> tuple:
+        return struct.unpack_from("<hh", self._ask(struct.pack("<BxHI", 38, 2, self.root)), 16)
+
+    def move_pointer(self, x: int, y: int) -> None:
+        self._request(struct.pack("<BxHIIhhHHhh", 41, 6, 0, self.root, 0, 0, 0, 0, x, y))
+
+    def box(self, window: int):
+        size = self._ask(struct.pack("<BxHI", 14, 2, window))
+        place = self._ask(struct.pack("<BxHIIhh", 40, 4, window, self.root, 0, 0))
+        if size is None or place is None:
+            return None
+        width, height = struct.unpack_from("<HH", size, 16)
+        x, y = struct.unpack_from("<hh", place, 12)
+        return x, y, x + width, y + height
 
     def _send(self, window: int, mask: int, event: bytes) -> None:
         self._request(struct.pack("<BBHII", 25, 0, 11, window, mask) + event)
@@ -111,11 +155,22 @@ class Display:
         self._send(window, 0, struct.pack("<BBHII5I", CLIENT_MESSAGE, 32, 0, window, self.atom("WM_PROTOCOLS"),
                                           self.atom("WM_DELETE_WINDOW"), 0, 0, 0, 0))
 
-    def press(self, window: int, key: int) -> None:
+    def _key(self, kind: int, window: int, key: int, state: int) -> bytes:
+        return struct.pack("<BBHIIIIhhhhHBx", kind, key, 0, 0, self.root, window, 0, 0, 0, 0, 0, state, 1)
+
+    def press(self, window: int, key: int, state: int = 0) -> None:
         for kind, mask in ((KEY_PRESS, 1), (KEY_RELEASE, 2)):
-            self._send(window, mask, struct.pack("<BBHIIIIhhhhHBx", kind, key, 0, 0, self.root, window, 0,
-                                                 0, 0, 0, 0, 0, 1))
+            self._send(window, mask, self._key(kind, window, key, state))
             time.sleep(0.05)
+
+    def write(self, window: int, keys: list) -> None:
+        out = b""
+        for key, state in keys:
+            for kind, mask in ((KEY_PRESS, 1), (KEY_RELEASE, 2)):
+                self._sent = (self._sent + 1) & 0xFFFF
+                out += struct.pack("<BBHII", 25, 0, 11, window, mask) + self._key(kind, window, key, state)
+        self._sock.sendall(out)
+        self._ask(struct.pack("<BxH", 43, 1))
 
 
 def _wait(done, seconds: float) -> bool:
@@ -156,24 +211,29 @@ def _answer(display: Display, pid: int, asked: list, keys: tuple) -> None:
             display.press(question[0], key)
 
 
-class RoomJoin:
-    def __init__(self, display: Display, pid: int, room: str):
+class Windows:
+    def __init__(self, display: Display, pid: int):
         self._display = display
         self._pid = pid
-        self._room = room
-        self._games = []
 
     def _windows(self) -> list:
         return self._display.windows_of(self._pid)
-
-    def _running(self) -> bool:
-        return os.path.exists(f"/proc/{self._pid}")
 
     def _over(self, window: int) -> list:
         return self._display.numbers(window, "WM_TRANSIENT_FOR")
 
     def _modal(self, window: int) -> bool:
         return self._display.atom("_NET_WM_STATE_MODAL") in self._display.numbers(window, "_NET_WM_STATE")
+
+
+class RoomJoin(Windows):
+    def __init__(self, display: Display, pid: int, room: str):
+        super().__init__(display, pid)
+        self._room = room
+        self._games = []
+
+    def _running(self) -> bool:
+        return os.path.exists(f"/proc/{self._pid}")
 
     def _over_the_game(self, window: int) -> bool:
         return bool(set(self._over(window)) & set(self._games))
@@ -251,6 +311,263 @@ class RoomJoin:
             time.sleep(LOOK_SECONDS if settling else WATCH_SECONDS)
 
 
+class Over(Exception):
+    pass
+
+
+class InTheWay(Exception):
+    pass
+
+
+class Netplay(Windows):
+    SESSION = ""
+    START = ()
+
+    def __init__(self, display: Display, pid: int, host_pid: int):
+        super().__init__(display, pid)
+        self._host_pid = host_pid
+        self._letters = {}
+        self._text = b""
+        self._go = False
+        self._deaf = False
+
+    def _running(self) -> bool:
+        return os.path.exists(f"/proc/{self._host_pid}")
+
+    def _listen(self) -> None:
+        while not self._deaf and select.select([0], [], [], 0)[0]:
+            part = os.read(0, 4096)
+            if not part:
+                raise Over
+            self._text += part
+            *lines, self._text = self._text.split(b"\n")
+            self._go = self._go or b"go" in lines
+
+    def _until(self, done, seconds: float = math.inf, idle: float = IDLE_SECONDS):
+        deadline = time.monotonic() + seconds
+        while True:
+            self._listen()
+            if not self._running():
+                raise Over
+            found = done()
+            if found or time.monotonic() >= deadline:
+                return found
+            time.sleep(idle if seconds == math.inf else LOOK_SECONDS)
+
+    def _titled(self, title: str) -> int:
+        return next((window for window in self._windows() if self._display.title(window) == title), 0)
+
+    def _questions(self, titles: tuple) -> list:
+        return [window for window in self._windows() if self._modal(window) and self._display.title(window) in titles]
+
+    def _alone(self) -> list:
+        return [window for window in self._windows() if not self._over(window) and not self._modal(window)]
+
+    def _focused(self, window: int) -> bool:
+        return bool(window) and self._display.focus() == window
+
+    def _code(self, key: str) -> tuple:
+        if key in KEYS:
+            return KEYS[key], 0
+        self._letters = self._letters or self._display.letters()
+        if ord(key) not in self._letters:
+            raise InTheWay
+        return self._letters[ord(key)]
+
+    def _press(self, window: int, *steps) -> None:
+        for step in steps:
+            if not self._until(lambda: self._focused(window), FOCUS_SECONDS * 2):
+                raise InTheWay
+            *held, key = step.split("+")
+            code, state = self._code(key)
+            self._display.press(window, code, state | (SHIFT if "shift" in held else 0) | (ALT if "alt" in held else 0))
+
+    def _pointed(self) -> bool:
+        x, y = self._display.pointer()
+        boxes = [self._display.box(window) for window in self._menus()]
+        return any(box and box[0] <= x < box[2] and box[1] <= y < box[3] for box in boxes)
+
+    def _pick(self, window: int, *keys) -> None:
+        if not self._until(self._menus, MENU_SECONDS):
+            return
+        deadline = time.monotonic() + POINTER_SECONDS
+        while self._pointed() and time.monotonic() < deadline:
+            corner = self._display.box(window)
+            if corner:
+                self._display.move_pointer(corner[2] - 2, corner[3] - 2)
+            self._until(self._pointed, 0.3)
+        codes = [self._code(key) for key in keys]
+        if len(self._menus()) == 1 and self._focused(window) and not self._pointed():
+            self._display.write(window, codes)
+
+    def _shut_menus(self, window: int) -> None:
+        for _ in range(2):
+            if self._menus():
+                self._press(window, "Escape")
+
+    def _drop(self, shut: list) -> None:
+        for window in reversed(shut):
+            self._display.close(window)
+        self._until(lambda: not set(shut) & set(self._windows()), DIALOG_SECONDS)
+
+    def _try(self, steps) -> bool:
+        try:
+            return bool(steps())
+        except InTheWay:
+            return False
+
+    def _held(self, done, seconds: float = math.inf) -> bool:
+        deadline = time.monotonic() + seconds
+        while True:
+            found = self._until(lambda: "done" if done() else "gone" if not self._titled(self.SESSION) else "",
+                                deadline - time.monotonic())
+            if found != "gone":
+                return bool(found)
+            if not self._until(lambda: done() or self._titled(self.SESSION), GONE_SECONDS):
+                return False
+
+    def _start(self) -> bool:
+        if not self._held(lambda: self._playing() or (self._focused(self._titled(self.SESSION)) and not self._menus())):
+            return False
+        if not self._playing():
+            self._press(self._titled(self.SESSION), *self.START)
+        self._held(lambda: self._playing() or self._refused(), PLAY_SECONDS)
+        if self._playing():
+            return True
+        self._drop(self._refused())
+        return False
+
+    def guest(self) -> bool:
+        if not self._try(self._join):
+            self._fail()
+        while True:
+            self._until(lambda: self._titled(self.SESSION) or self._playing())
+            if self._playing():
+                _say("playing")
+                return True
+            _say("in")
+            self._until(lambda: self._playing() or not self._titled(self.SESSION))
+            if not self._playing():
+                _say("out")
+
+    def _fail(self) -> None:
+        self._until(self._windows, CLOSING_SECONDS)
+        _say("failed")
+
+    def _lost_player(self) -> list:
+        return []
+
+    def _stay(self) -> None:
+        self._deaf = True
+        while True:
+            self._until(lambda: not self._playing() or self._lost_player(), idle=GAME_SECONDS)
+            self._drop(self._lost_player())
+            if not self._until(self._playing, OVER_SECONDS):
+                break
+        for window in self._alone():
+            self._display.close(window)
+
+    def run(self, role: str) -> None:
+        try:
+            if self.host() if role == "host" else self.guest():
+                self._stay()
+        except Over:
+            pass
+
+
+class DolphinNetplay(Netplay):
+    SESSION, SETUP = "NetPlay", "NetPlay Setup"
+    ERRORS = ("Error", "Failed to open server", "Warning")
+    CONNECT = ("shift+Tab", "shift+Tab", "space")
+    HOST_PAGE = ("Tab", "Tab", "Right", *["shift+Tab"] * 6)
+    HOST = ("Home", "space", "Tab", "Tab", "space")
+    START = ("shift+Tab", "shift+Tab", "shift+Tab", "space")
+
+    def _playing(self) -> bool:
+        return any(" | " in self._display.title(window) for window in self._alone())
+
+    def _menus(self) -> list:
+        return [window for window in self._windows() if self._over(window) and not self._modal(window)
+                and self._display.title(window) not in (self.SESSION, self.SETUP)]
+
+    def _setup(self) -> int:
+        main = self._until(self._alone, START_SECONDS)
+        if not main:
+            return 0
+        self._until(lambda: False, 0.3)
+        for left in reversed(range(MENU_TRIES)):
+            if not self._until(lambda: self._titled(self.SETUP) or (self._focused(main[0]) and not self._playing()),
+                               MAIN_SECONDS):
+                return 0
+            if not self._titled(self.SETUP):
+                if left < MENU_TRIES - 1:
+                    self._press(main[0], "Escape", "Escape")
+                self._press(main[0], "alt+t")
+                self._pick(main[0], "n", "Return")
+            window = self._until(lambda: self._titled(self.SETUP), MENU_SECONDS)
+            if window:
+                self._until(lambda: False, 0.2)
+                return window
+        self._shut_menus(main[0])
+        return 0
+
+    def _create(self) -> bool:
+        window = self._setup()
+        if not window:
+            return False
+        self._press(window, *self.HOST_PAGE, *self.HOST)
+        for left in reversed(range(HOST_TRIES)):
+            self._until(lambda: self._titled(self.SESSION) or self._questions(self.ERRORS), HOST_SECONDS)
+            if self._titled(self.SESSION) or not left or not self._questions(("Error",)):
+                break
+            self._drop(self._questions(self.ERRORS))
+            self._press(window, "Escape")
+            self._until(lambda: False, LIST_SECONDS)
+            window = self._setup()
+            if not window:
+                break
+            self._press(window, "shift+Tab", "shift+Tab", *self.HOST)
+        self._drop(self._questions(self.ERRORS))
+        return bool(self._titled(self.SESSION))
+
+    def _join(self) -> bool:
+        window = self._setup()
+        if not window:
+            return False
+        self._press(window, *self.CONNECT)
+        deadline = time.monotonic() + JOIN_SECONDS
+        while True:
+            asked = time.monotonic()
+            self._until(lambda: self._titled(self.SESSION) or self._questions(self.ERRORS), CONNECT_SECONDS)
+            if self._titled(self.SESSION):
+                self._until(lambda: False, time.monotonic() - asked)
+                return True
+            if not self._questions(self.ERRORS):
+                return False
+            self._drop(self._questions(self.ERRORS))
+            if time.monotonic() >= deadline:
+                return False
+            self._press(window, "space")
+
+    def _refused(self) -> list:
+        return self._questions((*self.ERRORS, "Confirmation"))
+
+    def host(self) -> bool:
+        if not self._try(self._create):
+            self._fail()
+        while True:
+            self._until(lambda: self._titled(self.SESSION) or self._playing())
+            if not self._playing():
+                _say("open")
+            if self._held(lambda: self._go or self._playing()):
+                if not self._playing() and not self._try(self._start):
+                    self._fail()
+                self._until(self._playing)
+                _say("playing")
+                return True
+            self._fail()
+
+
 def _say(word: str) -> None:
     try:
         print(word, flush=True)
@@ -264,6 +581,12 @@ def main() -> int:
     if action == "join":
         try:
             RoomJoin(display, pid, sys.argv[3]).run()
+        except (OSError, struct.error):
+            pass
+        return 0
+    if action == "netplay":
+        try:
+            DolphinNetplay(display, pid, int(sys.argv[3])).run(sys.argv[5])
         except (OSError, struct.error):
             pass
         return 0
