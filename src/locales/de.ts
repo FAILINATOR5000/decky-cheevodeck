@@ -3250,6 +3250,7 @@ const DE: LocaleTable = {
     "Close Room": "Raum schließen",
     "help_multiplayer_hardcore": "Beim Couch-Spiel gilt die Einstellung des Hosts für alle. Beim Link-Spiel stellt jedes Gerät seine eigene ein.",
     "Close the game to change it": "Schließe das Spiel, um das zu ändern",
+    "Pick a Game": "Spiel wählen",
     "Pick Another Game": "Anderes Spiel wählen",
     "help_multiplayer_password": "Wer beitritt, muss es eingeben. Es wird nirgends gespeichert und nie wieder angezeigt. Für einen Online-Raum ein langes wählen.",
     "Share Controls": "Steuerung teilen",

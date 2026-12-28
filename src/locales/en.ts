@@ -3259,6 +3259,7 @@ export const EN: LocaleTable = {
     "Close Room": "Close Room",
     "help_multiplayer_hardcore": "Couch Play uses the host's setting for everyone. In Link Play, each device sets its own.",
     "Close the game to change it": "Close the game to change it",
+    "Pick a Game": "Pick a Game",
     "Pick Another Game": "Pick Another Game",
     "help_multiplayer_password": "Anyone joining has to type it. It's never saved or shown again. For an Online room, use a long one.",
     "Share Controls": "Share Controls",

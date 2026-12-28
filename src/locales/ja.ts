@@ -3115,6 +3115,7 @@ const JA: LocaleTable = {
     "Close Room": "ルームを閉じる",
     "help_multiplayer_hardcore": "カウチプレイではホストの設定が全員に適用されます。リンクプレイでは各デバイスが個別に設定します。",
     "Close the game to change it": "変更するにはゲームを閉じてください",
+    "Pick a Game": "ゲームを選ぶ",
     "Pick Another Game": "別のゲームを選ぶ",
     "help_multiplayer_password": "参加する人はこれを入力する必要があります。保存も再表示もされません。オンラインルームでは長いパスワードにしてください。",
     "Share Controls": "操作を共有",

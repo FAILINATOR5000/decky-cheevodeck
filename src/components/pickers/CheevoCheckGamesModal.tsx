@@ -348,7 +348,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
             <SaveOnStart canSave={multi !== undefined} label={t(language, "Done")} onSave={close}>
                 <div ref={frameRef} style={{ display: "flex", flexDirection: "column", minHeight: floor }}>
                     <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
-                        {t(language, headingKey(kind))}
+                        {t(language, props.recentGames ? "Pick a Game" : headingKey(kind))}
                         {multi ? ` (${picked.length}/${multi.max})` : ""}
                     </div>
 
