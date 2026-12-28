@@ -226,8 +226,8 @@ WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
 WINDOW_CLOSE_SECONDS = 15
 AZAHAR_WINDOW_SECONDS = 60
 AZAHAR_LINES = {
-    "failed": "Couldn't connect to the other players. Stop the game and start the round again.",
-    "lost": "The connection to the other players was lost.",
+    "failed": "Couldn't connect. Start again.",
+    "lost": "Lost connection to the players",
 }
 SAFE_CLOSE_WAIT_SECONDS = 10
 
@@ -9691,7 +9691,7 @@ class MultiplayerService:
                 ntype="system",
                 settings_store=self._settings_store,
                 event_loop=self._loop,
-                title_key="Play Together",
+                title_key="Error",
                 line_key=AZAHAR_LINES[word],
                 force_toast=True,
                 dnd_exempt=True,
