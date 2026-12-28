@@ -6327,7 +6327,7 @@ class MultiplayerService:
         if room["emulator"] == "dolphin" and room["mode"] == "link":
             return "playing"
         if room["emulator"] == "rmg":
-            return "playing"
+            return "playing" if current.get("netplay") else "starting"
         if room["emulator"] == "azahar":
             return "playing" if _listening(proto.AZAHAR_ROOM_PORT, udp=True) else "starting"
         if room["where"] == "online" and room["emulator"] == "ppsspp" and room.get("pspRound") != room["round"]:
@@ -6418,14 +6418,13 @@ class MultiplayerService:
 
         self._announce()
 
-    def _notify_steps(self, role: str) -> None:
-        line = "Create Session in RMG Netplay" if role == "host" else "Join in RMG Netplay"
+    def _notify_steps(self) -> None:
         emit_notification(
             ntype="system",
             settings_store=self._settings_store,
             event_loop=self._loop,
             title_key="Play Together",
-            line_key=line,
+            line_key="Join in RMG Netplay",
             force_toast=True,
         )
 
@@ -7376,6 +7375,10 @@ class MultiplayerService:
             body["rmg"] = room["rmgRound"]
         if room.get("pspRound"):
             body["psp"] = room["pspRound"]
+        current = self._session
+        if room["state"] != "lobby" and current is not None and current.get("netplay") in ("open", "playing") \
+                and current.get("netplayName"):
+            body["np"] = current["netplayName"]
         marks = _room_marks(room)
         if any(marks):
             body["n3ds"] = marks
@@ -8371,7 +8374,7 @@ class MultiplayerService:
             joined["autostartRound"] = number
             decky.logger.info("multiplayer: the host is in game, starting round %s here", number)
             self._emit({"state": "autostart", "room": joined["row"]["room"], "round": number,
-                        "steps": _steps(joined["row"]), "game": joined["row"]["title"],
+                        "steps": _steps(joined), "game": joined["row"]["title"],
                         "appid": joined["local"]["appid"]})
 
     def _pending_start(self, joined: dict):
@@ -8384,7 +8387,7 @@ class MultiplayerService:
         ):
             return None
         return {"room": joined["row"]["room"], "round": status["round"], "appid": joined["local"]["appid"],
-                "steps": _steps(joined["row"]), "game": joined["row"]["title"]}
+                "steps": _steps(joined), "game": joined["row"]["title"]}
 
     def _report(self, joined: dict) -> dict:
         local = joined["local"]
@@ -9319,9 +9322,8 @@ class MultiplayerService:
             (session.RMG_NETPLAY_SECTION, "SelectedServer"): session.RMG_SERVER,
             (session.RMG_ROM_BROWSER_SECTION, "Directory"): str(roms),
             (session.RMG_GUI_SECTION, "AutomaticFullscreen"): True,
-            (session.RMG_CONTROLLER_1_SECTION, "PluggedIn"): True,
-            (session.RMG_CONTROLLER_1_SECTION, "DeviceType"): session.RMG_DEVICE_AUTOMATIC,
-            (session.RMG_CONTROLLER_1_SECTION, "DeviceName"): "Automatic",
+            (session.RMG_GUI_SECTION, "CheckForUpdates"): False,
+            **session.rmg_controls(text),
         }))
 
     def _round_folder(self, sid: str, local: dict, ra, rom: Path, original: str, owner: str = "", keep: bool = False):
@@ -9671,10 +9673,14 @@ class MultiplayerService:
         self._follow_backups(current)
         self._emit({"state": "playing", "session": current["id"], "emulator": current["emulator"],
                     "mode": current.get("mode", "")})
-        if current["emulator"] == "rmg" and current.get("mode") == "couch":
-            self._notify_steps(current["role"])
-        if current["emulator"] == "dolphin" and current.get("mode") == "couch":
-            threading.Thread(target=self._work_netplay, args=(current, needle), name="netplay", daemon=True).start()
+        if current["emulator"] in ("dolphin", "rmg") and current.get("mode") == "couch":
+            joined = self._joined
+            session_name = joined["status"]["np"] if joined is not None and joined["status"] is not None else ""
+            if current["emulator"] == "rmg" and current["role"] == "guest" and not session_name:
+                self._notify_steps()
+            else:
+                threading.Thread(target=self._work_netplay, args=(current, needle, session_name), name="netplay",
+                                 daemon=True).start()
         if current["emulator"] == "azahar":
             threading.Thread(target=self._join_azahar_room, args=(current, needle), name="azahar-join", daemon=True).start()
         if current.get("savePort"):
@@ -9743,13 +9749,17 @@ class MultiplayerService:
             dnd_exempt=True,
         )
 
-    def _work_netplay(self, current: dict, needle: str) -> None:
+    def _work_netplay(self, current: dict, needle: str, session_name: str) -> None:
         pid = 0
+        rmg = current["emulator"] == "rmg"
+        if rmg and current["role"] == "host":
+            session_name = session.rmg_nickname(self._user())[:20] + secrets.token_hex(2)
+        current["netplayName"] = session_name
         try:
-            pid = self._emulator_pid(current, needle, "dolphin-emu")
+            pid = self._emulator_pid(current, needle, "RMG" if rmg else "dolphin-emu")
             if pid:
-                with self._window_helper(current, "netplay", pid, str(pid), "dolphin", current["role"],
-                                         stdin=subprocess.PIPE) as proc:
+                with self._window_helper(current, "netplay", pid, str(pid), current["emulator"], current["role"],
+                                         *([session_name] if rmg else []), stdin=subprocess.PIPE) as proc:
                     current["netplayPipe"] = proc.stdin
                     if current.get("netplayLeft"):
                         proc.stdin.close()
@@ -9777,6 +9787,9 @@ class MultiplayerService:
                 return
             word = "failed"
         decky.logger.info("netplay: %s", word)
+        if word == "ready":
+            self._spawn(self._netplay_ready(current))
+            return
         current["netplay"] = word
         if word == "failed":
             self._toast_error("Open Before You Play for help")
@@ -9800,6 +9813,25 @@ class MultiplayerService:
             return
         current["netplayWent"] = True
         decky.logger.info("netplay: everyone is in, starting the game")
+        self._netplay_tell(current)
+
+    async def _netplay_ready(self, current: dict) -> None:
+        joined = self._joined
+        while joined is not None and self._joined is joined and self._session is current and not current.get("netplayLeft"):
+            async with joined["asking"]:
+                asked = time.monotonic()
+                await self._poll_status(joined)
+            if joined["heard"] < asked:
+                await asyncio.sleep(1)
+                continue
+            if joined["status"]["np"] == current["netplayName"]:
+                self._netplay_tell(current)
+            else:
+                decky.logger.info("netplay: the host's session is gone")
+                self._netplay_hang_up(current)
+            return
+
+    def _netplay_tell(self, current: dict) -> None:
         try:
             current["netplayPipe"].write("go\n")
             current["netplayPipe"].flush()
@@ -9814,7 +9846,7 @@ class MultiplayerService:
             settings_store=self._settings_store,
             event_loop=self._loop,
             title_key="Play Together",
-            line_key="Press Start in NetPlay",
+            line_key="Press Start in RMG" if current["emulator"] == "rmg" else "Press Start in NetPlay",
             force_toast=True,
             dnd_exempt=True,
         )
@@ -9824,6 +9856,9 @@ class MultiplayerService:
         if current is None or current.get("netplayLeft"):
             return
         current["netplayLeft"] = True
+        self._netplay_hang_up(current)
+
+    def _netplay_hang_up(self, current: dict) -> None:
         pipe = current.get("netplayPipe")
         if pipe is not None:
             try:
@@ -11325,8 +11360,9 @@ def _broadcastable(room: dict) -> bool:
         and any(seat is None for seat in room["seats"])
 
 
-def _steps(row: dict) -> str:
-    return "rmg" if row["mode"] == "couch" and row["emulator"] == "rmg" else ""
+def _steps(joined: dict) -> str:
+    row = joined["row"]
+    return "rmg" if row["mode"] == "couch" and row["emulator"] == "rmg" and not joined["status"]["np"] else ""
 
 
 def _gate_state(gate, fix=None, planned: bool = False) -> str:

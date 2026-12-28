@@ -651,10 +651,7 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     return { ok: true };
 }
 
-export async function startMultiplayerRound(rmgGame = ""): Promise<MultiplayerLaunchResult> {
-    if (rmgGame) {
-        await showNetplaySteps(getCurrentLanguage(), true, rmgGame);
-    }
+export async function startMultiplayerRound(): Promise<MultiplayerLaunchResult> {
     const started = await multiplayerStart(screenSize());
     if (!started.ok || !started.appid) {
         return { ok: false, error: started.error ?? "launch_failed" };
@@ -700,7 +697,7 @@ async function autoStart(key: string, appid: number, steps: string, game: string
         await new Promise((resolve) => window.setTimeout(resolve, wait));
     }
     if (steps === "rmg") {
-        await showNetplaySteps(getCurrentLanguage(), false, game);
+        await showNetplaySteps(getCurrentLanguage(), game);
     }
     if (anyGameRunning()) {
         toast("Close your game first");

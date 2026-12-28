@@ -683,7 +683,7 @@ function MultiplayerPage(props: MultiplayerPageProps) {
                 ? "CheevoDeck joins for you. If it gets stuck, open Tools, then Start NetPlay, then Connect. The host's address is filled in."
                 : "CheevoDeck opens NetPlay and starts the game for you. If it gets stuck, open Tools, then Start NetPlay, then Host. Pick the game and press Start once everyone has joined.")]
             : []),
-        ...(runsRmg ? [t(language, joined ? "rmg_steps_guest" : "rmg_steps_host", { game: roomTitle })] : []),
+        ...(runsRmg ? [t(language, joined ? "rmg_tip_guest" : "rmg_tip_host", { game: roomTitle })] : []),
         ...(mp.mode === "stream" && !joined ? [t(language, "stream_band_tip")] : [])
     ];
 

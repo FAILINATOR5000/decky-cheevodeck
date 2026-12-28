@@ -46,6 +46,18 @@ RMG_AUTH = "RMG"
 RMG_GUI_SECTION = "Rosalie's Mupen GUI"
 RMG_CONTROLLER_1_SECTION = "Rosalie's Mupen GUI - Input Plugin Profile 0"
 RMG_DEVICE_AUTOMATIC = 2
+RMG_USER_PROFILE = "Rosalie's Mupen GUI - Input Plugin User Profile"
+RMG_GAMEPAD = {
+    "A": (0, 0, 0, "a"), "B": (0, 2, 0, "x"), "Start": (0, 6, 0, "start"),
+    "DpadUp": (0, 11, 0, "dpup"), "DpadDown": (0, 12, 0, "dpdown"),
+    "DpadLeft": (0, 13, 0, "dpleft"), "DpadRight": (0, 14, 0, "dpright"),
+    "CButtonUp": (1, 3, 0, "righty-"), "CButtonDown": (1, 3, 1, "righty+"),
+    "CButtonLeft": (1, 2, 0, "rightx-"), "CButtonRight": (1, 2, 1, "rightx+"),
+    "LeftTrigger": (0, 9, 0, "leftshoulder"), "RightTrigger": (0, 10, 0, "rightshoulder"),
+    "ZTrigger": (1, 4, 1, "lefttrigger+"),
+    "AnalogStickUp": (1, 1, 0, "lefty-"), "AnalogStickDown": (1, 1, 1, "lefty+"),
+    "AnalogStickLeft": (1, 0, 0, "leftx-"), "AnalogStickRight": (1, 0, 1, "leftx+"),
+}
 RMG_NETPLAY_SECTION = "Rosalie's Mupen GUI Netplay"
 RMG_ROM_BROWSER_SECTION = "Rosalie's Mupen GUI RomBrowser"
 
@@ -1057,6 +1069,30 @@ def rmg_config_dir(home, install: str) -> Path:
     return Path(home) / ".config" / "RMG"
 
 
+def rmg_controls(text: str) -> dict:
+    sections, section = {}, None
+    for line in text.splitlines():
+        header = re.match(r"^\s*\[(.*)\]\s*$", line)
+        found = re.match(r"^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$", line)
+        if header:
+            section = sections.setdefault(header.group(1), {})
+        elif found and section is not None:
+            section[found.group(1)] = found.group(2).strip('"')
+    first = RMG_CONTROLLER_1_SECTION
+    profile = f'{RMG_USER_PROFILE} "{sections.get(first, {}).get("UseProfile", "")}"'
+    values = {}
+    for name in (first, *(name for name in sections if name == profile or name.startswith(f"{first} Game "))):
+        values.update({(name, "PluggedIn"): True, (name, "DeviceType"): RMG_DEVICE_AUTOMATIC, (name, "DeviceName"): "Automatic"})
+        own = sections.get(name, {})
+        if any(own.get(f"{button}_Name", "").strip() for button in RMG_GAMEPAD):
+            continue
+        values.update({(name, "Deadzone"): 9, (name, "Sensitivity"): 100})
+        for button, (kind, number, direction, label) in RMG_GAMEPAD.items():
+            values.update({(name, f"{button}_InputType"): str(kind), (name, f"{button}_Data"): str(number),
+                           (name, f"{button}_ExtraData"): str(direction), (name, f"{button}_Name"): label})
+    return values
+
+
 def rmg_config(text: str, values: dict) -> str:
     seen = set()
     out = []
@@ -1107,11 +1143,16 @@ def rmg_servers(host: str) -> str:
     return json.dumps({RMG_SERVER: f"ws://{host}:{RMG_SERVER_PORT}"}) + "\n"
 
 
+KEEP_REAPER = """run=(); for a; do run+=("$a"); case $a in AppId=*) at=1;; --) [ "$at" ] && break;; esac; done; \
+[ "$at" ] || run=(); """
+
+
 def rmg_launch_options(original: str, install: str, config_home: Path) -> str:
     home = shlex.quote(str(config_home))
     if install == "flatpak":
         inner = shlex.quote(f"export XDG_CONFIG_HOME={home}; exec RMG")
-        return f"flatpak run --command=sh {RMG_FLATPAK} -c {inner} # %command%"
+        script = shlex.quote(f'{KEEP_REAPER}exec "${{run[@]}}" flatpak run --command=sh {RMG_FLATPAK} -c "$0"')
+        return f"bash -c {script} {inner} %command%"
     original = (original or "").strip()
     command = original if "%command%" in original else f"%command% {original}".strip()
     return f"XDG_CONFIG_HOME={home} {command}"

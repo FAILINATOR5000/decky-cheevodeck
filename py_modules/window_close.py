@@ -26,7 +26,7 @@ JOIN_TRIES = 2
 RETRY_SECONDS = 2
 SETTLE_SECONDS = 10
 WATCH_SECONDS = 2
-KEYS = {"Escape": 9, "Tab": TAB, "Return": RETURN, "space": 65, "Home": 110, "Right": 114}
+KEYS = {"Escape": 9, "Tab": TAB, "Return": RETURN, "space": 65, "Home": 110, "Left": 113, "Right": 114, "Down": 116}
 SHIFT, ALT = 1, 8
 START_SECONDS = 60
 MENU_TRIES = 3
@@ -44,6 +44,10 @@ CLOSING_SECONDS = 10
 IDLE_SECONDS = 0.25
 GAME_SECONDS = 1
 OVER_SECONDS = 3
+SETTLE_TRIES = (1, 2.5, 5)
+ANSWERED_SECONDS = 4
+SESSION_SECONDS = 1
+AGAIN_SECONDS = 1
 
 
 class Display:
@@ -568,6 +572,108 @@ class DolphinNetplay(Netplay):
             self._fail()
 
 
+class RmgNetplay(Netplay):
+    SESSION, CREATE, BROWSE = "Netplay Session", "Create Netplay Session", "Netplay Session Browser"
+    START = ("Return",)
+    MAIN = "Rosalie's Mupen GUI (v"
+
+    def __init__(self, display: Display, pid: int, host_pid: int, name: str):
+        super().__init__(display, pid, host_pid)
+        self._name = name
+
+    def _main(self) -> int:
+        return next((window for window in self._windows() if self.MAIN in self._display.title(window)), 0)
+
+    def _playing(self) -> bool:
+        return f" - {self.MAIN}" in self._display.title(self._main())
+
+    def _menus(self) -> list:
+        return [window for window in self._windows() if not self._modal(window)
+                and self._display.title(window) == "Rosalie's Mupen GUI"]
+
+    def _refused(self) -> list:
+        return self._questions(("Error",))
+
+    def _type(self, window: int, *more) -> None:
+        if not self._until(lambda: self._focused(window), FOCUS_SECONDS * 2):
+            raise InTheWay
+        self._display.write(window, [self._code(key) for key in (*self._name, *more)])
+
+    def _shut(self, title: str) -> None:
+        self._drop(self._refused())
+        self._drop([window for window in self._windows() if self._display.title(window) == title])
+
+    def _tries(self, title: str, entry: tuple, fill, ready=lambda: None) -> float:
+        if not self._until(self._main, START_SECONDS):
+            return 0
+        for settle in SETTLE_TRIES:
+            self._shut(title)
+            main = self._main()
+            if not self._until(lambda window=main: self._focused(window) and not self._playing(), MAIN_SECONDS):
+                return 0
+            ready()
+            self._press(main, "alt+l")
+            self._pick(main, *entry, "Return")
+            window = self._until(lambda: self._titled(title), MENU_SECONDS)
+            if window:
+                self._until(lambda: False, settle)
+                self._try(lambda opened=window: fill(opened))
+                self._until(lambda: self._titled(self.SESSION) or self._refused() or not self._titled(title), ANSWERED_SECONDS)
+                if self._until(lambda: self._titled(self.SESSION), SESSION_SECONDS):
+                    return settle
+                self._shut(title)
+            else:
+                self._shut_menus(main)
+            self._until(lambda: False, AGAIN_SECONDS)
+        return 0
+
+    def _create(self) -> bool:
+        def fill(window: int) -> None:
+            self._press(window, "Tab", "Tab", "Tab")
+            self._type(window)
+            self._press(window, "Tab", "Tab", "space", "Tab", "space")
+
+        return bool(self._tries(self.CREATE, ("Left",), fill))
+
+    def _join(self) -> bool:
+        def fill(window: int) -> None:
+            self._press(window, "Tab", "Tab", "Tab")
+            self._type(window, "Return")
+
+        def ready() -> None:
+            self._go = False
+            _say("ready")
+            self._until(lambda: self._go)
+
+        settle = self._tries(self.BROWSE, ("Left", "Down"), fill, ready)
+        self._until(lambda: False, settle)
+        return bool(settle)
+
+    def _uncover(self) -> None:
+        self._drop([window for window in self._windows() if self._display.title(window) == self.SESSION])
+
+    def host(self) -> bool:
+        if not self._try(self._create):
+            self._fail()
+            return False
+        _say("open")
+        if not self._held(lambda: self._go or self._playing()):
+            self._fail()
+            return False
+        if not self._playing() and not self._try(self._start):
+            self._fail()
+        self._until(self._playing)
+        _say("playing")
+        return True
+
+    def _lost_player(self) -> list:
+        return self._refused()
+
+    def _stay(self) -> None:
+        self._uncover()
+        super()._stay()
+
+
 def _say(word: str) -> None:
     try:
         print(word, flush=True)
@@ -586,7 +692,8 @@ def main() -> int:
         return 0
     if action == "netplay":
         try:
-            DolphinNetplay(display, pid, int(sys.argv[3])).run(sys.argv[5])
+            netplay = DolphinNetplay if sys.argv[4] == "dolphin" else RmgNetplay
+            netplay(display, pid, int(sys.argv[3]), *sys.argv[6:]).run(sys.argv[5])
         except (OSError, struct.error):
             pass
         return 0

@@ -52,6 +52,7 @@ _CRC = re.compile(r"[0-9a-f]{8}")
 _BUILD = re.compile(r"[0-9a-f]{16}")
 _GAME_CODE = re.compile(r"[A-Z0-9]{4}")
 _CONSOLE_MARK = re.compile(r"[0-9a-f]{4}")
+_SESSION_NAME = re.compile(r"[A-Za-z0-9]{1,24}")
 _ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 _PIC = re.compile(r"/UserPic/[A-Za-z0-9_]{1,32}\.png")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -760,6 +761,7 @@ def read_status_reply(key: bytes, message, nonce: str):
         "pipe": read_pipe(message.get("pipe")),
         "rmg": message["rmg"] if type(message.get("rmg")) is int and 0 < message["rmg"] < 2 ** 31 else 0,
         "psp": message["psp"] if type(message.get("psp")) is int and 0 < message["psp"] < 2 ** 31 else 0,
+        "np": message["np"] if isinstance(message.get("np"), str) and _SESSION_NAME.fullmatch(message["np"]) else "",
         "uhd": message.get("uhd") is True,
         "chatTop": message["chatTop"],
     }
