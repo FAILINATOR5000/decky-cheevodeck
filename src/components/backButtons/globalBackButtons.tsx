@@ -31,6 +31,7 @@ import { openCalculatorModal } from "../calculator/CalculatorModal";
 import { GuidesReaderModal } from "../guides/GuidesReaderModal";
 import { GameSearchModal } from "../pickers/GameSearchModal";
 import { openLastMemory } from "../memories/openLastMemory";
+import { ourPanelIsShowing } from "../panel/PanelShownGate";
 import { learnNoticesDue, openNoticesFirst } from "../multiplayer/ImportantNoticeModal";
 import { NotificationsModal } from "../notifications/NotificationsModal";
 import { buildStandaloneNotificationNav } from "../notifications/standaloneNotificationNav";
@@ -323,7 +324,7 @@ async function landOn(action: PageAction) {
     }
 }
 
-type BackButtonPayload = { action?: string | null; browserSnapshot?: boolean; combo?: boolean; down?: boolean };
+type BackButtonPayload = { action?: string | null; browserSnapshot?: boolean; combo?: boolean; down?: boolean; taken?: boolean };
 
 function recordCombo(payload: BackButtonPayload) {
     if (payload.combo) {
@@ -332,6 +333,10 @@ function recordCombo(payload: BackButtonPayload) {
 }
 
 async function onBackButton(payload: BackButtonPayload) {
+    if (payload?.taken && payload.down !== false && !ourPanelIsShowing()) {
+        logFocusDebug("backButtons:drop", payload.action ?? "snapshot", "left to DeckFlix");
+        return;
+    }
     if (payload?.browserSnapshot && browserModalOpen()) {
         const language = getCurrentLanguage();
         await ensureLanguageLoaded(language);

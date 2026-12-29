@@ -1,9 +1,25 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { logFocusDebug } from "../../api";
 
+let panelMarker: HTMLDivElement | null = null;
+
+export function ourPanelIsShowing(): boolean {
+    return panelMarker !== null && !panelMarker.ownerDocument.hidden && panelMarker.getClientRects().length > 0;
+}
+
 export function PanelShownGate(props: { children: ReactNode }) {
     const markerRef = useRef<HTMLDivElement | null>(null);
     const [shown, setShown] = useState(false);
+
+    useLayoutEffect(() => {
+        const marker = markerRef.current;
+        panelMarker = marker;
+        return () => {
+            if (panelMarker === marker) {
+                panelMarker = null;
+            }
+        };
+    }, []);
 
     useLayoutEffect(() => {
         const marker = markerRef.current;

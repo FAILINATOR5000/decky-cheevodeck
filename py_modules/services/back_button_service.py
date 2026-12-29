@@ -310,6 +310,7 @@ BROWSER_SNAPSHOT_BUTTON = "r4"
 
 HIDRAW_CLASS_DIR = Path("/sys/class/hidraw")
 EVDEV_CLASS_DIR = Path("/sys/class/input")
+USER_RUNTIME_DIR = Path("/run/user")
 
 READ_SIZE = 128
 NETLINK_READ_SIZE = 8192
@@ -587,6 +588,17 @@ def released_buttons(fmt: str, before: int, after: int) -> list[str]:
     ]
 
 
+def buttons_taken_by_deckflix(user_home: Path) -> list[str]:
+    try:
+        uid = user_home.stat().st_uid
+        words = (USER_RUNTIME_DIR / str(uid) / "deckflix" / "back-buttons").read_text().split()
+    except (OSError, ValueError):
+        return []
+    if not words or not words[0].isdigit() or not Path("/proc", words[0]).exists():
+        return []
+    return words[1:]
+
+
 def is_controller_hotplug(message: bytes) -> bool:
     fields = message.split(b"\0")
     if b"SUBSYSTEM=hidraw" not in fields and b"SUBSYSTEM=input" not in fields:
@@ -648,6 +660,7 @@ class _OpenNode:
         self.combo_since = None
         self.combo_spent = False
         self.holding = set()
+        self.taken = set()
         self.waiting = None
         self.waiting_until = None
         self.waiting_fires = None
@@ -961,6 +974,9 @@ class BackButtonService:
             self._stop_waiting(node, f"{','.join(pressed)} went down too")
             chord = True
         if pressed:
+            taken = buttons_taken_by_deckflix(self._user_home)
+            node.taken.difference_update(pressed)
+            node.taken.update(button for button in pressed if button in taken)
             held = self._hold_buttons(pressed)
             for button in held:
                 node.holding.add(button)
@@ -1135,7 +1151,7 @@ class BackButtonService:
     def _hold(self, node: _OpenNode, button: str, down: bool) -> None:
         if self._debug_logging():
             decky.logger.info("back buttons: %s on %s %s pushToTalk", button, node.name, "down" if down else "up")
-        self._emit({"action": "pushToTalk", "down": down})
+        self._emit({"action": "pushToTalk", "down": down, "taken": button in node.taken})
 
     def _let_go(self, node: _OpenNode) -> None:
         for button in sorted(node.holding):
@@ -1148,7 +1164,7 @@ class BackButtonService:
     def _room_press(self, node: _OpenNode, key: str) -> None:
         if self._debug_logging():
             decky.logger.info("back buttons: %s on %s sent voiceMute", key, node.name)
-        self._emit({"action": "voiceMute", "browserSnapshot": False})
+        self._emit({"action": "voiceMute", "browserSnapshot": False, "taken": key.removesuffix("Long") in node.taken})
 
     def _press_plan(self, button: str):
         cfg = self._settings_store.load_config()
@@ -1187,4 +1203,4 @@ class BackButtonService:
             return
         if self._debug_logging():
             decky.logger.info("back buttons: %s on %s sent action=%s snapshot=%s", button, node.name, action, snapshot)
-        self._emit({"action": action, "browserSnapshot": snapshot})
+        self._emit({"action": action, "browserSnapshot": snapshot, "taken": button.removesuffix("Long") in node.taken})
