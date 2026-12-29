@@ -1147,12 +1147,15 @@ KEEP_REAPER = """run=(); for a; do run+=("$a"); case $a in AppId=*) at=1;; --) [
 [ "$at" ] || run=(); """
 
 
+def in_the_reaper(command: str, inner: str) -> str:
+    script = shlex.quote(f'{KEEP_REAPER}exec "${{run[@]}}" {command} "$0"')
+    return f"bash -c {script} {shlex.quote(inner)} %command%"
+
+
 def rmg_launch_options(original: str, install: str, config_home: Path) -> str:
     home = shlex.quote(str(config_home))
     if install == "flatpak":
-        inner = shlex.quote(f"export XDG_CONFIG_HOME={home}; exec RMG")
-        script = shlex.quote(f'{KEEP_REAPER}exec "${{run[@]}}" flatpak run --command=sh {RMG_FLATPAK} -c "$0"')
-        return f"bash -c {script} {inner} %command%"
+        return in_the_reaper(f"flatpak run --command=sh {RMG_FLATPAK} -c", f"export XDG_CONFIG_HOME={home}; exec RMG")
     original = (original or "").strip()
     command = original if "%command%" in original else f"%command% {original}".strip()
     return f"XDG_CONFIG_HOME={home} {command}"

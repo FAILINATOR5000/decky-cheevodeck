@@ -133,9 +133,9 @@ class AzaharHome:
         if not mark:
             before, after = "", composed
         folder = shlex.quote(str(home))
-        inner = shlex.quote(f"export XDG_CONFIG_HOME={folder}; exec azahar-launcher -f {session.quote(rom)}")
-        return (f"{before}flatpak run --filesystem={folder} --command=sh {session.AZAHAR_FLATPAK} -c {inner} "
-                f"# %command% {after.strip()}").strip()
+        command = session.in_the_reaper(f"flatpak run --filesystem={folder} --command=sh {session.AZAHAR_FLATPAK} -c",
+                                        f"export XDG_CONFIG_HOME={folder}; exec azahar-launcher -f {session.quote(rom)}")
+        return f"{before}{command} {after.strip()}".strip()
 
     def finish_soon(self, sid: str) -> None:
         if (self._session_dir / f"session-{sid}{SUFFIX}").is_dir():
