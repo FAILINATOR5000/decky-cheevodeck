@@ -42,6 +42,11 @@ const PROBLEM_TEXT: Record<string, string> = {
     ds_no_couch: "DS games can't do Couch Play. Use Link Play.",
     psp_no_couch: "PSP games can't do Couch Play. Use Link Play.",
     n3ds_no_couch: "3DS games can't do Couch Play. Use Link Play or Stream Play.",
+    switch_no_couch: "Switch games can't do Couch Play. Use Stream Play.",
+    eden_no_keys: "Eden needs your Switch's keys to run games. Open Eden once to add them.",
+    eden_needs_nightly: "Play Together needs Eden's Nightly AppImage.",
+    eden_old_nightly: "This Eden Nightly is too old. It needs a build from November 2026 or later.",
+    eden_compressed: "This dump is compressed, and only Eden's Nightly AppImage runs those.",
     duckstation_no_multiplayer: "DuckStation can't do Couch Play. A RetroArch shortcut with Beetle PSX HW can.",
     pcsx2_no_multiplayer: "PCSX2 has no Link Play or Couch Play",
     override: "A RetroArch override for this game sets {{key}}",
@@ -134,6 +139,7 @@ const WARNING_TEXT: Record<string, string> = {
     n3ds_download_play: "This game has a Download Play part. Azahar may crash when you make a room in the game.",
     duckstation_switch: "DuckStation can't do Couch Play, so core has been switched to {{core}}. Your save won't transfer; better option is Stream Play for this.",
     stream_player_two: "Player 2 in {{emulator}} isn't set to a controller, so your guests' controls won't reach the game. Set Player 2 to the second controller (SDL-1) in {{emulator}}'s controller settings.",
+    eden_player_two: "Player 2 in Eden isn't set to a controller, so your guests' controls won't reach the game. Set Player 2 up in Eden's controller settings.",
     stream_multitap_unbound: "Players 3 and up in {{emulator}} can't be set up, because Player 1 isn't set to a controller (SDL-0) to copy from. Set Player 1 to the first controller in {{emulator}}'s controller settings.",
     core_build_differs: "Your {{core}} build differs from the host's. Update cores on every device (Main Menu → Online Updater → Update Installed Cores)."
 };

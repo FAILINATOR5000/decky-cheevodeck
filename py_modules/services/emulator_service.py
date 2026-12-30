@@ -1703,8 +1703,9 @@ class EmulatorService:
         kind, path, build = step["kind"], _linked_file(step["path"]), step["build"]
         if os.path.isfile(path) and self._build(kind, path) == build:
             return
-        kept = self._other_build(kind, path, self._store.get())
-        if kept:
+        record = self._store.get()
+        kept = self._other_build(kind, path, record)
+        if kept and not (job["plan"] and not catalog.eden_new_enough(build, record["installed"]["backups"][kept]["version"])):
             self._restore_backup({"kind": kind, "target": path, "backup": kept}, journal)
         else:
             self._update_appimage_step(job, {"kind": kind, "path": path, "build": build}, journal)
@@ -2163,6 +2164,32 @@ class EmulatorService:
             return None
         return [{"do": "update_emulator", "where": "backend", "kind": kind, "name": row["name"], **target}]
 
+    def _nightly_plan(self, inventory: dict, path: str):
+        row = self._row_for(inventory, catalog.EDEN)
+        images = [image for image in row["appimages"] if not image["missing"]]
+        if not images:
+            return self._shortcut_plan(inventory, catalog.EDEN, "appimage")
+        steps = []
+        image = next((image for image in images if catalog.eden_new_enough(image["build"], image["version"])), None)
+        if image is None:
+            images.sort(key=lambda image: (image["build"] != "nightly", image["path"] != path))
+            image = images[0]
+            step = {"where": "backend", "kind": catalog.EDEN, "name": row["name"], "path": image["path"]}
+            if image["build"] == "nightly" or self._newer_stable_counts(image):
+                steps.append({**step, "do": "update_emulator", "via": "appimage"})
+            else:
+                steps.append({**step, "do": "switch_build", "build": "nightly"})
+        if image["path"] != path and self._in_steam(image.get("steam")) is None:
+            steps.append(self._add_step(catalog.EDEN, row["name"], {"via": "appimage", "path": image["path"]}))
+        return steps or None
+
+    def _newer_stable_counts(self, image: dict) -> bool:
+        if not image["version"]:
+            return False
+        latest = image["latest"] or self._latest_once((catalog.EDEN, image["path"]), lambda: (self._release_for(
+            catalog.EDEN, image["path"], True, MATCH_FETCH_SECONDS) or {}).get("version", ""))
+        return catalog.eden_new_enough("stable", latest)
+
     def _latest_once(self, key: tuple, fetch) -> str:
         asked = self._match_asked.get(key)
         if asked is not None and time.monotonic() - asked[0] < RELEASE_SECONDS:
@@ -2213,6 +2240,8 @@ class EmulatorService:
             return [step] if step is not None and (self._cores_by_name(inventory).get(core) or {}).get("installed") else None
         if gate == "link_needs_azahar_appimage":
             return self._shortcut_plan(inventory, "azahar", "appimage")
+        if gate in ("eden_needs_nightly", "eden_old_nightly", "eden_compressed"):
+            return self._nightly_plan(inventory, str(detail.get("path") or ""))
         if gate == "no_emulator_shortcut":
             return self._shortcut_plan(inventory, str(context.get("kind") or ""), "")
         if gate == "no_dolphin_emulator_shortcut":

@@ -708,7 +708,7 @@ def main() -> int:
                 _close_dialogs(display, pid, dialogs)
             for window in games:
                 display.close(window)
-            _answer(display, pid, games, (TAB, RETURN))
+            _answer(display, pid, games, tuple(KEYS[name] for name in sys.argv[3:]) or (TAB, RETURN))
         except (OSError, struct.error):
             pass
     if action == "quit":

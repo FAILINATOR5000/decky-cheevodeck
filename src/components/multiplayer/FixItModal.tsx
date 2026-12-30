@@ -70,6 +70,7 @@ const IS_READY: Record<FixTarget, string> = {
     play: "The game is ready to play."
 };
 
+const OWN_GATE_LINES = ["link_needs_azahar_appimage", "eden_needs_nightly", "eden_old_nightly", "eden_compressed"];
 const SHORTCUT_TOGGLES = ["enable_shortcut_fallback", "enable_play_shortcut_fallback"];
 
 function size(bytes: number | undefined): string {
@@ -96,6 +97,8 @@ export function fixStepLabel(language: LanguageCode, step: FixStep): string {
         }
         case "update_emulator":
             return t(language, "Update {{emulator}}", { emulator: name });
+        case "switch_build":
+            return t(language, "Switch to Nightly");
         case "add_to_steam":
             return t(language, "Add {{emulator}} to Steam", { emulator: name });
         case "enable_shortcut_fallback":
@@ -128,6 +131,7 @@ function fixDoneLine(language: LanguageCode, step: FixStep): string {
         case "install_emulator":
             return t(language, "{{emulator}} was installed.", { emulator: name });
         case "update_emulator":
+        case "switch_build":
             return t(language, "{{emulator}} was updated.", { emulator: name });
         case "add_to_steam":
             return t(language, "{{emulator}} was added to Steam.", { emulator: name });
@@ -144,7 +148,7 @@ function fixDoneLine(language: LanguageCode, step: FixStep): string {
 
 function missingLine(language: LanguageCode, step: FixStep, gate: string, detail: Record<string, string>, game: string): string {
     const name = step.name ?? "";
-    if (gate === "link_needs_azahar_appimage") {
+    if (OWN_GATE_LINES.includes(gate) || step.do === "switch_build") {
         return gateText(language, "link", gate, detail);
     }
     switch (step.do) {

@@ -210,7 +210,7 @@ HASH_WAIT_SECONDS = 900
 HASH_RETRY_SECONDS = 60
 CODE_RETRY_SECONDS = 60
 
-EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG", "azahar")
+EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG", "azahar", "eden")
 GAME_AUDIO_BINARIES = (*EMULATOR_NAMES, "moonlight")
 PLAYLIST_KINDS = frozenset(("duckstation", "dolphin"))
 DIR_CACHE_MAX = 64
@@ -220,9 +220,9 @@ FALLBACK_NAMES = {"retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolp
                   "eden": "Eden"}
 SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-qt": "pcsx2", "PPSSPPSDL": "ppsspp",
               "PPSSPPQt": "ppsspp", "dolphin-emu": "dolphin", "RMG": "rmg", "melonDS": "melonds",
-              "azahar": "azahar"}
+              "azahar": "azahar", "eden": "eden"}
 SAFE_CLOSE_REFUSED = ("melonds",)
-SAFE_CLOSE_WINDOW = ("azahar",)
+SAFE_CLOSE_WINDOW = {"azahar": (), "eden": ("Return",)}
 SAFE_CLOSE_QUESTION = ("dolphin", "rmg")
 WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
 WINDOW_CLOSE_SECONDS = 15
@@ -325,6 +325,8 @@ PSP_SYSTEM = session.PSP_SYSTEM
 PS2_SYSTEM = 21
 DSI_SYSTEM = 78
 N3DS_SYSTEM = session.N3DS_SYSTEM
+SWITCH_SYSTEM = session.SWITCH_SYSTEM
+COMPRESSED_SWITCH = (".nsz", ".xcz")
 N3DS_HEAD_SECONDS = 10
 MASTER_SYSTEM = 11
 PLAY_DATABASES = {**session.DATABASES, PS2_SYSTEM: ("Sony - PlayStation 2",)}
@@ -332,7 +334,7 @@ GCI_REGIONS = {"E": ("USA", "USA"), "J": ("JAP", "JPN"),
                **{letter: ("EUR", "EUR") for letter in "PDFSIHUXYZ"}}
 GCI_FOLDER_DEVICE = "8"
 NO_SAVE_BACKUP_SYSTEMS = frozenset({9, 39, 40, 27, 81, 14, 29, 43, 24, PS2_SYSTEM, PSP_SYSTEM,
-                                    25, 51, 13, 45, 46, 23, 57, 63, N3DS_SYSTEM})
+                                    25, 51, 13, 45, 46, 23, 57, 63, N3DS_SYSTEM, SWITCH_SYSTEM})
 VIRTUAL_PADS = ".local/share/Steam/config/virtualgamepadinfo.txt"
 SUNSHINE_PAD = ("0x045e", "0x0b13")
 INPUT_DEVICES = Path("/proc/bus/input/devices")
@@ -372,7 +374,8 @@ SETUP_GATES = {
     "stream_not_set_up", "stream_needs_update", "no_play_core", "emulator_missing", "retroarch_first_run", "needs_dolphin",
     "host_core_missing", "couch_core_missing", "no_couch_core", "core_cant_couch", "match_host_core",
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
-    "link_needs_azahar_appimage", "azahar_first_start", "gpsp_too_old", "melondsds_too_old",
+    "link_needs_azahar_appimage", "azahar_first_start", "eden_no_keys", "eden_needs_nightly", "eden_old_nightly",
+    "eden_compressed", "gpsp_too_old", "melondsds_too_old",
     "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
     "no_scan", "not_in_results", "rom_missing",
 }
@@ -381,12 +384,12 @@ PICK_GATES = {"no_scan", "not_in_results", "rom_missing"}
 PICK_STEP = {"do": "pick_game_file", "where": "client"}
 PLAN_STAGES = 6
 STEP_ORDER = {"enable_shortcut_fallback": 0, "enable_play_shortcut_fallback": 0, "setup_streaming": 0,
-              "install_emulator": 1, "update_emulator": 1, "add_to_steam": 2, "install_core": 3, "update_core": 3,
+              "install_emulator": 1, "update_emulator": 1, "switch_build": 1, "add_to_steam": 2, "install_core": 3, "update_core": 3,
               "pick_game_file": 4}
 PLANNED_GATES = {
     "stream_not_set_up", "no_shortcut", "host_core_missing", "couch_core_missing", "no_couch_core",
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
-    "link_needs_azahar_appimage", "gpsp_too_old", "melondsds_too_old",
+    "link_needs_azahar_appimage", "eden_needs_nightly", "eden_old_nightly", "eden_compressed", "gpsp_too_old", "melondsds_too_old",
     "no_emulator_shortcut", "no_dolphin_emulator_shortcut", "no_rmg_shortcut",
     "duckstation_no_multiplayer", "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
     "no_play_core", "emulator_missing", "needs_dolphin",
@@ -405,6 +408,7 @@ class _Overlay:
         self.cores = set()
         self.versions = {}
         self.files = set()
+        self.edens = set()
 
 
 class _RetroArchAfter(session.RetroArch):
@@ -2088,6 +2092,8 @@ class MultiplayerService:
             return None, "psp_no_couch", {}
         if mode == "couch" and system_id == N3DS_SYSTEM:
             return None, "n3ds_no_couch", {}
+        if mode == "couch" and system_id == SWITCH_SYSTEM:
+            return None, "switch_no_couch", {}
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
@@ -2387,7 +2393,7 @@ class MultiplayerService:
                 return None, "link_needs_azahar_appimage", {}
             route = {"appid": shortcut["appid"], "fallback": True, "kind": "azahar", "rom": local["path"], "corePath": ""}
         gate, console = self._azahar.link_check(shortcut)
-        if not gate and hosting and not self._azahar_image(shortcut):
+        if not gate and hosting and not self._shortcut_image("azahar", shortcut):
             gate = "link_needs_azahar_appimage"
         if gate:
             return None, gate, {}
@@ -2399,10 +2405,10 @@ class MultiplayerService:
         )
         return local, None, {}
 
-    def _azahar_image(self, shortcut) -> str:
+    def _shortcut_image(self, kind: str, shortcut) -> str:
         if shortcut is None:
             return ""
-        return catalog.shortcut_install("azahar", shortcut["exe"], shortcut["launchOptions"], self._user_home)[1]
+        return catalog.shortcut_install(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home)[1]
 
     def _n3ds_facts(self, path: str) -> tuple:
         try:
@@ -2689,7 +2695,7 @@ class MultiplayerService:
         return [{"label": disc_sets.position_label(position, release["lettered"]), "have": have[position]}
                 for position in sorted(have)]
 
-    def _play_route(self, game_id: int, fallback_on=None, choice=None):
+    def _play_route(self, game_id: int, fallback_on=None, choice=None, together: bool = False):
         library = self._library()
         if library is None:
             return None, "no_scan", {}
@@ -2703,7 +2709,7 @@ class MultiplayerService:
         key, how, versions = self._active_version(game_id, game)
         if len(versions) < 2:
             ordered = self._disc_ordered(game, versions)
-            return self._play_route_in(game_id, ordered, fallback_on, choice, ordered, disc)
+            return self._runnable_route(game_id, ordered, fallback_on, choice, ordered, disc, together)
         wanted = _version_key(versions, version)
         if wanted is not None:
             key, how = wanted, "chosen"
@@ -2711,12 +2717,77 @@ class MultiplayerService:
         found = None
         for each in order:
             narrowed = {**game, "paths": next(entries for other, entries in versions if other == each)}
-            route, gate, detail = self._play_route_in(game_id, narrowed, fallback_on, choice, game, disc)
+            route, gate, detail = self._runnable_route(game_id, narrowed, fallback_on, choice, game, disc, together)
             if route is not None:
                 route["version"] = each
                 return route, gate, detail
             found = found or (route, gate, detail)
         return found
+
+    def _runnable_route(self, game_id: int, game: dict, fallback_on, choice, full: dict, disc, together: bool):
+        route, gate, detail = self._play_route_in(game_id, game, fallback_on, choice, full, disc)
+        if game["systemId"] != SWITCH_SYSTEM:
+            return route, gate, detail
+        if route is None:
+            if together and (gate == "no_emulator_shortcut" or (gate == "emulator_missing" and detail["via"] != "appimage")):
+                return None, "eden_needs_nightly", {}
+            return None, gate, detail
+        if not together and _route_emulator(route)[0] != "eden":
+            return route, None, {}
+        needs = "eden_needs_nightly" if together else ""
+        if not together and _compressed(route["rom"]) and not self._opens_compressed(route):
+            plain = [entry for entry in game["paths"] if not _compressed(entry["path"])]
+            found = self._runnable_route(game_id, {**game, "paths": plain}, fallback_on, choice, full, disc, False)
+            if found[0] is not None or found[1] == "eden_no_keys":
+                return found
+            needs = "eden_compressed"
+        if needs:
+            route, gate, detail = self._nightly_route(route, needs)
+            if route is None:
+                return None, gate, detail
+        _install, folders = self._eden_folders(self._route_shortcut(route))
+        if folders is not None and not session.eden_has_keys(folders[1]):
+            return None, "eden_no_keys", {}
+        return route, None, {}
+
+    def _opens_compressed(self, route: dict) -> bool:
+        shortcut = self._route_shortcut(route)
+        image = self._shortcut_image("eden", shortcut)
+        if image:
+            return not self._eden_lacks(image)
+        install = session.install_type("eden", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+        return install == "flatpak" and catalog.eden_new_enough("stable", self._flatpak_version(session.EDEN_FLATPAK))
+
+    def _nightly_route(self, route: dict, needs: str = "eden_needs_nightly") -> tuple:
+        own = self._route_shortcut(route)
+        path = ""
+        for shortcut in (own, *(row for row in self._emulator_shortcuts() if row["appid"] != own["appid"])):
+            image = self._shortcut_image("eden", shortcut)
+            if not image or self._gone(shortcut) is not None:
+                continue
+            lacks = self._eden_lacks(image)
+            if not lacks:
+                if shortcut is own:
+                    return route, None, {}
+                return {"appid": shortcut["appid"], "fallback": True, "kind": "eden", "rom": route["rom"], "corePath": ""}, None, {}
+            if lacks == "eden_old_nightly":
+                needs = lacks
+            path = path or image
+        return None, needs, {"path": path}
+
+    def _eden_lacks(self, image: str) -> str:
+        overlay = self._overlay()
+        if overlay is not None and image in overlay.edens:
+            return ""
+        build = catalog.eden_file_build(image, self._appimage_version)
+        if catalog.eden_new_enough(build, self._appimage_version(image)):
+            return ""
+        return "eden_old_nightly" if build == "nightly" else "eden_needs_nightly"
+
+    def _eden_folders(self, shortcut: dict) -> tuple:
+        install = session.install_type("eden", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+        start = steam_shortcuts.start_dir(shortcut["appid"], self._user_home)
+        return install, session.eden_folders(self._user_home, install, start)
 
     def _play_route_in(self, game_id: int, game: dict, fallback_on, choice, full: dict, disc=None):
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
@@ -3227,7 +3298,7 @@ class MultiplayerService:
         if game is None:
             return None, "not_in_results", {}
         system_id = game["systemId"]
-        route, gate, detail = self._play_route(game_id, self._fallback_on())
+        route, gate, detail = self._play_route(game_id, self._fallback_on(), together=True)
         if route is None:
             return None, gate, detail
         emulator, core = _route_emulator(route)
@@ -3289,9 +3360,15 @@ class MultiplayerService:
 
     def _stream_warnings(self, local: dict) -> list:
         emulator = local.get("emulator", "")
+        shortcut = self._route_shortcut(local.get("route"))
+        if emulator == "eden" and shortcut is not None:
+            folders = self._eden_folders(shortcut)[1]
+            controls = _ini_section(folders[0] / "qt-config.ini", "Controls") if folders is not None else {}
+            if not controls or session.eden_player_two(controls):
+                return []
+            return [{"code": "eden_player_two", "detail": {}}]
         if emulator not in pad_ini.EMULATORS:
             return []
-        shortcut = self._route_shortcut(local.get("route"))
         install = session.install_type(emulator, shortcut["exe"], shortcut["launchOptions"], self._user_home) \
             if shortcut is not None else ""
         found = pad_ini.ini_file(self._user_home, emulator, install)
@@ -4251,7 +4328,7 @@ class MultiplayerService:
             began = time.monotonic()
             if kind in SAFE_CLOSE_WINDOW:
                 decky.logger.info("safe close: closing the window of %s pid %s (app %s)", kind, pid, appid)
-                self._window_close("close", pid, target["reaper"])
+                self._window_close("close", pid, target["reaper"], *SAFE_CLOSE_WINDOW[kind])
             elif kind in SAFE_CLOSE_QUESTION and self._window_close("quit", pid, target["reaper"], str(pid)):
                 decky.logger.info("safe close: asked %s pid %s to quit (app %s)", kind, pid, appid)
             else:
@@ -4388,6 +4465,8 @@ class MultiplayerService:
         if passthrough:
             args = " ".join([args] + [f"-C {session.quote(key)}" for key in passthrough]).strip()
         options = session.compose_launch_options(original, args) if args else original
+        if emulator == "eden" and args:
+            options = session.no_self_update(options)
         if azahar_home is not None:
             options = self._azahar.launch_options(original, args, self._route_shortcut(route), azahar_home,
                                                   _content(route))
@@ -4426,6 +4505,8 @@ class MultiplayerService:
             return ("retroarch", "melonds")
         if system_id == N3DS_SYSTEM:
             return ("azahar",)
+        if system_id == SWITCH_SYSTEM:
+            return ("eden",)
         return self._fallback_kinds("link", system_id)
 
     def _couch_kinds(self, system_id: int) -> tuple:
@@ -4480,7 +4561,7 @@ class MultiplayerService:
         first = None
         shortcuts = [row for row in self._emulator_shortcuts()
                      if session.emulator_kind(row["exe"], row["launchOptions"]) == kind]
-        if kind == "azahar" and len(shortcuts) > 1:
+        if kind in ("azahar", "eden") and len(shortcuts) > 1:
             shortcuts.sort(key=lambda row: session.install_type(kind, row["exe"], row["launchOptions"],
                                                                 self._user_home) != "appimage")
         for shortcut in shortcuts:
@@ -4890,9 +4971,15 @@ class MultiplayerService:
                     overlay.flatpaks.add(choice.get("id") or catalog.BY_KIND[step["kind"]]["flatpak"])
                 else:
                     overlay.files.add(choice.get("path", ""))
+                    if step["kind"] == catalog.EDEN:
+                        overlay.edens.add(choice.get("path", ""))
+            elif do == "switch_build":
+                overlay.edens.add(step["path"])
             elif do == "update_emulator":
                 key = catalog.BY_KIND[step["kind"]]["flatpak"] if step["via"] == "flatpak" else step.get("path", "")
                 overlay.versions[key] = str(detail.get("version") or "")
+                if step["kind"] == catalog.EDEN:
+                    overlay.edens.add(key)
             elif do == "add_to_steam":
                 overlay.shortcuts.append(_planned_shortcut(step, len(overlay.shortcuts)))
 
@@ -8728,7 +8815,7 @@ class MultiplayerService:
         if local["emulator"] == "azahar" and room is None:
             self._azahar_room.end()
         elif local["emulator"] == "azahar" and not self._azahar_room.start(
-                self._azahar_image(self._route_shortcut(local["route"])), room["id"]):
+                self._shortcut_image("azahar", self._route_shortcut(local["route"])), room["id"]):
             return {"ok": False, "error": ERROR_AZAHAR_ROOM}
         rmg_here = local["emulator"] == "rmg" and where == "online" and (
             room["rmgRound"] == room["round"] if room is not None else status["rmg"] == status["round"])
@@ -9170,6 +9257,8 @@ class MultiplayerService:
         }
         decky.logger.info("stream: session %s ready as %s", sid, role)
         options = session.compose_launch_options(original, " ".join(parts)) if parts else original
+        if local["emulator"] == "eden" and parts:
+            options = session.no_self_update(options)
         if azahar_home is not None:
             options = self._azahar.launch_options(original, " ".join(parts), self._route_shortcut(route), azahar_home,
                                                   local["path"])
@@ -11142,6 +11231,8 @@ def _fallback_args(route: dict) -> str:
         return f"--fullscreen {rom}"
     if route["kind"] in ("melonds", "azahar"):
         return f"-f {rom}"
+    if route["kind"] == "eden":
+        return f"-f -g {rom}"
     return rom
 
 
@@ -11204,6 +11295,10 @@ def _power_of_two(size: int) -> bool:
 def _emulator_label(kind: str, install: str) -> str:
     name = STREAM_EMULATOR_NAMES.get(kind, kind)
     return f"{name} {INSTALL_NAMES[install]}" if install in INSTALL_NAMES else name
+
+
+def _compressed(rom: str) -> bool:
+    return rom.lower().endswith(COMPRESSED_SWITCH)
 
 
 def _route_emulator(route: dict):
