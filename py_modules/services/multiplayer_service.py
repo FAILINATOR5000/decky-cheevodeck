@@ -25,6 +25,7 @@ import decky
 import disc_sets
 import dolphin_hotkeys
 import dolphin_ini
+import eden_saves
 import pad_ini
 import emulator_catalog as catalog
 import memories_capture
@@ -4114,6 +4115,8 @@ class MultiplayerService:
                     "coreName": ra.core_name(core), "paths": ra.save_paths(core, Path(local["path"]))}
         if emulator == "azahar" and system_id == N3DS_SYSTEM:
             return self._azahar_target(local)
+        if emulator == "eden" and system_id == SWITCH_SYSTEM:
+            return self._eden_target(local)
         if emulator != "dolphin" or system_id not in session.DOLPHIN_SYSTEMS:
             return None
         install = local.get("install")
@@ -4161,6 +4164,23 @@ class MultiplayerService:
             self._debug("Azahar's SD card folder isn't there or can't be read, no save backup")
             return None
         return Path(chosen)
+
+    def _eden_target(self, local: dict):
+        shortcut = self._route_shortcut(local.get("route"))
+        if shortcut is None:
+            return None
+        install, folders = self._eden_folders(shortcut)
+        if folders is None:
+            return None
+        found = eden_saves.storage(_ini_section(folders[0] / "qt-config.ini", "Data%20Storage"), folders[1])
+        if found is None:
+            self._debug("Eden's save folder isn't there or can't be read, no save backup")
+            return None
+        title = eden_saves.title_in(local.get("real") or local.get("path") or "", self._user_home)
+        if not title:
+            return None
+        return {"gameId": local["gameId"], "systemId": local["systemId"], "emulator": "eden", "install": install,
+                "title": title, "paths": list(found)}
 
     def _gci_folder(self, install: str, disc: str):
         config = session.dolphin_config(self._user_home, install)

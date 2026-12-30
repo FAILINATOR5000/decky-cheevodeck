@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import decky
+import eden_saves
 import rtc_formats
 from services import emulator_service, wii_saves
 from utils import (
@@ -38,12 +39,14 @@ STEADY_TRIES = 3
 OFF_RECHECK_MINUTES = 5
 TMP_SUFFIX = ".cheevodeck-tmp"
 RUNNING_NAMES = (b"retroarch", b"dolphin-emu")
+OWN_FOLDERS = ("azahar", "eden")
 
 _GROUP = re.compile(r"[a-z0-9_]{1,64}(-[a-z0-9_]{1,64}){0,2}")
 _STAMP = re.compile(r"(\d{14})-(" + "|".join(re.escape(reason) for reason in REASONS) + r")")
 _SHA = re.compile(r"[0-9a-f]{64}")
 _CORE = re.compile(r"[a-z0-9_]{1,64}")
 _TITLE = re.compile(r"[0-9a-f]{16}")
+_USER = re.compile(r"[0-9a-f]{32}")
 _MATCH = re.compile(r"[0-9A-Z]{2}-[0-9A-Z]{4}-")
 
 
@@ -93,6 +96,8 @@ class SaveBackups:
         return self._wanted({"gameId": game_id, "systemId": system_id}, "restore")
 
     def back_up(self, target: dict, reason: str, trigger: str, spare: str = "") -> bool:
+        if target["emulator"] == "eden" and "core" not in target:
+            return all([self.back_up(one, reason, trigger, spare) for one in eden_saves.each_save(target)])
         target = {**target, "gameId": self.touch("save_backups", target["gameId"])}
         game_id = target["gameId"]
         group = group_name(target)
@@ -110,11 +115,12 @@ class SaveBackups:
                 self._debug("%s's save is still being written, no mid-session copy this time", game_id)
                 return True
         with self._lock:
-            look_again = reason == "mid" and target["emulator"] == "azahar"
+            own = target["emulator"] in OWN_FOLDERS
+            look_again = reason == "mid" and own
             started = time.time() if look_again else 0
             try:
-                sources = _snapshot(target["paths"], reads, target.get("match", ""), target["emulator"] == "azahar")
-                if look_again and sources and _just_written(reads, started):
+                sources = _snapshot(target["paths"], reads, target.get("match", ""), own)
+                if look_again and sources and _just_written([source["path"] for source in sources], started):
                     self._debug("%s's save was written while it was copied, no mid-session copy this time", game_id)
                     return True
             except (OSError, wii_saves.Refused) as e:
@@ -190,11 +196,12 @@ class SaveBackups:
 
     def _own_backups(self, folder: Path, target: dict) -> list:
         names = self._backups_in(folder)
-        if target["emulator"] != "azahar":
+        if target["emulator"] not in OWN_FOLDERS:
             return names
-        path = str(target["paths"][0])
+        parent = os.path.dirname(target["paths"][0])
         metas = {name: self._meta(folder / name) for name in names}
-        return [name for name in names if metas[name] is None or metas[name]["sources"][0]["path"] == path]
+        return [name for name in names if metas[name] is None
+                or os.path.dirname(metas[name]["sources"][0]["path"]) == parent]
 
     def _newest(self, folder: Path, names: list):
         for name in reversed(names):
@@ -309,17 +316,29 @@ class SaveBackups:
             return []
         listed = []
         for group in groups:
-            rows, label, core = [], "", ""
+            rows, label, core, who = [], "", "", ""
             for name in reversed(self._backups_in(base / group)):
                 meta = self._meta(base / group / name)
                 if meta is None or meta["raGameId"] != game_id:
                     continue
                 label = label or group_label(meta)
                 core = core or meta["core"]
+                who = who or (meta["coreName"] if meta["emulator"] == "eden" else "")
                 rows.append({"id": f"{group}/{name}", "at": meta["at"], "reason": meta["reason"],
                              "clock": _clock_of(base / group / name, meta)})
             if rows:
-                listed.append({"group": group, "label": label, "core": core, "backups": rows})
+                if group.startswith("eden-") and core != eden_saves.NOBODY:
+                    who = who or core[:8].upper()
+                listed.append({"group": group, "label": label, "core": core, "backups": rows, "who": who})
+        names = [(row["label"], row["who"]) for row in listed]
+        labels = [label for label, _who in names]
+        for row in listed:
+            who = row.pop("who")
+            if not who or labels.count(row["label"]) < 2:
+                continue
+            if names.count((row["label"], who)) > 1:
+                who = f"{who} · {row['core'][:8].upper()}"
+            row["label"] = f"{row['label']} · {who}"
         return listed
 
     def system_of(self, game_id: int) -> int:
@@ -340,7 +359,7 @@ class SaveBackups:
         group, _sep, name = str(backup_id).partition("/")
         if not is_game_id(game_id) or not _GROUP.fullmatch(group) or not _STAMP.fullmatch(name):
             return {"ok": False, "error": "gone"}
-        if emulator_running() or azahar_running([group]):
+        if emulator_running() or own_running([group]):
             return {"ok": False, "error": "running"}
         with self._lock:
             folder = self._root / str(game_id) / group / name
@@ -348,7 +367,8 @@ class SaveBackups:
             if meta is None or meta["raGameId"] != game_id:
                 return {"ok": False, "error": "gone"}
             for source in meta["sources"]:
-                where = source["path"] if source["kind"] == "files" else os.path.dirname(source["path"])
+                path = _place(meta, source)
+                where = path if source["kind"] == "files" else os.path.dirname(path)
                 if meta["emulator"] == "azahar":
                     where = os.path.dirname(where)
                 if not os.path.isdir(where):
@@ -361,6 +381,8 @@ class SaveBackups:
                 target["match"] = match
             if group_name(target) != group:
                 return {"ok": False, "error": "gone"}
+            if meta["emulator"] == "eden" and eden_saves.moved(target):
+                return {"ok": False, "error": "missing_folder"}
             owner = child_owner()
             try:
                 stored = {}
@@ -386,7 +408,7 @@ class SaveBackups:
                 return {"ok": False, "error": "failed"}
             try:
                 for source in meta["sources"]:
-                    path = Path(source["path"])
+                    path = Path(_place(meta, source))
                     if source["kind"] == "file":
                         _put_file(path, stored[source["file"]])
                     elif source["kind"] == "files":
@@ -394,7 +416,7 @@ class SaveBackups:
                     else:
                         if not os.path.lexists(path):
                             ensure_dir(path, trusted=path.parent)
-                        if meta["emulator"] == "azahar":
+                        if meta["emulator"] in OWN_FOLDERS:
                             _swap_in(folder / source["file"], path)
                         else:
                             wii_saves.match_folder(folder / source["file"], path, exact=True)
@@ -516,13 +538,16 @@ def group_name(target: dict):
         return group
     if emulator == "azahar" and target.get("install") in ("flatpak", "appimage"):
         return f"azahar-{target['install']}"
+    user = str(target.get("core") or "")
+    if emulator == "eden" and target.get("install") in ("flatpak", "appimage") and _USER.fullmatch(user):
+        return f"eden-{target['install']}-{user}"
     return None
 
 
 def group_label(meta: dict) -> str:
     if meta["emulator"] == "retroarch":
         return f"RetroArch · {meta['coreName'] or meta['core']}"
-    name = "Azahar" if meta["emulator"] == "azahar" else "Dolphin"
+    name = {"azahar": "Azahar", "eden": "Eden"}.get(meta["emulator"], "Dolphin")
     if meta["install"]:
         return f"{name} ({'Flatpak' if meta['install'] == 'flatpak' else 'AppImage'})"
     return name
@@ -532,8 +557,13 @@ def emulator_running() -> bool:
     return wii_saves.running(RUNNING_NAMES)
 
 
-def azahar_running(groups) -> bool:
-    return any(group.startswith("azahar-") for group in groups) and emulator_service.running("azahar")
+def _place(meta: dict, source: dict) -> str:
+    return os.path.realpath(source["path"]) if meta["emulator"] == "eden" else source["path"]
+
+
+def own_running(groups) -> bool:
+    kinds = {group.split("-")[0] for group in groups}
+    return any(kind in kinds and emulator_service.running(kind) for kind in OWN_FOLDERS)
 
 
 def _plain_name(name: str) -> bool:

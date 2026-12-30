@@ -3,7 +3,7 @@ import asyncio
 from cheevo_check_systems import by_console_id
 from mixins._context import PluginContext
 from services.game_clock import EXIT_WAIT_SECONDS
-from services.save_backups import azahar_running, clean_game_id, emulator_running
+from services.save_backups import clean_game_id, emulator_running, own_running
 
 
 def _choice(value):
@@ -53,7 +53,7 @@ class SaveBackupsMixin(PluginContext):
             "system": system_name,
             "consoleOff": self.save_backup_settings_store.console_off(system_id),
             "undoable": self.save_backups.restore_backs_up(game_id, system_id),
-            "running": self._game_running() or azahar_running(row["group"] for row in groups),
+            "running": self._game_running() or own_running(row["group"] for row in groups),
         }
 
     async def save_backups_info(self, game_id: int = 0):
