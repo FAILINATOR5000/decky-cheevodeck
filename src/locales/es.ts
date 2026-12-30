@@ -4449,6 +4449,15 @@ const ES: LocaleTable = {
     "Open an image first.": "Primero abre una imagen.",
     "Regroup Discs": "Reagrupar discos",
     "help_regroup_discs": "Olvida qué discos pertenecen a este juego. La próxima vez que se ejecute, Cheevo Check los agrupa de nuevo según sus nombres de archivo y sus listas .m3u. Hasta entonces no cambia nada. Si pasan a ser juegos distintos, las notas y las imágenes se quedan con uno de ellos.",
+    "Switch to Nightly": "Cambiar a Nightly",
+    "Switch to Stable": "Cambiar a Estable",
+    "Nightly, {{date}}": "Nightly, {{date}}",
+    "Stable, {{version}}": "Estable, {{version}}",
+    "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "¿Descargar la versión nightly más nueva? La estable se guarda, así que puedes volver cuando quieras, incluso sin conexión.",
+    "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "¿Descargar la versión estable más nueva? La nightly se guarda, así que puedes volver cuando quieras, incluso sin conexión.",
+    "Switch to {{version}}? The build you have now is kept too.": "¿Cambiar a {{version}}? La versión que tienes ahora también se guarda.",
+    "Nightly is recommended, and Play Together needs it.": "Se recomienda Nightly, y Play Together la necesita.",
+    "Couldn't switch {{name}}. Nothing was changed.": "No se pudo cambiar {{name}}. No se cambió nada.",
 };
 
 export default ES;

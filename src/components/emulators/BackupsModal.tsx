@@ -3,6 +3,7 @@ import { DialogButton, Focusable, ModalRoot, ScrollPanelGroup } from "@decky/ui"
 import type { EmulatorBackup } from "../../api";
 import { useSlidingWindow } from "../../hooks/useSlidingWindow";
 import { t, type LanguageCode } from "../../locales";
+import { emulatorVersion } from "../../utils/emulatorVersion";
 import { showManagedModal } from "../../utils/modalRegistry";
 import { modalSize } from "../../utils/scale";
 import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
@@ -64,7 +65,7 @@ function BackupsModal(props: { language: LanguageCode; offer: BackupsOffer; onCh
                             <SlidingWindowRows list={list}>
                                 {list.mountedItems.map((backup, index) => {
                                     const at = list.start + index;
-                                    const version = backup.version || t(language, "Unknown version");
+                                    const version = emulatorVersion(language, backup.version) || t(language, "Unknown version");
                                     return (
                                         <Focusable key={backup.path} flow-children="row" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                                             <FocusTarget focusKey={restoreKey(backup)} style={{ flex: 1, minWidth: 0 }}>

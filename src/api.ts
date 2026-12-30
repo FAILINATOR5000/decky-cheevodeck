@@ -1161,7 +1161,7 @@ export const hotspotLeave = callable<[], HotspotStatus>("hotspot_leave");
 export const hotspotSetPrivate = callable<[boolean], HotspotStatus>("hotspot_set_private");
 export const saveHotspotIntroOff = callable<[boolean], { ok: boolean; hotspotIntroOff: boolean }>("save_hotspot_intro_off");
 export const saveHotspotDedicated = callable<[boolean], { ok: boolean; hotspotDedicated: boolean }>("save_hotspot_dedicated");
-export type EmulatorKind = "retroarch" | "dolphin" | "pcsx2" | "duckstation" | "ppsspp" | "rmg" | "melonds" | "azahar";
+export type EmulatorKind = "retroarch" | "dolphin" | "pcsx2" | "duckstation" | "ppsspp" | "rmg" | "melonds" | "azahar" | "eden";
 type EmulatorSteam = { appid: number; ours: boolean; key: string };
 export type EmulatorBackup = { path: string; version: string; size: number };
 type EmulatorFlatpak = {
@@ -1189,6 +1189,9 @@ export type EmulatorAppImage = {
     update: boolean;
     newerThanStable: boolean;
     checkFailed: boolean;
+    build: "" | "stable" | "nightly";
+    kept: string;
+    stableNewEnough: boolean;
     steam: EmulatorSteam | null;
     backups: EmulatorBackup[];
 };
@@ -1301,6 +1304,7 @@ export const emulatorsPendingClient = callable<[], { ok: boolean; client: Emulat
 export const emulatorsClearPendingClient = callable<[], { ok: boolean }>("emulators_clear_pending_client");
 export const emulatorsRestore = callable<[path: string, backup: string, target: string], EmulatorJobStart>("emulators_restore");
 export const emulatorsDeleteBackup = callable<[path: string, target: string], EmulatorJobStart>("emulators_delete_backup");
+export const emulatorsSwitchBuild = callable<[path: string, target: string], EmulatorJobStart>("emulators_switch_build");
 export const emulatorsUninstall = callable<[kind: string, via: "flatpak" | "appimage" | "core", item: string, target: string],
     EmulatorJobStart>("emulators_uninstall");
 export const emulatorsRecordShortcut = callable<[key: string, appid: number], { ok: boolean }>("emulators_record_shortcut");

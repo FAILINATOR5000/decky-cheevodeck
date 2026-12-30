@@ -21,6 +21,7 @@ from pathlib import Path
 
 import decky
 
+import eden_settings
 import emulator_catalog as catalog
 import emulators_store
 import multiplayer_session as session
@@ -28,7 +29,15 @@ import steam_shortcuts
 import subprocess_util
 from cheevo_check_systems import by_console_id
 from ra_client import build_user_agent
-from utils import child_owner, chown_to_data_owner, ensure_dir, exclusive_file, load_json_file, save_json_file
+from utils import (
+    child_owner,
+    chown_to_data_owner,
+    ensure_dir,
+    exclusive_file,
+    load_json_file,
+    save_json_file,
+    write_all_or_nothing,
+)
 
 
 FLATPAK_SECONDS = 30
@@ -70,6 +79,7 @@ PROCESS_NAMES = {
     "rmg": ("RMG",),
     "melonds": ("melonDS",),
     "azahar": ("azahar",),
+    "eden": ("eden", "eden-cli"),
 }
 
 LINK_GATES = {"link_needs_gambatte": "gambatte", "link_needs_gpsp": "gpsp", "link_needs_melondsds": "melondsds",
@@ -114,6 +124,10 @@ def file_crc(path) -> str:
                 break
             crc = zlib.crc32(block, crc)
     return f"{crc & 0xFFFFFFFF:08x}"
+
+
+def _linked_file(path: str) -> str:
+    return os.path.realpath(path) if os.path.islink(path) else path
 
 
 def running(kind: str) -> bool:
@@ -347,6 +361,9 @@ class EmulatorService:
             "update": False,
             "newerThanStable": False,
             "checkFailed": False,
+            "build": "",
+            "kept": "",
+            "stableNewEnough": False,
             "backups": self._backups_of(path, record),
         }
 
@@ -379,8 +396,8 @@ class EmulatorService:
                         rows[kind].append({"path": path, "key": path_key(path), "fileName": Path(path).name,
                                            "version": "", "repo": "", "howFound": "pointed", "ours": False,
                                            "missing": True, "latest": "", "update": False,
-                                           "newerThanStable": False, "checkFailed": False,
-                                           "backups": self._backups_of(path, record)})
+                                           "newerThanStable": False, "checkFailed": False, "build": "", "kept": "",
+                                           "stableNewEnough": False, "backups": self._backups_of(path, record)})
         return rows
 
     def _backup_kind(self, target: str, record: dict) -> str:
@@ -403,6 +420,10 @@ class EmulatorService:
                 images_of.setdefault(self._release_key(source), []).append((kind, row["path"]))
         for key, found in images_of.items():
             checks[key] = lambda key=key, found=found: self._check_images(key, found, age)
+        for row in rows[catalog.EDEN]:
+            key = self._release_key(self._release_source(catalog.EDEN, row["path"], "stable"))
+            if not row["missing"] and key not in checks:
+                checks[key] = lambda path=row["path"]: self._release_for(catalog.EDEN, path, True, CHECK_SECONDS, age, "stable")
         if not checks:
             return
         pool = ThreadPoolExecutor(max_workers=len(checks), thread_name_prefix="emulator-check")
@@ -423,7 +444,7 @@ class EmulatorService:
     def _check_images(self, key: tuple, images: list, age: int) -> None:
         kind, path = images[0]
         release = self._release_for(kind, path, True, CHECK_SECONDS, age)
-        if release is None or release["dated"] or release["zip"]:
+        if release is None or release["dated"] or release["zip"] or release["repo"] in catalog.OWN_SERVERS:
             return
         unknown = {self._sha256(path) for _kind, path in images if not self._appimage_version(path)}
         unknown -= {"", *self._unlisted}
@@ -464,12 +485,18 @@ class EmulatorService:
                 row["steam"] = self._steam(f"{kind}:{row['key']}", shortcuts, record)
                 if row["missing"]:
                     continue
+                row["build"] = self._build(kind, row["path"])
+                kept = self._other_build(kind, row["path"], record)
+                row["kept"] = record["installed"]["backups"][kept]["version"] or "unknown" if kept else ""
                 source = self._release_source(kind, row["path"])
                 release = self._release_for(kind, row["path"], False)
                 row["version"] = row["version"] or self._appimage_version(row["path"])
                 if release is not None:
                     row["latest"] = release["version"]
                     row.update(self._appimage_compare(row, release))
+                if row["build"] == "nightly":
+                    stable = self._release_for(kind, row["path"], False, build="stable") or {}
+                    row["stableNewEnough"] = catalog.eden_new_enough("stable", row["kept"] or stable.get("version", ""))
                 unknown = not row["version"] and not row["update"]
                 row["checkFailed"] = self._check_missed(self._release_key(source)) \
                     or (unknown and ("releases", source["repo"]) in self._check_failed
@@ -935,6 +962,8 @@ class EmulatorService:
             self._update_flatpak_step(job, step, journal)
         elif do == "update_emulator" and step.get("via") == "appimage" and step.get("kind") in catalog.STANDALONES:
             self._update_appimage_step(job, step, journal)
+        elif do == "switch_build":
+            self._switch_build_step(job, step, journal)
         elif do == "restore_backup" and not job["plan"]:
             self._restore_backup(step, journal)
         elif do == "delete_backup" and not job["plan"]:
@@ -965,7 +994,7 @@ class EmulatorService:
             backups = self._store.get()["installed"]["backups"]
             for name in names:
                 old = path.parent / name
-                if name.startswith(path.name + ".bak-") and str(old) != trim["keep"] and str(old) in backups \
+                if name.startswith(path.name + ".bak-") and str(old) not in trim["keep"] and str(old) in backups \
                         and old.is_file() and not old.is_symlink():
                     try:
                         os.unlink(old)
@@ -1449,7 +1478,19 @@ class EmulatorService:
         return {"version": fields.get("Version", ""), "commit": fields.get("Commit", "")[:12],
                 "download": catalog.flatpak_size(fields.get("Download Size", ""))}
 
-    def _release_source(self, kind: str, path: str = "") -> dict:
+    def _build(self, kind: str, path: str) -> str:
+        return catalog.eden_file_build(path, self._appimage_version) if kind == catalog.EDEN else ""
+
+    def _other_build(self, kind: str, path: str, record: dict) -> str:
+        build, path = self._build(kind, path), _linked_file(path)
+        there = {backup["path"] for backup in self._backups_of(path, record)} if build else ()
+        return next((backup for backup in reversed(record["installed"]["backups"])
+                     if backup in there and self._build(kind, backup) != build), "")
+
+    def _release_source(self, kind: str, path: str = "", build: str = "") -> dict:
+        if kind == catalog.EDEN:
+            build = build or (self._build(kind, path) if path else "nightly")
+            return catalog.eden_source(build, catalog.update_info(path) if path else "", Path(path).name)
         entry = catalog.BY_KIND.get(kind) or catalog.TOOLS[kind]
         source = catalog.update_source(catalog.update_info(path)) if path else {}
         if source and catalog.valid_repo(source["repo"]) and catalog.kind_by_repo(source["repo"]) == kind:
@@ -1459,8 +1500,9 @@ class EmulatorService:
     def _release_key(self, source: dict) -> tuple:
         return source["repo"], source["tag"], source["asset"]
 
-    def _release_for(self, kind: str, path: str, network: bool, timeout=FETCH_SECONDS, max_age=RELEASE_SECONDS):
-        source = self._release_source(kind, path)
+    def _release_for(self, kind: str, path: str, network: bool, timeout=FETCH_SECONDS, max_age=RELEASE_SECONDS,
+                     build: str = ""):
+        source = self._release_source(kind, path, build)
         key = self._release_key(source)
         cached = self._releases.get(key)
         if cached is not None and (not network or time.monotonic() - cached[0] < max_age):
@@ -1481,13 +1523,14 @@ class EmulatorService:
 
     def _github_release(self, repo: str, tag: str, asset: str, timeout=FETCH_SECONDS):
         which = f"tags/{tag}" if tag else "latest"
-        with self._open(RELEASES_URL.format(repo=repo, which=which), {"Accept": "application/vnd.github+json"},
-                        timeout) as response:
+        server = catalog.OWN_SERVERS.get(repo)
+        url = f"{server}latest/release.json" if server else RELEASES_URL.format(repo=repo, which=which)
+        with self._open(url, {"Accept": "application/vnd.github+json"}, timeout) as response:
             raw = json.loads(response.read(4 << 20).decode("utf-8"))
         if not isinstance(raw, dict) or raw.get("prerelease") or raw.get("draft"):
             return None
         tag_name = str(raw.get("tag_name") or "")
-        if not tag and not catalog.stable_tag(tag_name):
+        if not tag and not server and not catalog.stable_tag(tag_name):
             return None
         for row in raw.get("assets") or []:
             if not isinstance(row, dict):
@@ -1500,9 +1543,9 @@ class EmulatorService:
                 continue
             if "arm64" in name.lower() or "aarch64" in name.lower():
                 continue
-            if not url.startswith("https://github.com/") or type(size) is not int or not 0 < size <= APPIMAGE_MAX:
+            if not url.startswith(server or "https://github.com/") or type(size) is not int or not 0 < size <= APPIMAGE_MAX:
                 continue
-            if digest and (not digest.startswith("sha256:") or len(digest) != 71):
+            if (digest or server) and (not digest.startswith("sha256:") or len(digest) != 71):
                 continue
             version = catalog.tag_version(tag_name) if not tag else str(raw.get("published_at") or "")[:10]
             return {"version": version, "url": url, "sha256": digest[7:].lower(), "size": size, "name": name,
@@ -1642,6 +1685,29 @@ class EmulatorService:
         return self._submit("update_emulator", [{"do": "update_emulator", "kind": emulator["kind"], "via": "appimage",
                                                  "path": path, "force": bool(force)}],
                             target=target, names=[emulator["name"]])
+
+    def switch_build(self, path: str, target: str = "") -> dict:
+        images = self._row_for(self.inventory(network=False), catalog.EDEN)["appimages"]
+        row = next((row for row in images if row["path"] == path), None)
+        if row is None or row["missing"]:
+            return {"ok": False, "error": "not_found"}
+        if running(catalog.EDEN):
+            return {"ok": False, "error": "running"}
+        build = "stable" if row["build"] == "nightly" else "nightly"
+        if not row["kept"] and self._release_for(catalog.EDEN, path, True, build=build) is None:
+            return {"ok": False, "error": "no_network"}
+        return self._submit("switch_build", [{"do": "switch_build", "kind": catalog.EDEN, "path": path, "build": build}],
+                            target=target, names=[catalog.BY_KIND[catalog.EDEN]["name"]])
+
+    def _switch_build_step(self, job: dict, step: dict, journal: dict) -> None:
+        kind, path, build = step["kind"], _linked_file(step["path"]), step["build"]
+        if os.path.isfile(path) and self._build(kind, path) == build:
+            return
+        kept = self._other_build(kind, path, self._store.get())
+        if kept:
+            self._restore_backup({"kind": kind, "target": path, "backup": kept}, journal)
+        else:
+            self._update_appimage_step(job, {"kind": kind, "path": path, "build": build}, journal)
 
     def _watch_install(self, job: dict, expected: int, done: threading.Event) -> None:
         root = self._user_home / ".local" / "share"
@@ -1789,39 +1855,62 @@ class EmulatorService:
         self._record_appimage(str(target), release)
 
     def _update_appimage_step(self, job: dict, step: dict, journal: dict) -> None:
-        kind, path = step["kind"], Path(step["path"])
+        kind = step["kind"]
+        path = Path(_linked_file(step["path"]) if kind == catalog.EDEN else step["path"])
         self._check_target(path)
         if not path.is_file():
             raise StepFailed("not_found", f"{path} is gone")
         if running(kind):
             raise StepFailed("running")
-        release = self._release_for(kind, str(path), True)
+        switch = step.get("build") or ""
+        release = self._release_for(kind, str(path), True, build=switch)
         if release is None:
             raise StepFailed("no_network")
         version = self._appimage_version(str(path))
         record = self._store.get()["installed"]["appimages"].get(str(path))
         row = {"path": str(path), "version": version, "ours": record is not None}
         state = self._appimage_compare(row, release)
-        if state["newerThanStable"] and not step.get("force"):
+        if not switch and state["newerThanStable"] and not step.get("force"):
             raise StepFailed("newer_than_stable")
-        if not state["update"] and not state["newerThanStable"]:
+        if not switch and not state["update"] and not state["newerThanStable"]:
             return
+        other = self._other_build(kind, str(path), self._store.get())
         fetched = self._fetch_appimage(job, release, path.parent, path.name)
-        label = re.sub(r"[^A-Za-z0-9._-]", "_", version or "unknown")[:64]
-        backup = path.with_name(f"{path.name}.bak-{label}")
+        if switch and running(kind):
+            os.unlink(fetched)
+            raise StepFailed("running")
+        backup = self._backup_name(path, version, lambda taken: switch or str(taken) == other)
         self._check_target(backup)
         if os.path.lexists(backup):
             os.unlink(backup)
+        self._note_backup(journal, backup, {"of": str(path), "kind": "appimage", "version": version, "record": record})
         self._note(journal, {"undo": "restore", "path": str(path), "backup": str(backup)})
         self._note(journal, {"undo": "store_appimage", "path": str(path), "previous": record})
-        self._note_backup(journal, backup, {"of": str(path), "kind": "appimage", "version": version, "record": record})
-        journal.setdefault("trim", []).append({"path": str(path), "keep": str(backup)})
-        if not self._keep_backups():
-            journal.setdefault("drop", []).append(str(backup))
+        if not switch:
+            journal.setdefault("trim", []).append({"path": str(path), "keep": [str(backup), other]})
+            if not self._keep_backups():
+                journal.setdefault("drop", []).append(str(backup))
         os.replace(path, backup)
         os.replace(fetched, path)
         self._verify(path)
         self._record_appimage(str(path), release)
+        if switch:
+            self._ready_for_stable(kind, str(path))
+
+    def _ready_for_stable(self, kind: str, path: str) -> None:
+        if self._build(kind, path) != "stable" or catalog.eden_new_enough("stable", self._appimage_version(path)):
+            return
+        try:
+            writes = []
+            for ini in eden_settings.files(self._user_home, path):
+                data = ini.read_bytes()
+                changed = eden_settings.for_stable(data)
+                if changed != data:
+                    writes.append((ini, changed))
+            if writes and write_all_or_nothing(writes, owner=child_owner(), chown=chown_to_data_owner, tag="eden"):
+                decky.logger.info("emulators: reset the settings Eden's Stable can't start with")
+        except OSError as e:
+            decky.logger.warning("emulators: couldn't check Eden's settings (%s)", type(e).__name__)
 
     def _record_appimage(self, path: str, release: dict) -> None:
         self._store.change(lambda record: record["installed"]["appimages"].__setitem__(
@@ -1977,7 +2066,7 @@ class EmulatorService:
         choices = self._install_choices(inventory, kind, only, host_version)
         if not choices:
             return None
-        reason = "game_shortcut" if only and kind != "azahar" else "host_version" if host_version else "single" if len(choices) == 1 else ""
+        reason = "game_shortcut" if only and kind not in ("azahar", catalog.EDEN) else "host_version" if host_version else "single" if len(choices) == 1 else ""
         install = {"do": "install_emulator", "where": "backend", "kind": kind, "name": entry["name"],
                    "via": choices[0]["via"], "choices": choices, "reason": reason}
         if self._steam_for(row, choices[0]) is not None:
@@ -2146,7 +2235,7 @@ class EmulatorService:
                         if core["core"] == step.get("core"):
                             core.update(installed=True, update=False)
                 continue
-            if do not in ("install_emulator", "add_to_steam"):
+            if do not in ("install_emulator", "switch_build", "add_to_steam"):
                 continue
             row = self._row_for(inventory, step.get("kind"))
             if row is None:
@@ -2164,10 +2253,12 @@ class EmulatorService:
                 if target is None:
                     target = {"path": path, "key": path_key(path), "fileName": Path(path).name, "version": "", "repo": "",
                               "howFound": "planned", "ours": True, "missing": False, "latest": "", "update": False,
-                              "newerThanStable": False, "checkFailed": False, "backups": [], "steam": None}
+                              "newerThanStable": False, "checkFailed": False, "build": "", "kept": "",
+                              "stableNewEnough": False, "backups": [], "steam": None}
                     row.setdefault("appimages", []).append(target)
-                else:
-                    target["missing"] = False
+                target["missing"] = False
+                if do != "add_to_steam" and step["kind"] == catalog.EDEN:
+                    target["build"] = step.get("build") or "nightly"
             row["found"] = True
             if do == "add_to_steam":
                 target["steam"] = {"appid": 0, "ours": True, "key": key}
@@ -2204,6 +2295,9 @@ class EmulatorService:
             if do == "update_emulator" and step["via"] == "appimage":
                 clean["path"] = str(step.get("path") or "")
             name = catalog.BY_KIND[step["kind"]]["name"]
+        elif do == "switch_build" and step.get("build") in catalog.EDEN_REPOS:
+            clean = {"do": do, "kind": catalog.EDEN, "path": str(step.get("path") or ""), "build": step["build"]}
+            name = catalog.BY_KIND[catalog.EDEN]["name"]
         else:
             return {"ok": False, "error": "not_found"}
         kind = "install_cores" if do == "install_core" else "update_cores" if do == "update_core" else do
@@ -2265,6 +2359,15 @@ class EmulatorService:
         previous = self._store.get()["installed"]["backups"].get(str(backup))
         self._note(journal, {"undo": "store_backup", "path": str(backup), "previous": previous})
         self._store.change(lambda record: record["installed"]["backups"].__setitem__(str(backup), row))
+
+    def _backup_name(self, path: Path, version: str, kept) -> Path:
+        label = re.sub(r"[^A-Za-z0-9._-]", "_", version or "unknown")[:64]
+        first = backup = path.with_name(f"{path.name}.bak-{label}")
+        count = 1
+        while os.path.lexists(backup) and kept(backup):
+            count += 1
+            backup = first.with_name(f"{first.name}-{count}")
+        return backup
 
     def _backups_of(self, target: str, record: dict) -> list:
         found = []
@@ -2441,6 +2544,7 @@ class EmulatorService:
             raise StepFailed("running")
         if not os.path.lexists(target):
             self._put_back(target, Path(found["path"]), record, journal)
+            self._ready_for_stable(step.get("kind") or "", str(target))
             return
         backup = Path(found["path"])
         row = record["installed"]["backups"][str(backup)]
@@ -2451,15 +2555,12 @@ class EmulatorService:
         else:
             version = self._appimage_version(str(target))
             current = {"version": version}
-            label = re.sub(r"[^A-Za-z0-9._-]", "_", version or "unknown")[:64]
-            again = target.with_name(f"{target.name}.bak-{label}")
+            again = self._backup_name(target, version, lambda taken: taken != backup)
         swap = target.with_name(f".{target.name}.cheevodeck-swap")
         for path in (target, backup, again, swap):
             self._check_target(path)
         if os.path.lexists(swap):
             raise StepFailed("unsafe", f"{swap} is already there")
-        if again != backup and os.path.lexists(again):
-            raise StepFailed("unsafe", f"{again} is already there")
         if row["kind"] == "core":
             core = target.name[: -len("_libretro.so")]
             self._note(journal, {"undo": "store_core", "core": core, "previous": record["installed"]["cores"].get(core)})
@@ -2491,3 +2592,4 @@ class EmulatorService:
                 stored["installed"][section][key] = row["record"]
 
         self._store.change(edit)
+        self._ready_for_stable(step.get("kind") or "", str(target))

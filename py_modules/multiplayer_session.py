@@ -38,6 +38,7 @@ DOLPHIN_STANDALONE = "dolphin-standalone"
 DOLPHIN_FLATPAK = "org.DolphinEmu.dolphin-emu"
 RMG_FLATPAK = "com.github.Rosalie241.RMG"
 AZAHAR_FLATPAK = "org.azahar_emu.Azahar"
+EDEN_FLATPAK = "dev.eden_emu.eden"
 RMG_STANDALONE = "rmg-standalone"
 AZAHAR_STANDALONE = "azahar-standalone"
 RMG_SERVER = "CheevoDeck"
@@ -68,6 +69,7 @@ GBA_SYSTEM = 5
 DS_SYSTEM = 18
 GAMECUBE_SYSTEM = 16
 N3DS_SYSTEM = 62
+SWITCH_SYSTEM = 901
 PS1_SYSTEM = 12
 BEETLE_PSX_HW = "mednafen_psx_hw"
 WII_SYSTEM = 19
@@ -282,6 +284,7 @@ _STANDALONE_NAMES = (
     ("melonds", ("melonds", "melonds.sh", "net.kuribo64.melonds")),
     ("rmg", ("rmg", "rmg.sh", "rosaliesmupengui", "rosaliesmupengui.sh", "com.github.rosalie241.rmg")),
     ("azahar", ("azahar", "azahar.sh", "org.azahar_emu.azahar")),
+    ("eden", ("eden", "eden.sh", "dev.eden_emu.eden")),
 )
 _CPU_FLAGS = {0: "-i", 1: "-j", 2: "-r", 3: "-J"}
 _SAVE_FLAGS = {"savefiles_in_content_dir": "inContentDir", "sort_savefiles_enable": "byCore",
@@ -663,6 +666,10 @@ def detect(exe, launch_options):
     return dict(found) if found is not None else None
 
 
+def _names_it(emulator: str, name: str) -> bool:
+    return re.search(r"(?<![a-z])eden(?![a-z])" if emulator == "eden" else re.escape(emulator), name) is not None
+
+
 def _detect(exe, launch_options):
     tokens = []
     for field in (exe, launch_options):
@@ -690,7 +697,7 @@ def _detect(exe, launch_options):
         return {"emulator": "retroarch", "core": core}
     for name in _program_names(tokens):
         for emulator, names in _STANDALONE_NAMES:
-            if name in names or (name.endswith(".appimage") and emulator in name):
+            if name in names or (name.endswith(".appimage") and _names_it(emulator, name)):
                 return {"emulator": emulator, "core": f"{emulator}-standalone"}
     return None
 
@@ -795,7 +802,7 @@ def _script_install(path, emulator: str, flatpak_id: str, wrapper_arm: bool) -> 
 _FLATPAKS = {
     "dolphin": DOLPHIN_FLATPAK, "rmg": RMG_FLATPAK, "ppsspp": PPSSPP_FLATPAK,
     "duckstation": "org.duckstation.DuckStation", "pcsx2": "net.pcsx2.PCSX2", "melonds": "net.kuribo64.melonDS",
-    "azahar": AZAHAR_FLATPAK,
+    "azahar": AZAHAR_FLATPAK, "eden": EDEN_FLATPAK,
 }
 
 

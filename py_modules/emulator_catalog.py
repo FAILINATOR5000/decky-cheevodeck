@@ -1,3 +1,4 @@
+import functools
 import os
 import re
 import shlex
@@ -8,6 +9,9 @@ import multiplayer_session as session
 
 
 RETROARCH = "retroarch"
+EDEN = "eden"
+EDEN_REPOS = {"stable": "eden-emu/eden", "nightly": "eden-ci/nightly"}
+OWN_SERVERS = {"eden-emu/eden": "https://stable.eden-emu.dev/", "eden-ci/nightly": "https://nightly.eden-emu.dev/"}
 
 CATALOG = (
     {"kind": RETROARCH, "name": "RetroArch", "flatpak": session.RETROARCH_FLATPAK, "repo": "", "tag": "",
@@ -33,6 +37,8 @@ CATALOG = (
     {"kind": "azahar", "name": "Azahar", "flatpak": session.AZAHAR_FLATPAK, "repo": "azahar-emu/azahar", "tag": "",
      "asset": "azahar.AppImage", "fileName": "azahar.AppImage", "systems": (62,), "achievements": False,
      "via": "appimage"},
+    {"kind": EDEN, "name": "Eden", "flatpak": session.EDEN_FLATPAK, "repo": EDEN_REPOS["nightly"], "tag": "",
+     "asset": "", "fileName": "Eden.AppImage", "systems": (session.SWITCH_SYSTEM,), "achievements": False, "via": "appimage"},
 )
 BY_KIND = {row["kind"]: row for row in CATALOG}
 STANDALONES = tuple(row["kind"] for row in CATALOG if row["kind"] != RETROARCH)
@@ -60,6 +66,8 @@ RECOMMENDED_CORES = {
 KNOWN_REPOS = {
     "pkgforge-dev/dolphin-emu-appimage": "dolphin",
     "pkgforge-dev/melonds-appimage-enhanced": "melonds",
+    "eden-emu/eden": EDEN,
+    "eden-ci/nightly": EDEN,
 }
 
 _NAMES = (
@@ -70,6 +78,7 @@ _NAMES = (
     ("rmg", re.compile(r"(^|[^a-z])rmg([^a-z]|$)|rosalie|mupen", re.I)),
     ("melonds", re.compile(r"melon[ _-]?ds", re.I)),
     ("azahar", re.compile(r"azahar(?![ _-]?room)", re.I)),
+    (EDEN, re.compile(r"(?<![a-z])eden(?![a-z]|[ _-]?room)", re.I)),
 )
 _NOT_THESE = re.compile(r"primehack", re.I)
 _SKIPPED = re.compile(r"\.bak|\.old$|\.zsync$", re.I)
@@ -138,7 +147,64 @@ def update_info(path) -> str:
     return ""
 
 
+_EDEN_INFO = re.compile(r"\beden-(?:emu|emulator|ci)\b", re.I)
+_EDEN_NIGHTLY = re.compile(r"v?(\d{10})\.[0-9a-f]{7,40}")
+_EDEN_STABLE = re.compile(r"v?(\d{1,4})\.(\d{1,4})(?!\d)")
+_EDEN_FILE = re.compile(r"-(legacy|amd64|steamdeck|rog-ally)(?:-(gcc-standard|clang-pgo))?\.appimage", re.I)
+EDEN_CPUS = ("legacy", "amd64", "steamdeck", "rog-ally")
+EDEN_NIGHTLY_SINCE = 1793569440
+EDEN_STABLE_SINCE = (0, 3)
+CPU_INFO = Path("/proc/cpuinfo")
+_V3 = frozenset("abm avx avx2 bmi1 bmi2 f16c fma movbe".split())
+_ZEN2 = _V3 | frozenset("adx aes clflushopt clwb clzero fsgsbase mwaitx pclmulqdq rdpid rdseed sha_ni sse4a wbnoinvd "
+                        "xsavec".split())
+_ZEN4 = _ZEN2 | frozenset("avx512f avx512bw avx512cd avx512dq avx512vl avx512ifma avx512vbmi avx512_vbmi2 avx512_bf16 "
+                          "avx512_bitalg avx512_vnni avx512_vpopcntdq gfni vaes vpclmulqdq".split())
+
+
+def cpu_for_eden(text: str) -> str:
+    found = re.search(r"^flags\s*:(.*)$", text, re.M)
+    flags = set(found.group(1).split()) if found else set()
+    return "rog-ally" if _ZEN4 <= flags else "steamdeck" if _ZEN2 <= flags else "amd64" if _V3 <= flags else "legacy"
+
+
+@functools.lru_cache(maxsize=1)
+def this_cpu() -> str:
+    try:
+        return cpu_for_eden(CPU_INFO.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return "legacy"
+
+
+def eden_build(info: str, version: str) -> str:
+    return "nightly" if "nightly" in info.lower() or _EDEN_NIGHTLY.fullmatch(version) else "stable"
+
+
+def eden_file_build(path: str, read_version) -> str:
+    info = update_info(path)
+    answers = update_source(info).get("repo") in OWN_SERVERS
+    return eden_build(info, "" if answers else read_version(path))
+
+
+def eden_new_enough(build: str, version: str) -> bool:
+    if build == "nightly":
+        found = _EDEN_NIGHTLY.fullmatch(version)
+        return found is None or int(found.group(1)) >= EDEN_NIGHTLY_SINCE
+    found = _EDEN_STABLE.match(version)
+    return found is not None and (int(found.group(1)), int(found.group(2))) >= EDEN_STABLE_SINCE
+
+
+def eden_source(build: str, info: str, name: str) -> dict:
+    found = _EDEN_FILE.search(info) or _EDEN_FILE.search(name)
+    cpu, compiler = this_cpu(), "clang-pgo"
+    if found and EDEN_CPUS.index(found.group(1).lower()) <= EDEN_CPUS.index(cpu):
+        cpu, compiler = found.group(1).lower(), (found.group(2) or compiler).lower()
+    return {"repo": EDEN_REPOS[build], "tag": "", "asset": f"Eden-Linux-*-{cpu}-{compiler}.AppImage"}
+
+
 def update_source(info: str) -> dict:
+    if _EDEN_INFO.search(info):
+        return eden_source(eden_build(info, ""), info, "")
     parts = info.split("|")
     if len(parts) < 5 or parts[0] != "gh-releases-zsync" or not parts[1] or not parts[2]:
         return {}

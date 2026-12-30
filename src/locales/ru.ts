@@ -4499,6 +4499,15 @@ const RU: LocaleTable = {
     "Open an image first.": "Сначала открой изображение.",
     "Regroup Discs": "Сгруппировать диски заново",
     "help_regroup_discs": "Забывает, какие диски относятся к этой игре. При следующем запуске Cheevo Check сгруппирует их заново по именам файлов и плейлистам .m3u. До этого ничего не изменится. Если они станут отдельными играми, заметки и изображения останутся у одной из них.",
+    "Switch to Nightly": "Перейти на ночную",
+    "Switch to Stable": "Перейти на стабильную",
+    "Nightly, {{date}}": "Ночная, {{date}}",
+    "Stable, {{version}}": "Стабильная, {{version}}",
+    "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "Скачать самую новую ночную сборку? Стабильная сохранится, так что вернуться можно в любой момент, даже без интернета.",
+    "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "Скачать самую новую стабильную сборку? Ночная сохранится, так что вернуться можно в любой момент, даже без интернета.",
+    "Switch to {{version}}? The build you have now is kept too.": "Перейти на сборку «{{version}}»? Нынешняя тоже сохранится.",
+    "Nightly is recommended, and Play Together needs it.": "Рекомендуется ночная сборка, и для Play Together нужна именно она.",
+    "Couldn't switch {{name}}. Nothing was changed.": "Не удалось переключить {{name}}. Ничего не изменено.",
 };
 
 export default RU;

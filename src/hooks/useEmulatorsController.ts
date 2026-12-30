@@ -13,11 +13,13 @@ import {
     emulatorsRecordShortcut,
     emulatorsRestore,
     emulatorsShortcutChanges,
+    emulatorsSwitchBuild,
     emulatorsUninstall,
     emulatorsUpdateAppimage,
     emulatorsUpdateCores,
     emulatorsUpdateFlatpak,
     saveEmulatorKeepBackups,
+    type EmulatorAppImage,
     type EmulatorBackup,
     type EmulatorInventory,
     type EmulatorJobStart,
@@ -38,6 +40,7 @@ import {
     steamCollections,
     type EmulatorInstall
 } from "../utils/emulatorShortcuts";
+import { buildVersion, emulatorVersion } from "../utils/emulatorVersion";
 import { logError } from "../utils/errors";
 
 type EmulatorsLoad = {
@@ -376,6 +379,34 @@ async function launch(language: LanguageCode, kind: EmulatorKind, name: string, 
     launchEmulatorShortcut(target);
 }
 
+async function switchBuild(language: LanguageCode, image: EmulatorAppImage, name: string, target: string) {
+    const other = image.build === "nightly" ? "stable" : "nightly";
+    const fetched = other === "nightly"
+        ? t(language, "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.")
+        : t(language, "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.");
+    const yes = await askEmulatorQuestion({
+        language,
+        title: other === "nightly" ? t(language, "Switch to Nightly") : t(language, "Switch to Stable"),
+        text: [
+            image.kept
+                ? t(language, "Switch to {{version}}? The build you have now is kept too.", { version: buildVersion(language, other, image.kept) })
+                : fetched,
+            other === "stable" && !image.stableNewEnough ? t(language, "Nightly is recommended, and Play Together needs it.") : ""
+        ].filter(Boolean).join(" "),
+        confirm: t(language, "Yes"),
+        cancel: t(language, "No")
+    });
+    if (!yes) {
+        return;
+    }
+    try {
+        started(language, await emulatorsSwitchBuild(image.path, target), name);
+    }
+    catch (e) {
+        logError("emulators: switching builds", e);
+    }
+}
+
 export type BackupsChoice = { title: string; path: string; backups: EmulatorBackup[]; core: boolean };
 
 async function backups(language: LanguageCode, what: BackupsChoice, target: string) {
@@ -383,7 +414,7 @@ async function backups(language: LanguageCode, what: BackupsChoice, target: stri
     if (choice === null) {
         return;
     }
-    const version = choice.backup.version || t(language, "Unknown version");
+    const version = emulatorVersion(language, choice.backup.version) || t(language, "Unknown version");
     try {
         if (choice.action === "restore") {
             started(language, await emulatorsRestore(what.path, choice.backup.path, target), what.core ? "" : what.title);
@@ -475,6 +506,7 @@ export function useEmulatorsController(props: { isActive: boolean; language: Lan
                 void installEmulatorAppimage(language, kind, name, target),
             updateAppImage: (path: string, name: string, target: string) =>
                 void startEmulatorJob(language, name, (force) => emulatorsUpdateAppimage(path, force, target)),
+            switchBuild: (image: EmulatorAppImage, name: string, target: string) => void switchBuild(language, image, name, target),
             notice: (body: string) => notice(language, body),
             addToSteam: (kind: EmulatorKind, name: string, install: EmulatorInstall, key: string) =>
                 void addToSteam(language, kind, name, install, key),

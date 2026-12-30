@@ -52,6 +52,9 @@ class EmulatorsMixin(PluginContext):
         return await asyncio.to_thread(self.emulator_service.update_appimage, str(path or ""), bool(force),
                                        str(target or ""))
 
+    async def emulators_switch_build(self, path: str = "", target: str = ""):
+        return await asyncio.to_thread(self.emulator_service.switch_build, str(path or ""), str(target or ""))
+
     async def emulators_uninstall(self, kind: str = "", via: str = "", item: str = "", target: str = ""):
         return await asyncio.to_thread(self.emulator_service.uninstall, str(kind or ""), str(via or ""), str(item or ""),
                                        str(target or ""))

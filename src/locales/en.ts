@@ -4417,4 +4417,13 @@ export const EN: LocaleTable = {
     "Open an image first.": "Open an image first.",
     "Regroup Discs": "Regroup Discs",
     "help_regroup_discs": "Forgets which discs belong to this game. The next time Cheevo Check runs, it groups them again from their file names and .m3u playlists. Nothing changes until then. If they turn out to be separate games, notes and images stay with one of them.",
+    "Switch to Nightly": "Switch to Nightly",
+    "Switch to Stable": "Switch to Stable",
+    "Nightly, {{date}}": "Nightly, {{date}}",
+    "Stable, {{version}}": "Stable, {{version}}",
+    "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.",
+    "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.",
+    "Switch to {{version}}? The build you have now is kept too.": "Switch to {{version}}? The build you have now is kept too.",
+    "Nightly is recommended, and Play Together needs it.": "Nightly is recommended, and Play Together needs it.",
+    "Couldn't switch {{name}}. Nothing was changed.": "Couldn't switch {{name}}. Nothing was changed.",
 };

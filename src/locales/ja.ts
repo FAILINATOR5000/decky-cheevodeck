@@ -4257,6 +4257,15 @@ const JA: LocaleTable = {
     "Open an image first.": "先に画像を開いてください。",
     "Regroup Discs": "ディスクをまとめ直す",
     "help_regroup_discs": "このゲームにどのディスクが含まれるかを忘れます。次に Cheevo Check を実行すると、ファイル名と .m3u プレイリストをもとにまとめ直します。それまでは何も変わりません。別々のゲームに分かれた場合、メモと画像はそのうちの1つに残ります。",
+    "Switch to Nightly": "ナイトリー版に切り替え",
+    "Switch to Stable": "安定版に切り替え",
+    "Nightly, {{date}}": "ナイトリー版、{{date}}",
+    "Stable, {{version}}": "安定版、{{version}}",
+    "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "最新のナイトリー版をダウンロードしますか？安定版は残るので、オフラインでもいつでも戻せます。",
+    "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "最新の安定版をダウンロードしますか？ナイトリー版は残るので、オフラインでもいつでも戻せます。",
+    "Switch to {{version}}? The build you have now is kept too.": "{{version}}に切り替えますか？今のバージョンも残ります。",
+    "Nightly is recommended, and Play Together needs it.": "おすすめはナイトリー版で、Play Together にも必要です。",
+    "Couldn't switch {{name}}. Nothing was changed.": "{{name}}を切り替えられませんでした。何も変更されていません。",
 };
 
 export default JA;

@@ -30,6 +30,7 @@ import { t, type LanguageCode } from "../locales";
 import type { ButtonSpacing, ControllerGlyphStyle, ViewKey } from "../types";
 import { jobErrorText } from "../utils/emulatorJobs";
 import type { EmulatorInstall } from "../utils/emulatorShortcuts";
+import { buildVersion } from "../utils/emulatorVersion";
 import { BUTTON_BUMPER_LEFT, BUTTON_BUMPER_RIGHT, BUTTON_OPTIONS, BUTTON_SECONDARY, BUTTON_TRIGGER_LEFT, BUTTON_TRIGGER_RIGHT } from "../utils/gamepadButtons";
 import { anyGameRunning } from "../utils/multiplayerSession";
 import { textSize } from "../utils/scale";
@@ -264,6 +265,9 @@ function failedLine(language: LanguageCode, state: EmulatorJobState): string {
     }
     if (state.kind === "delete_backup") {
         return t(language, "Couldn't delete the backup.");
+    }
+    if (state.kind === "switch_build") {
+        return t(language, "Couldn't switch {{name}}. Nothing was changed.", { name });
     }
     if (state.kind === "uninstall") {
         return t(language, "Couldn't uninstall {{name}}.", { name });
@@ -559,11 +563,20 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         if (inventory === null) {
             return;
         }
+        const row = rows.find((other) => rowKey(other) === focusedKey.current);
         if (button === BUTTON_OPTIONS) {
-            updateAllCores();
+            const image = row?.type === "install" ? row.image : null;
+            if (row?.type !== "install" || !image?.build) {
+                updateAllCores();
+            }
+            else if (busy(row.key)) {
+                explain(image.build === "nightly" ? "Switch to Stable" : "Switch to Nightly", whyNot(row, "a"));
+            }
+            else {
+                emulators.actions.switchBuild(image, row.name, row.key);
+            }
             return;
         }
-        const row = rows.find((other) => rowKey(other) === focusedKey.current);
         if (button === BUTTON_SECONDARY) {
             const what = row === undefined ? null : uninstallFor(row);
             if (what !== null && row !== undefined) {
@@ -639,6 +652,7 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         let title = "";
         let detail = "";
         let path = false;
+        let build = "";
         let status: { text: string; color: string } | null = null;
         if (row.type === "systems") {
             title = `${row.collapsed ? "▸" : "▾"} ${t(language, "Cores by System")}`;
@@ -660,12 +674,14 @@ function EmulatorsPage(props: EmulatorsPageProps) {
         }
         else {
             title = row.title;
+            build = row.image?.build ?? "";
+            const recommended = build === "nightly" ? t(language, "Recommended") : "";
             if (row.image?.howFound === "pointed") {
-                detail = row.image.path;
+                detail = [buildVersion(language, build, build && row.version), recommended, row.image.path].filter(Boolean).join(" · ");
                 path = true;
             }
             else if (row.installed && row.version) {
-                detail = row.version;
+                detail = [buildVersion(language, build, row.version), recommended].filter(Boolean).join(" · ");
             }
             status = statusOf(language, row.installed, row.update, row.checkFailed, row.image?.missing);
         }
@@ -696,6 +712,18 @@ function EmulatorsPage(props: EmulatorsPageProps) {
                                 <div style={{ ...smallTextStyle(), overflowWrap: "anywhere", wordBreak: path ? "break-all" : undefined }}>
                                     {detail}
                                 </div>
+                            )}
+                            {build && (
+                                <ButtonHints
+                                    dense
+                                    style={state.controllerGlyphStyle}
+                                    hints={[{
+                                        button: "y",
+                                        label: build === "nightly"
+                                            ? t(language, "Switch to Stable")
+                                            : `${t(language, "Switch to Nightly")} · ${t(language, "Recommended")}`
+                                    }]}
+                                />
                             )}
                         </div>
                         <span style={{ ...bodyTextStyle(), flex: `0 0 ${STATUS_WIDTH}`, textAlign: "right", color: status?.color }}>
