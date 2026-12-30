@@ -3,8 +3,6 @@ import os
 
 import disc_sets
 
-METHOD_RA = "ra"
-
 _PLAYLIST = 0
 _NAME = 1
 _NONE = 2

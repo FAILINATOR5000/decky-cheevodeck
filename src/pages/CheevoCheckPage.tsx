@@ -1247,6 +1247,12 @@ function failReasonKey(reason: string): string {
     if (reason === "encrypted") {
         return "This dump is encrypted. Azahar only runs decrypted ones.";
     }
+    if (reason === "no_title_id") {
+        return "Couldn't tell which game this is.";
+    }
+    if (reason === "compressed") {
+        return "Eden can't run this kind of compressed dump. Compress it in blocks, or use an .nsp or .xci.";
+    }
     return "Couldn't read this file. It may be a bad dump.";
 }
 

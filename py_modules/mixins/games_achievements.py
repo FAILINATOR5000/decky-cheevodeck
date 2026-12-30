@@ -4,7 +4,7 @@ import time
 import decky
 import es_de_log
 
-from cheevo_check_systems import by_console_id
+from cheevo_check_systems import by_console_id, outside_ra
 from es_de_library import EsDeLibrary
 from non_ra_index_store import held_ids, picked_entry
 from recent_games_store import newest_played
@@ -431,6 +431,8 @@ class GamesAchievementsMixin(PluginContext):
         return is_ra_game(answer) and self._may_be_new_game(answer, console_id)
 
     def _may_be_new_game(self, answer, console_id) -> bool:
+        if outside_ra(console_id):
+            return False
         filed = self.set_index.row_of(answer)
         if filed is not None and to_int(filed["consoleId"], 0) != console_id:
             return False

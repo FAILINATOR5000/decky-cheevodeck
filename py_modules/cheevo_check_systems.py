@@ -28,13 +28,13 @@ class System:
     """One console: how to hash it, what to call it, where its ROMs live."""
 
     __slots__ = (
-        "console_id", "dat_files", "dat_key", "extensions", "folders", "hasher_key",
+        "console_id", "dat_files", "dat_key", "extensions", "folders", "hasher_key", "id_method",
         "name", "needs_dolphin", "own_files", "ra_hash", "self_check",
     )
 
     def __init__(self, console_id, hasher_key, name, *, folders, extensions,
                  needs_dolphin=False, dat_key=None, dat_files=(), ra_hash="partial",
-                 self_check=None, own_files=False):
+                 self_check=None, own_files=False, id_method="ra"):
         self.console_id = console_id
         self.hasher_key = hasher_key
         self.name = name
@@ -46,10 +46,13 @@ class System:
         self.ra_hash = ra_hash
         self.self_check = self_check
         self.own_files = own_files
+        self.id_method = id_method
 
 
 RAW_DISC_EXTENSIONS = (".iso", ".gcm")
 COMPRESSED_3DS_EXTENSIONS = (".zcci", ".zcxi", ".z3dsx")
+FIRST_OWN_NUMBER = 900
+NINTENDO_SWITCH = 901
 
 SYSTEMS = (
     System(7, "NES", "NES/Famicom",
@@ -153,6 +156,13 @@ SYSTEMS = (
                ("no-intro", "Nintendo - New Nintendo 3DS.dat"),
            ),
            own_files=True,
+    ),
+    System(NINTENDO_SWITCH, "Switch", "Nintendo Switch",
+           folders=("switch", "nintendoswitch", "nsw"),
+           extensions=(".xci", ".nsp", ".xcz", ".nsz"),
+           self_check="switch",
+           own_files=True,
+           id_method="switch",
     ),
     System(24, "MINI", "Pokemon Mini",
            folders=("pokemini", "pokemonmini"),
@@ -492,10 +502,6 @@ VERIFY_ONLY_SYSTEMS = (
            extensions=(".iso", ".xiso"),
            dat_key="xbox360",
            dat_files=(("redump", "Microsoft - Xbox 360.dat"),)),
-    System(0, "Switch", "Nintendo Switch",
-           folders=("switch", "nintendoswitch", "nsw"),
-           extensions=(".xci", ".nsp", ".xcz", ".nsz"),
-           self_check="switch"),
 )
 
 
@@ -663,6 +669,8 @@ def describe_systems() -> str:
             lines.append("  Note:          needs Dolphin installed for anything but .iso/.gcm")
         if system.console_id <= 0:
             lines.append("  Note:          Dump Check only — RetroAchievements has no sets for this")
+        elif outside_ra(system.console_id):
+            lines.append("  Note:          RetroAchievements has no sets for this")
         lines.append("")
     return "\n".join(lines).rstrip()
 
@@ -688,7 +696,7 @@ def describe_verification() -> str:
             reference = "not needed — the dump checks itself"
         else:
             reference = "none published"
-        if system.console_id <= 0:
+        if system.console_id <= 0 or outside_ra(system.console_id):
             covers = "no RetroAchievements sets"
         elif system.ra_hash == "full":
             covers = "the whole file"
@@ -720,6 +728,13 @@ def describe_related_pairs() -> str:
 def describe_unsupported_folders() -> str:
     """The folder names that are skipped on sight, same reasoning as above."""
     return ", ".join(sorted(UNSUPPORTED_FOLDERS))
+
+
+def outside_ra(console_id) -> bool:
+    return console_id >= FIRST_OWN_NUMBER
+
+
+OUTSIDE_RA = frozenset(str(system.console_id) for system in SYSTEMS if outside_ra(system.console_id))
 
 
 def by_console_id(console_id):

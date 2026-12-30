@@ -32,6 +32,7 @@ XCI_MAGIC = b"HEAD"
 
 XCI_MAGIC_OFFSET = 0x100
 XCI_ROOT_OFFSET = 0x130
+XCI_KEY_AREA = 0x1000
 
 _PFS0_ENTRY = 24
 _HFS0_ENTRY = 64
@@ -61,7 +62,7 @@ def _read_table(handle, base, magic, entry_size):
     try:
         handle.seek(base)
         header = handle.read(16)
-    except OSError:
+    except (OSError, ValueError):
         return None
     if len(header) < 16 or header[:4] != magic:
         return None
@@ -92,7 +93,7 @@ def _read_table(handle, base, magic, entry_size):
     return out
 
 
-def content_entries(path):
+def content_entries(path, partition=None):
     """Every content file in a Switch container, or None if it isn't one.
 
     None means this is not a shape the reader knows, which the caller must not
@@ -110,22 +111,28 @@ def content_entries(path):
             if head == PFS0_MAGIC:
                 return _read_table(handle, 0, PFS0_MAGIC, _PFS0_ENTRY)
 
+            start = 0
             handle.seek(XCI_MAGIC_OFFSET)
             if handle.read(4) != XCI_MAGIC:
-                return None
-            handle.seek(XCI_ROOT_OFFSET)
+                start = XCI_KEY_AREA
+                handle.seek(start + XCI_MAGIC_OFFSET)
+                if handle.read(4) != XCI_MAGIC:
+                    return None
+            handle.seek(start + XCI_ROOT_OFFSET)
             raw = handle.read(8)
             if len(raw) < 8:
                 return None
-            root_offset = struct.unpack("<Q", raw)[0]
+            root_offset = start + struct.unpack("<Q", raw)[0]
             if root_offset >= file_size:
                 return None
             root = _read_table(handle, root_offset, HFS0_MAGIC, _HFS0_ENTRY)
             if root is None:
                 return None
             found = []
-            for partition in root:
-                inner = _read_table(handle, partition.offset, HFS0_MAGIC, _HFS0_ENTRY)
+            for part in root:
+                if partition is not None and part.name != partition:
+                    continue
+                inner = _read_table(handle, part.offset, HFS0_MAGIC, _HFS0_ENTRY)
                 if inner:
                     found.extend(inner)
             return found
@@ -142,7 +149,7 @@ def named_hash(name):
     named by title id and has nothing to check.
     """
     text = str(name or "")
-    if not text.lower().endswith(".nca"):
+    if not text.lower().endswith((".nca", ".ncz")):
         return None
     stem = text.split(".")[0].lower()
     if len(stem) != 32:

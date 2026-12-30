@@ -38,6 +38,7 @@ import dat_index
 import rom_headers
 import subprocess_util
 import switch_container
+import switch_titles
 
 from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
 from non_ra_index_store import held_ids, held_paths
@@ -88,13 +89,19 @@ FAILED_AMBIGUOUS = "ambiguous"
 FAILED_NO_SPACE = "no_space"
 FAILED_ARCHIVE = "archive"
 FAILED_ENCRYPTED = "encrypted"
-FAILED_MARKERS = (FAILED_UNREADABLE, FAILED_AMBIGUOUS, FAILED_NO_SPACE, FAILED_ARCHIVE, FAILED_ENCRYPTED)
+FAILED_NO_TITLE_ID = "no_title_id"
+FAILED_COMPRESSED = "compressed"
+FAILED_MARKERS = (
+    FAILED_UNREADABLE, FAILED_AMBIGUOUS, FAILED_NO_SPACE, FAILED_ARCHIVE, FAILED_ENCRYPTED, FAILED_NO_TITLE_ID,
+    FAILED_COMPRESSED,
+)
 
 PASS_THROUGH = "passthrough"
 
 PEEK_BYTES = 4096
 
 SKIPPED_DOLPHIN = "skip_dolphin"
+SKIPPED_ADDON = "skip_addon"
 
 VERIFY_BUCKETS = (
     "verified",
@@ -133,6 +140,7 @@ VERIFY_URGENT_REASONS = (VERIFY_READ_FAILED, VERIFY_CHD_EXTRACT_FAILED)
 VERIFY_SPEED_FACTORS = {"full": 0.0, "balanced": 1.0, "gentle": 3.0}
 
 VERIFY_CHUNK_BYTES = 4 * 1024 * 1024
+NCZ_CHECK_SCRIPT = Path(__file__).resolve().parent.parent / "ncz_check.py"
 
 VERIFY_TIMEOUT_SECONDS = 600
 VERIFY_TIMEOUT_PER_GB = 240
@@ -588,6 +596,7 @@ class CheevoCheckService:
             if data is None or data.get("partial"):
                 return ABORT_NO_DATA
             stored = {key: entry for key, entry in data["consoles"].items() if to_int(key, 0) in wanted}
+            stored.update({key: {} for key in systems.OUTSIDE_RA})
             missing = sorted(cid for cid in asked_for if str(cid) not in stored)
             candidates = self._drop_unknown_consoles(candidates, stored)
             if not candidates:
@@ -600,6 +609,8 @@ class CheevoCheckService:
             )
         else:
             fetch_started = time.monotonic()
+            wanted = {cid for cid in wanted if not systems.outside_ra(cid)}
+            extra = {cid for cid in extra if not systems.outside_ra(cid)}
             fetched = self._fetch(sorted(wanted) + sorted(extra), web_api_key, optional=extra)
             self._debug(
                 "phase fetch: %.1fs for %d console(s)",
@@ -609,9 +620,11 @@ class CheevoCheckService:
                 return ABORT_CANCELLED
             if fetched is None:
                 return ABORT_FETCH_FAILED
-            self._store.save_ra_data(fetched, complete=True)
+            if fetched:
+                self._store.save_ra_data(fetched, complete=True)
             data_built_at = int(time.time())
             stored = {key: entry for key, entry in fetched.items() if int(key) in wanted}
+            stored.update({key: {} for key in systems.OUTSIDE_RA})
             missing = []
 
         candidates = self._add_console_fallbacks(candidates, stored)
@@ -1091,12 +1104,18 @@ class CheevoCheckService:
             return {"ok": True, "cancelled": True}
         stored = None
         if offline:
-            stored = self._store.ra_data_consoles()
+            stored = self._store.ra_data_consoles() | systems.OUTSIDE_RA
         rows = self._preview_rows(root, found, stored)
         decky.logger.info(
             "cheevocheck: prescan of %s: %d row(s) from %d folder(s) in %.2fs",
             root, len(rows), len(found), time.monotonic() - started,
         )
+        if not self._front_end_on():
+            rows = [
+                {**row, "guess": [item for item in row["guess"] if not systems.outside_ra(item["consoleId"])]}
+                for row in rows
+                if not systems.outside_ra(row["consoleId"]) and not systems.outside_ra((row["auto"] or row)["consoleId"])
+            ]
         result = {"ok": True, "root": str(root), "rows": rows}
         if stored is not None:
             result["dataConsoles"] = sorted(to_int(key, 0) for key in stored)
@@ -1605,6 +1624,9 @@ class CheevoCheckService:
         one call and lands all at once regardless.
         """
         system = systems.by_console_id(console_id)
+        if console_id == systems.NINTENDO_SWITCH:
+            yield from self._switch_games(group)
+            return
         direct = []
 
         for candidate in group:
@@ -1640,6 +1662,16 @@ class CheevoCheckService:
                 digest = FAILED_ENCRYPTED
             self._remember(cache, console_id, candidate["path"], digest)
             yield (candidate, digest)
+
+    def _switch_games(self, group: list):
+        cipher = switch_titles.header_cipher(self._user_home)
+        answers = {switch_titles.ADDON: SKIPPED_ADDON, switch_titles.UNKNOWN: FAILED_NO_TITLE_ID,
+                   switch_titles.SOLID: FAILED_COMPRESSED}
+        for candidate in group:
+            if self._cancel.is_set():
+                return
+            found = switch_titles.game_in(candidate["path"], cipher)
+            yield candidate, answers.get(found, found)
 
     def _hash_compressed_3ds(self, path: Path):
         start = rom_headers.z3ds_start(path)
@@ -2764,6 +2796,8 @@ class CheevoCheckService:
         for item in scanned:
             system = item["system"] or item["systems"][0]
             digest = item["hash"]
+            if digest == SKIPPED_ADDON:
+                continue
             row = {
                 "system": system.name,
                 "systemId": system.console_id,
@@ -2842,7 +2876,7 @@ class CheevoCheckService:
                 entry["files"] = rows
 
         return {
-            "scanned": len(scanned),
+            "scanned": sum(item["hash"] != SKIPPED_ADDON for item in scanned),
             "supported": len(supported),
             "supportedGames": sorted(
                 supported.values(), key=lambda r: (r["system"], r["title"].lower())
@@ -3294,11 +3328,21 @@ class CheevoCheckService:
                         return None
                     if speed:
                         time.sleep((time.monotonic() - started) * speed)
-        except OSError:
+        except (OSError, ValueError):
             return None
         if remaining:
             return None
         return digest.hexdigest()
+
+    def _unpacked_sha256(self, path: Path, entry, speed: float):
+        code, out, _err = subprocess_util.run_streamed(
+            ["/usr/bin/python3", "-I", str(NCZ_CHECK_SCRIPT), str(path), str(entry.offset), str(entry.size), str(speed)],
+            cancel=self._cancel, env={"PATH": "/usr/bin:/bin"}, as_data_owner=True,
+        )
+        if code == 0:
+            return out.strip()
+        self._debug("%s in %s couldn't be unpacked (%s)", entry.name, path.name, code)
+        return None if code in (1, 124, 130) else VERIFY_NO_TOOL
 
     def _verify_switch(self, path: Path, row, speed: float):
         """Check a Switch dump against itself.
@@ -3320,7 +3364,12 @@ class CheevoCheckService:
         if not wanted:
             return VERIFY_NO_REFERENCE
         for entry, claim in wanted:
-            digest = self._sha256_range(path, entry.offset, entry.size, speed)
+            if entry.name.lower().endswith(".ncz"):
+                digest = self._unpacked_sha256(path, entry, speed)
+                if digest == VERIFY_NO_TOOL:
+                    return digest
+            else:
+                digest = self._sha256_range(path, entry.offset, entry.size, speed)
             if digest is None:
                 if self._cancel.is_set():
                     return VERIFY_READ_FAILED
@@ -3745,10 +3794,22 @@ class CheevoCheckService:
         out.update(buckets)
         return out
 
+    def _front_end_on(self) -> bool:
+        return self._settings_store.front_end_on(self._settings_store.load_config())
+
+    def shown_results(self, results):
+        if results is None or self._front_end_on():
+            return results
+        kept = {name: [row for row in results.get(name) or [] if not systems.outside_ra(to_int(row.get("systemId"), 0))]
+                for name in ("unsupported", "failed")}
+        hidden = sum(len(results.get(name) or []) - len(rows) for name, rows in kept.items())
+        return {**results, **kept, "scanned": to_int(results.get("scanned"), 0) - hidden}
+
     def _notify(self, results, verify_results, error) -> None:
         if results is None and error is None:
             return
 
+        results = self.shown_results(results)
         title = "Cheevo Check"
         if error:
             row_body = _ABORT_BODIES.get(error, _ABORT_BODIES[None])

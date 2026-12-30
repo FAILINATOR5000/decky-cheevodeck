@@ -298,7 +298,7 @@ class _Newer(Exception):
 
 
 class _Registry:
-    def __init__(self, ids: dict, seeds: dict, taken, derive_id, method: str):
+    def __init__(self, ids: dict, seeds: dict, taken, derive_id):
         self.ids = dict(ids)
         for game_id, row in ids.items():
             if "set" in row and row["set"] not in ids:
@@ -306,7 +306,6 @@ class _Registry:
         self.seeds = dict(seeds)
         self._taken = taken
         self._derive_id = derive_id
-        self._method = method
         self._named = set()
         for row in self.ids.values():
             if "set" in row:
@@ -317,13 +316,14 @@ class _Registry:
         found = self.seeds.get(seed)
         if found is not None:
             return found
+        method = cheevo_check_systems.by_console_id(int(seed.partition(":")[0])).id_method
         probe = 0
         while True:
-            game_id = self._derive_id(self._method, seed, probe)
+            game_id = self._derive_id(method, seed, probe)
             if game_id not in self.ids and game_id not in self._taken:
                 break
             probe += 1
-        row = {"seed": seed, "method": self._method, "at": int(time.time())}
+        row = {"seed": seed, "method": method, "at": int(time.time())}
         if probe:
             row["probe"] = probe
         self.ids[game_id] = row
@@ -905,7 +905,7 @@ class NonRaIndexStore:
                     kept.append(item)
             fresh = kept
 
-        registry = _Registry(self._ids, self._seeds, self._games, non_ra_ids.derive_id, non_ra_ids.METHOD_RA)
+        registry = _Registry(self._ids, self._seeds, self._games, non_ra_ids.derive_id)
         regrouped = {} if keep_unseen else self._forget_discs(registry, fresh)
         found_units = non_ra_ids.units(fresh, playlists, registry)
 

@@ -81,7 +81,7 @@ class CheevoCheckMixin(PluginContext):
             "progress": status["progress"],
             "hasherProblem": self.cheevo_check_service.hasher_problem(),
             "dolphinInstalled": self.cheevo_check_service.dolphin_installed(),
-            "results": self.cheevo_check_store.load_results(),
+            "results": self.cheevo_check_service.shown_results(self.cheevo_check_store.load_results()),
             "verifyResults": self.cheevo_check_store.load_verify_results(),
             "dataAvailable": summary["available"],
             "dataBuiltAt": summary["builtAt"],
@@ -217,9 +217,11 @@ class CheevoCheckMixin(PluginContext):
     async def get_cheevo_check_systems(self):
         import cheevo_check_systems as systems
 
+        front_end = self.settings_store.front_end_on(self.settings_store.load_config())
         rows = [
             {"consoleId": system.console_id, "name": system.name, "folders": list(system.folders)}
             for system in systems.SYSTEMS
+            if front_end or not systems.outside_ra(system.console_id)
         ]
         rows.sort(key=lambda row: row["name"].lower())
         return {"ok": True, "systems": rows}

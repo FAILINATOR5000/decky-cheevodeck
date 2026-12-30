@@ -12,7 +12,7 @@ import { useModalBack } from "../../hooks/useModalBack";
 import { useModalFloor } from "../../hooks/useModalFloor";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SetMosaicSquare, type SetMosaicEntry } from "../mastery/SetMosaicBanner";
-import { KindFilterButton, rowsOfKind } from "./KindFilterButton";
+import { allNonRa, KindFilterButton, rowsOfKind } from "./KindFilterButton";
 import { AllSystemsIcon } from "./PickerConsoleRow";
 import { consolesWithoutRecent, RecentConsoleSection, resolveRecentConsole } from "./RecentConsoleSection";
 import { FadeImage } from "../ui/FadeImage";
@@ -27,6 +27,7 @@ import { readMyGames, useMyGames } from "../../utils/myGames";
 import { modalBodyStyle, smallTextStyle, compactButtonStyle, FADE_IN_KEYFRAMES } from "../../utils/style";
 import { getCurrentModalScale, modalSize } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
+import { OWN_SYSTEM_ICONS } from "../../utils/systemIcons";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SaveOnStart } from "../ui/SaveOnStart";
 
@@ -120,7 +121,6 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
 
     const myGames = useMyGames();
     const listing = props.recentGames ? myGames.listing : null;
-    const kindFilter = listing?.kindFilter ?? null;
     const recentIds = Array.isArray(listing?.recentGameIds) ? listing.recentGameIds : NO_IDS;
 
     const [listingRead, setListingRead] = useState(!props.recentGames || myGames.listing !== null);
@@ -161,7 +161,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
         ? { id: RECENT_ID, name: t(language, "Recent Games"), count: recentRows.length }
         : null), [recentRows, language]);
 
-    const [catalogIconsById, setCatalogIconsById] = useState<Record<number, string>>({});
+    const [catalogIconsById, setCatalogIconsById] = useState(OWN_SYSTEM_ICONS);
 
     useEffect(() => {
         if (!showIcons) {
@@ -174,7 +174,7 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
                 if (cancelled) {
                     return;
                 }
-                const map: Record<number, string> = {};
+                const map = { ...OWN_SYSTEM_ICONS };
                 for (const item of result.consoles ?? []) {
                     if (item.iconUrl) {
                         map[item.id] = item.iconUrl;
@@ -252,6 +252,8 @@ export function CheevoCheckGamesModal(props: CheevoCheckGamesModalProps) {
         }
         return rows.filter((row) => (row.systemId ?? 0) === selectedSystem.id);
     }, [rows, recentRows, selectedSystem]);
+    const noRaGames = selectedSystem !== null && selectedSystem.id > 0 && allNonRa(systemRows);
+    const kindFilter = noRaGames ? null : listing?.kindFilter ?? null;
 
     useLayoutEffect(function focusTopOfListWhenReady() {
         if (focusedTopForStepRef.current === step) {

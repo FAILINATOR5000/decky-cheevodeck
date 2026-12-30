@@ -21,6 +21,10 @@ export function rowsOfKind<T extends { gameId: number }>(rows: T[], kind: GameKi
     return kind === "all" ? rows : rows.filter((row) => isNonRaGame(row.gameId) === (kind === "nonRa"));
 }
 
+export function allNonRa(rows: { gameId: number | null }[]): boolean {
+    return rows.length > 0 && rows.every((row) => isNonRaGame(row.gameId));
+}
+
 export function KindFilterButton(props: { language: LanguageCode; kind: GameKindFilter; focusKey: string }) {
     const { language, kind } = props;
     return (

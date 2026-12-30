@@ -181,9 +181,6 @@ function FolderSystemsModal(props: FolderSystemsProps) {
     lastFolder = root;
 
     useEffect(() => {
-        if (systemsCache) {
-            return;
-        }
         void getCheevoCheckSystems()
             .then((result) => {
                 systemsCache = result?.systems ?? [];

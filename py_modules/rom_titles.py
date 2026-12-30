@@ -13,6 +13,7 @@ _TRAILING_ENGLISH = re.compile(r" English$", re.IGNORECASE)
 _ARTICLE = re.compile(r"^(.+?), (The|A|An|Die|Der|Das|Le|La|Les|El|Il)((?: - .*)?)$")
 _TOSEC = re.compile(r"\((?:19|20)[0-9x]{2}[^()]*\)\s*\(")
 
+_TITLE_ID = re.compile(r"01[0-9A-Fa-f]{14}")
 _BAD = re.compile(r"b[0-9]*(?:\s.*)?")
 _DROPPED = re.compile(r"!|[aou][0-9]*|(?:cr|f|m|p|t)[0-9]*(?:\s.*)?|C|S")
 _HACK = re.compile(r"[Hh]ack|h(?:[0-9]+|[A-Z])[0-9A-Za-z]*(?:\s.*)?|.*\b[Hh]ack\b.*")
@@ -151,7 +152,7 @@ def _kind(text: str, bracket: bool, tosec: bool) -> str:
 
 def _add_tag(tags: list, text: str, bracket: bool, tosec: bool):
     text = text.strip()
-    if not text:
+    if not text or _TITLE_ID.fullmatch(text):
         return
     kind = _kind(text, bracket, tosec)
     if not kind:

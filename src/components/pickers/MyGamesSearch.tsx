@@ -14,13 +14,14 @@ import { isNonRaGame } from "../../utils/raGame";
 import { getCurrentModalScale } from "../../utils/scale";
 import { searchKey } from "../../utils/searchText";
 import { compactButtonStyle, fieldButtonStyle, modalBodyStyle } from "../../utils/style";
+import { OWN_SYSTEM_ICONS } from "../../utils/systemIcons";
 import type { SetMosaicEntry } from "../mastery/SetMosaicBanner";
 import { ErrorText } from "../ui/ErrorText";
 import { FocusTarget } from "../ui/FocusTarget";
 import { InlineSpinner } from "../ui/InlineSpinner";
 import { NonRaTag } from "../ui/NonRaTag";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
-import { KindFilterButton, rowsOfKind } from "./KindFilterButton";
+import { allNonRa, KindFilterButton, rowsOfKind } from "./KindFilterButton";
 import { ConsoleRow, type ConsoleRowListProps } from "./PickerConsoleRow";
 import {
     PickerGameRow,
@@ -377,7 +378,7 @@ function MyGamesSystems(props: MyGamesSystemsProps) {
         const built: SystemRow[] = systems.map((entry) => {
             const known = entry.id > 0 ? catalog.get(entry.id) : undefined;
             const name = entry.key === ALL ? t(language, "All Systems") : known?.name || entry.name;
-            return { entry, item: { id: entry.id, name, iconUrl: known?.iconUrl ?? "", active: true } };
+            return { entry, item: { id: entry.id, name, iconUrl: known?.iconUrl || (OWN_SYSTEM_ICONS[entry.id] ?? ""), active: true } };
         });
         const [all, ...rest] = built;
         rest.sort((a, b) => a.item.name.localeCompare(b.item.name));
@@ -524,7 +525,9 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
     const { systemKey, systemName, rows, titleKeys, progress, elsewhere, versions, tags, query, onQueryChange, language, showIcons, onPick, actions,
         onBack } = props;
     const prefix = props.keyPrefix ?? "mygames";
-    const kindFilter = useMyGames().listing?.kindFilter ?? null;
+    const savedKind = useMyGames().listing?.kindFilter ?? null;
+    const noRaGames = prefix === "mygames" && systemKey !== ALL && systemKey !== RECENT && allNonRa(rows);
+    const kindFilter = savedKind !== null && noRaGames ? "all" : savedKind;
     const filtered = useMemo(() => {
         const ofKind = rowsOfKind(rows, kindFilter);
         const wanted = searchKey(query.trim());
@@ -655,7 +658,7 @@ export function MyGamesGameList(props: MyGamesGameListProps) {
                         onChange={(e: any) => onQueryChange(e?.target?.value ?? "")}
                     />
                 </div>
-                {kindFilter !== null && (
+                {kindFilter !== null && !noRaGames && (
                     <KindFilterButton language={language} kind={kindFilter} focusKey={`${prefix}:kind`} />
                 )}
                 {props.refresh}
