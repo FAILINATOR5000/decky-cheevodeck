@@ -4134,6 +4134,8 @@ const JA: LocaleTable = {
     "Fake HDR": "Fake HDR",
     "Skip Boot Screen": "起動画面をスキップ",
     "help_skip_boot_screen": "本体の起動画面なしでこのゲームを起動します。RA のサブセット用パッチなど、パッチを当てたゲームで本体のロゴや起動画面のまま止まる場合にオンにしてください。CheevoDeck から起動したときだけ適用され、RetroArch の設定は変更されません。",
+    "Built-In Controller Last": "内蔵コントローラーを最後にする",
+    "help_built_in_last": "本体の内蔵コントローラーを最後のポートにして、マルチプレイの邪魔にならないようにします。携帯型デバイスをドックに接続して、オンラインやローカルでマルチプレイをするときに便利です。",
     "Works with these RetroArch cores: {{cores}}.": "対応する RetroArch コア: {{cores}}",
     "No effects for this game.": "このゲームにはエフェクトがありません。",
     "Shaders": "シェーダー",

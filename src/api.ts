@@ -1322,12 +1322,12 @@ export const multiplayerOutputVolumeSet = callable<[number], { ok: boolean }>("m
 export const multiplayerRoomVolumesSet = callable<[number, number, number, string, boolean, number], { ok: boolean }>(
     "multiplayer_room_volumes_set"
 );
-export const streamPadSwap = callable<[], { ok: boolean; swap: [number, number] | null; done: boolean }>("stream_pad_swap");
+export const streamPadSwap = callable<[], { ok: boolean; swap: [number, number] | null; done: boolean; builtInLast?: boolean }>("stream_pad_swap");
 export const multiplayerPrepareLaunch = callable<
     [string, boolean, string, string, number | null],
     MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number; inputProfile?: boolean }
 >("multiplayer_prepare_launch");
-export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number }>("multiplayer_launch_started");
+export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number; builtInLast?: boolean }>("multiplayer_launch_started");
 export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer_launch_ended");
 export const multiplayerPlayInfo = callable<[number, PlayChoice, (MultiplayerMode | "")?, (number | null)?], PlayInfo>(
     "multiplayer_play_info"
@@ -1344,7 +1344,7 @@ export const saveBackupsPlayStarted = callable<[number, PlayChoice], { ok: boole
 export const saveBackupsPlayEnded = callable<[], { ok: boolean }>("save_backups_play_ended");
 export const dolphinMappingPlayStarted = callable<
     [number, PlayChoice, number],
-    { ok: boolean; applied?: boolean; prepare?: boolean }
+    { ok: boolean; applied?: boolean; prepare?: boolean; builtInLast?: boolean }
 >(
     "dolphin_mapping_play_started"
 );

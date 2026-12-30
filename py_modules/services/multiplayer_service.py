@@ -339,13 +339,15 @@ NO_SAVE_BACKUP_SYSTEMS = frozenset({9, 39, 40, 27, 81, 14, 29, 43, 24, PS2_SYSTE
                                     25, 51, 13, 45, 46, 23, 57, 63, N3DS_SYSTEM, SWITCH_SYSTEM})
 VIRTUAL_PADS = ".local/share/Steam/config/virtualgamepadinfo.txt"
 SUNSHINE_PAD = ("0x045e", "0x0b13")
+BUILT_IN_PADS = frozenset(("0x28de", f"0x{product:04x}") for product in (0x1205, 0x12F0, *range(0x12FA, 0x1300)))
+HID_DEVICES = "/sys/bus/hid/devices"
 INPUT_DEVICES = Path("/proc/bus/input/devices")
 GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSHINE_PAD[1]}", "handle=0x{}",
               "type=xboxone")
 GUEST_SLOT_HANDLES = frozenset(f"0x{number}" for number in range(1, proto.MAX_SEATS + 1))
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
-CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap")
+CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast")
 DOLPHIN_OPTION_KEYS = ("dolphinFakeHdr", "streamDolphinFakeHdr")
 BOOT_LOGO_OFF = {
     session.GAMBATTE: {"gambatte_gb_bootloader": "disabled"},
@@ -3593,7 +3595,7 @@ class MultiplayerService:
                 "swapShown": bool(own) or (cored and session.swaps_faces(system_id)),
                 "swapEmulator": own,
                 "quitShown": emulator == "retroarch" and self._retroarch().found,
-                "dolphinMappings": mappings, "taps": []}
+                "dolphinMappings": mappings, "taps": [], "builtInLastShown": _built_in_here()}
 
     def _room_route(self, game_id: int, mode: str):
         room, joined = self._room, self._joined
@@ -3662,7 +3664,7 @@ class MultiplayerService:
         own = self._own_swap(route)
         return {"stickShown": system_id in session.STICK_DPAD, "swapShown": bool(own) or session.swaps_faces(system_id),
                 "swapEmulator": own,
-                "quitShown": emulator == "retroarch" and self._retroarch().found,
+                "quitShown": emulator == "retroarch" and self._retroarch().found, "builtInLastShown": _built_in_here(),
                 **{key: chosen[key] for key in CONTROLS_KEYS}}
 
     def _own_swap(self, route) -> str:
@@ -3941,7 +3943,8 @@ class MultiplayerService:
     def set_controls_option(self, game_id: int, key: str, value: str) -> dict:
         if key not in CONTROLS_KEYS:
             return {"ok": False, "error": ERROR_NOT_READY}
-        allowed = session.STICK_CHOICES if key in ("stickDpad", "streamStickDpad") else session.SWAP_CHOICES
+        allowed = ("", "on") if key == "builtInLast" else session.STICK_CHOICES if key in ("stickDpad", "streamStickDpad") \
+            else session.SWAP_CHOICES
         if value not in allowed:
             return {"ok": False, "error": ERROR_NOT_READY}
         return {"ok": self._game_options.set(game_id, {key: value})}
@@ -6032,11 +6035,14 @@ class MultiplayerService:
             return {"ok": True, "swap": None, "done": False}
         wanted = self._given_order(room, slots)
         if wanted is None:
-            wanted = [index for index in range(len(pads)) if index not in guests] + guests
+            hosts = [index for index in range(len(pads)) if index not in guests]
+            wanted = self._built_in_last(room, hosts + guests, hosts, [index for index in hosts if pads[index] in BUILT_IN_PADS])
         for position, index in enumerate(wanted):
             if index != position:
                 self._debug("stream: moving controller %s to %s so the host stays first", index, position)
-                return {"ok": True, "swap": [index, position], "done": False}
+                outside = any(pad not in BUILT_IN_PADS and pad != SUNSHINE_PAD for pad in pads)
+                return {"ok": True, "swap": [index, position], "done": False,
+                        "builtInLast": outside and self.built_in_last(room["gameId"])}
         return {"ok": True, "swap": None, "done": False}
 
     def _learn_pads(self, room: dict, slots: list, written: float) -> None:
@@ -6067,6 +6073,7 @@ class MultiplayerService:
             if handle not in base["hosts"] and handle not in base["guests"]:
                 base["hosts" if handle in hosts else "guests"].append(handle)
         order = [handle for handle in base["hosts"] + base["guests"] if handle in handles]
+        order = self._built_in_last(room, order, hosts, [handle for vid, pid, handle in slots if (vid, pid) in BUILT_IN_PADS])
         if give is not None:
             holder = self._holder_pad(room, give["seat"])
             host = next((handle for handle in order if handle in hosts), None)
@@ -6078,6 +6085,14 @@ class MultiplayerService:
         elif order == handles and room["giveBack"] is back:
             room["giveBack"] = None
         return [handles.index(handle) for handle in order]
+
+    def _built_in_last(self, room: dict, order: list, hosts: list, own: list) -> list:
+        if set(hosts) <= set(own) or not self.built_in_last(room["gameId"]):
+            return order
+        return [each for each in order if each not in own] + [each for each in order if each in own]
+
+    def built_in_last(self, game_id: int) -> bool:
+        return self._game_options.get(game_id)["builtInLast"] == "on"
 
     def _holder_pad(self, room: dict, seat: int):
         if room["padLog"] is None:
@@ -6622,6 +6637,7 @@ class MultiplayerService:
         self._write_round_state(current)
         current["watch"] = self._spawn(self._watch(current))
         game_id = current.get("gameId", 0)
+        built_in_last = current["mode"] != "stream" and self.built_in_last(game_id)
         if room is not None:
             decky.logger.info("multiplayer: host launched with %s guests", len(room["roster"]))
             self._steady_round(current)
@@ -6630,7 +6646,7 @@ class MultiplayerService:
                 decky.logger.warning("multiplayer: Steam's controller list starts with a Stream Play guest who "
                                      "isn't connected, so the host's controller may have the wrong name in game")
             self._count_host_round(room)
-            return {"ok": True, "gameId": game_id}
+            return {"ok": True, "gameId": game_id, "builtInLast": built_in_last}
         if joined is not None and not joined["launched"]:
             joined["launched"] = True
             status = joined["status"]
@@ -6648,7 +6664,8 @@ class MultiplayerService:
                 self._spawn(self._unmute_moonlight())
             decky.logger.info("multiplayer: joined game launched")
             self._announce()
-        return {"ok": True, "gameId": game_id, "streamClient": joined is not None and current["mode"] == "stream"}
+        return {"ok": True, "gameId": game_id, "streamClient": joined is not None and current["mode"] == "stream",
+                "builtInLast": built_in_last}
 
     def _heard(self, transport, data, addr) -> None:
         room = self._room
@@ -11156,6 +11173,14 @@ def _slot_blocks(text: str) -> list:
     return blocks
 
 
+def _built_in_here() -> bool:
+    try:
+        found = {tuple(f"0x{part.lower()}" for part in name.partition(".")[0].split(":")[1:]) for name in os.listdir(HID_DEVICES)}
+    except OSError:
+        return False
+    return not found.isdisjoint(BUILT_IN_PADS)
+
+
 def _block_pad(block: list) -> tuple:
     fields = dict(line.split("=", 1) for line in block if "=" in line)
     return fields.get("VID", "").lower(), fields.get("PID", "").lower()
@@ -11555,6 +11580,7 @@ def _local_view(local: dict) -> dict:
         "vehicles": local.get("vehicles", 0),
         "dolphinMappings": dolphin_game_mappings.takes_mappings(local["systemId"], local["emulator"],
                                                                 local.get("install", "")),
+        "builtInLastShown": _built_in_here(),
     }
 
 

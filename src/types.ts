@@ -3464,6 +3464,7 @@ type MultiplayerLocal = {
     recommended?: boolean;
     vehicles?: number;
     dolphinMappings?: boolean;
+    builtInLastShown?: boolean;
 };
 
 type MultiplayerWarning = { code: string; detail: Record<string, string> };
@@ -3627,6 +3628,8 @@ export type PlayInfo = {
     faceSwap?: FaceSwap;
     streamStickDpad?: StickDpad;
     streamFaceSwap?: FaceSwap;
+    builtInLastShown?: boolean;
+    builtInLast?: FakeHdr;
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
     skipBootLogo?: FakeHdr;
     bootLogoUsable?: boolean;
@@ -3675,7 +3678,7 @@ export type ShadersInfo = {
 };
 export type DolphinOption = "dolphinFakeHdr" | "streamDolphinFakeHdr";
 export type FaceSwap = "" | "ab" | "xy" | "abxy";
-export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap";
+export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast";
 
 export type DolphinGameMappingSlot = "play" | "stream";
 

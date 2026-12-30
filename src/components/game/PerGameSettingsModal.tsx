@@ -47,7 +47,7 @@ import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
 import { ToggleRow } from "../ui/ToggleRow";
-import { ControlsBody, ControlsSection, FaceButtonsSection, StickSection, type ControlsRows } from "./ControlsModal";
+import { ControlsBody, ControlsSection, FaceButtonsSection, saveOption, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
 import { InfoBody } from "./InfoBody";
@@ -290,7 +290,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => ({ ...was, playAdapter: chosen }));
     }
 
-    function savedControls(key: ControlsOption, value: StickDpad | FaceSwap) {
+    function savedControls(key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr) {
         rememberControlsOption(gameId, key, value);
         setInfo((was) => ({ ...was, [key]: value }));
     }
@@ -320,20 +320,36 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
 
     let body: ReactNode;
     if (tab === "controls") {
+        const builtInLast = info.builtInLastShown && (
+            <ToggleRow
+                key="builtInLast"
+                label={t(language, "Built-In Controller Last")}
+                value={info.builtInLast === "on"}
+                onChange={(on) => saveOption(gameId, "builtInLast", on ? "on" : "", savedControls)}
+                controlled
+                focusKey="controls:builtinlast"
+                focusFallback={["pgs:tab:controls", "pgs:title"]}
+                help={t(language, "help_built_in_last")}
+                modalHelp
+            />
+        );
         if (info.dolphinMappings) {
             const slot = !context ? undefined : context.mode === "stream" ? "stream" : "play";
             body = (
-                <DolphinMappingsBody
-                    language={language}
-                    gameId={gameId}
-                    slot={slot}
-                    initial={context ? undefined : loaded.current.dolphin}
-                    onLoaded={context ? undefined : (found) => { loaded.current.dolphin = found; }}
-                    onSync={() => {
-                        props.launching();
-                        close();
-                    }}
-                />
+                <div style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0 }}>
+                    <DolphinMappingsBody
+                        language={language}
+                        gameId={gameId}
+                        slot={slot}
+                        initial={context ? undefined : loaded.current.dolphin}
+                        onLoaded={context ? undefined : (found) => { loaded.current.dolphin = found; }}
+                        onSync={() => {
+                            props.launching();
+                            close();
+                        }}
+                    />
+                    {builtInLast}
+                </div>
             );
         }
         else {
@@ -369,6 +385,9 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         onSaved={savedControls}
                     />
                 );
+            }
+            if (builtInLast) {
+                sections.push(builtInLast);
             }
             if (info.quitShown) {
                 sections.push(

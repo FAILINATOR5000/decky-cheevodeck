@@ -4293,6 +4293,8 @@ export const EN: LocaleTable = {
     "Fake HDR": "Fake HDR",
     "Skip Boot Screen": "Skip Boot Screen",
     "help_skip_boot_screen": "Starts this game without the console's boot screen. Turn it on if the game freezes on the console's logo or boot screen, which happens with some patched games, like RA's subset patches. Only for launches from CheevoDeck; your RetroArch settings aren't changed.",
+    "Built-In Controller Last": "Built-In Controller Last",
+    "help_built_in_last": "Ensures the built-in controller on your device is in the last port so it doesn't interfere with multiplayer. Useful for multiplayer online or local when docking your handheld device.",
     "Works with these RetroArch cores: {{cores}}.": "Works with these RetroArch cores: {{cores}}.",
     "No effects for this game.": "No effects for this game.",
     "Shaders": "Shaders",

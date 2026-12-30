@@ -2003,7 +2003,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const showWatch = showShare || (mp.mode === "stream" && !joined);
     const showChangeGame = hosted !== null || (joined !== null && mp.mode === "link");
     const showAdapter = Boolean(hosted?.adapterShown);
-    const showControls = Boolean(local && (["retroarch", "azahar", "eden"].includes(local.emulator) || local.dolphinMappings))
+    const showControls = Boolean(local && (["retroarch", "azahar", "eden"].includes(local.emulator)
+        || local.dolphinMappings || local.builtInLastShown))
         && !(mp.mode === "stream" && joined);
     const controlsRow = showControls && local && (
         <PanelSectionRow>

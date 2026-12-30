@@ -43,6 +43,7 @@ import type { InputProfileNote, MultiplayerRestoreRecord, Payload, PlayChoice } 
 import { showNetplaySteps } from "../components/multiplayer/NetplayStepsModal";
 import { showMultiplayerProblem } from "../components/multiplayer/ProblemModal";
 import { currentGameMovedSince, noteCurrentGameRefreshed } from "./currentGameCheck";
+import { keepBuiltInLast, stopBuiltInLast } from "./builtInLast";
 import { LAUNCH_SOURCE } from "./emulatorShortcuts";
 import { logError } from "./errors";
 import { noteSetsLearned, noteUpdatedSets } from "./liveSets";
@@ -511,6 +512,7 @@ export async function launchMultiplayer(appid: number, hardcore: boolean): Promi
 
 async function launchOnce(appid: number, hardcore: boolean): Promise<MultiplayerLaunchResult> {
     stopPlayFollow();
+    stopBuiltInLast();
     await restoreLeftover();
     const original = await readLaunchOptions(appid);
     if (original === null) {
@@ -549,6 +551,9 @@ async function launchOnce(appid: number, hardcore: boolean): Promise<Multiplayer
         return { ok: false, error: started.error ?? "launch_failed" };
     }
     roundGameId = started.gameId ?? 0;
+    if (started.builtInLast) {
+        keepBuiltInLast(appid);
+    }
     SteamClient.Apps.RunGame(gameId, "", -1, LAUNCH_SOURCE);
     return { ok: true };
 }
@@ -559,6 +564,7 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
         return { ok: false, error: "busy" };
     }
     launching = true;
+    stopBuiltInLast();
     try {
         await saveBackupsPlayStarted(gameId, choice).catch((e) => logError("play: the save backup before launch", e));
         const pads = await readSteamPads().then((found) => found?.length ?? 0, (e) => {
@@ -569,6 +575,9 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
             logError("play: the game's Dolphin mapping", e);
             return null;
         });
+        if (mapped?.builtInLast) {
+            keepBuiltInLast(appid);
+        }
         const result = fallback || mapped?.prepare ? await playThroughEmulator(gameId, appid, choice, pads, baseId) : runShortcut(appid);
         if (result.ok) {
             void noteGamePlayed(gameId).catch((e) => logError("play: noting the game for Recent Games", e));
@@ -586,6 +595,7 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
             playFollow = follow;
         }
         else {
+            stopBuiltInLast();
             endPlayed();
         }
         return result;
@@ -887,9 +897,15 @@ function keepHostFirst() {
         return;
     }
     padOrderTimer = window.setTimeout(async function look() {
-        let answer: { swap: [number, number] | null; done: boolean };
+        let answer: { swap: [number, number] | null; done: boolean; builtInLast?: boolean };
         try {
             answer = await streamPadSwap();
+            if (answer.swap && answer.builtInLast) {
+                const slots = (await readSteamPads())?.map((pad) => pad.slot);
+                if (slots && !answer.swap.every((slot) => slots.includes(slot))) {
+                    answer = { ...answer, swap: null };
+                }
+            }
         }
         catch (e) {
             logError("stream play: reading the controller order", e);
@@ -1026,6 +1042,7 @@ export function unregisterMultiplayerSession() {
     window.clearTimeout(followTimer);
     window.clearTimeout(playStartTimer);
     stopPlayFollow();
+    stopBuiltInLast();
     lifetimeHandle?.unregister();
     lifetimeHandle = null;
     removeEventListener(SESSION_EVENT, onSessionEvent);

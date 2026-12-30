@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import { multiplayerSetControlsOption, multiplayerSetPlayAdapter } from "../../api";
 import { t, type LanguageCode } from "../../locales";
-import type { ControlsOption, FaceSwap, MultiplayerAdapter, StickDpad } from "../../types";
+import type { ControlsOption, FaceSwap, FakeHdr, MultiplayerAdapter, StickDpad } from "../../types";
 import type { GlyphButton } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { modalSize } from "../../utils/scale";
@@ -98,7 +98,7 @@ export function ControlsSection(props: { title: string; note: string; children?:
     );
 }
 
-type ControlsSaved = (key: ControlsOption, value: StickDpad | FaceSwap) => void;
+type ControlsSaved = (key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr) => void;
 
 const STICK_STEPS: StickDpad[] = ["on", "off", ""];
 const STICK_LABELS: Record<StickDpad, string> = {
@@ -112,7 +112,7 @@ function nextStep<T>(steps: T[], current: T): T {
     return steps[(steps.indexOf(current) + 1) % steps.length];
 }
 
-function saveOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap, onSaved: ControlsSaved) {
+export function saveOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr, onSaved: ControlsSaved) {
     multiplayerSetControlsOption(gameId, key, value)
         .then((saved) => {
             if (saved.ok) {

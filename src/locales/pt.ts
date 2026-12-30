@@ -4314,6 +4314,8 @@ const PT: LocaleTable = {
     "Fake HDR": "Fake HDR",
     "Skip Boot Screen": "Pular tela de inicialização",
     "help_skip_boot_screen": "Inicia este jogo sem a tela de inicialização do console. Ative se o jogo travar no logo ou na tela de inicialização do console, o que acontece com alguns jogos com patch, como os patches de subsets do RA. Só para jogos iniciados pelo CheevoDeck; suas configurações do RetroArch não mudam.",
+    "Built-In Controller Last": "Controle integrado por último",
+    "help_built_in_last": "Garante que o controle integrado do seu dispositivo fique na última porta para não atrapalhar o multijogador. Útil para multijogador online ou local quando seu portátil está no dock.",
     "Works with these RetroArch cores: {{cores}}.": "Funciona com estes núcleos do RetroArch: {{cores}}.",
     "No effects for this game.": "Não há efeitos para este jogo.",
     "Shaders": "Shaders",

@@ -264,6 +264,10 @@ class DolphinMapperMixin(PluginContext):
         game_id = to_int(game_id, 0)
         if not is_game_id(game_id):
             return {"ok": False}
+        built_in_last = await asyncio.to_thread(self.multiplayer_service.built_in_last, game_id)
+        return {**await self._mapping_play_started(game_id, choice, pads), "builtInLast": built_in_last}
+
+    async def _mapping_play_started(self, game_id, choice, pads):
         await asyncio.to_thread(self.multiplayer_service.shaders_before_play, game_id,
                                 choice if isinstance(choice, dict) else None)
         needs = await asyncio.to_thread(self.multiplayer_service.play_needs_prepare, game_id,

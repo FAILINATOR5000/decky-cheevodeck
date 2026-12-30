@@ -4405,6 +4405,8 @@ const PL: LocaleTable = {
     "Fake HDR": "Fake HDR",
     "Skip Boot Screen": "Pomiń ekran startowy",
     "help_skip_boot_screen": "Uruchamia tę grę bez ekranu startowego konsoli. Włącz, jeśli gra zawiesza się na logo lub ekranie startowym konsoli, co zdarza się w niektórych spatchowanych grach, na przykład z patchami podzestawów RA. Działa tylko przy uruchamianiu z CheevoDeck; ustawienia RetroArch się nie zmieniają.",
+    "Built-In Controller Last": "Wbudowany kontroler na końcu",
+    "help_built_in_last": "Ustawia wbudowany kontroler twojego urządzenia w ostatnim porcie, żeby nie przeszkadzał w grze wieloosobowej. Przydatne w grze wieloosobowej online lub lokalnej, gdy twoje urządzenie przenośne stoi w stacji dokującej.",
     "Works with these RetroArch cores: {{cores}}.": "Działa z tymi rdzeniami RetroArch: {{cores}}.",
     "No effects for this game.": "Brak efektów dla tej gry.",
     "Shaders": "Shadery",

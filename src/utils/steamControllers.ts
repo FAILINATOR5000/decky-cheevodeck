@@ -46,6 +46,7 @@ export type SteamPad = {
 
 const DECK_CONTROLLER_VID = 0x28de;
 const DECK_CONTROLLER_PID = 0x1205;
+const BUILT_IN_TYPES = [4, 100, 101, 102, 120, 130];
 
 const HANDLED = 1;
 const UNSEATED = 255;
@@ -131,6 +132,10 @@ export function onDeckBattery(listener: (battery: DeckBattery | null) => void): 
 
 export function gameRunning(): boolean {
     return runningAppId() > 0;
+}
+
+export function isBuiltInPad(pad: SteamPad): boolean {
+    return BUILT_IN_TYPES.includes(pad.type);
 }
 
 export function swapSteamPads(fromSlot: number, toSlot: number): void {

@@ -66,7 +66,7 @@ export function rememberPlayAdapter(gameId: number, chosen: MultiplayerAdapter) 
     changeLaunched(gameId, (cached) => ({ ...cached, playAdapter: chosen }));
 }
 
-export function rememberControlsOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap) {
+export function rememberControlsOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr) {
     changeLaunched(gameId, (cached) => ({ ...cached, [key]: value }));
 }
 
