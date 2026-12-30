@@ -381,7 +381,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         stream={info.streamFaceSwap ?? ""}
                         playToo={playToo || Boolean(own)}
                         ownSettings={Boolean(own)}
-                        bothPairsOnly={Boolean(info.motionShown) && info.motionControls === "on"}
+                        hasMotion={Boolean(info.motionShown)}
                         rows={rows}
                         onSaved={savedControls}
                     />
