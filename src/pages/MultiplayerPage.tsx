@@ -137,6 +137,7 @@ const DIR_UP = 9;
 const DOLPHIN_CONSOLES = ["GameCube", "Wii"];
 const GBA_SYSTEM = 5;
 const N3DS_SYSTEM = 62;
+const SWITCH_SYSTEM = 901;
 const LINK_INSTALLS: Record<string, { core: string; name: string }> = {
     link_needs_gambatte: { core: "gambatte", name: "Gambatte" },
     link_needs_gpsp: { core: "gpsp", name: "gpSP" },
@@ -561,8 +562,9 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const roomCore = hosted?.core ?? joined?.room.core ?? local?.core ?? "";
     const runsPpsspp = roomCore === "ppsspp" || roomCore === "ppsspp-standalone";
     const runsRmg = mp.mode === "couch" && roomCore === "rmg-standalone";
-    const runs3ds = (hosted?.systemId ?? joined?.room.systemId
-        ?? mp.games?.find((game) => game.gameId === mp.gameId)?.systemId) === N3DS_SYSTEM;
+    const systemId = hosted?.systemId ?? joined?.room.systemId
+        ?? mp.games?.find((game) => game.gameId === mp.gameId)?.systemId;
+    const runs3ds = systemId === N3DS_SYSTEM;
     const pingsSaves = (hosted?.emulator ?? joined?.room.emulator ?? local?.emulator) === "retroarch"
         && (mp.mode === "couch" || roomCore === "gpsp" || roomCore === "melondsds");
     const savesOnClose = mp.mode === "couch"
@@ -676,6 +678,8 @@ function MultiplayerPage(props: MultiplayerPageProps) {
             ? [t(language, streamRetroArchHost ? "Shaders are off while you host, so the stream stays sharp." : "stream_shaders_heads_up_plain")] : [])
     ];
     const tips = [
+        ...(mp.mode === "link" && systemId === SWITCH_SYSTEM
+            ? [t(language, "Everyone needs the same version of the game. Open its local wireless menu to find each other.")] : []),
         ...(mp.mode === "link" ? [problemText(language, "link_system")] : []),
         ...(modeFact && modeFact.code !== "link_system" ? [problemText(language, modeFact.code, modeFact.detail)] : []),
         ...(mp.mode === "couch" && local?.emulator === "dolphin"

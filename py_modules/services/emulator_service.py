@@ -149,7 +149,8 @@ def running(kind: str) -> bool:
 
 def _room_server(pid: str) -> bool:
     with open(f"/proc/{pid}/cmdline", "rb") as handle:
-        return handle.read().split(b"\0")[0].endswith(b" --room")
+        args = handle.read().split(b"\0")
+    return args[0].endswith(b" --room") or b"--room" in args[1:2]
 
 
 def free_bytes(path) -> int:

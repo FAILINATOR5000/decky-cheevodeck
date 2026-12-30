@@ -48,7 +48,7 @@ from nearby_protocol import FrameError, clean_title, is_nonce, verify
 from notifications import emit_notification
 from services import lobby_client, lobby_tunnel
 from services.azahar_home import SUFFIX as AZAHAR_SUFFIX, AzaharHome, player_names, qt_value
-from services.azahar_room import ROOM_NAME as AZAHAR_ROOM_NAME, AzaharRoom
+from services.azahar_room import ROOM_NAME as LINK_ROOM_NAME, AzaharRoom, EdenRoom
 from services.cheevo_check_service import arcade_hash
 from services.eden_home import SUFFIX as EDEN_SUFFIX, EdenHome
 from services.file_watcher_service import steam_game_running
@@ -229,7 +229,7 @@ SAFE_CLOSE_QUESTION = ("dolphin", "rmg")
 WINDOW_CLOSE_SCRIPT = Path(__file__).resolve().parent.parent / "window_close.py"
 WINDOW_CLOSE_SECONDS = 15
 EMULATOR_WINDOW_SECONDS = 60
-AZAHAR_LINES = {
+LINK_LINES = {
     "failed": "Couldn't connect. Start again.",
     "lost": "Lost connection to the players",
 }
@@ -283,7 +283,7 @@ ERROR_IN_GAME = "other_game"
 ERROR_NOT_LOBBY = "not_lobby"
 ERROR_LAUNCH_FAILED = "launch_failed"
 ERROR_RMG_SERVER = "rmg_server"
-ERROR_AZAHAR_ROOM = "azahar_room"
+ERROR_LINK_ROOM = {"azahar": "azahar_room", "eden": "eden_room"}
 ERROR_CHAT = "chat_refused"
 ERROR_NO_LOBBY = "no_lobby"
 ERROR_LOBBY_UNREACHABLE = "lobby_unreachable"
@@ -544,13 +544,13 @@ class MultiplayerService:
         self._game_mode = game_mode
         self._user_home = Path(user_home)
         self._session_dir = Path(runtime_dir) / SESSION_DIR
-        in_use = {"user_home": self._user_home, "session_dir": self._session_dir,
-                  "running": lambda: _running_sessions(str(self._session_dir)), "stopping": lambda: self._stopping}
+        shared = {"user_home": self._user_home, "session_dir": self._session_dir, "stopping": lambda: self._stopping}
+        in_use = {**shared, "running": lambda: _running_sessions(str(self._session_dir))}
         self._azahar = AzaharHome(**in_use)
         self._homes = {"azahar": self._azahar, "eden": EdenHome(**in_use)}
-        self._azahar_room = AzaharRoom(user_home=self._user_home, session_dir=self._session_dir,
-                                       room_open=self._is_room_open,
-                                       stopping=lambda: self._stopping)
+        self._azahar_room = AzaharRoom(**shared, room_open=self._is_room_open)
+        self._eden_room = EdenRoom(**shared, room_open=self._is_room_open)
+        self._link_rooms = {"azahar": self._azahar_room, "eden": self._eden_room}
         self._folder_cache = {}
         self._playlists_read = {}
         self._shader_backups = Path(runtime_dir) / SHADER_BACKUPS_DIR
@@ -2162,7 +2162,8 @@ class MultiplayerService:
         else:
             detected = session.detect(pick["shortcut"]["exe"], pick["shortcut"]["launchOptions"])
         n64_couch = mode == "couch" and system_id == session.N64_SYSTEM
-        if detected is None and not n64_couch:
+        eden_link = mode == "link" and system_id == SWITCH_SYSTEM
+        if detected is None and not n64_couch and not eden_link:
             return None, "unsupported_emulator", {}
 
         local = {
@@ -2185,6 +2186,8 @@ class MultiplayerService:
         }
         if n64_couch:
             return self._rmg_couch_local(local, vehicle)
+        if eden_link:
+            return self._own_room_local("eden", local, pick["shortcut"], room is None)
         emulator = detected["emulator"]
         if emulator == "pcsx2":
             return None, "pcsx2_no_multiplayer", {}
@@ -2193,7 +2196,7 @@ class MultiplayerService:
         if emulator == "duckstation" and mode == "couch":
             return self._duckstation_couch_local(local, core, room, saved_core)
         if emulator == "azahar" and mode == "link":
-            return self._azahar_link_local(local, pick["shortcut"], room is None)
+            return self._own_room_local("azahar", local, pick["shortcut"], room is None)
         if mode == "link" and system_id == session.GBA_SYSTEM:
             local["gameCode"] = self._game_code_of(pick["real"], system_id)
             if not local["gameCode"]:
@@ -2387,27 +2390,37 @@ class MultiplayerService:
         )
         return local, None, {}
 
-    def _azahar_link_local(self, local: dict, shortcut: dict, hosting: bool):
+    def _own_room_local(self, kind: str, local: dict, shortcut: dict, hosting: bool):
         def appimage(row) -> bool:
-            return session.install_type("azahar", row["exe"], row["launchOptions"], self._user_home) == "appimage"
+            return session.install_type(kind, row["exe"], row["launchOptions"], self._user_home) == "appimage"
 
-        route = {"appid": shortcut["appid"], "fallback": False, "shortcut": shortcut, "rom": local["path"]}
-        if local["fallback"] or not appimage(shortcut):
-            shortcut = self._emulator_shortcut("azahar")
+        def borrowed(row) -> dict:
+            return {"appid": row["appid"], "fallback": True, "kind": kind, "rom": local["path"], "corePath": ""}
+
+        route = borrowed(shortcut) if local["fallback"] else \
+            {"appid": shortcut["appid"], "fallback": False, "shortcut": shortcut, "rom": local["path"]}
+        if kind == "eden":
+            route, gate, detail = self._nightly_route(route)
+            if route is None:
+                return None, gate, detail
+            shortcut = self._route_shortcut(route)
+        elif local["fallback"] or not appimage(shortcut):
+            shortcut = self._emulator_shortcut(kind)
             if shortcut is None:
                 return None, "link_needs_azahar_appimage", {}
-            route = {"appid": shortcut["appid"], "fallback": True, "kind": "azahar", "rom": local["path"], "corePath": ""}
-        gate, console = self._azahar.link_check(shortcut)
-        if not gate and hosting and not self._shortcut_image("azahar", shortcut):
+            route = borrowed(shortcut)
+        gate, console = self._homes[kind].link_check(shortcut)
+        if not gate and hosting and not self._shortcut_image(kind, shortcut):
             gate = "link_needs_azahar_appimage"
         if gate:
             return None, gate, {}
-        code, download_play = self._n3ds_facts(local["real"])
         local.update(
-            core=session.AZAHAR_STANDALONE, coreName=_emulator_label("azahar", "appimage"), shortcutCoreName="Azahar",
-            emuVersion="", install="appimage", route=route, fallback=route["fallback"], gameAppid=local["appid"],
-            appid=route["appid"], gameCode=code, downloadPlay=download_play, console=console,
+            emulator=kind, core=f"{kind}-standalone", coreName=_emulator_label(kind, "appimage"),
+            shortcutCoreName=FALLBACK_NAMES[kind], emuVersion="", install="appimage", route=route,
+            fallback=route["fallback"], gameAppid=local["appid"], appid=route["appid"], console=console,
         )
+        if kind == "azahar":
+            local["gameCode"], local["downloadPlay"] = self._n3ds_facts(local["real"])
         return local, None, {}
 
     def _shortcut_image(self, kind: str, shortcut) -> str:
@@ -2765,6 +2778,8 @@ class MultiplayerService:
 
     def _nightly_route(self, route: dict, needs: str = "eden_needs_nightly") -> tuple:
         own = self._route_shortcut(route)
+        if own is None:
+            return None, needs, {}
         path = ""
         for shortcut in (own, *(row for row in self._emulator_shortcuts() if row["appid"] != own["appid"])):
             image = self._shortcut_image("eden", shortcut)
@@ -4359,9 +4374,12 @@ class MultiplayerService:
             return {"ok": False, "error": "not_running"}
         try:
             began = time.monotonic()
+            if kind == "eden" and current is not None and current.get("joiner") is not None:
+                current["joiner"].kill()
             if kind in SAFE_CLOSE_WINDOW:
                 decky.logger.info("safe close: closing the window of %s pid %s (app %s)", kind, pid, appid)
-                self._window_close("close", pid, target["reaper"], *SAFE_CLOSE_WINDOW[kind])
+                self._window_close("close", pid, target["reaper"], *SAFE_CLOSE_WINDOW[kind],
+                                   *([str(pid)] if kind == "eden" else []))
             elif kind in SAFE_CLOSE_QUESTION and self._window_close("quit", pid, target["reaper"], str(pid)):
                 decky.logger.info("safe close: asked %s pid %s to quit (app %s)", kind, pid, appid)
             else:
@@ -4526,6 +4544,8 @@ class MultiplayerService:
             return ("ppsspp", "retroarch")
         if system_id == N3DS_SYSTEM and mode == "link":
             return ("azahar",)
+        if system_id == SWITCH_SYSTEM and mode == "link":
+            return ("eden",)
         return ("retroarch",)
 
     def _play_kinds(self, system_id: int) -> tuple:
@@ -4717,7 +4737,7 @@ class MultiplayerService:
             elif room["systemId"] == session.DS_SYSTEM or system_id == session.DS_SYSTEM:
                 if room["systemId"] != system_id:
                     return ("different_game", {}), warnings
-            elif room["systemId"] == N3DS_SYSTEM or system_id == N3DS_SYSTEM:
+            elif {room["systemId"], system_id} & {N3DS_SYSTEM, SWITCH_SYSTEM}:
                 if room["systemId"] != system_id:
                     return ("different_game", {}), warnings
             elif room["systemId"] in GB_SYSTEMS or system_id in GB_SYSTEMS:
@@ -6462,7 +6482,7 @@ class MultiplayerService:
             return "playing"
         if room["emulator"] == "rmg":
             return "playing" if current.get("netplay") else "starting"
-        if room["emulator"] == "azahar":
+        if room["emulator"] in self._link_rooms:
             return "playing" if _listening(proto.AZAHAR_ROOM_PORT, udp=True) else "starting"
         if room["where"] == "online" and room["emulator"] == "ppsspp" and room.get("pspRound") != room["round"]:
             return "playing"
@@ -8860,11 +8880,14 @@ class MultiplayerService:
             return {"ok": False, "error": ERROR_RMG_SERVER}
         if local["emulator"] == "rmg" and room is not None and where == "online":
             room["rmgRound"] = room["round"] if self._rmg_round_here(room) else 0
-        if local["emulator"] == "azahar" and room is None:
-            self._azahar_room.end()
-        elif local["emulator"] == "azahar" and not self._azahar_room.start(
-                self._shortcut_image("azahar", self._route_shortcut(local["route"])), room["id"]):
-            return {"ok": False, "error": ERROR_AZAHAR_ROOM}
+        own_room = self._link_rooms.get(local["emulator"])
+        if own_room is not None:
+            for each in self._link_rooms.values():
+                if room is None or each is not own_room:
+                    each.end()
+            if room is not None and not own_room.start(
+                    self._shortcut_image(local["emulator"], self._route_shortcut(local["route"])), room["id"]):
+                return {"ok": False, "error": ERROR_LINK_ROOM[local["emulator"]]}
         rmg_here = local["emulator"] == "rmg" and where == "online" and (
             room["rmgRound"] == room["round"] if room is not None else status["rmg"] == status["round"])
         if held is not None:
@@ -9008,17 +9031,18 @@ class MultiplayerService:
                 self._build_rmg_home(home, local, nick, rmg_server, rom)
                 files = [home]
                 options = session.rmg_launch_options(original, local["install"], home)
-            elif local["emulator"] == "azahar":
+            elif local["emulator"] in self._homes:
                 shortcut = self._route_shortcut(local["route"])
                 controls = self._home_controls(local["gameId"], local["route"], "faceSwap")
-                home = self._azahar.build(sid, shortcut, link=self._azahar_link(room, joined, local, relayed, host_ip),
-                                          **(controls or {"swap": ""}))
+                own_home = self._homes[local["emulator"]]
+                home = own_home.build(sid, shortcut, link=self._azahar_link(room, joined, local, relayed, host_ip),
+                                      **(controls or {"swap": ""}))
                 if home is None:
                     raise OSError("no settings to join the room with")
                 files = [home]
-                options = self._azahar.launch_options(original, _route_args(local["route"]), shortcut, home, local["path"])
+                options = own_home.launch_options(original, _route_args(local["route"]), shortcut, home, local["path"])
                 if controls is not None:
-                    _log_home_controls("multiplayer", "azahar", controls)
+                    _log_home_controls("multiplayer", local["emulator"], controls)
             else:
                 ini_path = self._session_dir / f"session-{sid}.ini"
                 text = session.ppsspp_session(role=role, host_ip=host_ip, nick=nick,
@@ -9075,7 +9099,7 @@ class MultiplayerService:
             "wiiNand": wii_nand,
             "backup": backup,
         }
-        if local["emulator"] not in ("rmg", "azahar"):
+        if local["emulator"] not in ("rmg", *self._homes):
             options = session.compose_launch_options(original, args)
         if local["emulator"] == "dolphin" and mode == "couch":
             options = session.dolphin_english(options)
@@ -9125,7 +9149,7 @@ class MultiplayerService:
         if seat >= len(users):
             raise OSError("the host's list of players has no place for this one")
         marks = self._console_marks(room, joined)
-        shared = bool(marks[seat]) and marks[seat] in marks[:seat]
+        shared = seat < len(marks) and bool(marks[seat]) and marks[seat] in marks[:seat]
         if shared:
             decky.logger.info("azahar: another device here uses the same 3DS, joining with a stand-in id")
         return {"address": address, "port": AZAHAR_TUNNEL_PORT if relayed else proto.AZAHAR_ROOM_PORT,
@@ -9801,7 +9825,7 @@ class MultiplayerService:
             await self._follow_steam_game(current)
             return
         needle = str(current["files"][0])
-        pid = await asyncio.to_thread(self._find_emulator, needle, ARGV_SECONDS, current["emulator"] in ("rmg", "azahar"))
+        pid = await asyncio.to_thread(self._find_emulator, needle, ARGV_SECONDS, current["emulator"] in ("rmg", *self._homes))
         if self._session is not current:
             return
         if pid is None:
@@ -9825,8 +9849,8 @@ class MultiplayerService:
             else:
                 threading.Thread(target=self._work_netplay, args=(current, needle, session_name), name="netplay",
                                  daemon=True).start()
-        if current["emulator"] == "azahar":
-            threading.Thread(target=self._join_azahar_room, args=(current, needle), name="azahar-join", daemon=True).start()
+        if current["emulator"] in self._homes:
+            threading.Thread(target=self._join_own_room, args=(current, needle), name="room-join", daemon=True).start()
         if current.get("savePort"):
             self._spawn(self._ping_saves(current))
         await asyncio.to_thread(self._wait_exit, pid)
@@ -9844,25 +9868,27 @@ class MultiplayerService:
             await self._end_backup(current)
             self._finish(current)
 
-    def _join_azahar_room(self, current: dict, needle: str) -> None:
+    def _join_own_room(self, current: dict, needle: str) -> None:
+        kind = current["emulator"]
         try:
-            pid = self._emulator_pid(current, needle, "azahar")
+            pid = self._emulator_pid(current, needle, kind)
             if pid:
-                with self._window_helper(current, "join", pid, AZAHAR_ROOM_NAME) as proc:
+                with self._window_helper(current, "join", pid, LINK_ROOM_NAME, kind) as proc:
+                    current["joiner"] = proc
                     for line in proc.stdout:
-                        self._azahar_said(current, line.strip())
+                        self._join_said(current, line.strip())
             else:
-                self._azahar_said(current, "failed")
+                self._join_said(current, "failed")
         except (OSError, ValueError) as e:
-            decky.logger.warning("azahar: couldn't join the room (%s)", type(e).__name__)
-            self._azahar_said(current, "failed")
+            decky.logger.warning("%s: couldn't join the room (%s)", kind, type(e).__name__)
+            self._join_said(current, "failed")
 
-    def _azahar_said(self, current: dict, word: str) -> None:
+    def _join_said(self, current: dict, word: str) -> None:
         if current["exited"] or self._stopping:
             return
-        decky.logger.info("azahar: joining the room, %s", word)
-        if word in AZAHAR_LINES:
-            self._toast_error(AZAHAR_LINES[word])
+        decky.logger.info("%s: joining the room, %s", current["emulator"], word)
+        if word in LINK_LINES:
+            self._toast_error(LINK_LINES[word])
 
     def _emulator_pid(self, current: dict, needle: str, program: str) -> int:
         deadline = time.monotonic() + EMULATOR_WINDOW_SECONDS
@@ -10883,7 +10909,8 @@ class MultiplayerService:
                 return
             for home in self._homes.values():
                 home.finish_leftovers(self._restore_sessions())
-            self._azahar_room.adopt()
+            for room in self._link_rooms.values():
+                room.adopt()
             running = _running_sessions(str(self._session_dir))
             keep = running | self._restore_sessions()
             for entry in self._session_dir.iterdir():

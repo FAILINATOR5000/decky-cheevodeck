@@ -16,9 +16,13 @@ RETURN = 36
 F19 = 197
 DIALOG_SECONDS = 1
 QUESTION_SECONDS = 6
+AGAIN_QUESTION_SECONDS = 3
+CLOSE_TRIES = 2
+NO_WINDOW_SECONDS = 6
 FOCUS_SECONDS = 1
 LOOK_SECONDS = 0.1
 GAME_WINDOW_SECONDS = 60
+GAME_GONE_SECONDS = 6
 KEY_SECONDS = 3
 KEY_TRIES = 3
 ANSWER_SECONDS = 12
@@ -199,7 +203,7 @@ def _close_dialogs(display: Display, pid: int, dialogs: list) -> None:
         _wait(lambda: not left(), DIALOG_SECONDS)
 
 
-def _answer(display: Display, pid: int, asked: list, keys: tuple) -> None:
+def _answer(display: Display, pid: int, asked: list, keys: tuple, seconds: float = QUESTION_SECONDS) -> None:
     question = []
 
     def answered() -> bool:
@@ -209,10 +213,32 @@ def _answer(display: Display, pid: int, asked: list, keys: tuple) -> None:
                         and display.atom("_NET_WM_STATE_MODAL") in display.numbers(window, "_NET_WM_STATE"))
         return bool(question) or not shown
 
-    if _wait(answered, QUESTION_SECONDS) and question:
+    if _wait(answered, seconds) and question:
         _wait(lambda: display.focus() == question[0], FOCUS_SECONDS)
         for key in keys:
             display.press(question[0], key)
+
+
+def _close_until_gone(display: Display, pid: int, host_pid: int, windows: list, keys: tuple) -> None:
+    for _ in range(CLOSE_TRIES):
+        _close_all(display, pid, windows, keys, AGAIN_QUESTION_SECONDS)
+        hidden = _wait(lambda: not display.windows_of(pid), AGAIN_QUESTION_SECONDS)
+        if hidden and _wait(lambda: not os.path.exists(f"/proc/{host_pid}"), NO_WINDOW_SECONDS):
+            return
+        windows = display.windows_of(pid)
+        if hidden and not windows:
+            os.kill(host_pid, signal.SIGKILL)
+            return
+
+
+def _close_all(display: Display, pid: int, windows: list, keys: tuple, seconds: float) -> None:
+    dialogs = [window for window in windows if display.numbers(window, "WM_TRANSIENT_FOR")]
+    games = [window for window in windows if window not in dialogs]
+    if dialogs:
+        _close_dialogs(display, pid, dialogs)
+    for window in games:
+        display.close(window)
+    _answer(display, pid, games, keys, seconds)
 
 
 class Windows:
@@ -231,6 +257,8 @@ class Windows:
 
 
 class RoomJoin(Windows):
+    AFTER_NAME = "("
+
     def __init__(self, display: Display, pid: int, room: str):
         super().__init__(display, pid)
         self._room = room
@@ -251,12 +279,14 @@ class RoomJoin(Windows):
                 if self._over(window) and not set(self._over(window)) & set(shown) and self._modal(window)]
 
     def _joined(self) -> bool:
-        return any(self._display.title(window).startswith(f"{self._room} (") for window in self._room_windows())
+        return any(self._display.title(window).startswith(f"{self._room} {self.AFTER_NAME}") for window in self._room_windows())
 
-    def _put_away(self, before=()) -> None:
-        for window in reversed(self._room_windows() + self._errors()):
+    def _put_away(self, before=()) -> list:
+        errors = self._errors()
+        for window in reversed(self._room_windows() + errors):
             if window not in before:
                 self._display.close(window)
+        return errors
 
     def _find_game(self) -> bool:
         def found() -> bool:
@@ -278,12 +308,15 @@ class RoomJoin(Windows):
                 break
         opened = forms()
         if opened and not self._joined():
-            self._display.press(opened[0], RETURN)
-            _wait(lambda: self._joined() or self._errors(), ANSWER_SECONDS)
+            self._connect(opened[0])
         joined = self._joined()
         self._put_away(before)
         _wait(lambda: not forms(), DIALOG_SECONDS)
         return joined
+
+    def _connect(self, form: int) -> None:
+        self._display.press(form, RETURN)
+        _wait(lambda: self._joined() or self._errors(), ANSWER_SECONDS)
 
     def _join(self) -> bool:
         if not self._find_game():
@@ -302,17 +335,58 @@ class RoomJoin(Windows):
         _say("joined" if joined else "failed")
         settled = time.monotonic() + SETTLE_SECONDS
         while self._running():
-            lost = joined and bool(self._errors())
+            errors = self._errors()
             settling = time.monotonic() < settled
-            if lost or settling:
-                self._put_away()
-            elif not joined:
-                for window in self._errors():
+            if settling or (joined and errors):
+                errors = self._put_away()
+            else:
+                for window in errors:
                     self._display.close(window)
-            if lost:
+            if joined and errors:
                 _say("lost")
                 return
+            self._look()
             time.sleep(LOOK_SECONDS if settling else WATCH_SECONDS)
+
+    def _look(self) -> None:
+        pass
+
+
+class EdenRoomJoin(RoomJoin):
+    AFTER_NAME = "- "
+
+    def __init__(self, display: Display, pid: int, room: str):
+        super().__init__(display, pid, room)
+        self._playing = ""
+
+    def _connect(self, form: int) -> None:
+        super()._connect(form)
+        asked = self._errors()
+        if not asked:
+            return
+        for _ in range(KEY_TRIES):
+            _wait(lambda: self._display.focus() == asked[0], FOCUS_SECONDS)
+            self._display.press(asked[0], RETURN)
+            if _wait(lambda: asked[0] not in self._windows(), DIALOG_SECONDS):
+                break
+        _wait(lambda: self._joined() or self._errors(), ANSWER_SECONDS)
+
+    def _game_over(self) -> bool:
+        title = self._display.title(self._games[0]) if self._games else ""
+        if title and not self._playing.startswith(f"{title} | "):
+            self._playing = title
+            return False
+        return bool(title)
+
+    def _look(self) -> None:
+        if self._game_over() and not _wait(lambda: not self._game_over(), GAME_GONE_SECONDS):
+            self._display.close(self._games[0])
+
+    def run(self) -> None:
+        super().run()
+        while self._running():
+            self._look()
+            time.sleep(WATCH_SECONDS)
 
 
 class Over(Exception):
@@ -686,7 +760,8 @@ def main() -> int:
     display = Display(os.environ["DISPLAY"])
     if action == "join":
         try:
-            RoomJoin(display, pid, sys.argv[3]).run()
+            join = EdenRoomJoin if sys.argv[4:] == ["eden"] else RoomJoin
+            join(display, pid, sys.argv[3]).run()
         except (OSError, struct.error):
             pass
         return 0
@@ -701,14 +776,12 @@ def main() -> int:
     if not windows:
         return 1
     if action == "close":
-        dialogs = [window for window in windows if display.numbers(window, "WM_TRANSIENT_FOR")]
-        games = [window for window in windows if window not in dialogs]
+        keys = tuple(KEYS[name] for name in sys.argv[3:4]) or (TAB, RETURN)
         try:
-            if dialogs:
-                _close_dialogs(display, pid, dialogs)
-            for window in games:
-                display.close(window)
-            _answer(display, pid, games, tuple(KEYS[name] for name in sys.argv[3:]) or (TAB, RETURN))
+            if sys.argv[4:]:
+                _close_until_gone(display, pid, int(sys.argv[4]), windows, keys)
+            else:
+                _close_all(display, pid, windows, keys, QUESTION_SECONDS)
         except (OSError, struct.error):
             pass
     if action == "quit":

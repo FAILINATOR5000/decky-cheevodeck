@@ -3,6 +3,7 @@ import os
 import re
 from pathlib import Path
 
+import eden_saves
 import multiplayer_session as session
 from services.azahar_home import (
     CONFIG_NAME,
@@ -13,11 +14,13 @@ from services.azahar_home import (
     _link,
     _values,
     _write,
+    with_values,
 )
 from utils import chown_to_data_owner, ensure_dir
 
 SUFFIX = ".eden"
 GAME_NOTE_NAME = "cheevodeck-game.json"
+DIRECT_CONNECT = "Shortcuts\\Main%20Window\\Direct%20Connect%20to%20Room\\KeySeq"
 PLACES = (
     *((STORAGE, f"{name}_directory") for name in ("nand", "sdmc", "save", "load", "dump", "tas")),
     ("Screenshots", "screenshot_path"),
@@ -44,17 +47,31 @@ class EdenHome(AzaharHome):
         except OSError:
             return False
 
-    def build(self, sid: str, shortcut, swap: str, title: str = "", players: int = 1):
+    def link_check(self, shortcut) -> tuple:
+        found = self._config(shortcut)
+        if found is None:
+            return "eden_portable", ""
+        install, real = found
+        return "" if real.is_file() and session.eden_has_keys(self._data(install)) else "eden_no_keys", ""
+
+    def build(self, sid: str, shortcut, swap: str, title: str = "", players: int = 1, link=None):
         found = self._config(shortcut)
         if found is None:
             return None
         install, real = found
         (text, game_text), (changes, game_changes) = self._controls(real, swap, title, players)
+        text, keys = _edited(text, changes), set(changes) | PLACE_KEYS
+        if link is not None:
+            places = {key: value for (section, key), value in _values(text).items() if section == STORAGE}
+            if eden_saves.storage(places, self._data(install)) is None:
+                raise FileNotFoundError("Eden's folder for saves isn't there")
+            text, link_keys = joining(text, link)
+            keys |= link_keys
         home = self._home(sid)
         self._make_folders(home, real)
         if game_changes:
             self._fill_game(home, install, real, title, _edited(game_text, game_changes), set(game_changes))
-        self._fill(home, install, real, _edited(text, changes), set(changes) | PLACE_KEYS)
+        self._fill(home, install, real, text, keys)
         for entry in real.parent.iterdir():
             if entry.name != CONFIG_NAME:
                 _link(entry, home / real.parent.name / entry.name)
@@ -89,3 +106,15 @@ class EdenHome(AzaharHome):
 
 def _game_file(folder: Path, title: str):
     return folder / "custom" / f"{title}.ini" if _TITLE.fullmatch(title) else None
+
+
+def joining(text: str, link: dict) -> tuple:
+    return with_values(text, {
+        ("UI", "Multiplayer\\ip"): link["address"],
+        ("UI", "Multiplayer\\port"): str(link["port"]),
+        ("UI", "Multiplayer\\nickname"): link["name"],
+        ("UI", DIRECT_CONNECT): "F19",
+        ("UI", "check_for_updates"): "false",
+        ("Services", "airplane_mode"): "false",
+        ("Services", "network_interface"): "",
+    })

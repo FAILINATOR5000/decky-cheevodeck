@@ -225,7 +225,7 @@ def tunnel_ports(mode: str, emulator: str, core: str) -> list:
         return []
     if emulator == "dolphin":
         return [("udp", DOLPHIN_NETPLAY_PORT)] if mode == "couch" else []
-    if emulator == "azahar":
+    if emulator in ("azahar", "eden"):
         return [("udp", AZAHAR_ROOM_PORT)] if mode == "link" else []
     if emulator != "retroarch":
         return []
