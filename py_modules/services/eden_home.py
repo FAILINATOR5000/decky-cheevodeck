@@ -16,7 +16,7 @@ from services.azahar_home import (
     _write,
     with_values,
 )
-from utils import chown_to_data_owner, ensure_dir
+from utils import child_owner, chown_to_data_owner, ensure_dir, user_file_target
 
 SUFFIX = ".eden"
 GAME_NOTE_NAME = "cheevodeck-game.json"
@@ -38,7 +38,13 @@ class EdenHome(AzaharHome):
 
     def swaps(self, shortcut) -> bool:
         found = self._config(shortcut)
-        return found is not None and found[1].is_file()
+        if found is None:
+            return False
+        try:
+            self._real_text(found[1])
+        except OSError:
+            return False
+        return True
 
     def needed(self, shortcut, swap: str, title: str = "", players: int = 1) -> bool:
         found = self._config(shortcut)
@@ -68,6 +74,9 @@ class EdenHome(AzaharHome):
             text, link_keys = joining(text, link)
             keys |= link_keys
         home = self._home(sid)
+        if not os.path.lexists(real.parent):
+            user_file_target(real.parent, child_owner())
+            ensure_dir(real.parent)
         self._make_folders(home, real)
         if game_changes:
             self._fill_game(home, install, real, title, _edited(game_text, game_changes), set(game_changes))
@@ -76,6 +85,14 @@ class EdenHome(AzaharHome):
             if entry.name != CONFIG_NAME:
                 _link(entry, home / real.parent.name / entry.name)
         return home
+
+    def _real_text(self, real: Path) -> str:
+        try:
+            return super()._real_text(real)
+        except FileNotFoundError:
+            if real.name != CONFIG_NAME or any(os.path.lexists(at) and not at.exists() for at in (real, real.parent)):
+                raise
+            return ""
 
     def _controls(self, real: Path, swap: str, title: str, players: int) -> tuple:
         own = _game_file(real.parent, title)

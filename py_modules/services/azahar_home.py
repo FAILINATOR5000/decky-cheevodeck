@@ -199,9 +199,9 @@ class AzaharHome:
             return
 
         def change(previous):
-            if previous is None:
+            if previous is None and now:
                 raise FileNotFoundError(real)
-            return _encode(carried(_decode(previous), made, after, keys))
+            return _encode(carried(_decode(previous or b""), made, after, keys))
 
         if write_all_or_nothing([(real, change)], owner=child_owner(), chown=chown_to_data_owner, tag=self.KIND):
             decky.logger.info("%s: kept the settings changed in the emulator during the game", self.KIND)

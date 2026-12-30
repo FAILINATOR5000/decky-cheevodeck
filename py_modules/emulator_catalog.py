@@ -85,6 +85,7 @@ _SKIPPED = re.compile(r"\.bak|\.old$|\.zsync$", re.I)
 _ASSIGN = re.compile(r"^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=(\S.*)$", re.M)
 _IMAGE = re.compile(r"[^\s\"'()|;&<>=]*\.appimage\b", re.I)
 _SECTION = re.compile(r"^launch_([a-z0-9]+)\(\)\s*\{(.*?)^\}", re.S | re.M)
+_FINDS_IMAGE = re.compile(r"-iname\s+[\"']?\$\{?emuName\}?\*\.appimage", re.I)
 _VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
 _FILE_VERSION = re.compile(r"(?<![a-z0-9])v?(\d+(?:\.\d+)+)", re.I)
 
@@ -264,7 +265,7 @@ def script_images(path, home, kind: str = "") -> list:
             if image_kind:
                 found.append((image_kind, image))
     named = re.search(r"^\s*emuName=[\"']?([^\"'\s]+)", text, re.M)
-    if not found and named and re.search(r"-iname\s+[\"']?\$\{?emuName\}?\*\.appimage", text, re.I):
+    if not found and named and _FINDS_IMAGE.search(text):
         folder = Path(values.get("emusFolder") or home / "Applications")
         prefix = named.group(1).lower()
         try:
@@ -278,6 +279,18 @@ def script_images(path, home, kind: str = "") -> list:
             if image_kind:
                 found.append((image_kind, image))
     return found
+
+
+def script_image(path, home, kind: str) -> str:
+    image = next((image for found, image in script_images(path, home, kind) if found == kind), "")
+    if image:
+        return image
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            text = handle.read(SCRIPT_MAX)
+    except OSError:
+        return ""
+    return str(Path(home) / "Applications" / BY_KIND[kind]["fileName"]) if _FINDS_IMAGE.search(text) else ""
 
 
 def command_images(exe, launch_options, home) -> list:

@@ -2058,15 +2058,23 @@ class MultiplayerService:
             path = self._user_home / script[1:].lstrip("/") if script.startswith("~") else Path(script)
             if path.is_absolute() and not path.exists():
                 return {"emulator": FALLBACK_NAMES[kind], "kind": kind, "via": "", "path": str(path)}
-            return None
+            if kind != "eden" or self._flatpak_installed(session.EDEN_FLATPAK) is not False:
+                return None
+            image = catalog.script_image(path, self._user_home, kind)
+            if not image or self._image_there(image):
+                return None
+            return {"emulator": FALLBACK_NAMES[kind], "kind": kind, "via": "appimage", "path": image}
         via, image = catalog.shortcut_install(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home)
         detail = {"emulator": FALLBACK_NAMES[kind], "kind": kind, "via": via, "path": image}
         if via == "flatpak" and self._flatpak_installed(catalog.BY_KIND[kind]["flatpak"]) is False:
             return detail
-        overlay = self._overlay()
-        if via == "appimage" and not os.path.isfile(image) and (overlay is None or image not in overlay.files):
+        if via == "appimage" and not self._image_there(image):
             return detail
         return None
+
+    def _image_there(self, image: str) -> bool:
+        overlay = self._overlay()
+        return os.path.isfile(image) or (overlay is not None and image in overlay.files)
 
     def _route(self, mode: str, game_id: int, core: str, room, use_saved: bool = True, version=None):
         if mode not in proto.MODES:
@@ -2426,7 +2434,12 @@ class MultiplayerService:
     def _shortcut_image(self, kind: str, shortcut) -> str:
         if shortcut is None:
             return ""
-        return catalog.shortcut_install(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home)[1]
+        image = catalog.shortcut_install(kind, shortcut["exe"], shortcut["launchOptions"], self._user_home)[1]
+        overlay = self._overlay()
+        if image or kind != "eden" or overlay is None:
+            return image
+        planned = catalog.script_image(shortcut["exe"].strip('"'), self._user_home, kind)
+        return planned if planned in overlay.files else ""
 
     def _n3ds_facts(self, path: str) -> tuple:
         try:
@@ -2793,6 +2806,9 @@ class MultiplayerService:
             if lacks == "eden_old_nightly":
                 needs = lacks
             path = path or image
+        gone = None if path else self._gone(own)
+        if gone is not None and gone["via"] == "appimage":
+            return None, "emulator_missing", gone
         return None, needs, {"path": path}
 
     def _eden_lacks(self, image: str) -> str:
