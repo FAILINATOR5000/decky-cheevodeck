@@ -26,7 +26,6 @@ SUFFIX = ".azahar"
 CONFIG_NAME = "qt-config.ini"
 NOTE_NAME = "cheevodeck.json"
 EXIT_POLL_SECONDS = 2
-_FOLDER = re.compile(r"^session-([0-9a-f]{16})\.azahar$")
 _PROFILES_MOVED = re.compile(r"profiles\\(size|\d+\\name)")
 
 CONSOLE = Path("data", "0" * 32, "sysdata", "00010017", "00000000", "config")
@@ -43,6 +42,11 @@ PLAYER_NAME = re.compile(r"[A-Za-z0-9_]{4,10}")
 
 
 class AzaharHome:
+    KIND = "azahar"
+    SUFFIX = SUFFIX
+    OWN_FOLDERS = ("custom",)
+    FLATPAK = session.AZAHAR_FLATPAK
+    PROGRAM = "azahar-launcher -f"
 
     def __init__(self, *, user_home, session_dir, running, stopping):
         self._user_home = Path(user_home)
@@ -59,6 +63,9 @@ class AzaharHome:
             return swapped(self._real_text(found[1]), "abxy") is not None
         except OSError:
             return False
+
+    def needed(self, _shortcut, swap: str) -> bool:
+        return bool(swap)
 
     def link_check(self, shortcut) -> tuple:
         if self._install(shortcut) != "appimage":
@@ -93,7 +100,7 @@ class AzaharHome:
         keys = set()
         if changed is not None:
             text, keys = changed
-        home = self._session_dir / f"session-{sid}{SUFFIX}"
+        home = self._home(sid)
         if link is not None:
             nand, sdmc = storage(text, self._data(install))
             for folder in (nand, sdmc):
@@ -102,10 +109,7 @@ class AzaharHome:
             console = consoled(self._console(nand), link["name"], link["standIn"])
             text, link_keys = linked(text, link, home / "nand", sdmc)
             keys = keys | link_keys
-        folder = home / real.parent.name
-        for path in (self._session_dir, home, folder):
-            ensure_dir(path)
-            chown_to_data_owner(path)
+        self._make_folders(home, real)
         if link is not None:
             extdata = nand / EXTDATA
             if not os.path.lexists(extdata):
@@ -113,17 +117,30 @@ class AzaharHome:
                 ensure_dir(extdata)
             _link_around(nand, home / "nand", CONSOLE.parts)
             _write(home / "nand" / CONSOLE, console)
+        self._fill(home, install, real, text, keys)
+        return home
+
+    def _home(self, sid: str) -> Path:
+        return self._session_dir / f"session-{sid}{self.SUFFIX}"
+
+    def _make_folders(self, home: Path, real: Path) -> None:
+        for path in (self._session_dir, home, home / real.parent.name):
+            ensure_dir(path)
+            chown_to_data_owner(path)
+
+    def _fill(self, home: Path, install: str, real: Path, text: str, keys: set) -> None:
+        folder = home / real.parent.name
         _write(home / NOTE_NAME, json.dumps({"install": install, "keys": sorted(keys), "made": text}).encode("utf-8"))
         _write(folder / CONFIG_NAME, _encode(text))
-        custom = real.parent / "custom"
-        if not os.path.lexists(custom):
-            user_file_target(custom, child_owner())
-            ensure_dir(custom)
-        _link(custom, folder / "custom")
+        for name in self.OWN_FOLDERS:
+            own = real.parent / name
+            if not os.path.lexists(own):
+                user_file_target(own, child_owner())
+                ensure_dir(own)
+            _link(own, folder / name)
         for entry in real.parent.parent.iterdir():
             if entry.name != real.parent.name:
                 _link(entry, home / entry.name)
-        return home
 
     def launch_options(self, original: str, args: str, shortcut, home: Path, rom: str) -> str:
         composed = session.compose_launch_options(original, args) if args else original or ""
@@ -133,22 +150,23 @@ class AzaharHome:
         if not mark:
             before, after = "", composed
         folder = shlex.quote(str(home))
-        command = session.in_the_reaper(f"flatpak run --filesystem={folder} --command=sh {session.AZAHAR_FLATPAK} -c",
-                                        f"export XDG_CONFIG_HOME={folder}; exec azahar-launcher -f {session.quote(rom)}")
+        command = session.in_the_reaper(f"flatpak run --filesystem={folder} --command=sh {self.FLATPAK} -c",
+                                        f"export XDG_CONFIG_HOME={folder}; exec {self.PROGRAM} {session.quote(rom)}")
         return f"{before}{command} {after.strip()}".strip()
 
     def finish_soon(self, sid: str) -> None:
-        if (self._session_dir / f"session-{sid}{SUFFIX}").is_dir():
-            threading.Thread(target=self._finish, args=(sid,), name="azahar-settings-back", daemon=True).start()
+        if self._home(sid).is_dir():
+            threading.Thread(target=self._finish, args=(sid,), name=f"{self.KIND}-settings-back", daemon=True).start()
 
     def finish_leftovers(self, held: set) -> None:
+        folder = re.compile(rf"session-([0-9a-f]{{16}}){re.escape(self.SUFFIX)}")
         for entry in self._session_dir.iterdir():
-            found = _FOLDER.match(entry.name)
+            found = folder.fullmatch(entry.name)
             if found is not None and found.group(1) not in held:
                 self.finish_soon(found.group(1))
 
     def _finish(self, sid: str) -> None:
-        home = self._session_dir / f"session-{sid}{SUFFIX}"
+        home = self._home(sid)
         try:
             while sid in self._running():
                 if self._stopping():
@@ -160,21 +178,24 @@ class AzaharHome:
                 self._carry_back(home)
                 shutil.rmtree(home)
         except Exception as e:
-            decky.logger.warning("azahar: couldn't finish a launch's settings folder (%s)", type(e).__name__)
+            decky.logger.warning("%s: couldn't finish a launch's settings folder (%s)", self.KIND, type(e).__name__)
 
     def _carry_back(self, home: Path) -> None:
+        self._carry(home, NOTE_NAME, lambda folder, _note: folder / CONFIG_NAME)
+
+    def _carry(self, home: Path, note_name: str, file_in) -> None:
         try:
-            note = json.loads(_read_owned(home / NOTE_NAME))
+            note = json.loads(_read_owned(home / note_name))
             made = note["made"]
             keys = {("Controls", key) if isinstance(key, str) else tuple(key) for key in note["keys"]}
-            folders = session.azahar_folders(self._user_home, note["install"])
-            real = folders[0] / CONFIG_NAME
-            after = _decode(_read_owned(home / folders[0].name / CONFIG_NAME))
+            folders = self._folders(note["install"])
+            real = file_in(folders[0], note)
+            after = _decode(_read_owned(file_in(home / folders[0].name, note)))
             now = self._real_text(real)
             if carried(now, made, after, keys) == now:
                 return
         except (OSError, ValueError, KeyError, TypeError) as e:
-            decky.logger.warning("azahar: couldn't read the settings a launch left (%s)", type(e).__name__)
+            decky.logger.warning("%s: couldn't read the settings a launch left (%s)", self.KIND, type(e).__name__)
             return
 
         def change(previous):
@@ -182,14 +203,17 @@ class AzaharHome:
                 raise FileNotFoundError(real)
             return _encode(carried(_decode(previous), made, after, keys))
 
-        if write_all_or_nothing([(real, change)], owner=child_owner(), chown=chown_to_data_owner, tag="azahar"):
-            decky.logger.info("azahar: kept the settings changed in Azahar during the game")
+        if write_all_or_nothing([(real, change)], owner=child_owner(), chown=chown_to_data_owner, tag=self.KIND):
+            decky.logger.info("%s: kept the settings changed in the emulator during the game", self.KIND)
 
     def _install(self, shortcut) -> str:
-        return session.install_type("azahar", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+        return session.install_type(self.KIND, shortcut["exe"], shortcut["launchOptions"], self._user_home)
+
+    def _folders(self, install: str, start_dir: str = ""):
+        return session.azahar_folders(self._user_home, install, start_dir)
 
     def _data(self, install: str) -> Path:
-        return session.azahar_folders(self._user_home, install)[1]
+        return self._folders(install)[1]
 
     def _console(self, nand: Path) -> bytes:
         return _read_owned(user_file_target(nand / CONSOLE, child_owner()))
@@ -198,9 +222,9 @@ class AzaharHome:
         if shortcut is None:
             return None
         install = self._install(shortcut)
-        folders = session.azahar_folders(self._user_home, install)
+        folders = self._folders(install)
         start = steam_shortcuts.start_dir(shortcut["appid"], self._user_home)
-        if folders is None or session.azahar_folders(self._user_home, install, start) != folders:
+        if folders is None or self._folders(install, start) != folders:
             return None
         return install, folders[0] / CONFIG_NAME
 
@@ -258,6 +282,10 @@ def linked(text: str, link: dict, nand: Path, sdmc: Path) -> tuple:
         ("UI", f"{DIRECT_CONNECT}\\KeySeq"): "F19",
         ("UI", f"{DIRECT_CONNECT}\\Context"): "2",
     }
+    return with_values(text, wanted)
+
+
+def with_values(text: str, wanted: dict) -> tuple:
     changes = {}
     for (section, key), value in wanted.items():
         changes[(section, key)] = value
@@ -320,9 +348,9 @@ def consoled(data: bytes, name: str, stand_in: str) -> bytes:
 
 def carried(real: str, made: str, after: str, keys: set) -> str:
     own, before, now = _values(real), _values(made), _values(after)
-    if not any(section == "Controls" for section, _key in now):
+    if not after.endswith("\n") or not any(section == "Controls" for section, _key in now):
         return real
-    changes = {at: now.get(at) for at in {**before, **now} if before.get(at) != now.get(at)}
+    changes = {at: value for at, value in now.items() if before.get(at) != value}
     moved = any(
         section == "Controls" and _PROFILES_MOVED.fullmatch(key)
         and (before.get((section, key)), value) != ("default", "Default")

@@ -68,6 +68,11 @@ const TAB_LABELS: Record<SettingsTab, string> = {
     info: "Info"
 };
 
+const OWN_SETTINGS_NOTES: Record<string, string> = {
+    azahar: "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings.",
+    eden: "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Eden settings."
+};
+
 type PerGameRoomContext = {
     mode: MultiplayerMode;
     role: "none" | "host" | "guest";
@@ -334,7 +339,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         else {
             const sections: ReactNode[] = [];
             const playToo = info.launchable && info.kind === "retroarch";
-            const azahar = info.swapEmulator === "azahar";
+            const own = OWN_SETTINGS_NOTES[info.swapEmulator ?? ""];
             const rows: ControlsRows = !context ? "both" : context.mode === "stream" ? "stream" : "device";
             if (info.stickShown) {
                 sections.push(
@@ -358,8 +363,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         gameId={gameId}
                         play={info.faceSwap ?? ""}
                         stream={info.streamFaceSwap ?? ""}
-                        playToo={playToo || azahar}
-                        azahar={azahar}
+                        playToo={playToo || Boolean(own)}
+                        ownSettings={Boolean(own)}
                         rows={rows}
                         onSaved={savedControls}
                     />
@@ -411,9 +416,7 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                             title={t(language, "Session Overrides")}
                             note={t(language, info.quitShown
                                 ? "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games."
-                                : azahar
-                                    ? "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings."
-                                    : "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.")}
+                                : own ?? "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.")}
                         />
                     )}
                     {sections.length ? sections : <div style={modalBodyStyle()}>{t(language, "No control options for this game.")}</div>}

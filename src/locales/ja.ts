@@ -4157,6 +4157,7 @@ const JA: LocaleTable = {
     "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games.": "これらは CheevoDeck から起動したゲームにだけ、ゲームの実行中だけ適用されます。RetroArch の設定は変更されません。ただし、終了コンボとメニューコンボはすべてのゲームに対して RetroArch 自体の設定を変更します。",
     "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.": "これらは CheevoDeck から起動したゲームにだけ、ゲームの実行中だけ適用されます。RetroArch の設定は変更されません。",
     "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings.": "これらは CheevoDeck から起動したゲームにだけ、ゲームの実行中だけ適用されます。ボタンの入れ替えが Azahar の設定に書き込まれることはありません。",
+    "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Eden settings.": "これらは CheevoDeck から起動したゲームにだけ、ゲームの実行中だけ適用されます。ボタンの入れ替えが Eden の設定に書き込まれることはありません。",
     "Save backups aren't available for this game.": "このゲームではセーブデータのバックアップを利用できません。",
     "Play Backups": "プレイ時のバックアップ",
     "Play Together Backups": "Play Together のバックアップ",

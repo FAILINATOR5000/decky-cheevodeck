@@ -50,6 +50,7 @@ from services import lobby_client, lobby_tunnel
 from services.azahar_home import SUFFIX as AZAHAR_SUFFIX, AzaharHome, player_names, qt_value
 from services.azahar_room import ROOM_NAME as AZAHAR_ROOM_NAME, AzaharRoom
 from services.cheevo_check_service import arcade_hash
+from services.eden_home import SUFFIX as EDEN_SUFFIX, EdenHome
 from services.file_watcher_service import steam_game_running
 from services.round_saves import _write_real
 from services.stream_host import graphics_drivers, has_amd_graphics
@@ -541,9 +542,10 @@ class MultiplayerService:
         self._game_mode = game_mode
         self._user_home = Path(user_home)
         self._session_dir = Path(runtime_dir) / SESSION_DIR
-        self._azahar = AzaharHome(user_home=self._user_home, session_dir=self._session_dir,
-                                  running=lambda: _running_sessions(str(self._session_dir)),
-                                  stopping=lambda: self._stopping)
+        in_use = {"user_home": self._user_home, "session_dir": self._session_dir,
+                  "running": lambda: _running_sessions(str(self._session_dir)), "stopping": lambda: self._stopping}
+        self._azahar = AzaharHome(**in_use)
+        self._homes = {"azahar": self._azahar, "eden": EdenHome(**in_use)}
         self._azahar_room = AzaharRoom(user_home=self._user_home, session_dir=self._session_dir,
                                        room_open=self._is_room_open,
                                        stopping=lambda: self._stopping)
@@ -3363,6 +3365,8 @@ class MultiplayerService:
         emulator = local.get("emulator", "")
         shortcut = self._route_shortcut(local.get("route"))
         if emulator == "eden" and shortcut is not None:
+            if self._homes["eden"].swaps(shortcut):
+                return []
             folders = self._eden_folders(shortcut)[1]
             controls = _ini_section(folders[0] / "qt-config.ini", "Controls") if folders is not None else {}
             if not controls or session.eden_player_two(controls):
@@ -3584,10 +3588,10 @@ class MultiplayerService:
     def _room_controls(self, game_id: int, mode: str) -> dict:
         emulator, core, system_id, mappings, route = self._room_route(game_id, mode)
         cored = emulator == "retroarch" and bool(core)
-        azahar = mode in ("stream", "link") and self._swaps_azahar(route)
+        own = self._own_swap(route) if mode in ("stream", "link") else ""
         return {"stickShown": cored and system_id in session.STICK_DPAD,
-                "swapShown": azahar or (cored and session.swaps_faces(system_id)),
-                "swapEmulator": "azahar" if azahar else "",
+                "swapShown": bool(own) or (cored and session.swaps_faces(system_id)),
+                "swapEmulator": own,
                 "quitShown": emulator == "retroarch" and self._retroarch().found,
                 "dolphinMappings": mappings, "taps": []}
 
@@ -3617,7 +3621,7 @@ class MultiplayerService:
             return {"target": None, "tap": "", "controls": False, "bootLogo": False}
         return {"target": self._mapping_target(game_id, route), "tap": self._play_tap(game_id, route, pads) is not None,
                 "controls": self._route_controls(game_id, route, pads, "") is not None
-                or bool(self._azahar_swap(game_id, route, "faceSwap")),
+                or self._home_controls(game_id, route, "faceSwap", max(1, pads)) is not None,
                 "bootLogo": self._boot_logo_options(game_id, *_route_emulator(route)) is not None}
 
     def _play_tap(self, game_id: int, route: dict, pads: int):
@@ -3655,19 +3659,25 @@ class MultiplayerService:
         if not (emulator == "retroarch" and core) and not self._rounds_on_retroarch(system_id):
             system_id = 0
         chosen = self._game_options.get(game_id)
-        azahar = self._swaps_azahar(route)
-        return {"stickShown": system_id in session.STICK_DPAD, "swapShown": azahar or session.swaps_faces(system_id),
-                "swapEmulator": "azahar" if azahar else "",
+        own = self._own_swap(route)
+        return {"stickShown": system_id in session.STICK_DPAD, "swapShown": bool(own) or session.swaps_faces(system_id),
+                "swapEmulator": own,
                 "quitShown": emulator == "retroarch" and self._retroarch().found,
                 **{key: chosen[key] for key in CONTROLS_KEYS}}
 
-    def _swaps_azahar(self, route) -> bool:
-        return route is not None and _route_emulator(route)[0] == "azahar" \
-            and self._azahar.swaps(self._route_shortcut(route))
+    def _own_swap(self, route) -> str:
+        kind = _route_emulator(route)[0] if route is not None else ""
+        return kind if kind in self._homes and self._homes[kind].swaps(self._route_shortcut(route)) else ""
 
-    def _azahar_swap(self, game_id: int, route: dict, key: str) -> str:
+    def _home_controls(self, game_id: int, route: dict, key: str, players: int = 1):
+        kind = self._own_swap(route)
+        if not kind:
+            return None
         chosen = self._game_options.get(game_id)[key]
-        return chosen if chosen in session.FACE_SWAPS and self._swaps_azahar(route) else ""
+        controls = {"swap": chosen if chosen in session.FACE_SWAPS else ""}
+        if kind == "eden":
+            controls.update(title=eden_saves.title_in(_content(route), self._user_home), players=players)
+        return controls if self._homes[kind].needed(self._route_shortcut(route), **controls) else None
 
     def _play_fake_hdr(self, game_id: int, route: dict) -> dict:
         emulator, _core = _route_emulator(route)
@@ -4395,8 +4405,9 @@ class MultiplayerService:
         tap = self._play_tap(game_id, route, pads)
         controls = self._route_controls(game_id, route, pads, "play")
         boot_logo = self._boot_logo_options(game_id, *_route_emulator(route))
-        azahar_swap = self._azahar_swap(game_id, route, "faceSwap")
-        if not args and target is None and tap is None and controls is None and boot_logo is None and not azahar_swap:
+        home_controls = self._home_controls(game_id, route, "faceSwap", max(1, pads))
+        if not args and target is None and tap is None and controls is None and boot_logo is None \
+                and home_controls is None:
             return {"ok": False, "error": ERROR_NOT_READY}
         emulator, core = _route_emulator(route)
         game = (self._library() or {}).get(game_id)
@@ -4408,12 +4419,12 @@ class MultiplayerService:
         passthrough = self._mappings.passthrough_keys(game_id, target["systemId"], target["install"]) \
             if target is not None and emulator == "dolphin" else None
         sid = secrets.token_hex(8)
-        azahar_home = None
+        home = None
         try:
             ensure_dir(self._session_dir)
             chown_to_data_owner(self._session_dir)
-            if azahar_swap:
-                azahar_home = self._azahar.build(sid, self._route_shortcut(route), azahar_swap)
+            if home_controls is not None:
+                home = self._homes[emulator].build(sid, self._route_shortcut(route), **home_controls)
             folder = self._launch_save(game, route, self._retroarch())[1] if game is not None else None
             retro_tap = tap is not None and emulator == "retroarch"
             ra = self._retroarch()
@@ -4470,7 +4481,7 @@ class MultiplayerService:
             self._write_restore(route["appid"], original, sid, play_game=game_id, name=name, renamed=rename)
         except OSError as e:
             decky.logger.warning("play: couldn't write the restore record (%s)", type(e).__name__)
-            self._azahar.finish_soon(sid)
+            self._finish_homes(sid)
             return {"ok": False, "error": ERROR_WRITE_FAILED}
         if tap is not None and emulator in pad_ini.EMULATORS:
             self._plug_multitap(sid, emulator, self._route_shortcut(route), tap[0], tap[1], game_id)
@@ -4487,10 +4498,10 @@ class MultiplayerService:
         options = session.compose_launch_options(original, args) if args else original
         if emulator == "eden" and args:
             options = session.no_self_update(options)
-        if azahar_home is not None:
-            options = self._azahar.launch_options(original, args, self._route_shortcut(route), azahar_home,
-                                                  _content(route))
-            _log_azahar_swap("play", azahar_swap)
+        if home is not None:
+            options = self._homes[emulator].launch_options(original, args, self._route_shortcut(route), home,
+                                                           _content(route))
+            _log_home_controls("play", emulator, home_controls)
         return {
             "ok": True,
             "appid": route["appid"],
@@ -8982,14 +8993,15 @@ class MultiplayerService:
                 options = session.rmg_launch_options(original, local["install"], home)
             elif local["emulator"] == "azahar":
                 shortcut = self._route_shortcut(local["route"])
-                swap = self._azahar_swap(local["gameId"], local["route"], "faceSwap")
-                home = self._azahar.build(sid, shortcut, swap, self._azahar_link(room, joined, local, relayed, host_ip))
+                controls = self._home_controls(local["gameId"], local["route"], "faceSwap")
+                home = self._azahar.build(sid, shortcut, link=self._azahar_link(room, joined, local, relayed, host_ip),
+                                          **(controls or {"swap": ""}))
                 if home is None:
                     raise OSError("no settings to join the room with")
                 files = [home]
                 options = self._azahar.launch_options(original, _route_args(local["route"]), shortcut, home, local["path"])
-                if swap:
-                    _log_azahar_swap("multiplayer", swap)
+                if controls is not None:
+                    _log_home_controls("multiplayer", "azahar", controls)
             else:
                 ini_path = self._session_dir / f"session-{sid}.ini"
                 text = session.ppsspp_session(role=role, host_ip=host_ip, nick=nick,
@@ -9010,10 +9022,10 @@ class MultiplayerService:
             rename = _status_title(local["title"], name) if local["fallback"] else ""
             self._write_restore(local["appid"], original, sid, name=name, renamed=rename)
             if unlaunched:
-                self._azahar.finish_soon(stale["id"])
+                self._finish_homes(stale["id"])
         except OSError as e:
             decky.logger.warning("multiplayer: couldn't write the session files (%s)", type(e).__name__)
-            self._azahar.finish_soon(sid)
+            self._finish_homes(sid)
             if save_dir is not None:
                 self._abandon_round_saves(sid)
             if clock_held:
@@ -9081,6 +9093,10 @@ class MultiplayerService:
             link = folder / os.path.basename(path)
             if not link.is_symlink():
                 link.symlink_to(path)
+
+    def _finish_homes(self, sid: str) -> None:
+        for home in self._homes.values():
+            home.finish_soon(sid)
 
     def _azahar_link(self, room, joined, local: dict, relayed: bool, host_ip: str) -> dict:
         if room is not None:
@@ -9166,14 +9182,15 @@ class MultiplayerService:
         sid = secrets.token_hex(8)
         parts = []
         clock_held = False
-        azahar_home = None
-        azahar_swap = self._azahar_swap(local["gameId"], route, "streamFaceSwap")
+        home = None
+        guests = self._room["max"] - 1 if self._room is not None and not self._room["watch"] else 0
+        home_controls = self._home_controls(local["gameId"], route, "streamFaceSwap", max(1, self._pads) + guests)
         try:
             ensure_dir(self._session_dir)
             chown_to_data_owner(self._session_dir)
             local["path"] = _content(route)
-            if azahar_swap:
-                azahar_home = self._azahar.build(sid, self._route_shortcut(route), azahar_swap)
+            if home_controls is not None:
+                home = self._homes[local["emulator"]].build(sid, self._route_shortcut(route), **home_controls)
             if _route_args(route):
                 parts.append(_route_args(route))
             room = self._room
@@ -9243,7 +9260,7 @@ class MultiplayerService:
             self._write_restore(local["appid"], original, sid, name=name, renamed=rename)
         except OSError as e:
             decky.logger.warning("stream: couldn't write the session files (%s)", type(e).__name__)
-            self._azahar.finish_soon(sid)
+            self._finish_homes(sid)
             if clock_held:
                 self._clock.put_back()
             return {"ok": False, "error": ERROR_WRITE_FAILED}
@@ -9279,10 +9296,10 @@ class MultiplayerService:
         options = session.compose_launch_options(original, " ".join(parts)) if parts else original
         if local["emulator"] == "eden" and parts:
             options = session.no_self_update(options)
-        if azahar_home is not None:
-            options = self._azahar.launch_options(original, " ".join(parts), self._route_shortcut(route), azahar_home,
-                                                  local["path"])
-            _log_azahar_swap("stream", azahar_swap)
+        if home is not None:
+            options = self._homes[local["emulator"]].launch_options(original, " ".join(parts), self._route_shortcut(route),
+                                                                    home, local["path"])
+            _log_home_controls("stream", local["emulator"], home_controls)
         return {
             "ok": True,
             "appid": local["appid"],
@@ -9717,7 +9734,7 @@ class MultiplayerService:
         except OSError as e:
             decky.logger.warning("multiplayer: couldn't remove the restore record (%s)", type(e).__name__)
             return {"ok": False, "error": ERROR_WRITE_FAILED}
-        self._azahar.finish_soon(sid)
+        self._finish_homes(sid)
         current = self._session
         if current is not None and current["id"] == sid and not current["started"]:
             self._drop_unlaunched(current)
@@ -10460,7 +10477,7 @@ class MultiplayerService:
         self._session = None
         self._remove_session_files(current["id"])
         if current["id"] not in self._restore_sessions():
-            self._azahar.finish_soon(current["id"])
+            self._finish_homes(current["id"])
         self._abandon_round_saves(current["id"])
         if current.pop("clockHeld", False):
             self._clock.put_back()
@@ -10847,13 +10864,14 @@ class MultiplayerService:
         try:
             if not self._session_dir.is_dir():
                 return
-            self._azahar.finish_leftovers(self._restore_sessions())
+            for home in self._homes.values():
+                home.finish_leftovers(self._restore_sessions())
             self._azahar_room.adopt()
             running = _running_sessions(str(self._session_dir))
             keep = running | self._restore_sessions()
             for entry in self._session_dir.iterdir():
                 found = _SESSION_ID.match(entry.name)
-                if found is None or found.group(1) in keep or entry.name.endswith(AZAHAR_SUFFIX):
+                if found is None or found.group(1) in keep or entry.name.endswith((AZAHAR_SUFFIX, EDEN_SUFFIX)):
                     continue
                 if entry.is_dir() and not entry.is_symlink():
                     _remove_system_folder(entry)
@@ -11403,8 +11421,9 @@ def _log_controls(tag: str, core: str, controls: dict) -> None:
                       "unchanged" if controls["stick"] is None else controls["stick"], controls["swap"] or "off")
 
 
-def _log_azahar_swap(tag: str, swap: str) -> None:
-    decky.logger.info("%s: Azahar gets the Controls choices (swap %s)", tag, swap)
+def _log_home_controls(tag: str, kind: str, controls: dict) -> None:
+    decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s)", tag, FALLBACK_NAMES[kind],
+                      controls["swap"] or "off", controls.get("players", 1))
 
 
 def _wire_tap(adapter: str) -> str:

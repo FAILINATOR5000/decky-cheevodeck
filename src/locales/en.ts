@@ -4316,6 +4316,7 @@ export const EN: LocaleTable = {
     "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games.": "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed, except by Quit Combo and Menu Combo, which change RetroArch's own settings for all games.",
     "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.": "These apply only to games you launch from CheevoDeck, and only while the game runs. Your RetroArch settings are never changed.",
     "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings.": "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Azahar settings.",
+    "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Eden settings.": "These apply only to games you launch from CheevoDeck, and only while your game is running. The button swap is never written to your Eden settings.",
     "Save backups aren't available for this game.": "Save backups aren't available for this game.",
     "Play Backups": "Play Backups",
     "Play Together Backups": "Play Together Backups",

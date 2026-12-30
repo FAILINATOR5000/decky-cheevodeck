@@ -237,8 +237,8 @@ function SwapLabel(props: { language: LanguageCode; swap: FaceSwap }) {
     return <ButtonPrompt language={language} textKey="Swap {{button}} and {{button}}" groups={pair} fontSize={size} />;
 }
 
-export function FaceButtonsSection(props: SectionProps<FaceSwap> & { azahar: boolean }) {
-    const { language, gameId, play, stream, playToo, rows, onSaved, azahar } = props;
+export function FaceButtonsSection(props: SectionProps<FaceSwap> & { ownSettings: boolean }) {
+    const { language, gameId, play, stream, playToo, rows, onSaved, ownSettings } = props;
     const shows = showsRows(rows, playToo);
     const name = t(language, "Swap Face Buttons");
     const about = t(language, "Swaps the buttons on your controllers. Useful if you are using an Xbox-style controller and want to map Nintendo-style games to your literal controls. For example, A = A, and B = B.");
@@ -248,7 +248,7 @@ export function FaceButtonsSection(props: SectionProps<FaceSwap> & { azahar: boo
                 <OptionRow
                     focusKey="controls:swap:play"
                     label={scoped(language, name, deviceLabel(language, playToo))}
-                    note={azahar ? about : sentences(language, about, t(language, "This affects all controllers connected to your device."))}
+                    note={ownSettings ? about : sentences(language, about, t(language, "This affects all controllers connected to your device."))}
                     value={<SwapLabel language={language} swap={play} />}
                     onClick={() => saveOption(gameId, "faceSwap", nextStep(SWAP_STEPS, play), onSaved)}
                 />
@@ -257,7 +257,7 @@ export function FaceButtonsSection(props: SectionProps<FaceSwap> & { azahar: boo
                 <OptionRow
                     focusKey="controls:swap:stream"
                     label={scoped(language, name, t(language, "When you host Stream Play"))}
-                    note={azahar ? about : sentences(language, about, t(language, "This affects all users locally and online when you are hosting Stream Play."))}
+                    note={ownSettings ? about : sentences(language, about, t(language, "This affects all users locally and online when you are hosting Stream Play."))}
                     value={<SwapLabel language={language} swap={stream} />}
                     onClick={() => saveOption(gameId, "streamFaceSwap", nextStep(SWAP_STEPS, stream), onSaved)}
                 />
