@@ -13,12 +13,13 @@ type EmulatorQuestion = {
     path?: string;
     confirm: string;
     cancel: string;
+    focusConfirm?: boolean;
     focusCancel?: boolean;
     shutOnYes?: boolean;
 };
 
 function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boolean) => void; close: () => void }) {
-    const { title, text, path, confirm, cancel, focusCancel, onAnswer, close } = props;
+    const { title, text, path, confirm, cancel, focusConfirm, focusCancel, onAnswer, close } = props;
 
     function answer(yes: boolean) {
         onAnswer(yes);
@@ -27,7 +28,7 @@ function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boole
 
     return (
         <ModalRoot onCancel={close} onEscKeypress={close}>
-            <HeadingStop focusKey="emulators:question:title" autoFocus={!focusCancel} outerStyle={{ marginBottom: "12px" }}
+            <HeadingStop focusKey="emulators:question:title" autoFocus={!focusConfirm && !focusCancel} outerStyle={{ marginBottom: "12px" }}
                 style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                 {title}
             </HeadingStop>
@@ -39,7 +40,7 @@ function EmulatorQuestionModal(props: EmulatorQuestion & { onAnswer: (yes: boole
             )}
             <Focusable style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }} flow-children="row">
                 <FocusTarget focusKey="emulators:question:yes">
-                    <DialogButton onClick={() => answer(true)}>{confirm}</DialogButton>
+                    <DialogButton onClick={() => answer(true)} autoFocus={focusConfirm || undefined}>{confirm}</DialogButton>
                 </FocusTarget>
                 <FocusTarget focusKey="emulators:question:no">
                     <DialogButton onClick={() => answer(false)} autoFocus={focusCancel || undefined}>{cancel}</DialogButton>

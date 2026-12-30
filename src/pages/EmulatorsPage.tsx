@@ -713,23 +713,27 @@ function EmulatorsPage(props: EmulatorsPageProps) {
                                     {detail}
                                 </div>
                             )}
-                            {build && (
-                                <ButtonHints
-                                    dense
-                                    style={state.controllerGlyphStyle}
-                                    hints={[{
-                                        button: "y",
-                                        label: build === "nightly"
-                                            ? t(language, "Switch to Stable")
-                                            : `${t(language, "Switch to Nightly")} · ${t(language, "Recommended")}`
-                                    }]}
-                                />
-                            )}
                         </div>
                         <span style={{ ...bodyTextStyle(), flex: `0 0 ${STATUS_WIDTH}`, textAlign: "right", color: status?.color }}>
                             {progress === null && !rowRefreshing && status !== null ? status.text : ""}
                         </span>
                     </div>
+                    {build && (
+                        <ButtonHints
+                            dense
+                            style={state.controllerGlyphStyle}
+                            hints={[{
+                                button: "y",
+                                label: (
+                                    <span style={{ whiteSpace: "normal" }}>
+                                        {build === "nightly"
+                                            ? t(language, "Switch to Stable")
+                                            : `${t(language, "Switch to Nightly")} · ${t(language, "Recommended")}`}
+                                    </span>
+                                )
+                            }]}
+                        />
+                    )}
                     {(progress !== null || rowRefreshing) && (
                         <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "8px" }}>
                             <div style={{ flex: 1, minWidth: 0 }}>

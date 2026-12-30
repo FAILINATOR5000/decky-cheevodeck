@@ -394,7 +394,8 @@ async function switchBuild(language: LanguageCode, image: EmulatorAppImage, name
             other === "stable" && !image.stableNewEnough ? t(language, "Nightly is recommended, and Play Together needs it.") : ""
         ].filter(Boolean).join(" "),
         confirm: t(language, "Yes"),
-        cancel: t(language, "No")
+        cancel: t(language, "No"),
+        focusConfirm: true
     });
     if (!yes) {
         return;

@@ -255,7 +255,9 @@ class EmulatorService:
                     continue
                 for line in desktop.read_text(encoding="utf-8", errors="replace").splitlines():
                     if line.startswith("X-AppImage-Version="):
-                        return line.split("=", 1)[1].strip()[:64]
+                        version = line.split("=", 1)[1].strip()[:64]
+                        if version.upper() != "UNKNOWN":
+                            return version
             self._run(["sh", "-c", 'cd "$1" && exec "$2" --appimage-extract "usr/share/metainfo/*"', "sh", str(folder),
                        image])
             for info in sorted((folder / "squashfs-root" / "usr" / "share" / "metainfo").glob("*.xml")):
