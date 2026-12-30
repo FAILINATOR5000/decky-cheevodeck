@@ -381,8 +381,24 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         stream={info.streamFaceSwap ?? ""}
                         playToo={playToo || Boolean(own)}
                         ownSettings={Boolean(own)}
+                        bothPairsOnly={Boolean(info.motionShown) && info.motionControls === "on"}
                         rows={rows}
                         onSaved={savedControls}
+                    />
+                );
+            }
+            if (info.motionShown && rows !== "stream") {
+                sections.push(
+                    <ToggleRow
+                        key="motion"
+                        label={t(language, "Motion Controls")}
+                        value={info.motionControls === "on"}
+                        onChange={(on) => saveOption(gameId, "motionControls", on ? "on" : "", savedControls)}
+                        controlled
+                        focusKey="controls:motion"
+                        focusFallback={["controls:builtinlast", "pgs:tab:controls", "pgs:title"]}
+                        help={t(language, "help_motion_controls")}
+                        modalHelp
                     />
                 );
             }

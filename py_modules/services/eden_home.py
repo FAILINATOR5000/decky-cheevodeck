@@ -46,10 +46,10 @@ class EdenHome(AzaharHome):
             return False
         return True
 
-    def needed(self, shortcut, swap: str, title: str = "", players: int = 1) -> bool:
+    def needed(self, shortcut, swap: str, title: str = "", players: int = 1, motion: bool = False) -> bool:
         found = self._config(shortcut)
         try:
-            return found is not None and any(self._controls(found[1], swap, title, players)[1])
+            return found is not None and any(self._controls(found[1], swap, title, players, motion)[1])
         except OSError:
             return False
 
@@ -60,12 +60,12 @@ class EdenHome(AzaharHome):
         install, real = found
         return "" if real.is_file() and session.eden_has_keys(self._data(install)) else "eden_no_keys", ""
 
-    def build(self, sid: str, shortcut, swap: str, title: str = "", players: int = 1, link=None):
+    def build(self, sid: str, shortcut, swap: str, title: str = "", players: int = 1, motion: bool = False, link=None):
         found = self._config(shortcut)
         if found is None:
             return None
         install, real = found
-        (text, game_text), (changes, game_changes) = self._controls(real, swap, title, players)
+        (text, game_text), (changes, game_changes) = self._controls(real, swap, title, players, motion)
         text, keys = _edited(text, changes), set(changes) | PLACE_KEYS
         if link is not None:
             places = {key: value for (section, key), value in _values(text).items() if section == STORAGE}
@@ -94,10 +94,10 @@ class EdenHome(AzaharHome):
                 raise
             return ""
 
-    def _controls(self, real: Path, swap: str, title: str, players: int) -> tuple:
+    def _controls(self, real: Path, swap: str, title: str, players: int, motion: bool) -> tuple:
         own = _game_file(real.parent, title)
         texts = self._real_text(real), self._real_text(own) if own is not None and own.is_file() else ""
-        return texts, session.eden_controls([_values(text) for text in texts], players, swap)
+        return texts, session.eden_controls([_values(text) for text in texts], players, swap, motion)
 
     def _fill_game(self, home: Path, install: str, real: Path, title: str, text: str, keys: set) -> None:
         made = _game_file(home / real.parent.name, title)

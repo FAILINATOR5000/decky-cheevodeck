@@ -154,6 +154,7 @@ _EDEN_STABLE = re.compile(r"v?(\d{1,4})\.(\d{1,4})(?!\d)")
 _EDEN_FILE = re.compile(r"-(legacy|amd64|steamdeck|rog-ally)(?:-(gcc-standard|clang-pgo))?\.appimage", re.I)
 EDEN_CPUS = ("legacy", "amd64", "steamdeck", "rog-ally")
 EDEN_NIGHTLY_SINCE = 1793569440
+EDEN_MOTION_SINCE = 1794086134
 EDEN_STABLE_SINCE = (0, 3)
 CPU_INFO = Path("/proc/cpuinfo")
 _V3 = frozenset("abm avx avx2 bmi1 bmi2 f16c fma movbe".split())
@@ -187,10 +188,10 @@ def eden_file_build(path: str, read_version) -> str:
     return eden_build(info, "" if answers else read_version(path))
 
 
-def eden_new_enough(build: str, version: str) -> bool:
+def eden_new_enough(build: str, version: str, since: int = EDEN_NIGHTLY_SINCE) -> bool:
     if build == "nightly":
         found = _EDEN_NIGHTLY.fullmatch(version)
-        return found is None or int(found.group(1)) >= EDEN_NIGHTLY_SINCE
+        return found is None or int(found.group(1)) >= since
     found = _EDEN_STABLE.match(version)
     return found is not None and (int(found.group(1)), int(found.group(2))) >= EDEN_STABLE_SINCE
 

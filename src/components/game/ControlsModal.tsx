@@ -237,18 +237,21 @@ function SwapLabel(props: { language: LanguageCode; swap: FaceSwap }) {
     return <ButtonPrompt language={language} textKey="Swap {{button}} and {{button}}" groups={pair} fontSize={size} />;
 }
 
-export function FaceButtonsSection(props: SectionProps<FaceSwap> & { ownSettings: boolean }) {
-    const { language, gameId, play, stream, playToo, rows, onSaved, ownSettings } = props;
+export function FaceButtonsSection(props: SectionProps<FaceSwap> & { ownSettings: boolean; bothPairsOnly: boolean }) {
+    const { language, gameId, play, stream, playToo, rows, onSaved, ownSettings, bothPairsOnly } = props;
     const shows = showsRows(rows, playToo);
     const name = t(language, "Swap Face Buttons");
     const about = t(language, "Swaps the buttons on your controllers. Useful if you are using an Xbox-style controller and want to map Nintendo-style games to your literal controls. For example, A = A, and B = B.");
+    const leftOut = bothPairsOnly && (play === "ab" || play === "xy");
     return (
         <RowStack>
             {shows.device && (
                 <OptionRow
                     focusKey="controls:swap:play"
                     label={scoped(language, name, deviceLabel(language, playToo))}
-                    note={ownSettings ? about : sentences(language, about, t(language, "This affects all controllers connected to your device."))}
+                    note={leftOut ? sentences(language, about, t(language, "With Motion Controls on, only swapping both pairs works."))
+                        : ownSettings ? about
+                            : sentences(language, about, t(language, "This affects all controllers connected to your device."))}
                     value={<SwapLabel language={language} swap={play} />}
                     onClick={() => saveOption(gameId, "faceSwap", nextStep(SWAP_STEPS, play), onSaved)}
                 />

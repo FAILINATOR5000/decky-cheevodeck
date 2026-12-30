@@ -347,7 +347,7 @@ GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSH
 GUEST_SLOT_HANDLES = frozenset(f"0x{number}" for number in range(1, proto.MAX_SEATS + 1))
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
-CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast")
+CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast", "motionControls")
 DOLPHIN_OPTION_KEYS = ("dolphinFakeHdr", "streamDolphinFakeHdr")
 BOOT_LOGO_OFF = {
     session.GAMBATTE: {"gambatte_gb_bootloader": "disabled"},
@@ -3624,7 +3624,7 @@ class MultiplayerService:
         own = self._own_swap(route) if mode in ("stream", "link") else ""
         return {"stickShown": cored and system_id in session.STICK_DPAD,
                 "swapShown": bool(own) or (cored and session.swaps_faces(system_id)),
-                "swapEmulator": own,
+                "swapEmulator": own, "motionShown": mode == "link" and self._takes_motion(own, route),
                 "quitShown": emulator == "retroarch" and self._retroarch().found,
                 "dolphinMappings": mappings, "taps": [], "builtInLastShown": _built_in_here()}
 
@@ -3694,7 +3694,7 @@ class MultiplayerService:
         chosen = self._game_options.get(game_id)
         own = self._own_swap(route)
         return {"stickShown": system_id in session.STICK_DPAD, "swapShown": bool(own) or session.swaps_faces(system_id),
-                "swapEmulator": own,
+                "swapEmulator": own, "motionShown": self._takes_motion(own, route),
                 "quitShown": emulator == "retroarch" and self._retroarch().found, "builtInLastShown": _built_in_here(),
                 **{key: chosen[key] for key in CONTROLS_KEYS}}
 
@@ -3710,7 +3710,17 @@ class MultiplayerService:
         controls = {"swap": chosen if chosen in session.FACE_SWAPS else ""}
         if kind == "eden":
             controls.update(title=eden_saves.title_in(_content(route), self._user_home), players=players)
+            if key == "faceSwap" and self._game_options.get(game_id)["motionControls"] == "on" \
+                    and self._takes_motion(kind, route):
+                controls["motion"] = True
         return controls if self._homes[kind].needed(self._route_shortcut(route), **controls) else None
+
+    def _takes_motion(self, kind: str, route) -> bool:
+        image = self._shortcut_image(kind, self._route_shortcut(route)) if kind == "eden" else ""
+        if not image:
+            return False
+        build = catalog.eden_file_build(image, self._appimage_version)
+        return catalog.eden_new_enough(build, self._appimage_version(image), catalog.EDEN_MOTION_SINCE)
 
     def _play_fake_hdr(self, game_id: int, route: dict) -> dict:
         emulator, _core = _route_emulator(route)
@@ -3974,7 +3984,7 @@ class MultiplayerService:
     def set_controls_option(self, game_id: int, key: str, value: str) -> dict:
         if key not in CONTROLS_KEYS:
             return {"ok": False, "error": ERROR_NOT_READY}
-        allowed = ("", "on") if key == "builtInLast" else session.STICK_CHOICES if key in ("stickDpad", "streamStickDpad") \
+        allowed = ("", "on") if key in ("builtInLast", "motionControls") else session.STICK_CHOICES if key in ("stickDpad", "streamStickDpad") \
             else session.SWAP_CHOICES
         if value not in allowed:
             return {"ok": False, "error": ERROR_NOT_READY}
@@ -11490,8 +11500,8 @@ def _log_controls(tag: str, core: str, controls: dict) -> None:
 
 
 def _log_home_controls(tag: str, kind: str, controls: dict) -> None:
-    decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s)", tag, FALLBACK_NAMES[kind],
-                      controls["swap"] or "off", controls.get("players", 1))
+    decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s%s)", tag, FALLBACK_NAMES[kind],
+                      controls["swap"] or "off", controls.get("players", 1), ", motion" if controls.get("motion") else "")
 
 
 def _wire_tap(adapter: str) -> str:

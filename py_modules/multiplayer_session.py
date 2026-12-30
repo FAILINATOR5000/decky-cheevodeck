@@ -991,14 +991,18 @@ EDEN_KEYS = {
 EDEN_MODERN = ("3", "4")
 
 
-def eden_controls(files: list, players: int, swap: str) -> tuple:
+def eden_controls(files: list, players: int, swap: str, motion: bool = False) -> tuple:
     changed = {}, {}
     players = min(players, EDEN_SEATS)
 
     def put(at: int, section: str, key: str, value: str) -> None:
         changed[at].update({(section, key): value, (section, f"{key}\\default"): "false"})
 
-    if _eden_setting(files, "controller_applet_mode")[1] in EDEN_MODERN:
+    mode_at, mode = _eden_setting(files, "controller_applet_mode")
+    if motion and mode not in EDEN_MODERN:
+        put(mode_at, "LibraryApplet", "controller_applet_mode", EDEN_MODERN[0])
+        put(_eden_setting(files, "console_debug_overlay")[0], "LibraryApplet", "console_debug_overlay", "false")
+    if motion or mode in EDEN_MODERN:
         at, by_label = _eden_setting(files, "console_button_labels")
         if swap == "abxy":
             put(at, "LibraryApplet", "console_button_labels", "false" if by_label == "true" else "true")

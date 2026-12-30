@@ -3630,6 +3630,8 @@ export type PlayInfo = {
     streamFaceSwap?: FaceSwap;
     builtInLastShown?: boolean;
     builtInLast?: FakeHdr;
+    motionShown?: boolean;
+    motionControls?: FakeHdr;
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
     skipBootLogo?: FakeHdr;
     bootLogoUsable?: boolean;
@@ -3678,7 +3680,7 @@ export type ShadersInfo = {
 };
 export type DolphinOption = "dolphinFakeHdr" | "streamDolphinFakeHdr";
 export type FaceSwap = "" | "ab" | "xy" | "abxy";
-export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast";
+export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast" | "motionControls";
 
 export type DolphinGameMappingSlot = "play" | "stream";
 
