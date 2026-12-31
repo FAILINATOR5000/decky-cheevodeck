@@ -3357,7 +3357,7 @@ const PT: LocaleTable = {
     "3DS games can't do Couch Play. Use Link Play or Stream Play.": "Jogos de 3DS não funcionam no jogo no sofá. Use o jogo em link ou o jogo por streaming.",
     "Switch games can't do Couch Play. Use Link Play or Stream Play.": "Jogos de Switch não funcionam no jogo no sofá. Use o jogo em link ou o jogo por streaming.",
     "Eden needs your Switch's keys to run games. Open Eden once to add them.": "O Eden precisa das chaves do seu Switch para executar jogos. Abra o Eden uma vez para adicioná-las.",
-    "Play Together needs Eden's Nightly AppImage.": "O Play Together precisa do AppImage Nightly do Eden.",
+    "Link Play needs Eden's Nightly AppImage.": "O jogo em link precisa do AppImage Nightly do Eden.",
     "This Eden Nightly is too old. It needs a build from November 2026 or later.": "Esta Nightly do Eden é antiga demais. É preciso uma versão de novembro de 2026 ou mais nova.",
     "This dump is compressed, and only Eden's Nightly AppImage runs those.": "Este dump está compactado, e só o AppImage Nightly do Eden roda esses.",
     "3DS Link Play needs Azahar's AppImage. Its saves are separate from the Flatpak's.": "O jogo em link de 3DS precisa do AppImage do Azahar. Os saves dele são separados dos do Flatpak.",
@@ -4473,7 +4473,7 @@ const PT: LocaleTable = {
     "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "Baixar a versão nightly mais nova? A estável fica guardada, então você pode voltar quando quiser, mesmo offline.",
     "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "Baixar a versão estável mais nova? A nightly fica guardada, então você pode voltar quando quiser, mesmo offline.",
     "Switch to {{version}}? The build you have now is kept too.": "Mudar para {{version}}? A versão que você tem agora também fica guardada.",
-    "Nightly is recommended, and Play Together needs it.": "A Nightly é a recomendada, e o Play Together precisa dela.",
+    "Nightly is recommended, and Link Play needs it.": "A Nightly é a recomendada, e o jogo em link precisa dela.",
     "Couldn't switch {{name}}. Nothing was changed.": "Não foi possível mudar {{name}}. Nada foi alterado.",
 };
 

@@ -3189,7 +3189,7 @@ const JA: LocaleTable = {
     "3DS games can't do Couch Play. Use Link Play or Stream Play.": "3DSのゲームはカウチプレイに対応していません。リンクプレイかストリームプレイを使ってください。",
     "Switch games can't do Couch Play. Use Link Play or Stream Play.": "Switchのゲームはカウチプレイに対応していません。リンクプレイかストリームプレイを使ってください。",
     "Eden needs your Switch's keys to run games. Open Eden once to add them.": "Edenでゲームを動かすには、お使いのSwitchのキーが必要です。一度Edenを開いて、キーを追加してください。",
-    "Play Together needs Eden's Nightly AppImage.": "Play Together には Eden のナイトリー版 AppImage が必要です。",
+    "Link Play needs Eden's Nightly AppImage.": "リンクプレイには Eden のナイトリー版 AppImage が必要です。",
     "This Eden Nightly is too old. It needs a build from November 2026 or later.": "このEdenのナイトリー版は古すぎます。2026年11月以降のものが必要です。",
     "This dump is compressed, and only Eden's Nightly AppImage runs those.": "このダンプは圧縮されていて、実行できるのは Eden のナイトリー版 AppImage だけです。",
     "3DS Link Play needs Azahar's AppImage. Its saves are separate from the Flatpak's.": "3DSのリンクプレイにはAzaharのAppImageが必要です。セーブデータはFlatpak版とは別になります。",
@@ -4292,7 +4292,7 @@ const JA: LocaleTable = {
     "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "最新のナイトリー版をダウンロードしますか？安定版は残るので、オフラインでもいつでも戻せます。",
     "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "最新の安定版をダウンロードしますか？ナイトリー版は残るので、オフラインでもいつでも戻せます。",
     "Switch to {{version}}? The build you have now is kept too.": "{{version}}に切り替えますか？今のバージョンも残ります。",
-    "Nightly is recommended, and Play Together needs it.": "おすすめはナイトリー版で、Play Together にも必要です。",
+    "Nightly is recommended, and Link Play needs it.": "おすすめはナイトリー版で、リンクプレイにも必要です。",
     "Couldn't switch {{name}}. Nothing was changed.": "{{name}}を切り替えられませんでした。何も変更されていません。",
 };
 

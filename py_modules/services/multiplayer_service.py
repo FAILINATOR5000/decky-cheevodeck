@@ -2726,7 +2726,7 @@ class MultiplayerService:
         return [{"label": disc_sets.position_label(position, release["lettered"]), "have": have[position]}
                 for position in sorted(have)]
 
-    def _play_route(self, game_id: int, fallback_on=None, choice=None, together: bool = False):
+    def _play_route(self, game_id: int, fallback_on=None, choice=None):
         library = self._library()
         if library is None:
             return None, "no_scan", {}
@@ -2740,7 +2740,7 @@ class MultiplayerService:
         key, how, versions = self._active_version(game_id, game)
         if len(versions) < 2:
             ordered = self._disc_ordered(game, versions)
-            return self._runnable_route(game_id, ordered, fallback_on, choice, ordered, disc, together)
+            return self._runnable_route(game_id, ordered, fallback_on, choice, ordered, disc)
         wanted = _version_key(versions, version)
         if wanted is not None:
             key, how = wanted, "chosen"
@@ -2748,32 +2748,27 @@ class MultiplayerService:
         found = None
         for each in order:
             narrowed = {**game, "paths": next(entries for other, entries in versions if other == each)}
-            route, gate, detail = self._runnable_route(game_id, narrowed, fallback_on, choice, game, disc, together)
+            route, gate, detail = self._runnable_route(game_id, narrowed, fallback_on, choice, game, disc)
             if route is not None:
                 route["version"] = each
                 return route, gate, detail
             found = found or (route, gate, detail)
         return found
 
-    def _runnable_route(self, game_id: int, game: dict, fallback_on, choice, full: dict, disc, together: bool):
+    def _runnable_route(self, game_id: int, game: dict, fallback_on, choice, full: dict, disc):
         route, gate, detail = self._play_route_in(game_id, game, fallback_on, choice, full, disc)
         if game["systemId"] != SWITCH_SYSTEM:
             return route, gate, detail
         if route is None:
-            if together and (gate == "no_emulator_shortcut" or (gate == "emulator_missing" and detail["via"] != "appimage")):
-                return None, "eden_needs_nightly", {}
             return None, gate, detail
-        if not together and _route_emulator(route)[0] != "eden":
+        if _route_emulator(route)[0] != "eden":
             return route, None, {}
-        needs = "eden_needs_nightly" if together else ""
-        if not together and _compressed(route["rom"]) and not self._opens_compressed(route):
+        if _compressed(route["rom"]) and not self._opens_compressed(route):
             plain = [entry for entry in game["paths"] if not _compressed(entry["path"])]
-            found = self._runnable_route(game_id, {**game, "paths": plain}, fallback_on, choice, full, disc, False)
+            found = self._runnable_route(game_id, {**game, "paths": plain}, fallback_on, choice, full, disc)
             if found[0] is not None or found[1] == "eden_no_keys":
                 return found
-            needs = "eden_compressed"
-        if needs:
-            route, gate, detail = self._nightly_route(route, needs)
+            route, gate, detail = self._nightly_route(route, "eden_compressed")
             if route is None:
                 return None, gate, detail
         _install, folders = self._eden_folders(self._route_shortcut(route))
@@ -3334,7 +3329,7 @@ class MultiplayerService:
         if game is None:
             return None, "not_in_results", {}
         system_id = game["systemId"]
-        route, gate, detail = self._play_route(game_id, self._fallback_on(), together=True)
+        route, gate, detail = self._play_route(game_id, self._fallback_on())
         if route is None:
             return None, gate, detail
         emulator, core = _route_emulator(route)

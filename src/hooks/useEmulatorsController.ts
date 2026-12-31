@@ -391,7 +391,7 @@ async function switchBuild(language: LanguageCode, image: EmulatorAppImage, name
             image.kept
                 ? t(language, "Switch to {{version}}? The build you have now is kept too.", { version: buildVersion(language, other, image.kept) })
                 : fetched,
-            other === "stable" && !image.stableNewEnough ? t(language, "Nightly is recommended, and Play Together needs it.") : ""
+            other === "stable" && !image.stableNewEnough ? t(language, "Nightly is recommended, and Link Play needs it.") : ""
         ].filter(Boolean).join(" "),
         confirm: t(language, "Yes"),
         cancel: t(language, "No"),

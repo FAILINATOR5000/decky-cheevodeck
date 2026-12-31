@@ -3357,7 +3357,7 @@ const FR: LocaleTable = {
     "3DS games can't do Couch Play. Use Link Play or Stream Play.": "Les jeux 3DS ne prennent pas en charge le jeu sur canapé. Utilise le jeu en liaison ou le jeu en streaming.",
     "Switch games can't do Couch Play. Use Link Play or Stream Play.": "Les jeux Switch ne prennent pas en charge le jeu sur canapé. Utilise le jeu en liaison ou le jeu en streaming.",
     "Eden needs your Switch's keys to run games. Open Eden once to add them.": "Eden a besoin des clés de ta Switch pour lancer des jeux. Ouvre Eden une fois pour les ajouter.",
-    "Play Together needs Eden's Nightly AppImage.": "Play Together a besoin de l'AppImage Nightly d'Eden.",
+    "Link Play needs Eden's Nightly AppImage.": "Le jeu en liaison nécessite l'AppImage Nightly d'Eden.",
     "This Eden Nightly is too old. It needs a build from November 2026 or later.": "Cette Nightly d'Eden est trop ancienne. Il faut une version de novembre 2026 ou plus récente.",
     "This dump is compressed, and only Eden's Nightly AppImage runs those.": "Ce dump est compressé, et seul l'AppImage Nightly d'Eden lance ce type de dump.",
     "3DS Link Play needs Azahar's AppImage. Its saves are separate from the Flatpak's.": "Le jeu en liaison 3DS nécessite l'AppImage d'Azahar. Ses sauvegardes sont séparées de celles du Flatpak.",
@@ -4473,7 +4473,7 @@ const FR: LocaleTable = {
     "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "Télécharger la version nightly la plus récente ? La version stable est conservée, tu peux donc revenir quand tu veux, même hors ligne.",
     "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "Télécharger la version stable la plus récente ? La version nightly est conservée, tu peux donc revenir quand tu veux, même hors ligne.",
     "Switch to {{version}}? The build you have now is kept too.": "Passer à {{version}} ? La version que tu as maintenant est conservée aussi.",
-    "Nightly is recommended, and Play Together needs it.": "Nightly est recommandée, et Play Together en a besoin.",
+    "Nightly is recommended, and Link Play needs it.": "Nightly est recommandée, et le jeu en liaison en a besoin.",
     "Couldn't switch {{name}}. Nothing was changed.": "Impossible de changer {{name}}. Rien n'a été modifié.",
 };
 

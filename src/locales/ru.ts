@@ -3407,7 +3407,7 @@ const RU: LocaleTable = {
     "3DS games can't do Couch Play. Use Link Play or Stream Play.": "Игры для 3DS не поддерживают игру на диване. Используйте связанную игру или игру по трансляции.",
     "Switch games can't do Couch Play. Use Link Play or Stream Play.": "Игры для Switch не поддерживают игру на диване. Используй связанную игру или игру по трансляции.",
     "Eden needs your Switch's keys to run games. Open Eden once to add them.": "Для запуска игр Eden нужны ключи твоей Switch. Открой Eden один раз, чтобы добавить их.",
-    "Play Together needs Eden's Nightly AppImage.": "Для Play Together нужен AppImage ночной сборки Eden.",
+    "Link Play needs Eden's Nightly AppImage.": "Для связанной игры нужен AppImage ночной сборки Eden.",
     "This Eden Nightly is too old. It needs a build from November 2026 or later.": "Эта ночная сборка Eden слишком старая. Нужна сборка от ноября 2026 года или новее.",
     "This dump is compressed, and only Eden's Nightly AppImage runs those.": "Этот дамп сжат, а такие запускает только AppImage ночной сборки Eden.",
     "3DS Link Play needs Azahar's AppImage. Its saves are separate from the Flatpak's.": "Для связанной игры на 3DS нужен AppImage Azahar. Его сохранения отдельны от сохранений Flatpak.",
@@ -4534,7 +4534,7 @@ const RU: LocaleTable = {
     "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "Скачать самую новую ночную сборку? Стабильная сохранится, так что вернуться можно в любой момент, даже без интернета.",
     "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "Скачать самую новую стабильную сборку? Ночная сохранится, так что вернуться можно в любой момент, даже без интернета.",
     "Switch to {{version}}? The build you have now is kept too.": "Перейти на сборку «{{version}}»? Нынешняя тоже сохранится.",
-    "Nightly is recommended, and Play Together needs it.": "Рекомендуется ночная сборка, и для Play Together нужна именно она.",
+    "Nightly is recommended, and Link Play needs it.": "Рекомендуется ночная сборка, и для связанной игры нужна именно она.",
     "Couldn't switch {{name}}. Nothing was changed.": "Не удалось переключить {{name}}. Ничего не изменено.",
 };
 

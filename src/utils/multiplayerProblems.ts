@@ -45,7 +45,7 @@ const PROBLEM_TEXT: Record<string, string> = {
     n3ds_no_couch: "3DS games can't do Couch Play. Use Link Play or Stream Play.",
     switch_no_couch: "Switch games can't do Couch Play. Use Link Play or Stream Play.",
     eden_no_keys: "Eden needs your Switch's keys to run games. Open Eden once to add them.",
-    eden_needs_nightly: "Play Together needs Eden's Nightly AppImage.",
+    eden_needs_nightly: "Link Play needs Eden's Nightly AppImage.",
     eden_old_nightly: "This Eden Nightly is too old. It needs a build from November 2026 or later.",
     eden_compressed: "This dump is compressed, and only Eden's Nightly AppImage runs those.",
     duckstation_no_multiplayer: "DuckStation can't do Couch Play. A RetroArch shortcut with Beetle PSX HW can.",

@@ -3333,7 +3333,7 @@ export const EN: LocaleTable = {
     "3DS games can't do Couch Play. Use Link Play or Stream Play.": "3DS games can't do Couch Play. Use Link Play or Stream Play.",
     "Switch games can't do Couch Play. Use Link Play or Stream Play.": "Switch games can't do Couch Play. Use Link Play or Stream Play.",
     "Eden needs your Switch's keys to run games. Open Eden once to add them.": "Eden needs your Switch's keys to run games. Open Eden once to add them.",
-    "Play Together needs Eden's Nightly AppImage.": "Play Together needs Eden's Nightly AppImage.",
+    "Link Play needs Eden's Nightly AppImage.": "Link Play needs Eden's Nightly AppImage.",
     "This Eden Nightly is too old. It needs a build from November 2026 or later.": "This Eden Nightly is too old. It needs a build from November 2026 or later.",
     "This dump is compressed, and only Eden's Nightly AppImage runs those.": "This dump is compressed, and only Eden's Nightly AppImage runs those.",
     "3DS Link Play needs Azahar's AppImage. Its saves are separate from the Flatpak's.": "3DS Link Play needs Azahar's AppImage. Its saves are separate from the Flatpak's.",
@@ -4452,6 +4452,6 @@ export const EN: LocaleTable = {
     "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.": "Download the newest nightly build? The stable one is kept, so you can go back anytime, even offline.",
     "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.": "Download the newest stable build? The nightly one is kept, so you can go back anytime, even offline.",
     "Switch to {{version}}? The build you have now is kept too.": "Switch to {{version}}? The build you have now is kept too.",
-    "Nightly is recommended, and Play Together needs it.": "Nightly is recommended, and Play Together needs it.",
+    "Nightly is recommended, and Link Play needs it.": "Nightly is recommended, and Link Play needs it.",
     "Couldn't switch {{name}}. Nothing was changed.": "Couldn't switch {{name}}. Nothing was changed.",
 };
