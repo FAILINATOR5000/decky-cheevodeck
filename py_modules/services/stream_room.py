@@ -371,7 +371,7 @@ class HostStreams:
                 address = _bare(request["address"])
                 entry = next((each for each in waiting
                               if address == (each["source"] if each["piped"] else each["ip"])), None)
-                if entry is None:
+                if entry is None or entry["paired"]:
                     continue
                 self._debug("stream: answering pairing request %s from %s", request["id"][:8], address)
                 asked = time.monotonic()
@@ -388,6 +388,8 @@ class HostStreams:
                     decky.logger.error("stream: Sunshine refused the PIN for a guest from %s after %.1fs (PIN mark %s)",
                                        "the pipe" if entry["piped"] else address, time.monotonic() - asked,
                                        _pin_mark(entry["n"], entry["pin"]))
+                    self._stale = None
+                    break
             await asyncio.sleep(PAIR_POLL_SECONDS)
 
     async def measure(self, server, kbps: int = SPEED_CHECK_KBPS) -> None:
