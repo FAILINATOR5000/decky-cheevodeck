@@ -25,11 +25,13 @@ from utils import (
 
 CURRENT_SCHEMA_VERSION = 1
 FOLDER = "multiplayer_game_options"
+EDEN_FILE = "eden.json"
 ADAPTERS = ("auto", "team", "4way", "port1", "port2", "off")
 VERSION_HASH = re.compile(r"[0-9a-f]{32}")
 SHADER_CHOICES = ("", "on", "off")
 SHADER_KEYS = ("video_shader_enable", "video_filter", "video_smooth")
 PRESET_HASH = re.compile(r"[0-9a-f]{64}")
+EDEN_USER = re.compile(r"[0-9A-F]{32}")
 SHADER_RECORD_PATHS = 64
 DEFAULTS = {
     "pick": None,
@@ -53,6 +55,7 @@ DEFAULTS = {
     "skipBootLogo": "",
     "builtInLast": "",
     "motionControls": "",
+    "edenProfile": "",
 }
 
 
@@ -75,6 +78,8 @@ def clean_option(key: str, value):
         return value if value in ("", "on") else None
     if key == "version":
         return value if isinstance(value, str) and (value == "" or VERSION_HASH.fullmatch(value)) else None
+    if key == "edenProfile":
+        return value if isinstance(value, str) and (value == "" or EDEN_USER.fullmatch(value)) else None
     if key == "disc":
         return value if isinstance(value, str) and len(value) <= 4 and (value == "" or value.isalnum()) else None
     if key in ("retroarchShaders", "retroarchOffBilinear"):
@@ -178,6 +183,24 @@ class MultiplayerGameOptionsStore:
         with self._lock:
             return {**copy.deepcopy(DEFAULTS), **self._read(path)}
 
+    def eden_profile(self) -> str:
+        path = self._eden_path()
+        if path is None:
+            return ""
+        with self._lock:
+            return self._read(path).get("edenProfile", "")
+
+    def set_eden_profile(self, profile: str) -> bool:
+        path = self._eden_path()
+        if path is None or clean_option("edenProfile", profile) is None:
+            return False
+        with self._lock:
+            return self._save(path, {"edenProfile": profile} if profile else {})
+
+    def _eden_path(self):
+        ulid = str(self._settings_store.load_config().get("activeUlid") or "")
+        return self._root / ulid / EDEN_FILE if is_ulid(ulid) else None
+
     def set(self, game_id: int, changes: dict) -> bool:
         game_id = self.touch("game_options", game_id)
         path = self._path(game_id)
@@ -190,13 +213,16 @@ class MultiplayerGameOptionsStore:
                 if key in DEFAULTS and (cleaned is not None or value is None):
                     row[key] = cleaned
             row = {key: value for key, value in row.items() if value is not None and value != DEFAULTS[key]}
-            try:
-                write_row(path, row)
-            except NewerSchemaFile:
-                return False
-            except OSError as e:
-                decky.logger.warning("multiplayer: couldn't save the game's room options (%s)", type(e).__name__)
-                return False
+            return self._save(path, row)
+
+    def _save(self, path: Path, row: dict) -> bool:
+        try:
+            write_row(path, row)
+        except NewerSchemaFile:
+            return False
+        except OSError as e:
+            decky.logger.warning("multiplayer: couldn't save the game's room options (%s)", type(e).__name__)
+            return False
         return True
 
     def shader_paths(self, game_id: int) -> set:

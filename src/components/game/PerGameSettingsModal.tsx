@@ -13,7 +13,6 @@ import type {
     ControlsOption,
     DolphinGameMappings,
     DolphinOption,
-    FaceSwap,
     FakeHdr,
     MultiplayerAdapter,
     MultiplayerMode,
@@ -22,8 +21,7 @@ import type {
     PlayInfo,
     PlayPick,
     SaveBackupsInfo,
-    ShadersInfo,
-    StickDpad
+    ShadersInfo
 } from "../../types";
 import { logError } from "../../utils/errors";
 import { useFixPlan } from "../../utils/fixPlan";
@@ -33,7 +31,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
-import { rememberControlsOption, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
+import { rememberControlsOption, rememberEdenProfileAll, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
 import { chooseVersion, launchPick } from "../../utils/playLaunch";
 import { isNonRaGame } from "../../utils/raGame";
 import { modalSize } from "../../utils/scale";
@@ -47,7 +45,7 @@ import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
 import { ToggleRow } from "../ui/ToggleRow";
-import { ControlsBody, ControlsSection, FaceButtonsSection, saveOption, StickSection, type ControlsRows } from "./ControlsModal";
+import { ControlsBody, ControlsSection, EdenProfileRows, FaceButtonsSection, saveOption, StickSection, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
 import { InfoBody } from "./InfoBody";
@@ -290,8 +288,13 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
         setInfo((was) => ({ ...was, playAdapter: chosen }));
     }
 
-    function savedControls(key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr) {
-        rememberControlsOption(gameId, key, value);
+    function savedControls(key: ControlsOption, value: string) {
+        if (key === "edenProfileAll") {
+            rememberEdenProfileAll(value);
+        }
+        else {
+            rememberControlsOption(gameId, key, value);
+        }
         setInfo((was) => ({ ...was, [key]: value }));
     }
 
@@ -538,6 +541,22 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         modalHelp
                     />
                 )}
+                {info.edenProfiles && (
+                    <EdenProfileRows
+                        language={language}
+                        gameId={gameId}
+                        profiles={info.edenProfiles}
+                        all={info.edenProfileAll ?? ""}
+                        own={info.edenProfile ?? ""}
+                        onSaved={savedControls}
+                    />
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "6px" }}>
+                    <div style={{ fontSize: `${modalSize(16)}px`, fontWeight: 700 }}>{t(language, "Emulators")}</div>
+                    <div style={modalBodyStyle()}>
+                        {t(language, "Choose which emulators or cores you'd like to use to launch this game.")}
+                    </div>
+                </div>
                 {versionLine}
                 <PlayWithBody
                     key={versions?.active ?? ""}

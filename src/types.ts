@@ -3632,6 +3632,9 @@ export type PlayInfo = {
     builtInLast?: FakeHdr;
     motionShown?: boolean;
     motionControls?: FakeHdr;
+    edenProfile?: string;
+    edenProfileAll?: string;
+    edenProfiles?: { id: string; name: string }[];
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
     skipBootLogo?: FakeHdr;
     bootLogoUsable?: boolean;
@@ -3680,7 +3683,7 @@ export type ShadersInfo = {
 };
 export type DolphinOption = "dolphinFakeHdr" | "streamDolphinFakeHdr";
 export type FaceSwap = "" | "ab" | "xy" | "abxy";
-export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast" | "motionControls";
+export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast" | "motionControls" | "edenProfile" | "edenProfileAll";
 
 export type DolphinGameMappingSlot = "play" | "stream";
 
@@ -3706,7 +3709,8 @@ export type SaveBackupReason = "launch" | "couch" | "link" | "stream" | "end" | 
 
 export type SaveBackupsInfo = {
     ok: boolean;
-    groups?: { group: string; label: string; core: string;
+    player?: string;
+    groups?: { group: string; label: string; core: string; who: string;
         backups: { id: string; at: number; reason: SaveBackupReason; clock: string }[] }[];
     interval?: number;
     off?: boolean;

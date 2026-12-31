@@ -1025,6 +1025,22 @@ def eden_controls(files: list, players: int, swap: str, motion: bool = False) ->
     return changed
 
 
+def eden_plays_as(values: dict, users: list) -> str:
+    if not users or _eden_chosen(values, "UI", "select_user_on_boot") == "true":
+        return ""
+    at = _eden_chosen(values, "System", "current_user") or "0"
+    return users[int(at)] if at.isdecimal() and int(at) < len(users) else users[0]
+
+
+def eden_user(values: dict, at: int) -> dict:
+    changed = {}
+    if (_eden_chosen(values, "System", "current_user") or "0") != str(at):
+        changed.update({("System", "current_user"): str(at), ("System", "current_user\\default"): "false"})
+    if _eden_chosen(values, "UI", "select_user_on_boot") == "true":
+        changed.update({("UI", "select_user_on_boot"): "false", ("UI", "select_user_on_boot\\default"): "true"})
+    return changed
+
+
 def _eden_setting(files: list, key: str) -> tuple:
     at = 1 if files[1].get(("LibraryApplet", f"{key}\\use_global")) == "false" else 0
     return at, _eden_chosen(files[at], "LibraryApplet", key)

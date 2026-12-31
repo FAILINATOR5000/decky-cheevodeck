@@ -1,5 +1,5 @@
 import { multiplayerVersionLabels, multiplayerVersionName } from "../api";
-import type { ControlsOption, DolphinOption, FaceSwap, FakeHdr, MultiplayerAdapter, PlayInfo, ShadersInfo, StickDpad } from "../types";
+import type { ControlsOption, DolphinOption, FakeHdr, MultiplayerAdapter, PlayInfo, ShadersInfo } from "../types";
 
 type CachedPlayInfo = { gameId: number; info: PlayInfo };
 
@@ -66,8 +66,16 @@ export function rememberPlayAdapter(gameId: number, chosen: MultiplayerAdapter) 
     changeLaunched(gameId, (cached) => ({ ...cached, playAdapter: chosen }));
 }
 
-export function rememberControlsOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr) {
+export function rememberControlsOption(gameId: number, key: ControlsOption, value: string) {
     changeLaunched(gameId, (cached) => ({ ...cached, [key]: value }));
+}
+
+export function rememberEdenProfileAll(profile: string) {
+    for (const [key, cached] of playInfos) {
+        if (cached.info.edenProfiles) {
+            playInfos.set(key, { gameId: cached.gameId, info: { ...cached.info, edenProfileAll: profile } });
+        }
+    }
 }
 
 export function rememberFakeHdr(gameId: number, key: DolphinOption, value: FakeHdr) {

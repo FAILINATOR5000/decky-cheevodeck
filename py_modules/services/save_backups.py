@@ -97,7 +97,8 @@ class SaveBackups:
 
     def back_up(self, target: dict, reason: str, trigger: str, spare: str = "") -> bool:
         if target["emulator"] == "eden" and "core" not in target:
-            return all([self.back_up(one, reason, trigger, spare) for one in eden_saves.each_save(target)])
+            return all([self.back_up(one, reason, trigger, spare) for one in eden_saves.each_save(target)
+                        if _played(one, reason)])
         target = {**target, "gameId": self.touch("save_backups", target["gameId"])}
         game_id = target["gameId"]
         group = group_name(target)
@@ -333,8 +334,8 @@ class SaveBackups:
         names = [(row["label"], row["who"]) for row in listed]
         labels = [label for label, _who in names]
         for row in listed:
-            who = row.pop("who")
-            if not who or labels.count(row["label"]) < 2:
+            who = row["who"]
+            if not who or (who == row["core"][:8].upper() and labels.count(row["label"]) < 2):
                 continue
             if names.count((row["label"], who)) > 1:
                 who = f"{who} · {row['core'][:8].upper()}"
@@ -522,6 +523,13 @@ class SaveBackups:
         return ok
 
 
+def _played(target: dict, reason: str) -> bool:
+    player = target.get("player")
+    if not player or target["core"] in (player.lower(), eden_saves.NOBODY):
+        return True
+    return reason in ("mid", "end") and _newest_mtime(target["paths"]) >= target["since"]
+
+
 def group_name(target: dict):
     emulator = target.get("emulator")
     if emulator == "retroarch":
@@ -655,7 +663,7 @@ def _snapshot(paths, reads, match: str = "", with_dirs: bool = False) -> list:
             else:
                 files = {relative: wii_saves.read_plain(real / relative) for relative in sorted(wii_saves.contents(real))
                          if wii_saves.CONFLICT_MARK not in relative}
-            if not files:
+            if not any(files.values()):
                 continue
             summary = "".join(f"{relative}\0{hashlib.sha1(data).hexdigest()}\n" for relative, data in files.items())
             source = {"path": str(path), "file": path.name, "kind": "files" if match else "folder", "files": files,

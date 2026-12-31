@@ -41,7 +41,7 @@ def _chosen(values: dict, key: str):
 def each_save(target: dict) -> list:
     nand, saves = target["paths"]
     root = saves / SAVES
-    names = _profile_names(nand)
+    names = dict(profiles(nand))
     older = {name for name in _listed(root / OLDER) if _USER.fullmatch(name)}
     newer = {_turned(name).upper() for name in _listed(root / "account") if _ACCOUNT.fullmatch(name)}
     return [{**target, "core": user.lower(), "coreName": names.get(user, ""),
@@ -77,14 +77,16 @@ def _listed(folder: Path) -> list:
         return []
 
 
-def _profile_names(nand: Path) -> dict:
+def profiles(nand: Path) -> list:
     try:
         with open(nand / PROFILES, "rb") as handle:
             data = handle.read(PROFILES_BYTES)
     except OSError:
-        return {}
-    names = {}
+        return []
+    found = []
     for at in range(FIRST_PROFILE, len(data) - PROFILE_BYTES + 1, PROFILE_BYTES):
+        user = data[at:at + 16][::-1].hex().upper()
         name = data[at + NAME_AT:at + NAME_AT + NAME_BYTES].split(b"\0")[0].decode("utf-8", "ignore").strip()
-        names[data[at:at + 16][::-1].hex().upper()] = name
-    return names
+        if user != NOBODY:
+            found.append((user, name))
+    return found

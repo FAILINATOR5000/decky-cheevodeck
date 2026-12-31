@@ -347,7 +347,7 @@ GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSH
 GUEST_SLOT_HANDLES = frozenset(f"0x{number}" for number in range(1, proto.MAX_SEATS + 1))
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
-CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast", "motionControls")
+CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast", "motionControls", "edenProfile")
 DOLPHIN_OPTION_KEYS = ("dolphinFakeHdr", "streamDolphinFakeHdr")
 BOOT_LOGO_OFF = {
     session.GAMBATTE: {"gambatte_gb_bootloader": "disabled"},
@@ -3606,7 +3606,7 @@ class MultiplayerService:
                     "backups": backups, "dolphinMappings": self._mapping_target(game_id, route) is not None,
                     **self._play_taps(game_id, route), **self._play_controls(game_id, route),
                     **self._play_fake_hdr(game_id, route), **self._play_shaders(game_id, route),
-                    **self._play_boot_logo(game_id, route)}
+                    **self._play_boot_logo(game_id, route), **self._play_profiles(route)}
         if mode in proto.MODES:
             info.update(self._room_controls(game_id, mode))
         else:
@@ -3713,7 +3713,14 @@ class MultiplayerService:
             if key == "faceSwap" and self._game_options.get(game_id)["motionControls"] == "on" \
                     and self._takes_motion(kind, route):
                 controls["motion"] = True
+            controls["profile"] = self._eden_profile(game_id, self._route_shortcut(route))
         return controls if self._homes[kind].needed(self._route_shortcut(route), **controls) else None
+
+    def _eden_profile(self, game_id: int, shortcut) -> str:
+        chosen = [profile for profile in (self._game_options.get(game_id)["edenProfile"], self._game_options.eden_profile())
+                  if profile]
+        users = [user for user, _name in self._homes["eden"].profiles(shortcut)] if chosen else []
+        return next((profile for profile in chosen if profile in users), "")
 
     def _takes_motion(self, kind: str, route) -> bool:
         image = self._shortcut_image(kind, self._route_shortcut(route)) if kind == "eden" else ""
@@ -3731,6 +3738,15 @@ class MultiplayerService:
         own = bool(disc) and session.dolphin_sets_shader(session.dolphin_game_settings(self._user_home, install), disc)
         chosen = self._game_options.get(game_id)
         return {"fakeHdr": {"current": chosen["dolphinFakeHdr"], "stream": chosen["streamDolphinFakeHdr"], "own": own}}
+
+    def _play_profiles(self, route: dict) -> dict:
+        if self._own_swap(route) != "eden":
+            return {}
+        users = self._homes["eden"].profiles(self._route_shortcut(route))
+        if len(users) < 2:
+            return {}
+        return {"edenProfiles": [{"id": user, "name": name} for user, name in users],
+                "edenProfileAll": self._game_options.eden_profile()}
 
     def _boot_logo_core(self, game_id: int, emulator: str, core: str):
         game = (self._library() or {}).get(game_id) or {}
@@ -3982,11 +3998,9 @@ class MultiplayerService:
             return False
 
     def set_controls_option(self, game_id: int, key: str, value: str) -> dict:
-        if key not in CONTROLS_KEYS:
-            return {"ok": False, "error": ERROR_NOT_READY}
-        allowed = ("", "on") if key in ("builtInLast", "motionControls") else session.STICK_CHOICES if key in ("stickDpad", "streamStickDpad") \
-            else session.SWAP_CHOICES
-        if value not in allowed:
+        if key == "edenProfileAll":
+            return {"ok": self._game_options.set_eden_profile(value)}
+        if key not in CONTROLS_KEYS or clean_option(key, value) is None:
             return {"ok": False, "error": ERROR_NOT_READY}
         return {"ok": self._game_options.set(game_id, {key: value})}
 
@@ -4233,8 +4247,9 @@ class MultiplayerService:
         title = eden_saves.title_in(local.get("real") or local.get("path") or "", self._user_home)
         if not title:
             return None
+        player = self._homes["eden"].player(shortcut, self._eden_profile(local["gameId"], shortcut))
         return {"gameId": local["gameId"], "systemId": local["systemId"], "emulator": "eden", "install": install,
-                "title": title, "paths": list(found)}
+                "title": title, "paths": list(found), "player": player, "since": time.time()}
 
     def _gci_folder(self, install: str, disc: str):
         config = session.dolphin_config(self._user_home, install)
@@ -11500,8 +11515,9 @@ def _log_controls(tag: str, core: str, controls: dict) -> None:
 
 
 def _log_home_controls(tag: str, kind: str, controls: dict) -> None:
-    decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s%s)", tag, FALLBACK_NAMES[kind],
-                      controls["swap"] or "off", controls.get("players", 1), ", motion" if controls.get("motion") else "")
+    decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s%s%s)", tag, FALLBACK_NAMES[kind],
+                      controls["swap"] or "off", controls.get("players", 1), ", motion" if controls.get("motion") else "",
+                      ", its own profile" if controls.get("profile") else "")
 
 
 def _wire_tap(adapter: str) -> str:

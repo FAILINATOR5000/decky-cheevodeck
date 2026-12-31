@@ -46,10 +46,11 @@ class EdenHome(AzaharHome):
             return False
         return True
 
-    def needed(self, shortcut, swap: str, title: str = "", players: int = 1, motion: bool = False) -> bool:
+    def needed(self, shortcut, swap: str, title: str = "", players: int = 1, motion: bool = False,
+               profile: str = "") -> bool:
         found = self._config(shortcut)
         try:
-            return found is not None and any(self._controls(found[1], swap, title, players, motion)[1])
+            return found is not None and any(self._changes(found, swap, title, players, motion, profile)[1])
         except OSError:
             return False
 
@@ -60,16 +61,16 @@ class EdenHome(AzaharHome):
         install, real = found
         return "" if real.is_file() and session.eden_has_keys(self._data(install)) else "eden_no_keys", ""
 
-    def build(self, sid: str, shortcut, swap: str, title: str = "", players: int = 1, motion: bool = False, link=None):
+    def build(self, sid: str, shortcut, swap: str, title: str = "", players: int = 1, motion: bool = False,
+              profile: str = "", link=None):
         found = self._config(shortcut)
         if found is None:
             return None
         install, real = found
-        (text, game_text), (changes, game_changes) = self._controls(real, swap, title, players, motion)
+        (text, game_text), (changes, game_changes) = self._changes(found, swap, title, players, motion, profile)
         text, keys = _edited(text, changes), set(changes) | PLACE_KEYS
         if link is not None:
-            places = {key: value for (section, key), value in _values(text).items() if section == STORAGE}
-            if eden_saves.storage(places, self._data(install)) is None:
+            if self._storage(install, _values(text)) is None:
                 raise FileNotFoundError("Eden's folder for saves isn't there")
             text, link_keys = joining(text, link)
             keys |= link_keys
@@ -94,10 +95,40 @@ class EdenHome(AzaharHome):
                 raise
             return ""
 
-    def _controls(self, real: Path, swap: str, title: str, players: int, motion: bool) -> tuple:
+    def profiles(self, shortcut) -> list:
+        found = self._config(shortcut)
+        try:
+            return self._users(found[0], _values(self._real_text(found[1]))) if found is not None else []
+        except OSError:
+            return []
+
+    def player(self, shortcut, profile: str) -> str:
+        found = self._config(shortcut)
+        try:
+            values = _values(self._real_text(found[1])) if found is not None else {}
+        except OSError:
+            return ""
+        users = [user for user, _name in self._users(found[0], values)] if found is not None else []
+        return profile if profile in users else session.eden_plays_as(values, users)
+
+    def _users(self, install: str, values: dict) -> list:
+        found = self._storage(install, values)
+        return eden_saves.profiles(found[0]) if found is not None else []
+
+    def _storage(self, install: str, values: dict):
+        places = {key: value for (section, key), value in values.items() if section == STORAGE}
+        return eden_saves.storage(places, self._data(install))
+
+    def _changes(self, found: tuple, swap: str, title: str, players: int, motion: bool, profile: str) -> tuple:
+        install, real = found
         own = _game_file(real.parent, title)
         texts = self._real_text(real), self._real_text(own) if own is not None and own.is_file() else ""
-        return texts, session.eden_controls([_values(text) for text in texts], players, swap, motion)
+        files = [_values(text) for text in texts]
+        changes = session.eden_controls(files, players, swap, motion)
+        users = [user for user, _name in self._users(install, files[0])] if profile else []
+        if profile in users:
+            changes[0].update(session.eden_user(files[0], users.index(profile)))
+        return texts, changes
 
     def _fill_game(self, home: Path, install: str, real: Path, title: str, text: str, keys: set) -> None:
         made = _game_file(home / real.parent.name, title)

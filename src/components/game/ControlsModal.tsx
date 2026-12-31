@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import { multiplayerSetControlsOption, multiplayerSetPlayAdapter } from "../../api";
 import { t, type LanguageCode } from "../../locales";
-import type { ControlsOption, FaceSwap, FakeHdr, MultiplayerAdapter, StickDpad } from "../../types";
+import type { ControlsOption, FaceSwap, MultiplayerAdapter, StickDpad } from "../../types";
 import type { GlyphButton } from "../../utils/controllerGlyphs";
 import { logError } from "../../utils/errors";
 import { modalSize } from "../../utils/scale";
@@ -98,7 +98,7 @@ export function ControlsSection(props: { title: string; note: string; children?:
     );
 }
 
-type ControlsSaved = (key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr) => void;
+type ControlsSaved = (key: ControlsOption, value: string) => void;
 
 const STICK_STEPS: StickDpad[] = ["on", "off", ""];
 const STICK_LABELS: Record<StickDpad, string> = {
@@ -112,7 +112,7 @@ function nextStep<T>(steps: T[], current: T): T {
     return steps[(steps.indexOf(current) + 1) % steps.length];
 }
 
-export function saveOption(gameId: number, key: ControlsOption, value: StickDpad | FaceSwap | FakeHdr, onSaved: ControlsSaved) {
+export function saveOption(gameId: number, key: ControlsOption, value: string, onSaved: ControlsSaved) {
     multiplayerSetControlsOption(gameId, key, value)
         .then((saved) => {
             if (saved.ok) {
@@ -264,6 +264,40 @@ export function FaceButtonsSection(props: SectionProps<FaceSwap> & { ownSettings
                     onClick={() => saveOption(gameId, "streamFaceSwap", nextStep(SWAP_STEPS, stream), onSaved)}
                 />
             )}
+        </RowStack>
+    );
+}
+
+export function EdenProfileRows(props: {
+    language: LanguageCode;
+    gameId: number;
+    profiles: { id: string; name: string }[];
+    all: string;
+    own: string;
+    onSaved: ControlsSaved;
+}) {
+    const { language, gameId, profiles, all, own, onSaved } = props;
+    const steps = ["", ...profiles.map((profile) => profile.id)];
+    const name = t(language, "Eden Profile");
+    const rowFor = (key: "edenProfileAll" | "edenProfile", saved: string, scope: string, note: string, unset: string) => {
+        const chosen = profiles.find((profile) => profile.id === saved);
+        return (
+            <OptionRow
+                focusKey={`pgs:${key}`}
+                focusFallback={["pgs:tab:emulator", "pgs:title"]}
+                label={scoped(language, name, t(language, scope))}
+                note={t(language, note)}
+                value={chosen ? chosen.name : t(language, unset)}
+                onClick={() => saveOption(gameId, key, nextStep(steps, chosen ? chosen.id : ""), onSaved)}
+            />
+        );
+    };
+    return (
+        <RowStack>
+            {rowFor("edenProfileAll", all, "All Switch Games",
+                "Choose whose saves your Switch games use when you launch them from CheevoDeck. Your Eden settings aren't changed.",
+                "Your Eden setting")}
+            {rowFor("edenProfile", own, "This Game", "Choose a different profile for this game only.", "Same as All Switch Games")}
         </RowStack>
     );
 }

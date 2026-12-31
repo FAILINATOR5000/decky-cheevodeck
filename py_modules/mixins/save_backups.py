@@ -44,9 +44,11 @@ class SaveBackupsMixin(PluginContext):
             system_name = system.name if system is not None else ""
         settings = self.save_backup_settings_store.get(game_id)
         groups = self.save_backups.list_game(game_id)
+        target = self.multiplayer_service.play_backup_target(game_id) if groups else None
         return {
             "ok": True,
             "groups": groups,
+            "player": (target or {}).get("player", "").lower(),
             "interval": settings["interval"],
             "off": settings["off"],
             "systemId": system_id,

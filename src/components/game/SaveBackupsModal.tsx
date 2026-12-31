@@ -1,4 +1,4 @@
-import { Focusable } from "@decky/ui";
+import { DialogButton, Focusable, ModalRoot } from "@decky/ui";
 import { useEffect, useMemo, useState } from "react";
 
 import { saveBackupsClear, saveBackupsInfo, saveBackupsRestore, saveBackupsSetConsole, saveBackupsSetGame } from "../../api";
@@ -8,14 +8,17 @@ import type { SaveBackupReason, SaveBackupsInfo } from "../../types";
 import { showToastAfter } from "../../utils/delayedToast";
 import { logError } from "../../utils/errors";
 import { formatDateTime } from "../../utils/fileWatcher";
+import { showManagedModal } from "../../utils/modalRegistry";
 import { PRESS_TOAST_DELAY_MS } from "../../utils/navSound";
 import { modalSize } from "../../utils/scale";
+import { SCROLL_WITH_STEAM_ANIMATION } from "../../utils/steam/scroll";
 import { confirmAmber, modalBodyStyle, warnAmber } from "../../utils/style";
 import { ButtonPrompt } from "../ui/ButtonPrompt";
 import { ConfirmRow } from "../ui/ConfirmRow";
 import { FocusableItem } from "../ui/FocusableItem";
 import { HeadingStop } from "../ui/HeadingStop";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
+import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { ToggleRow } from "../ui/ToggleRow";
 
 const INTERVALS = [0, 5, 10, 15, 30, 60, 120];
@@ -45,9 +48,10 @@ const OTHER_CLOCK: Record<string, string> = { gambatte: "sameboy", sameboy: "gam
 
 type Row =
     | { kind: "group"; key: string; label: string }
-    | { kind: "backup"; key: string; id: string; at: number; reason: SaveBackupReason; clock: string };
+    | { kind: "backup"; key: string; id: string; at: number; reason: SaveBackupReason; clock: string; otherProfile: string };
 
 const NO_ROWS: Row[] = [];
+const NOBODY = "0".repeat(32);
 
 function rowsOf(info: SaveBackupsInfo | null): Row[] {
     const groups = info?.groups ?? [];
@@ -56,16 +60,52 @@ function rowsOf(info: SaveBackupsInfo | null): Row[] {
     }
     const rows: Row[] = [];
     for (const group of groups) {
-        if (groups.length > 1) {
+        const other = group.group.startsWith("eden-") && group.core !== NOBODY && info?.player && info.player !== group.core;
+        if (groups.length > 1 || other) {
             rows.push({ kind: "group", key: `savebackups:group:${group.group}`, label: group.label });
         }
         for (const backup of group.backups) {
             const clock = backup.clock && backup.clock !== group.core && CLOCK_NAMES[backup.clock] ? backup.clock : "";
             rows.push({ kind: "backup", key: `savebackups:backup:${backup.id}`, id: backup.id, at: backup.at, reason: backup.reason,
-                clock });
+                clock, otherProfile: other ? group.who : "" });
         }
     }
     return rows;
+}
+
+function OtherProfileModal(props: { language: LanguageCode; name: string; onYes: () => void; close: () => void }) {
+    const { language, name, onYes, close } = props;
+    return (
+        <ModalRoot onCancel={close} onEscKeypress={close}>
+            <SnapshotHotkey language={language} />
+            <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
+                <div style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700, marginBottom: "12px" }}>
+                    {t(language, "Different Profile")}
+                </div>
+                <div style={{ fontSize: `${modalSize(16)}px`, lineHeight: 1.4 }}>
+                    {t(language, "You are attempting to restore a save from a different profile. Proceed?")}
+                </div>
+                <div style={{ ...modalBodyStyle(), marginTop: "8px" }}>
+                    {t(language, "Only this profile's save is replaced: {{name}}", { name })}
+                </div>
+                <Focusable style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }} flow-children="row">
+                    <div data-focus-key="savebackups:otherprofile:yes">
+                        <DialogButton
+                            onClick={() => {
+                                close();
+                                onYes();
+                            }}
+                        >
+                            {t(language, "Yes")}
+                        </DialogButton>
+                    </div>
+                    <div data-focus-key="savebackups:otherprofile:no">
+                        <DialogButton onClick={close} autoFocus>{t(language, "No")}</DialogButton>
+                    </div>
+                </Focusable>
+            </Focusable>
+        </ModalRoot>
+    );
 }
 
 export function SaveBackupsBody(props: {
@@ -149,7 +189,7 @@ export function SaveBackupsBody(props: {
         saveGame(INTERVALS[(INTERVALS.indexOf(interval) + 1) % INTERVALS.length], null);
     }
 
-    function pressBackup(id: string) {
+    function pressBackup(id: string, otherProfile: string) {
         if (restoring) {
             return;
         }
@@ -158,6 +198,17 @@ export function SaveBackupsBody(props: {
             return;
         }
         setArmed("");
+        if (otherProfile) {
+            showManagedModal((close) => (
+                <OtherProfileModal language={language} name={otherProfile} onYes={() => restore(id)} close={close} />
+            ));
+        }
+        else {
+            restore(id);
+        }
+    }
+
+    function restore(id: string) {
         setRestoring(true);
         saveBackupsRestore(gameId, id)
             .then((result) => {
@@ -285,7 +336,7 @@ export function SaveBackupsBody(props: {
                                 focusKey={row.key}
                                 outerStyle={{ width: "100%", minWidth: 0 }}
                                 disabled={running}
-                                onClick={() => pressBackup(row.id)}
+                                onClick={() => pressBackup(row.id, row.otherProfile)}
                                 onGamepadFocus={() => list.onItemFocus(at)}
                                 onGamepadBlur={() => setArmed((was) => (was === row.id ? "" : was))}
                                 onGamepadDirection={list.guardTopRow(at)}
