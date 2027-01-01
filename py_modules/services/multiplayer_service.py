@@ -200,6 +200,7 @@ VOICE_DEBUG_EVENT = "multiplayer_voice_debug"
 VOICE_CANCELLER_EVENT = "multiplayer_voice_canceller"
 
 ARGV_SECONDS = 15
+LAUNCH_HELD_SECONDS = 170
 PAIR_WAIT_SECONDS = 30
 MOONLIGHT_AUDIO_SECONDS = 30
 SUNSHINE_RETRY_SECONDS = 2
@@ -10013,6 +10014,15 @@ class MultiplayerService:
             self._loop.call_later(APP_ENDED_GRACE_SECONDS, self._ended_unseen, current)
         return {"ok": True}
 
+    def launch_held(self) -> dict:
+        current = self._session
+        if current is None or current["exited"] or current["seen"]:
+            return {"ok": False}
+        if "heldAt" not in current:
+            decky.logger.info("multiplayer: Steam is still working on the launch, waiting for it")
+        current["heldAt"] = time.monotonic()
+        return {"ok": True}
+
     def _ended_unseen(self, current: dict) -> None:
         if current["seen"] or current["exited"]:
             return
@@ -10040,14 +10050,17 @@ class MultiplayerService:
             await self._follow_steam_game(current)
             return
         needle = str(current["files"][0])
-        pid = await asyncio.to_thread(self._find_emulator, needle, ARGV_SECONDS, current["emulator"] in ("rmg", *self._homes))
+        pid = await asyncio.to_thread(self._find_emulator, needle, ARGV_SECONDS, current["emulator"] in ("rmg", *self._homes),
+                                      current)
         if self._session is not current:
             return
         if pid is None:
-            current["error"] = ERROR_ARGS_DROPPED
-            decky.logger.warning("multiplayer: the emulator never showed the session file in its arguments")
+            held = "heldAt" in current
+            current["error"] = ERROR_LAUNCH_FAILED if held else ERROR_ARGS_DROPPED
+            decky.logger.warning("multiplayer: %s", "Steam held the launch and the game never started" if held
+                                 else "the emulator never showed the session file in its arguments")
             current["exited"] = True
-            self._emit({"state": "failed", "session": current["id"], "error": ERROR_ARGS_DROPPED})
+            self._emit({"state": "failed", "session": current["id"], "error": current["error"]})
             self._session_over(current)
             return
         current["seen"] = True
@@ -10274,10 +10287,12 @@ class MultiplayerService:
                 self._finish(current)
                 return
 
-    def _find_emulator(self, needle: str, limit: float, environ: bool = False):
-        deadline = time.monotonic() + limit
+    def _find_emulator(self, needle: str, limit: float, environ: bool = False, launch=None):
+        launch = launch or {}
+        began = time.monotonic()
         settle = None
-        while time.monotonic() < deadline and not self._stopping:
+        while (time.monotonic() < min(max(began, launch.get("heldAt", 0.0)) + limit, began + max(limit, LAUNCH_HELD_SECONDS))
+               and not self._stopping and not launch.get("exited")):
             matches = _processes_naming(needle, environ)
             emulators = [pid for pid, name in matches if name in EMULATOR_NAMES]
             if emulators:

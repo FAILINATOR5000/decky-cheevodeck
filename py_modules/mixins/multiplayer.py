@@ -250,6 +250,9 @@ class MultiplayerMixin(PluginContext):
             self._spawn_background_task(self.note_game_played(result.get("gameId")))
         return result
 
+    async def multiplayer_launch_held(self):
+        return self.multiplayer_service.launch_held()
+
     async def multiplayer_launch_ended(self):
         return self.multiplayer_service.launch_ended()
 

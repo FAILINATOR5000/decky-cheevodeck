@@ -1329,6 +1329,7 @@ export const multiplayerPrepareLaunch = callable<
     MultiplayerReply & { appid?: number; options?: string; original?: string; session?: string; rename?: string; name?: string; steamInput?: number; inputProfile?: boolean }
 >("multiplayer_prepare_launch");
 export const multiplayerLaunchStarted = callable<[], { ok: boolean; error?: string; gameId?: number; builtInLast?: boolean }>("multiplayer_launch_started");
+export const multiplayerLaunchHeld = callable<[], { ok: boolean }>("multiplayer_launch_held");
 export const multiplayerLaunchEnded = callable<[], { ok: boolean }>("multiplayer_launch_ended");
 export const multiplayerPlayInfo = callable<[number, PlayChoice, (MultiplayerMode | "")?, (number | null)?], PlayInfo>(
     "multiplayer_play_info"

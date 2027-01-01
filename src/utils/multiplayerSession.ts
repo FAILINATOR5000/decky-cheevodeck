@@ -1,5 +1,6 @@
 import { addEventListener, removeEventListener, toaster } from "@decky/api";
 import { isNonRaGame, isRaGame } from "./raGame";
+import { steamStillLaunching } from "./steam/launching";
 import { runningAppId } from "./steam/runningApp";
 import { SHORTCUT_APP_TYPE } from "./steam/shortcuts";
 import { readSteamPads } from "./steamControllers";
@@ -20,6 +21,7 @@ import {
     dolphinMappingPlayStarted,
     multiplayerClearRestore,
     multiplayerLaunchEnded,
+    multiplayerLaunchHeld,
     multiplayerLaunchStarted,
     multiplayerLog,
     multiplayerNoteProfiles,
@@ -63,6 +65,7 @@ const PLAY_FOLLOW_EVERY_MS = 30000;
 const PLAY_FOLLOW_FOR_MS = 180000;
 const NO_ACHIEVEMENTS = ["rmg", "melonds", "azahar", "eden", "xemu"];
 const PLAY_START_WAIT_MS = 60000;
+const HELD_LOOK_MS = 5000;
 const STEAM_INPUT_ON = 2;
 const NAME_SUFFIX = " (CheevoDeck)";
 const DERIVE_SYNC_MS = 2000;
@@ -555,7 +558,41 @@ async function launchOnce(appid: number, hardcore: boolean): Promise<Multiplayer
         keepBuiltInLast(appid);
     }
     SteamClient.Apps.RunGame(gameId, "", -1, LAUNCH_SOURCE);
+    window.setTimeout(() => void tellHeld(record), HELD_LOOK_MS);
     return { ok: true };
+}
+
+async function tellHeld(record: MultiplayerRestoreRecord) {
+    if (launched !== record || snapshot.running) {
+        return;
+    }
+    try {
+        if (await steamStillLaunching(record.appid)) {
+            await multiplayerLaunchHeld();
+        }
+    }
+    catch (e) {
+        logError("multiplayerLaunchHeld", e);
+    }
+    window.setTimeout(() => void tellHeld(record), HELD_LOOK_MS);
+}
+
+function whenGivenUp(appid: number, waiting: () => boolean, keep: (timer: number) => void, gaveUp: () => void,
+    wait = PLAY_START_WAIT_MS) {
+    keep(window.setTimeout(async () => {
+        if (!waiting()) {
+            return;
+        }
+        const held = await steamStillLaunching(appid);
+        if (!waiting()) {
+            return;
+        }
+        if (held) {
+            whenGivenUp(appid, waiting, keep, gaveUp, HELD_LOOK_MS);
+            return;
+        }
+        gaveUp();
+    }, wait));
 }
 
 export async function playGame(gameId: number, appid: number, fallback: boolean, choice: PlayChoice = null,
@@ -584,15 +621,13 @@ export async function playGame(gameId: number, appid: number, fallback: boolean,
             stopPlayFollow();
             playBackupAppid = appid;
             const follow: PlayFollow = { appid, kind, follows: isRaGame(gameId), timer: 0, started: false };
-            follow.timer = window.setTimeout(() => {
-                if (playFollow === follow && !follow.started) {
-                    playFollow = null;
-                    if (playBackupAppid === appid) {
-                        endPlayed();
-                    }
-                }
-            }, PLAY_START_WAIT_MS);
             playFollow = follow;
+            whenGivenUp(appid, () => playFollow === follow && !follow.started, (timer) => { follow.timer = timer; }, () => {
+                playFollow = null;
+                if (playBackupAppid === appid) {
+                    endPlayed();
+                }
+            });
         }
         else {
             stopBuiltInLast();
@@ -652,11 +687,8 @@ async function playThroughEmulator(gameId: number, appid: number, choice: PlayCh
     playedRunning = false;
     publishRunning({ playedGameId: gameId });
     window.clearTimeout(playStartTimer);
-    playStartTimer = window.setTimeout(() => {
-        if (played === record && !playedRunning) {
-            void restore(record);
-        }
-    }, PLAY_START_WAIT_MS);
+    whenGivenUp(appid, () => played === record && !playedRunning, (timer) => { playStartTimer = timer; },
+        () => void restore(record));
     SteamClient.Apps.RunGame(steamGameId, "", -1, LAUNCH_SOURCE);
     return { ok: true };
 }
