@@ -19,6 +19,7 @@ PUNCH_SECONDS = 8.0
 PROBE_SECONDS = 0.1
 V6_HEAD_START = 1.0
 KEEPALIVE_SECONDS = 1.0
+UNSURE_SECONDS = 0.25
 QUIET_SECONDS = 6.0
 REPUNCH_SECONDS = 0.5
 RENEW_FIRST_SECONDS = 10.0
@@ -737,7 +738,8 @@ class StreamPipe:
                 if self._flaky > 1:
                     self._renew_at = now + RENEW_SECONDS * (self._flaky - 1)
             elif now >= self._keepalive_at:
-                self._keepalive_at = now + KEEPALIVE_SECONDS
+                sure = now - self._heard_at < 2 * KEEPALIVE_SECONDS
+                self._keepalive_at = now + (KEEPALIVE_SECONDS if sure else UNSURE_SECONDS)
                 self.counters["probes_out"] += 1
                 self._out(self._direct_via, _PROBE, self._direct)
             return
@@ -855,7 +857,8 @@ class StreamPipe:
             return
         kind = data[0]
         if addr == self._direct:
-            self._heard_at = time.monotonic()
+            if kind in (ANSWER, ACK):
+                self._heard_at = time.monotonic()
         elif addr not in self._verified:
             if (kind == PROBE or kind == ANSWER) and addr in self._candidates:
                 self._probe(kind, addr)
@@ -872,7 +875,7 @@ class StreamPipe:
         else:
             self.counters["answers_in"] += 1
         self._verified.add(addr)
-        if self._direct is None and self._path in ("punching", "relay"):
+        if kind == ANSWER and self._direct is None and self._path in ("punching", "relay"):
             self._go_direct(addr, time.monotonic())
 
     def _frame(self, data):
