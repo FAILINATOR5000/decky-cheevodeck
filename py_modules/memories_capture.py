@@ -15,6 +15,7 @@ from pathlib import Path
 import cheevo_check_systems as systems
 import decky
 import steam_shortcuts
+import xemu_files
 
 from utils import atomic_file
 
@@ -130,6 +131,8 @@ def running_roms(pids) -> list:
 def roms_in(arguments) -> list:
     found = {}
     for argument in arguments:
+        if argument.startswith("json:"):
+            argument = xemu_files.disc_file(argument)
         suffix = Path(argument).suffix.lower()
         if suffix not in _ROM_SUFFIXES and suffix != ".m3u":
             continue

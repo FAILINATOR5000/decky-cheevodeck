@@ -147,6 +147,9 @@ export function chooseFixVia(steps: FixStep[], index: number, via: "flatpak" | "
         if (step.do === "add_to_steam" && step.kind === kind) {
             return { ...step, via, id: choice.id, scope: choice.scope, path: choice.path };
         }
+        if (step.do === "install_drive" && step.kind === kind) {
+            return { ...step, via };
+        }
         return step;
     });
 }

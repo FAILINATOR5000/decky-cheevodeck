@@ -38,6 +38,7 @@ import rom_headers
 import rtc_formats
 import steam_shortcuts
 import subprocess_util
+import xemu_files
 from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id, hashes_the_name, is_arcade_device
 from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore, clean_option
 from multitap_games import FOUR_WAY_GAMES, MULTITAP_GAMES, SINGLE_TAP_GAMES
@@ -51,6 +52,7 @@ from services.azahar_home import SUFFIX as AZAHAR_SUFFIX, AzaharHome, player_nam
 from services.azahar_room import ROOM_NAME as LINK_ROOM_NAME, AzaharRoom, EdenRoom
 from services.cheevo_check_service import arcade_hash
 from services.eden_home import SUFFIX as EDEN_SUFFIX, EdenHome
+from services.xemu_home import SUFFIX as XEMU_SUFFIX, XemuHome
 from services.file_watcher_service import steam_game_running
 from services.round_saves import _write_real
 from services.stream_host import graphics_drivers, has_amd_graphics
@@ -212,7 +214,7 @@ HASH_WAIT_SECONDS = 900
 HASH_RETRY_SECONDS = 60
 CODE_RETRY_SECONDS = 60
 
-EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG", "azahar", "eden")
+EMULATOR_NAMES = ("retroarch", "PPSSPPSDL", "PPSSPPQt", "dolphin-emu", "RMG", "azahar", "eden", "xemu")
 GAME_AUDIO_BINARIES = (*EMULATOR_NAMES, "moonlight")
 PLAYLIST_KINDS = frozenset(("duckstation", "dolphin"))
 DIR_CACHE_MAX = 64
@@ -222,7 +224,7 @@ FALLBACK_NAMES = {"retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolp
                   "eden": "Eden", "xemu": "xemu"}
 SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-qt": "pcsx2", "PPSSPPSDL": "ppsspp",
               "PPSSPPQt": "ppsspp", "dolphin-emu": "dolphin", "RMG": "rmg", "melonDS": "melonds",
-              "azahar": "azahar", "eden": "eden"}
+              "azahar": "azahar", "eden": "eden", "xemu": "xemu"}
 SAFE_CLOSE_REFUSED = ("melonds",)
 SAFE_CLOSE_WINDOW = {"azahar": (), "eden": ("Return",)}
 SAFE_CLOSE_QUESTION = ("dolphin", "rmg")
@@ -328,6 +330,7 @@ PS2_SYSTEM = 21
 DSI_SYSTEM = 78
 N3DS_SYSTEM = session.N3DS_SYSTEM
 SWITCH_SYSTEM = session.SWITCH_SYSTEM
+XBOX_SYSTEM = session.XBOX_SYSTEM
 COMPRESSED_SWITCH = (".nsz", ".xcz")
 N3DS_HEAD_SECONDS = 10
 MASTER_SYSTEM = 11
@@ -336,7 +339,7 @@ GCI_REGIONS = {"E": ("USA", "USA"), "J": ("JAP", "JPN"),
                **{letter: ("EUR", "EUR") for letter in "PDFSIHUXYZ"}}
 GCI_FOLDER_DEVICE = "8"
 NO_SAVE_BACKUP_SYSTEMS = frozenset({9, 39, 40, 27, 81, 14, 29, 43, 24, PS2_SYSTEM, PSP_SYSTEM,
-                                    25, 51, 13, 45, 46, 23, 57, 63, N3DS_SYSTEM, SWITCH_SYSTEM})
+                                    25, 51, 13, 45, 46, 23, 57, 63, N3DS_SYSTEM, SWITCH_SYSTEM, XBOX_SYSTEM})
 VIRTUAL_PADS = ".local/share/Steam/config/virtualgamepadinfo.txt"
 SUNSHINE_PAD = ("0x045e", "0x0b13")
 BUILT_IN_PADS = frozenset(("0x28de", f"0x{product:04x}") for product in (0x1205, 0x12F0, *range(0x12FA, 0x1300)))
@@ -380,6 +383,7 @@ SETUP_GATES = {
     "link_needs_gambatte", "link_needs_gambatte_both", "link_needs_gpsp", "link_needs_melondsds", "link_needs_ppsspp",
     "link_needs_azahar_appimage", "azahar_first_start", "eden_no_keys", "eden_needs_nightly", "eden_old_nightly",
     "eden_compressed", "gpsp_too_old", "melondsds_too_old",
+    "xemu_no_drive", "xemu_drive_gone", "xemu_no_files", "xemu_no_bootrom", "xemu_bad_bootrom", "xemu_no_bios",
     "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
     "no_scan", "not_in_results", "rom_missing",
 }
@@ -389,6 +393,7 @@ PICK_STEP = {"do": "pick_game_file", "where": "client"}
 PLAN_STAGES = 6
 STEP_ORDER = {"enable_shortcut_fallback": 0, "enable_play_shortcut_fallback": 0, "setup_streaming": 0,
               "install_emulator": 1, "update_emulator": 1, "switch_build": 1, "add_to_steam": 2, "install_core": 3, "update_core": 3,
+              "install_drive": 3,
               "pick_game_file": 4}
 PLANNED_GATES = {
     "stream_not_set_up", "no_shortcut", "host_core_missing", "couch_core_missing", "no_couch_core",
@@ -396,7 +401,7 @@ PLANNED_GATES = {
     "link_needs_azahar_appimage", "eden_needs_nightly", "eden_old_nightly", "eden_compressed", "gpsp_too_old", "melondsds_too_old",
     "no_emulator_shortcut", "no_dolphin_emulator_shortcut", "no_rmg_shortcut",
     "duckstation_no_multiplayer", "dolphin_version_mismatch", "rmg_version_mismatch", "ppsspp_version_mismatch",
-    "no_play_core", "emulator_missing", "needs_dolphin",
+    "no_play_core", "emulator_missing", "needs_dolphin", "xemu_no_drive",
 }
 ROUND_KINDS = {"link": "pt_round_link", "couch": "pt_round_couch", "stream": "pt_round_stream"}
 LOUNGE_WIN_KINDS = {"ttt": "pt_win_ttt", "c4": "pt_win_c4", "rev": "pt_win_rev", "chk": "pt_win_chk"}
@@ -413,6 +418,7 @@ class _Overlay:
         self.versions = {}
         self.files = set()
         self.edens = set()
+        self.drives = set()
 
 
 class _RetroArchAfter(session.RetroArch):
@@ -547,7 +553,8 @@ class MultiplayerService:
         shared = {"user_home": self._user_home, "session_dir": self._session_dir, "stopping": lambda: self._stopping}
         in_use = {**shared, "running": lambda: _running_sessions(str(self._session_dir))}
         self._azahar = AzaharHome(**in_use)
-        self._homes = {"azahar": self._azahar, "eden": EdenHome(**in_use)}
+        self._xemu = XemuHome(**in_use, permissions=lambda: self._flatpak_filesystems(session.XEMU_FLATPAK))
+        self._homes = {"azahar": self._azahar, "eden": EdenHome(**in_use), "xemu": self._xemu}
         self._azahar_room = AzaharRoom(**shared, room_open=self._is_room_open)
         self._eden_room = EdenRoom(**shared, room_open=self._is_room_open)
         self._link_rooms = {"azahar": self._azahar_room, "eden": self._eden_room}
@@ -1747,15 +1754,19 @@ class MultiplayerService:
         if overlay is not None and app in overlay.flatpaks:
             return True
         if app not in self._permissions:
-            out = self._flatpak("info", "--show-permissions", app)
-            reads = out is None
-            for line in (out or "").splitlines():
-                if line.startswith("filesystems="):
-                    granted = {item.split(":")[0] for item in line.split("=", 1)[1].split(";")}
-                    reads = "host" in granted or "home" in granted
-                    break
-            self._permissions[app] = reads
+            granted = self._flatpak_filesystems(app)
+            self._permissions[app] = granted is None or not {"host", "home"}.isdisjoint(
+                item.split(":")[0] for item in granted)
         return self._permissions[app]
+
+    def _flatpak_filesystems(self, app: str):
+        out = self._flatpak("info", "--show-permissions", app)
+        if out is None:
+            return None
+        for line in out.splitlines():
+            if line.startswith("filesystems="):
+                return [item for item in line.split("=", 1)[1].split(";") if item]
+        return []
 
     def _retroarch(self):
         overlay = self._overlay()
@@ -2058,6 +2069,9 @@ class MultiplayerService:
             path = self._user_home / script[1:].lstrip("/") if script.startswith("~") else Path(script)
             if path.is_absolute() and not path.exists():
                 return {"emulator": FALLBACK_NAMES[kind], "kind": kind, "via": "", "path": str(path)}
+            if kind == "xemu" and catalog.script_runs_flatpak(path, kind, session.XEMU_FLATPAK) \
+                    and self._flatpak_installed(session.XEMU_FLATPAK) is False:
+                return {"emulator": FALLBACK_NAMES[kind], "kind": kind, "via": "flatpak", "path": ""}
             if kind != "eden" or self._flatpak_installed(session.EDEN_FLATPAK) is not False:
                 return None
             image = catalog.script_image(path, self._user_home, kind)
@@ -2107,6 +2121,8 @@ class MultiplayerService:
             return None, "n3ds_no_couch", {}
         if mode == "couch" and system_id == SWITCH_SYSTEM:
             return None, "switch_no_couch", {}
+        if mode == "couch" and system_id == XBOX_SYSTEM:
+            return None, "xbox_no_couch", {}
         on_disk = [entry for entry in game["paths"] if os.path.isfile(entry["path"])]
         if not on_disk:
             return None, "rom_missing", {}
@@ -2757,6 +2773,10 @@ class MultiplayerService:
 
     def _runnable_route(self, game_id: int, game: dict, fallback_on, choice, full: dict, disc):
         route, gate, detail = self._play_route_in(game_id, game, fallback_on, choice, full, disc)
+        if game["systemId"] == XBOX_SYSTEM and route is not None and _route_emulator(route)[0] == "xemu":
+            overlay = self._overlay()
+            gate, detail = self._xemu.lacks(self._route_shortcut(route), overlay.drives if overlay is not None else ())
+            return (None, gate, detail) if gate else (route, None, {})
         if game["systemId"] != SWITCH_SYSTEM:
             return route, gate, detail
         if route is None:
@@ -3694,6 +3714,8 @@ class MultiplayerService:
         return kind if kind in self._homes and self._homes[kind].swaps(self._route_shortcut(route)) else ""
 
     def _home_controls(self, game_id: int, route: dict, key: str, players: int = 1):
+        if _route_emulator(route)[0] == "xemu":
+            return {"together": key != "faceSwap"}
         kind = self._own_swap(route)
         if not kind:
             return None
@@ -4449,6 +4471,8 @@ class MultiplayerService:
             route, gate, detail = self._play_route(game_id, choice=choice)
         if route is None:
             return {"ok": False, "error": ERROR_GATE, "gate": gate, "detail": detail}
+        if self._xemu_drive_busy(route):
+            return {"ok": False, "error": ERROR_GATE, "gate": "xemu_drive_busy", "detail": {}}
         if _split_choice(choice)[0] is None and route.get("version"):
             _key, how, _versions = self._active_version(game_id, (self._library() or {}).get(game_id) or {"paths": []})
             if how == "ask":
@@ -4472,12 +4496,12 @@ class MultiplayerService:
         passthrough = self._mappings.passthrough_keys(game_id, target["systemId"], target["install"]) \
             if target is not None and emulator == "dolphin" else None
         sid = secrets.token_hex(8)
-        home = None
+        home, shortcut = None, self._route_shortcut(route)
         try:
             ensure_dir(self._session_dir)
             chown_to_data_owner(self._session_dir)
             if home_controls is not None:
-                home = self._homes[emulator].build(sid, self._route_shortcut(route), **home_controls)
+                home = self._homes[emulator].build(sid, shortcut, **home_controls)
             folder = self._launch_save(game, route, self._retroarch())[1] if game is not None else None
             retro_tap = tap is not None and emulator == "retroarch"
             ra = self._retroarch()
@@ -4551,9 +4575,8 @@ class MultiplayerService:
         options = session.compose_launch_options(original, args) if args else original
         if emulator == "eden" and args:
             options = session.no_self_update(options)
-        if home is not None:
-            options = self._homes[emulator].launch_options(original, args, self._route_shortcut(route), home,
-                                                           _content(route))
+        if home is not None or emulator == "xemu":
+            options = self._homes[emulator].launch_options(original, args, shortcut, home, _content(route))
             _log_home_controls("play", emulator, home_controls)
         return {
             "ok": True,
@@ -4566,6 +4589,12 @@ class MultiplayerService:
             "inputProfile": bool(rename) and self._input_profile_on(),
             **(hidden or {}),
         }
+
+    def _xemu_drive_busy(self, route: dict) -> bool:
+        if _route_emulator(route)[0] != "xemu" or not self._xemu.drive_busy(self._route_shortcut(route)):
+            return False
+        decky.logger.info("xemu: its hard drive image is open somewhere else, not launching")
+        return True
 
     def _fallback_kinds(self, mode: str, system_id: int) -> tuple:
         if system_id in session.DOLPHIN_SYSTEMS:
@@ -4593,6 +4622,8 @@ class MultiplayerService:
             return ("azahar",)
         if system_id == SWITCH_SYSTEM:
             return ("eden",)
+        if system_id == XBOX_SYSTEM:
+            return ("xemu",)
         return self._fallback_kinds("link", system_id)
 
     def _couch_kinds(self, system_id: int) -> tuple:
@@ -4647,9 +4678,9 @@ class MultiplayerService:
         first = None
         shortcuts = [row for row in self._emulator_shortcuts()
                      if session.emulator_kind(row["exe"], row["launchOptions"]) == kind]
-        if kind in ("azahar", "eden") and len(shortcuts) > 1:
+        if kind in ("azahar", "eden", "xemu") and len(shortcuts) > 1:
             shortcuts.sort(key=lambda row: session.install_type(kind, row["exe"], row["launchOptions"],
-                                                                self._user_home) != "appimage")
+                                                                self._user_home) != catalog.BY_KIND[kind]["via"])
         for shortcut in shortcuts:
             if kind == "dolphin" and install is not None and session.dolphin_install(
                     shortcut["exe"], shortcut["launchOptions"], self._user_home) != install:
@@ -5066,6 +5097,8 @@ class MultiplayerService:
                 overlay.versions[key] = str(detail.get("version") or "")
                 if step["kind"] == catalog.EDEN:
                     overlay.edens.add(key)
+            elif do == "install_drive":
+                overlay.drives.add(step["via"])
             elif do == "add_to_steam":
                 overlay.shortcuts.append(_planned_shortcut(step, len(overlay.shortcuts)))
 
@@ -9252,10 +9285,12 @@ class MultiplayerService:
         if role == "guest":
             return self._prepare_moonlight(local, original, screen, name)
         route = local["route"]
+        if self._xemu_drive_busy(route):
+            return {"ok": False, "error": ERROR_GATE, "gate": "xemu_drive_busy", "detail": {}}
         sid = secrets.token_hex(8)
         parts = []
         clock_held = False
-        home = None
+        home, shortcut = None, self._route_shortcut(route)
         guests = self._room["max"] - 1 if self._room is not None and not self._room["watch"] else 0
         home_controls = self._home_controls(local["gameId"], route, "streamFaceSwap", max(1, self._pads) + guests)
         try:
@@ -9263,7 +9298,7 @@ class MultiplayerService:
             chown_to_data_owner(self._session_dir)
             local["path"] = _content(route)
             if home_controls is not None:
-                home = self._homes[local["emulator"]].build(sid, self._route_shortcut(route), **home_controls)
+                home = self._homes[local["emulator"]].build(sid, shortcut, **home_controls)
             if _route_args(route):
                 parts.append(_route_args(route))
             room = self._room
@@ -9369,9 +9404,9 @@ class MultiplayerService:
         options = session.compose_launch_options(original, " ".join(parts)) if parts else original
         if local["emulator"] == "eden" and parts:
             options = session.no_self_update(options)
-        if home is not None:
-            options = self._homes[local["emulator"]].launch_options(original, " ".join(parts), self._route_shortcut(route),
-                                                                    home, local["path"])
+        if home is not None or local["emulator"] == "xemu":
+            options = self._homes[local["emulator"]].launch_options(original, " ".join(parts), shortcut, home,
+                                                                    local["path"])
             _log_home_controls("stream", local["emulator"], home_controls)
         return {
             "ok": True,
@@ -10947,7 +10982,7 @@ class MultiplayerService:
             keep = running | self._restore_sessions()
             for entry in self._session_dir.iterdir():
                 found = _SESSION_ID.match(entry.name)
-                if found is None or found.group(1) in keep or entry.name.endswith((AZAHAR_SUFFIX, EDEN_SUFFIX)):
+                if found is None or found.group(1) in keep or entry.name.endswith((AZAHAR_SUFFIX, EDEN_SUFFIX, XEMU_SUFFIX)):
                     continue
                 if entry.is_dir() and not entry.is_symlink():
                     _remove_system_folder(entry)
@@ -11355,6 +11390,8 @@ def _fallback_args(route: dict) -> str:
         return f"-f {rom}"
     if route["kind"] == "eden":
         return f"-f -g {rom}"
+    if route["kind"] == "xemu":
+        return f"-full-screen -dvd_path {session.quote(xemu_files.disc_argument(_content(route)))}"
     return rom
 
 
@@ -11506,6 +11543,8 @@ def _log_controls(tag: str, core: str, controls: dict) -> None:
 
 
 def _log_home_controls(tag: str, kind: str, controls: dict) -> None:
+    if "swap" not in controls:
+        return
     decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s%s%s)", tag, FALLBACK_NAMES[kind],
                       controls["swap"] or "off", controls.get("players", 1), ", motion" if controls.get("motion") else "",
                       ", its own profile" if controls.get("profile") else "")

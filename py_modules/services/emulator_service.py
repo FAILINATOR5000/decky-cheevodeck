@@ -27,6 +27,8 @@ import emulators_store
 import multiplayer_session as session
 import steam_shortcuts
 import subprocess_util
+import xemu_files
+import xemu_toml
 from cheevo_check_systems import by_console_id
 from ra_client import build_user_agent
 from utils import (
@@ -87,6 +89,7 @@ LINK_GATES = {"link_needs_gambatte": "gambatte", "link_needs_gpsp": "gpsp", "lin
               "link_needs_ppsspp": "ppsspp"}
 UPDATE_GATES = {"gpsp_too_old": "gpsp", "melondsds_too_old": "melondsds"}
 MISMATCH_GATES = {"dolphin_version_mismatch": "dolphin", "rmg_version_mismatch": "rmg", "ppsspp_version_mismatch": "ppsspp"}
+DRIVE_SOURCE = {"repo": "xemu-project/xemu-dashboard", "tag": "", "asset": "xbox_hdd.qcow2"}
 CLIENT_UNDOS = ("remove_shortcut", "shortcut_fallback_off", "play_shortcut_fallback_off")
 
 _CORE = re.compile(r"^[A-Za-z0-9_+.-]{1,64}$")
@@ -968,6 +971,8 @@ class EmulatorService:
             self._update_appimage_step(job, step, journal)
         elif do == "switch_build":
             self._switch_build_step(job, step, journal)
+        elif do == "install_drive":
+            self._install_drive_step(job, step, journal)
         elif do == "restore_backup" and not job["plan"]:
             self._restore_backup(step, journal)
         elif do == "delete_backup" and not job["plan"]:
@@ -1035,6 +1040,11 @@ class EmulatorService:
         for paths in installed["paths"].values():
             known.extend(paths)
         roots.extend(Path(path).parent for path in known)
+        for install in ("flatpak", "appimage"):
+            roots.append(xemu_files.own_folder(self._user_home, install))
+            drive = xemu_files.read_places(self._user_home, install).get("drive")
+            if drive is not None:
+                roots.append(Path(drive.path).parent)
         return [os.path.realpath(root) for root in roots]
 
     def _check_target(self, target) -> None:
@@ -1088,6 +1098,8 @@ class EmulatorService:
         if kind == "remove_file":
             path = Path(undo["path"])
             self._check_target(path)
+            if undo.get("usedBy") and running(undo["usedBy"]):
+                raise StepFailed("running")
             if path.is_file() and (not undo.get("crc") or file_crc(path) == undo["crc"]) \
                     and (not undo.get("sha256") or self._sha256(str(path)) == undo["sha256"]):
                 os.unlink(path)
@@ -1133,6 +1145,8 @@ class EmulatorService:
                     record["installed"]["appimages"][path] = previous
 
             self._store.change(edit_appimage)
+        elif kind == "xemu_drive_setting":
+            self._forget_drive_setting(undo)
         elif kind == "flatpak_uninstall":
             if undo["id"] in {row["flatpak"] for row in catalog.CATALOG}:
                 self._run(["flatpak", "uninstall", "--user", "-y", "--noninteractive", undo["id"]],
@@ -1859,6 +1873,71 @@ class EmulatorService:
         self._verify(target)
         self._record_appimage(str(target), release)
 
+    def _install_drive_step(self, job: dict, step: dict, journal: dict) -> None:
+        install = step["via"]
+        drive = xemu_files.read_places(self._user_home, install).get("drive")
+        if drive is None:
+            raise StepFailed("unsafe", "xemu's settings can't be read")
+        target = Path(drive.path)
+        if target.is_file():
+            return
+        if not xemu_files.can_have_drive(self._user_home, install, drive):
+            raise StepFailed("unsafe", f"{target.parent} isn't there, or something else has that name")
+        if running("xemu"):
+            raise StepFailed("running")
+        try:
+            release = self._github_release(**DRIVE_SOURCE)
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
+            raise StepFailed("no_network", type(e).__name__) from e
+        if release is None or not release["sha256"]:
+            raise StepFailed("failed", "no hard drive image with a checksum in the release")
+        ensure_dir(target.parent)
+        self._check_target(target)
+        if free_bytes(target.parent) < release["size"] + SPACE_MARGIN:
+            raise StepFailed("no_space")
+        fetched = self._download(job, release, target.parent, target.name)
+        started, taken = running("xemu"), os.path.lexists(target)
+        if started or taken:
+            os.unlink(fetched)
+            raise StepFailed("running" if started else "unsafe", f"{target} is there now")
+        self._note(journal, {"undo": "remove_file", "path": str(target), "sha256": release["sha256"], "usedBy": "xemu"})
+        os.replace(fetched, target)
+        self._verify(target)
+        if not drive.named:
+            self._name_drive(install, str(target), journal)
+
+    def _name_drive(self, install: str, path: str, journal: dict) -> None:
+        settings = xemu_files.own_folder(self._user_home, install) / xemu_files.CONFIG_NAME
+        self._note(journal, {"undo": "xemu_drive_setting", "path": str(settings), "drive": path,
+                             "made": not settings.exists()})
+        if not self._change_xemu_settings(settings, lambda text: xemu_toml.edited(
+                text, {xemu_files.DRIVE_SETTING: xemu_toml.quoted(path)})):
+            raise StepFailed("failed", "couldn't write xemu's settings")
+
+    def _change_xemu_settings(self, settings: Path, change) -> bool:
+        def changed(previous):
+            text = change((previous or b"").decode("utf-8", "surrogateescape"))
+            return text.encode("utf-8", "surrogateescape") if text else None
+
+        return write_all_or_nothing([(settings, changed)], owner=child_owner(), chown=chown_to_data_owner, tag="xemu")
+
+    def _forget_drive_setting(self, undo: dict) -> None:
+        settings = Path(undo["path"])
+        if not settings.is_file():
+            return
+        if running("xemu"):
+            raise StepFailed("running")
+
+        def without_drive(text):
+            named = xemu_toml.values(text).get(xemu_files.DRIVE_SETTING)
+            if named is None or xemu_toml.string(named) != undo["drive"]:
+                return text
+            left = xemu_toml.edited(text, {xemu_files.DRIVE_SETTING: None})
+            return "" if undo["made"] and not xemu_toml.values(left) else left
+
+        if not self._change_xemu_settings(settings, without_drive):
+            raise StepFailed("failed", "couldn't put xemu's settings back")
+
     def _update_appimage_step(self, job: dict, step: dict, journal: dict) -> None:
         kind = step["kind"]
         path = Path(_linked_file(step["path"]) if kind == catalog.EDEN else step["path"])
@@ -2254,6 +2333,9 @@ class EmulatorService:
             return self._shortcut_plan(inventory, "rmg", "", host)
         if gate == "duckstation_no_multiplayer":
             return self._duckstation_plan(inventory, context)
+        if gate == "xemu_no_drive":
+            return [{"do": "install_drive", "where": "backend", "kind": "xemu", "name": catalog.BY_KIND["xemu"]["name"],
+                     "via": detail["via"]}]
         if gate in MISMATCH_GATES:
             return self._match_plan(inventory, MISMATCH_GATES[gate], detail, context)
         return None
@@ -2331,6 +2413,9 @@ class EmulatorService:
         elif do == "switch_build" and step.get("build") in catalog.EDEN_REPOS:
             clean = {"do": do, "kind": catalog.EDEN, "path": str(step.get("path") or ""), "build": step["build"]}
             name = catalog.BY_KIND[catalog.EDEN]["name"]
+        elif do == "install_drive" and step.get("via") in ("flatpak", "appimage"):
+            clean = {"do": do, "kind": "xemu", "via": step["via"]}
+            name = catalog.BY_KIND["xemu"]["name"]
         else:
             return {"ok": False, "error": "not_found"}
         kind = "install_cores" if do == "install_core" else "update_cores" if do == "update_core" else do

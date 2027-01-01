@@ -1284,6 +1284,90 @@ def rmg_launch_options(original: str, install: str, config_home: Path) -> str:
     return f"XDG_CONFIG_HOME={home} {command}"
 
 
+def _opened(folders) -> str:
+    flags = []
+    for folder in folders:
+        escaped = folder.replace("\\", "\\\\").replace(":", "\\:")
+        flags.append(f"--filesystem={escaped}")
+    return " ".join(shlex.quote(flag) for flag in flags)
+
+
+def xemu_flatpak_options(original: str, args: str, folders) -> str:
+    before, mark, _after = (original or "").partition("%command%")
+    command = f"flatpak run {_opened(folders)} {XEMU_FLATPAK} {args}"
+    script = shlex.quote(f'{KEEP_REAPER}exec "${{run[@]}}" {command}')
+    return f"{before if mark else ''}bash -c {script} bash %command%"
+
+
+def xemu_options(options: str, folders, disc=None) -> str:
+    steps = ""
+    if disc is not None:
+        word, argument = disc
+        steps += f'[ "$a" = {shlex.quote(word)} ] && a={shlex.quote(argument)}; '
+    steps += 'run+=("$a"); '
+    if folders:
+        steps += f'case $last:$a in *flatpak:run) run+=({_opened(folders)});; esac; last=$a; '
+    if disc is None and not folders:
+        return options
+    before, mark, after = options.partition("%command%")
+    if not mark:
+        before, after = "", options
+    script = shlex.quote(f'run=(); for a; do {steps}done; exec "${{run[@]}}"')
+    return f"{before}bash -c {script} bash %command% {after.strip()}".strip()
+
+
+def shortcut_words(exe, launch_options) -> list:
+    words = []
+    for field in (exe, launch_options):
+        if field:
+            try:
+                words.extend(shlex.split(field, posix=True))
+            except ValueError:
+                words.extend(field.split())
+    return words
+
+
+def shortcut_script(exe, launch_options, home) -> str:
+    for word in shortcut_words(exe, launch_options)[:2]:
+        if word.endswith(".sh"):
+            try:
+                return Path(_expand(word, Path(home), Path(home))).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                return ""
+    return ""
+
+
+NOT_ON_THE_HOST = ("/app", "/bin", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/proc", "/root", "/run", "/sbin",
+                   "/sys", "/tmp", "/usr", "/var")
+
+
+def flatpak_can_write(granted, folders, home) -> bool:
+    if granted is None:
+        return False
+    places = []
+    for item in granted:
+        name, _colon, mode = item.lstrip("!").partition(":")
+        writes = not item.startswith("!") and mode != "ro"
+        if name == "host":
+            places += [("/", writes), ("/run/media", writes), *((path, False) for path in NOT_ON_THE_HOST)]
+        elif name in ("home", "~"):
+            places.append((str(home), writes))
+        elif name.startswith("~/"):
+            places.append((f"{home}{name[1:]}", writes))
+        elif name.startswith("/"):
+            places.append((name, writes))
+    places.append((f"{home}/.var/app/{XEMU_FLATPAK}", True))
+    places.sort(key=lambda place: len(place[0].rstrip("/")))
+    for folder in folders:
+        writable = False
+        for path, writes in places:
+            if f"{folder}/".startswith(path.rstrip("/") + "/"):
+                writable = writes
+        if not writable:
+            return False
+    return True
+
+
 def compose_launch_options(original: str, args: str) -> str:
     original = original or ""
     if "%command%" in original:

@@ -107,6 +107,8 @@ export function fixStepLabel(language: LanguageCode, step: FixStep): string {
             return t(language, "Turn On Play Through Emulator Shortcuts");
         case "setup_streaming":
             return t(language, "Set Up Streaming");
+        case "install_drive":
+            return t(language, "Download a Hard Drive Image for {{emulator}}", { emulator: name });
         case "pick_game_file":
             return step.path
                 ? t(language, "Check {{file}}", { file: step.path.slice(step.path.lastIndexOf("/") + 1) })
@@ -141,6 +143,8 @@ function fixDoneLine(language: LanguageCode, step: FixStep): string {
             return t(language, "Play Through Emulator Shortcuts was turned on.");
         case "setup_streaming":
             return t(language, "Streaming was set up.");
+        case "install_drive":
+            return t(language, "The hard drive image was downloaded.");
         case "pick_game_file":
             return t(language, "The game's file was found.");
     }
@@ -177,6 +181,8 @@ function missingLine(language: LanguageCode, step: FixStep, gate: string, detail
             return t(language, "{{emulator}} isn't the host's version", { emulator: name });
         case "setup_streaming":
             return t(language, "Streaming isn't set up yet");
+        case "install_drive":
+            return gateText(language, "link", gate, detail);
         case "pick_game_file":
             if (gate === "rom_missing") {
                 return detail.picked
