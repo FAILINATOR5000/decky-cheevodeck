@@ -8800,6 +8800,12 @@ class MultiplayerService:
         self._announce()
         return {"ok": True, **self._guest_view(joined)}
 
+    async def first_status(self) -> None:
+        joined = self._joined
+        deadline = time.monotonic() + HANDSHAKE_SECONDS
+        while joined is not None and self._joined is joined and joined["status"] is None and time.monotonic() < deadline:
+            await asyncio.sleep(0.1)
+
     def set_ready(self, ready: bool, reason: str = "") -> dict:
         joined = self._joined
         if joined is None:
@@ -8810,7 +8816,9 @@ class MultiplayerService:
         if ready:
             late = (status is not None and status["state"] == "playing" and _drop_in(joined["row"])
                     and not status["start"] and not joined["launched"])
-            if status is None or (status["state"] != "lobby" and not late):
+            if status is None:
+                return {"ok": False, "error": ERROR_NOT_READY}
+            if status["state"] != "lobby" and not late:
                 return {"ok": False, "error": ERROR_NOT_LOBBY}
             if joined["local"] is None:
                 return {"ok": False, "error": ERROR_GATE, "gate": joined["reason"], "detail": joined["detail"]}
