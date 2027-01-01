@@ -277,6 +277,10 @@ def _retitle(entry: dict, rom_titles) -> None:
     title, tags = rom_titles.title_and_tags(name)
     if entry.get("discs"):
         tags = [tag for tag in tags if tag[0] != "disc"]
+    if entry["systemId"] == cheevo_check_systems.XBOX:
+        for item in entry["files"]:
+            _title, own = rom_titles.title_and_tags(rom_titles.title_source(os.path.basename(item["path"])))
+            tags = [tag for tag in tags if tag in own]
     entry["name"] = name
     entry["title"] = title
     entry["tags"] = [list(tag) for tag in tags]

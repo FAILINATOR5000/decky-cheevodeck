@@ -38,6 +38,7 @@ import rom_headers
 import rtc_formats
 import steam_shortcuts
 import subprocess_util
+import xbox_titles
 import xemu_files
 from cheevo_check_systems import RAW_DISC_EXTENSIONS, by_console_id, hashes_the_name, is_arcade_device
 from multiplayer_game_options_store import VERSION_HASH, MultiplayerGameOptionsStore, clean_option
@@ -655,6 +656,7 @@ class MultiplayerService:
         self._code_memo = {}
         self._code_failed = {}
         self._n3ds_memo = {}
+        self._xbox_memo = {}
         self._dolphin_skipped = False
         self._cable_memo = {}
         self._appimage_versions = {}
@@ -2506,9 +2508,14 @@ class MultiplayerService:
         if game["systemId"] in disc_sets.SYSTEMS:
             found = disc_sets.releases(on_disk)
         else:
+            xbox = game["systemId"] == XBOX_SYSTEM
             groups = {}
             for entry in on_disk:
-                groups.setdefault(disc_sets.file_key(entry), []).append(entry)
+                key = self._xbox_version(entry["real"]) if xbox else ""
+                groups.setdefault(key or disc_sets.file_key(entry), []).append(entry)
+            if xbox:
+                for entries in groups.values():
+                    entries.sort(key=lambda entry: _file_size(entry["real"]))
             found = [{"key": key, "name": "", "entries": entries, "discs": []} for key, entries in groups.items()]
         copies = {}
         for entry in on_disk:
@@ -2524,6 +2531,19 @@ class MultiplayerService:
             "discs": [(position, same[0]) for position, same in discs],
             "lettered": False,
         }]
+
+    def _xbox_version(self, path: str) -> str:
+        try:
+            st = os.stat(path)
+        except OSError:
+            return ""
+        key = (path, st.st_mtime_ns, st.st_size)
+        if key in self._xbox_memo:
+            return self._xbox_memo[key]
+        version = xbox_titles.version_key(path)
+        if version:
+            self._xbox_memo[key] = version
+        return version
 
     def _active_version(self, game_id: int, game: dict):
         versions = self._game_versions(game)
@@ -2605,7 +2625,7 @@ class MultiplayerService:
         return entries[index]
 
     def _disc_ordered(self, game: dict, versions: list) -> dict:
-        if len(versions) != 1 or game["systemId"] not in disc_sets.SYSTEMS:
+        if len(versions) != 1 or game["systemId"] not in (*disc_sets.SYSTEMS, XBOX_SYSTEM):
             return game
         order = {id(entry): at for at, entry in enumerate(versions[0][1])}
         paths = sorted(game["paths"], key=lambda entry: order.get(id(entry), len(order)))
@@ -2713,6 +2733,8 @@ class MultiplayerService:
                 "playlist": playlist,
                 "m3uCapable": bool(starts) and self._takes_playlist(own),
             })
+        if game["systemId"] == XBOX_SYSTEM:
+            _tell_apart(rows, [release["entries"][0]["path"] for release in releases])
         active = route.get("version", key) if route is not None else key
         current = next((each for each in releases if each["key"] == active), None)
         current_discs = self._launch_discs(game, current["entries"]) if current is not None else None
@@ -11413,6 +11435,25 @@ def _split_disc(choice):
     disc = raw if isinstance(raw, str) and 0 < len(raw) <= 4 and raw.isalnum() else None
     rest = {key: value for key, value in choice.items() if key != "disc"}
     return disc, rest or None
+
+
+def _file_size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def _tell_apart(rows: list, paths: list) -> None:
+    names = [row["name"] for row in rows]
+    alike = {}
+    for row, path in zip(rows, paths, strict=True):
+        if names.count(row["name"]) >= 2:
+            alike.setdefault(row["name"], []).append((row, path))
+    for same in alike.values():
+        above = os.path.commonpath([os.path.dirname(path) for _row, path in same])
+        for row, path in same:
+            row["name"] = os.path.relpath(path, above)
 
 
 def _version_key(versions: list, wanted):

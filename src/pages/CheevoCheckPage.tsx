@@ -1128,7 +1128,7 @@ function phaseLine(progress: CheevoCheckScanProgress, language: LanguageCode): s
 
 function titleFromFilename(file: string): string {
     const dot = file.lastIndexOf(".");
-    const stem = dot > 0 ? file.slice(0, dot) : file;
+    const stem = (dot > 0 ? file.slice(0, dot) : file).replace(/\.xiso$/i, "");
     const cleaned = stem
         .replace(/[([][^)\]]*[)\]]/g, " ")
         .replace(/_+/g, " ")
@@ -1213,6 +1213,9 @@ function verifyReasonKey(reason: string): string {
     if (reason === "rebuilt") {
         return "This is a rebuilt copy — the same game, repacked smaller with the disc's empty space removed. Very common, and it plays exactly the same, but Redump lists the original full-size dump so a rebuilt one can never match it.";
     }
+    if (reason === "cut_short") {
+        return "This copy is incomplete. Some of the game's files are missing from the end of it, usually because a download or a copy stopped partway. Get a new copy.";
+    }
     if (reason === "no_reference") {
         return "No-Intro, Redump and TOSEC don't cover this system, so there's nothing to check against. This says nothing about the file.";
     }
@@ -1252,6 +1255,9 @@ function failReasonKey(reason: string): string {
     }
     if (reason === "compressed") {
         return "Eden can't run this kind of compressed dump. Compress it in blocks, or use an .nsp or .xci.";
+    }
+    if (reason === "not_xbox") {
+        return "This isn't an original Xbox game. If it belongs to another system, move it to that system's folder and scan again.";
     }
     return "Couldn't read this file. It may be a bad dump.";
 }

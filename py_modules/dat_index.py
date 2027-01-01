@@ -116,6 +116,9 @@ class Index:
                 return entry
         return None
 
+    def has_size(self, size) -> bool:
+        return any(entry.size == size for entry in self._by_crc.values())
+
     def claims(self, name, size):
         """The release a file of this name and this exact size claims to be.
 

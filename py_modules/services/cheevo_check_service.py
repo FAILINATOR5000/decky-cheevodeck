@@ -39,6 +39,7 @@ import rom_headers
 import subprocess_util
 import switch_container
 import switch_titles
+import xbox_titles
 
 from dolphin_ini import DOLPHIN_FLATPAK_APP_ID
 from non_ra_index_store import held_ids, held_paths
@@ -91,9 +92,10 @@ FAILED_ARCHIVE = "archive"
 FAILED_ENCRYPTED = "encrypted"
 FAILED_NO_TITLE_ID = "no_title_id"
 FAILED_COMPRESSED = "compressed"
+FAILED_NOT_XBOX = "not_xbox"
 FAILED_MARKERS = (
     FAILED_UNREADABLE, FAILED_AMBIGUOUS, FAILED_NO_SPACE, FAILED_ARCHIVE, FAILED_ENCRYPTED, FAILED_NO_TITLE_ID,
-    FAILED_COMPRESSED,
+    FAILED_COMPRESSED, FAILED_NOT_XBOX,
 )
 
 PASS_THROUGH = "passthrough"
@@ -124,9 +126,10 @@ VERIFY_SIGNATURE = "signature"
 VERIFY_DISCS_OFF = "discs_off"
 VERIFY_CARTS_OFF = "carts_off"
 VERIFY_REBUILT = "rebuilt"
+VERIFY_CUT_SHORT = "cut_short"
 
 DISC_EXTENSIONS = frozenset((
-    ".chd", ".rvz", ".wbfs", ".gcz", ".ciso", ".wia", ".nkit", ".iso", ".gcm", ".cdi", ".gdi",
+    ".chd", ".rvz", ".wbfs", ".gcz", ".ciso", ".wia", ".nkit", ".iso", ".xiso", ".gcm", ".cdi", ".gdi",
 ))
 
 CART_IMAGE_EXTENSIONS = frozenset((".3ds", ".cci", ".cxi", ".xci", ".nsp", ".xcz", ".nsz"))
@@ -135,7 +138,7 @@ _ARCADE_SET_DISC_EXTENSIONS = frozenset((".chd", ".gdi", ".cue", ".iso"))
 
 _CHD_MAGIC = b"MComprHD"
 
-VERIFY_URGENT_REASONS = (VERIFY_READ_FAILED, VERIFY_CHD_EXTRACT_FAILED)
+VERIFY_URGENT_REASONS = (VERIFY_READ_FAILED, VERIFY_CHD_EXTRACT_FAILED, VERIFY_CUT_SHORT)
 
 VERIFY_SPEED_FACTORS = {"full": 0.0, "balanced": 1.0, "gentle": 3.0}
 
@@ -596,7 +599,7 @@ class CheevoCheckService:
             if data is None or data.get("partial"):
                 return ABORT_NO_DATA
             stored = {key: entry for key, entry in data["consoles"].items() if to_int(key, 0) in wanted}
-            stored.update({key: {} for key in systems.OUTSIDE_RA})
+            stored.update({str(console_id): {} for console_id in systems.OWN_NAMES})
             missing = sorted(cid for cid in asked_for if str(cid) not in stored)
             candidates = self._drop_unknown_consoles(candidates, stored)
             if not candidates:
@@ -609,8 +612,8 @@ class CheevoCheckService:
             )
         else:
             fetch_started = time.monotonic()
-            wanted = {cid for cid in wanted if not systems.outside_ra(cid)}
-            extra = {cid for cid in extra if not systems.outside_ra(cid)}
+            wanted -= systems.OWN_NAMES
+            extra -= systems.OWN_NAMES
             fetched = self._fetch(sorted(wanted) + sorted(extra), web_api_key, optional=extra)
             self._debug(
                 "phase fetch: %.1fs for %d console(s)",
@@ -624,7 +627,7 @@ class CheevoCheckService:
                 self._store.save_ra_data(fetched, complete=True)
             data_built_at = int(time.time())
             stored = {key: entry for key, entry in fetched.items() if int(key) in wanted}
-            stored.update({key: {} for key in systems.OUTSIDE_RA})
+            stored.update({str(console_id): {} for console_id in systems.OWN_NAMES})
             missing = []
 
         candidates = self._add_console_fallbacks(candidates, stored)
@@ -1104,7 +1107,7 @@ class CheevoCheckService:
             return {"ok": True, "cancelled": True}
         stored = None
         if offline:
-            stored = self._store.ra_data_consoles() | systems.OUTSIDE_RA
+            stored = self._store.ra_data_consoles() | {str(console_id) for console_id in systems.OWN_NAMES}
         rows = self._preview_rows(root, found, stored)
         decky.logger.info(
             "cheevocheck: prescan of %s: %d row(s) from %d folder(s) in %.2fs",
@@ -1403,7 +1406,8 @@ class CheevoCheckService:
         kept = []
         for candidate in candidates:
             usable = tuple(s for s in candidate["systems"] if str(s.console_id) in stored)
-            if usable:
+            only_xbox = [s.console_id for s in usable] == [systems.XBOX] and usable != candidate["systems"]
+            if usable and not (only_xbox and xbox_titles.read_disc(candidate["path"]) is None):
                 kept.append({**candidate, "systems": usable})
         return kept
 
@@ -1627,6 +1631,9 @@ class CheevoCheckService:
         if console_id == systems.NINTENDO_SWITCH:
             yield from self._switch_games(group)
             return
+        if console_id == systems.XBOX:
+            yield from self._xbox_games(group)
+            return
         direct = []
 
         for candidate in group:
@@ -1672,6 +1679,13 @@ class CheevoCheckService:
                 return
             found = switch_titles.game_in(candidate["path"], cipher)
             yield candidate, answers.get(found, found)
+
+    def _xbox_games(self, group: list):
+        for candidate in group:
+            if self._cancel.is_set():
+                return
+            game = xbox_titles.read_disc(candidate["path"])
+            yield candidate, xbox_titles.seed_of(game) if game is not None else None
 
     def _hash_compressed_3ds(self, path: Path):
         start = rom_headers.z3ds_start(path)
@@ -2814,7 +2828,8 @@ class CheevoCheckService:
                 skipped_dolphin += 1
                 continue
             if digest is None:
-                failed.append({**row, "reason": FAILED_UNREADABLE})
+                other = system.console_id == systems.XBOX and xbox_titles.is_other_disc(item["path"])
+                failed.append({**row, "reason": FAILED_NOT_XBOX if other else FAILED_UNREADABLE})
                 continue
             if digest in FAILED_MARKERS:
                 failed.append({**row, "reason": digest})
@@ -3266,11 +3281,20 @@ class CheevoCheckService:
             return self._verify_chd(path, row)
         if system.needs_dolphin and suffix not in systems.RAW_DISC_EXTENSIONS:
             return self._verify_dolphin(path, row)
+        if system.console_id == systems.XBOX and not self._index_for(system).has_size(row["size"]):
+            return self._verify_repacked_xbox(path, row)
 
         crc = self._file_crc(path, speed)
         if crc is None:
             return VERIFY_READ_FAILED
         return (crc, path.name, row["size"])
+
+    def _verify_repacked_xbox(self, path: Path, row: dict):
+        try:
+            cut = xbox_titles.cut_short(path)
+        except OSError:
+            return VERIFY_READ_FAILED
+        return VERIFY_CUT_SHORT if cut else ("", path.name, row["size"])
 
     def _file_crc(self, path: Path, speed: float, limit=None):
         """CRC32 of a file, or of its first ``limit`` bytes.

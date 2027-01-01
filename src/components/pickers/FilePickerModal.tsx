@@ -68,7 +68,7 @@ const NO_MOUNTS: MountEntry[] = [];
 const MOUNT_ICONS = { sd: FaSdCard, drive: FaHdd, share: FaNetworkWired };
 
 const ARCHIVE_EXTENSIONS = new Set([".zip", ".7z", ".rar", ".gz", ".bz2", ".xz", ".tar"]);
-const DISC_EXTENSIONS = new Set([".chd", ".iso", ".cue", ".bin", ".gdi", ".cdi", ".img", ".mdf", ".nrg", ".ccd"]);
+const DISC_EXTENSIONS = new Set([".chd", ".iso", ".xiso", ".cue", ".bin", ".gdi", ".cdi", ".img", ".mdf", ".nrg", ".ccd"]);
 const ROM_EXTENSIONS = new Set([
     ".nes", ".sfc", ".smc", ".gb", ".gbc", ".gba", ".n64", ".z64", ".v64", ".nds", ".3ds", ".nsp", ".xci", ".nsz", ".xcz",
     ".gcm", ".rvz", ".wbfs", ".md", ".gen", ".sms", ".gg", ".pce", ".ws", ".wsc", ".a26",

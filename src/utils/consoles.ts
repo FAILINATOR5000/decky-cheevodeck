@@ -29,6 +29,8 @@ const CONSOLE_RELEASE_YEARS: Record<string, number> = {
     "PlayStation 2": 2000,
     "PlayStation Portable": 2004,
 
+    "Xbox": 2001,
+
     "PC Engine/TurboGrafx-16": 1987,
     "PC Engine CD/TurboGrafx-CD": 1988,
     "PC-8000/8800": 1981,
@@ -115,6 +117,8 @@ export const GAMEFAQS_PLATFORM_SLUGS: Record<string, string> = {
     "PlayStation 2": "ps2",
     "PlayStation Portable": "psp",
 
+    "Xbox": "xbox",
+
     "PC Engine/TurboGrafx-16": "turbografx16",
     "PC Engine CD/TurboGrafx-CD": "turbografxcd",
     "PC-FX": "pcfx",
@@ -164,6 +168,8 @@ const CONSOLE_MAKERS: Record<string, string> = {
     "PlayStation": "Sony",
     "PlayStation 2": "Sony",
     "PlayStation Portable": "Sony",
+
+    "Xbox": "Microsoft",
 
     "PC Engine/TurboGrafx-16": "NEC",
     "PC Engine CD/TurboGrafx-CD": "NEC",

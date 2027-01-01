@@ -4,7 +4,7 @@ import time
 import decky
 import es_de_log
 
-from cheevo_check_systems import by_console_id, outside_ra
+from cheevo_check_systems import OWN_NAMES, by_console_id, outside_ra
 from es_de_library import EsDeLibrary
 from non_ra_index_store import held_ids, picked_entry
 from recent_games_store import newest_played
@@ -417,7 +417,7 @@ class GamesAchievementsMixin(PluginContext):
         cached = self.cache_store.load_payload().get("payload") or {}
         if cached.get("gameId") == answer and to_int(cached.get("consoleId"), 0) != console_id:
             return False
-        if (console_id, answer) in self._promote_tried or not self._may_be_new_game(answer, console_id):
+        if console_id in OWN_NAMES or (console_id, answer) in self._promote_tried or not self._may_be_new_game(answer, console_id):
             return False
         return self._learn_console_games(console_id, answer, web_api_key, "promote", learned)
 

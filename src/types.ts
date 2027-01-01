@@ -102,7 +102,7 @@ export type SmbSharePayload = {
     softMount?: boolean;
 };
 
-type CheevoCheckFailReason = "unreadable" | "ambiguous" | "no_space" | "archive" | "encrypted" | "no_title_id" | "compressed";
+type CheevoCheckFailReason = "unreadable" | "ambiguous" | "no_space" | "archive" | "encrypted" | "no_title_id" | "compressed" | "not_xbox";
 
 // Cheevo Check
 export type CheevoCheckRow = {
@@ -156,7 +156,8 @@ type CheevoCheckVerifyReason =
     | "signature"
     | "discs_off"
     | "carts_off"
-    | "rebuilt";
+    | "rebuilt"
+    | "cut_short";
 
 export type CheevoCheckVerifySpeed = "full" | "balanced" | "gentle";
 

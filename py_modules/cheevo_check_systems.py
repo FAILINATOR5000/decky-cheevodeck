@@ -366,6 +366,14 @@ SYSTEMS = (
            dat_key="3do",
            dat_files=(("redump", "The 3DO Company - 3DO.dat"),),
     ),
+    System(22, "XBOX", "Xbox",
+           folders=("xbox", "microsoftxbox"),
+           extensions=(".iso", ".xiso"),
+           dat_key="xbox",
+           dat_files=(("redump", "Microsoft - Xbox.dat"),),
+           own_files=True,
+           id_method="xbox",
+    ),
     System(44, "CV", "ColecoVision",
            folders=("coleco", "colecovision"),
            extensions=(".col",),
@@ -492,11 +500,6 @@ VERIFY_ONLY_SYSTEMS = (
            extensions=(".iso",),
            dat_key="ps3",
            dat_files=(("redump", "Sony - PlayStation 3.dat"),)),
-    System(0, "XBOX", "Xbox",
-           folders=("xbox", "microsoftxbox"),
-           extensions=(".iso", ".xiso"),
-           dat_key="xbox",
-           dat_files=(("redump", "Microsoft - Xbox.dat"),)),
     System(0, "X360", "Xbox 360",
            folders=("xbox360", "microsoftxbox360"),
            extensions=(".iso", ".xiso"),
@@ -518,12 +521,13 @@ UNSUPPORTED_FOLDERS = frozenset(_fold(name) for name in (
     "amiga", "amigacd32", "atarist", "atari5200", "c64", "commodore64", "vic20",
     "cdimono1", "cdi", "philipscdi", "dos", "msdos", "fmtowns",
     "ngage", "oric", "pc98", "pc9800", "pc6000", "segapico", "ti83", "tic80",
-    "x1", "x68000", "xbox", "xbox360", "zeebo", "zx81", "zxspectrum", "wiiu",
+    "x1", "x68000", "xbox360", "zeebo", "zx81", "zxspectrum", "wiiu",
     "ps3", "playstation3", "psvita", "vita", "playstationvita",
 ))
 
 ARCADE = 27
 NINTENDO_3DS = 62
+XBOX = 22
 ARCADE_DEVICE_SETS = frozenset((
     "neogeo", "aes", "neocd", "neocdz", "pgm", "qsound", "naomi", "naomi2", "naomigd", "hod2bios", "f355bios",
     "airlbios", "awbios", "atarisy1", "stvbios", "decocass", "isgsm", "midssio", "nmk004", "skns", "ym2608", "cchip",
@@ -563,6 +567,7 @@ ROM_EXTENSIONS = frozenset(_BY_EXTENSION)
 
 _OWN_FILES = frozenset(
     extension for system in SYSTEMS if system.own_files for extension in system.extensions
+    if len(_BY_EXTENSION[extension]) == 1
 )
 ARCHIVED_ROM_EXTENSIONS = ROM_EXTENSIONS - _OWN_FILES
 
@@ -669,7 +674,7 @@ def describe_systems() -> str:
             lines.append("  Note:          needs Dolphin installed for anything but .iso/.gcm")
         if system.console_id <= 0:
             lines.append("  Note:          Dump Check only — RetroAchievements has no sets for this")
-        elif outside_ra(system.console_id):
+        elif system.console_id in OWN_NAMES:
             lines.append("  Note:          RetroAchievements has no sets for this")
         lines.append("")
     return "\n".join(lines).rstrip()
@@ -696,7 +701,7 @@ def describe_verification() -> str:
             reference = "not needed — the dump checks itself"
         else:
             reference = "none published"
-        if system.console_id <= 0 or outside_ra(system.console_id):
+        if system.console_id <= 0 or system.console_id in OWN_NAMES:
             covers = "no RetroAchievements sets"
         elif system.ra_hash == "full":
             covers = "the whole file"
@@ -734,7 +739,7 @@ def outside_ra(console_id) -> bool:
     return console_id >= FIRST_OWN_NUMBER
 
 
-OUTSIDE_RA = frozenset(str(system.console_id) for system in SYSTEMS if outside_ra(system.console_id))
+OWN_NAMES = frozenset(system.console_id for system in SYSTEMS if system.id_method != "ra")
 
 
 def by_console_id(console_id):
