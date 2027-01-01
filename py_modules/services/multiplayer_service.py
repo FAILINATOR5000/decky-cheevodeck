@@ -3280,10 +3280,6 @@ class MultiplayerService:
         wanted = {key: value for key, value in changes.items() if key in ROOM_OPTION_KEYS}
         return {"ok": self._game_options.set(game_id, wanted)}
 
-    def forget_game_options(self, ulid) -> None:
-        self._game_options.remove_account(ulid)
-        self._version_gen += 1
-
     def port_game_options(self, ulid: str, old: int, new: int) -> str:
         moved = self._game_options.port_game(ulid, old, new)
         if moved != "none":

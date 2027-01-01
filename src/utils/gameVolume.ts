@@ -377,19 +377,6 @@ async function loadLevels(forKey: string, forGame: number) {
     reconcile();
 }
 
-export function reloadRoomVolumes() {
-    if (saveTimer !== null) {
-        window.clearTimeout(saveTimer);
-        saveTimer = null;
-    }
-    if (key) {
-        loading = true;
-        incomingMoved = false;
-        duckMoved = false;
-        void loadLevels(key, game);
-    }
-}
-
 function onOutputChanged(payload: { reason?: string }) {
     if (payload?.reason !== "output" || !key) {
         return;

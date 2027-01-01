@@ -1,5 +1,4 @@
 import os
-import shutil
 import threading
 from pathlib import Path
 
@@ -148,18 +147,6 @@ class SaveBackupSettingsStore:
                                      type(e).__name__)
                 return None
             return bool(off)
-
-    def remove_account(self, ulid) -> None:
-        if not is_ulid(ulid):
-            return
-        folder = self._root / ulid
-        with self._lock:
-            try:
-                if folder.is_dir() and not folder.is_symlink():
-                    shutil.rmtree(folder)
-            except OSError as e:
-                decky.logger.warning("save backups: couldn't remove the account's backup settings (%s)",
-                                     type(e).__name__)
 
     def port_game(self, ulid: str, old: int, new: int) -> str:
         source = self._root / ulid / f"{old}.json"

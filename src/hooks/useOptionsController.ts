@@ -368,7 +368,6 @@ import { openShortcutActionPicker } from "../components/options/ShortcutActionPi
 import { knownSectionIds, OPTIONS_SECTIONS, type OptionsSectionId } from "../components/options/optionsSections";
 import { applyFrontendSettings } from "../utils/frontendSettings";
 import { setVoiceSettings } from "../utils/voiceChat";
-import { reloadRoomVolumes } from "../utils/gameVolume";
 import { forgetEsDeInfo } from "./useEsDeInfo";
 import { clearActivityMonths } from "../utils/activityCache";
 import { showToastAfter } from "../utils/delayedToast";
@@ -1668,7 +1667,6 @@ export function buildOptionsController({
         setError(null);
         try {
             const result = await resetOptionSettings();
-            reloadRoomVolumes();
             forgetEsDeInfo();
             if (!mountedRef.current) {
                 return;

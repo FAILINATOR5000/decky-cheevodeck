@@ -160,17 +160,6 @@ class MultiplayerVolumesStore:
             games[str(game_id)] = row
             return self._save(games, nra)
 
-    def clear(self) -> None:
-        with self._lock:
-            try:
-                self._path().unlink(missing_ok=True)
-            except OSError as e:
-                decky.logger.warning("multiplayer: couldn't clear the room volumes (%s)", type(e).__name__)
-            try:
-                self._nra_path().unlink(missing_ok=True)
-            except OSError as e:
-                decky.logger.warning("multiplayer: couldn't clear the room volumes (%s)", type(e).__name__)
-
     def port_ids(self, base: Path, mapping: dict) -> str:
         main, sidecar = base / FILENAME, base / NRA_FILENAME
         if not is_ulid(base.name) or not is_real_dir(base):
