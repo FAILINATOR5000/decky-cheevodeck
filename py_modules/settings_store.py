@@ -631,6 +631,7 @@ _KNOBS = (
     Knob("memoriesPerPage", default=32, normalize=True),
     Knob("memoriesVideo", default=True, normalize=True, read=READ_BOOL),
     Knob("memoriesVideoPath", default="", reset=False, normalize=True),
+    Knob("xboxSavesPath", default="", reset=False, normalize=True, ship=False),
     Knob("memoriesDeleteSteamClip", default=False, normalize=True, read=READ_BOOL),
     Knob("memoriesRemux", default=True, normalize=True, read=READ_BOOL),
     Knob("memoriesMuted", default=False, normalize=True, read=READ_BOOL),
@@ -1692,6 +1693,9 @@ class SettingsStore:
         cfg = self._update_config("memoriesVideoPath", _clean_video_path(value))
 
         return self.get_memories_video_path(cfg)
+
+    def update_xbox_saves_path(self, value) -> str:
+        return self.get_xbox_saves_path(self._update_config("xboxSavesPath", _clean_video_path(value)))
 
     def update_memories_delete_steam_clip(self, value: bool) -> bool:
         cfg = self._update_config("memoriesDeleteSteamClip", bool(value))
@@ -5270,6 +5274,9 @@ class SettingsStore:
         directory whose meaning depends on the backend's working directory.
         """
         return _clean_video_path(cfg.get("memoriesVideoPath", ""))
+
+    def get_xbox_saves_path(self, cfg: dict) -> str:
+        return _clean_video_path(cfg.get("xboxSavesPath", ""))
 
     def get_memories_delete_steam_clip(self, cfg: dict) -> bool:
         return bool(cfg.get("memoriesDeleteSteamClip", False))

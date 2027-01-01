@@ -15,6 +15,7 @@ import { problemText } from "./multiplayerProblems";
 import { logMultiplayer } from "./multiplayerRoomState";
 import { anyGameRunning, launchInFlight, playGame } from "./multiplayerSession";
 import { focusOurPlugin, quickAccessIsHidden } from "./quickAccess";
+import { savesReady } from "./saveFolder";
 import { runningAppId } from "./steam/runningApp";
 
 const EXIT_WAIT_MS = 10000;
@@ -148,6 +149,13 @@ export async function chooseVersion(language: LanguageCode, gameId: number, info
     return hash;
 }
 
+async function folderSettled(language: LanguageCode, gameId: number, info: PlayInfo, choice: PlayChoice): Promise<boolean> {
+    if (info.kind !== "xemu" || anyGameRunning() || launchInFlight()) {
+        return true;
+    }
+    return savesReady(language, gameId, choice);
+}
+
 function pickChoice(pick: PlayPick | null | "saved", version = "", disc = ""): PlayChoice {
     if (!version) {
         return pick === "saved" ? null : pick ?? {};
@@ -165,6 +173,9 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
         return;
     }
     if (version === undefined) {
+        if (!(await folderSettled(language, gameId, info, null))) {
+            return;
+        }
         before?.();
         launchGame(language, gameId, info.appid, info.fallback, null, info.kind ?? "", info.coreGameId ?? null);
         return;
@@ -179,6 +190,9 @@ export async function playChosen(language: LanguageCode, gameId: number, info: P
                 oweQuickAccessReturn();
             }
             showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
+            return;
+        }
+        if (!(await folderSettled(language, gameId, picked, choice))) {
             return;
         }
         before?.();
@@ -199,6 +213,9 @@ export async function launchPick(language: LanguageCode, gameId: number, pick: P
         const picked = await multiplayerPlayInfo(gameId, choice, "", baseId);
         if (!picked.launchable) {
             showMultiplayerProblem(language, "Couldn't Start", problemText(language, picked.gate ?? "launch_failed", picked.detail));
+            return;
+        }
+        if (!(await folderSettled(language, gameId, picked, choice))) {
             return;
         }
         launchGame(language, gameId, picked.appid, picked.fallback, choice, picked.kind ?? "", picked.coreGameId ?? null);

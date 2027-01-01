@@ -54,6 +54,7 @@ import {
     subscribeMultiplayerSession
 } from "../utils/multiplayerSession";
 import { logMultiplayer, pressMultiplayerReady, subscribeMultiplayerRoom } from "../utils/multiplayerRoomState";
+import { savesReady } from "../utils/saveFolder";
 import { refreshStreamStatus, useStreamSetup } from "../utils/streamPlay";
 import { useEmulatorJobsFinished } from "../utils/emulatorJobs";
 import { useFixPlan, type FixAnswer } from "../utils/fixPlan";
@@ -818,7 +819,15 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         return run("Couldn't Start", () => launchMultiplayer(appid, hardcore));
     }
 
-    function start() {
+    function folderSettled() {
+        const emulator = hosted ? hosted.emulator : joined?.local?.emulator;
+        return emulator === "xemu" ? savesReady(getCurrentLanguage(), gameId ?? 0, null, true) : Promise.resolve(true);
+    }
+
+    async function start() {
+        if (!(await folderSettled())) {
+            return false;
+        }
         const roomId = hosted?.id ?? "";
         return run("Couldn't Start", async () => {
             const result = await startMultiplayerRound();
@@ -829,7 +838,10 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         });
     }
 
-    function joinLate() {
+    async function joinLate() {
+        if (!(await folderSettled())) {
+            return false;
+        }
         return run("Couldn't Start", async () => {
             const result = await pressMultiplayerReady(true, "", false);
             if (!result.ok) {
@@ -851,11 +863,14 @@ export function useMultiplayerController({ isActive }: { isActive: boolean }) {
         });
     }
 
-    function toggleReady() {
+    async function toggleReady() {
         if (!joined) {
-            return Promise.resolve(false);
+            return false;
         }
         const next = !joined.ready;
+        if (next && !(await folderSettled())) {
+            return false;
+        }
         return run("Couldn't Start", () => pressMultiplayerReady(next));
     }
 

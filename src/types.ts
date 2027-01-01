@@ -3706,7 +3706,8 @@ export type DolphinSyncHotkey = {
     clash: string[];
 };
 
-export type SaveBackupReason = "launch" | "couch" | "link" | "stream" | "end" | "mid" | "wii-copy-back" | "restore" | "rtc";
+export type SaveBackupReason = "launch" | "couch" | "link" | "stream" | "end" | "mid" | "wii-copy-back" | "restore" | "rtc"
+    | "folder" | "folder-copy";
 
 export type SaveBackupsInfo = {
     ok: boolean;
@@ -3722,6 +3723,22 @@ export type SaveBackupsInfo = {
     running?: boolean;
     restoring?: boolean;
     drive?: { needed: number; free: number } | null;
+    folder?: SaveFolderInfo | null;
+};
+
+export type SaveFolderInfo = { path: string; there: boolean; on: boolean };
+
+export type SaveFolderAnswer = "folder" | "mine" | "skip";
+
+export type SaveFolderQuestion = {
+    ask: "both" | "mixed" | "planted" | "coming" | "unusable" | "newer" | "failed";
+    answers: SaveFolderAnswer[];
+    game: string;
+    why?: string;
+    path?: string;
+    folderAt?: number;
+    mineAt?: number;
+    kept?: boolean;
 };
 
 export type MultiplayerGuestGame = { gameId: number; title: string; systemId: number; system: string; imageIcon: string; tags?: string[] };

@@ -132,6 +132,7 @@ import type {
     ResumeState,
     ResumeStateResponse,
     SaveBackupsInfo,
+    SaveFolderQuestion,
     SaveDefaultNoteColorResponse,
     SaveTrackedNoteResponse,
     SaveTrackedCollapsedTagsResponse,
@@ -1351,9 +1352,15 @@ export const dolphinMappingPlayStarted = callable<
 export const saveBackupsInfo = callable<[number], SaveBackupsInfo>("save_backups_info");
 export const saveBackupsRestore = callable<[number, string], { ok: boolean; error?: string }>("save_backups_restore");
 export const saveBackupsClear = callable<[number], { ok: boolean }>("save_backups_clear");
-export const saveBackupsSetGame = callable<[number, number | null, boolean | null], { ok: boolean; interval?: number; off?: boolean }>(
-    "save_backups_set_game"
-);
+export const saveBackupsSetGame = callable<
+    [number, number | null, boolean | null, boolean | null],
+    { ok: boolean; interval?: number; off?: boolean; folder?: boolean }
+>("save_backups_set_game");
+export const saveFolderChoose = callable<[string], { ok: boolean; error?: string }>("save_folder_choose");
+export const saveFolderCheck = callable<
+    [number, PlayChoice, boolean, string, string],
+    { ok: boolean } & ({ ask?: undefined; key?: undefined } | (SaveFolderQuestion & { key: string }))
+>("save_folder_check");
 export const saveBackupsSetConsole = callable<[number, boolean], { ok: boolean; consoleOff: boolean }>("save_backups_set_console");
 export const multiplayerCouchChoices = callable<[number], CouchChoices>("multiplayer_couch_choices");
 export type PlayInstallRow = { kind: EmulatorKind; via: "flatpak" | "appimage"; label: string; name: string; noAchievements: boolean }

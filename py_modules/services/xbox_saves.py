@@ -56,23 +56,44 @@ def _saves(handle, title: str) -> dict:
     return found
 
 
-def _source(path, title: str, found: dict) -> list:
-    files = {name: data for name, (_attributes, _times, data) in sorted(found.items()) if data is not None}
-    if not any(data for name, data in files.items() if name not in ABOUT):
+def is_save(tree: dict) -> bool:
+    return any(data for name, (_attributes, _times, data) in tree.items() if name not in ABOUT)
+
+
+def sums(tree: dict) -> dict:
+    return {name: hashlib.sha1(data).hexdigest() for name, (_attributes, _times, data) in sorted(tree.items())
+            if data is not None}
+
+
+def checksum(files: dict) -> str:
+    summary = "".join(f"{name}\0{digest}\n" for name, digest in sorted(files.items()))
+    return hashlib.sha256(summary.encode("utf-8")).hexdigest()
+
+
+def marks_of(tree: dict) -> dict:
+    return {name: [attributes, times.hex()] for name, (attributes, times, _data) in tree.items()}
+
+
+def source(path, title: str, tree: dict) -> list:
+    if not is_save(tree):
         return []
-    summary = "".join(f"{name}\0{hashlib.sha1(data).hexdigest()}\n" for name, data in files.items())
-    return [{"path": str(path), "file": title, "kind": "folder", "files": files,
-             "dirs": [name for name, row in found.items() if row[2] is None],
-             "sha256": hashlib.sha256(summary.encode("utf-8")).hexdigest(),
-             "marks": {name: [attributes, times.hex()] for name, (attributes, times, _data) in found.items()}}]
+    return [{"path": str(path), "file": title, "kind": "folder",
+             "files": {name: row[2] for name, row in sorted(tree.items()) if row[2] is not None},
+             "dirs": [name for name, row in tree.items() if row[2] is None],
+             "sha256": checksum(sums(tree)),
+             "marks": marks_of(tree)}]
 
 
-def snapshot(target: dict, wait: bool = False, held: bool = False):
+def snapshot(target: dict, wait: bool = False, held: bool = False) -> list:
     path = target["paths"][0]
+    return source(path, target["title"], look(path, target["title"], wait, held) or {})
+
+
+def look(path, title: str, wait: bool = False, held: bool = False):
     try:
         real, handle = _open(path)
     except FileNotFoundError:
-        return []
+        return {}
     with handle:
         deadline = time.monotonic() + (CLOSE_SECONDS if wait else 0)
         while not held and _used(handle):
@@ -81,7 +102,7 @@ def snapshot(target: dict, wait: bool = False, held: bool = False):
             time.sleep(0.25)
         if not held:
             _try(os.unlink, _copy_of(real))
-        return _source(path, target["title"], _saves(handle, target["title"]))
+        return _saves(handle, title)
 
 
 def live(target: dict, flush):
@@ -97,7 +118,7 @@ def live(target: dict, flush):
         except BadDrive:
             found = None
         if found is not None and found == before:
-            return _source(path, target["title"], found)
+            return source(path, target["title"], found)
         before = found
     return None
 
@@ -106,6 +127,10 @@ def stored(root: Path, marks) -> dict:
     names = {name: wii_saves.read_plain(root / name) for name in wii_saves.contents(root)}
     for top, dirs, _files in os.walk(root):
         names.update({os.path.relpath(os.path.join(top, name), root): None for name in dirs})
+    return marked(names, marks)
+
+
+def marked(names: dict, marks) -> dict:
     marks = marks if isinstance(marks, dict) else {}
     tree = {}
     for name in sorted(names, key=list(marks).index if set(names) <= set(marks) else None):

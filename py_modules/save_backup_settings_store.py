@@ -23,7 +23,7 @@ FOLDER = "save_backup_settings"
 CONSOLES_FILE = "consoles.json"
 INTERVALS = (0, 5, 10, 15, 30, 60, 120)
 DEFAULT_INTERVAL = 60
-DEFAULTS = {"interval": DEFAULT_INTERVAL, "off": False}
+DEFAULTS = {"interval": DEFAULT_INTERVAL, "off": False, "folder": False}
 
 
 class SaveBackupSettingsStore:
@@ -59,6 +59,8 @@ class SaveBackupSettingsStore:
             kept["interval"] = raw["interval"]
         if raw.get("off") is True:
             kept["off"] = True
+        if raw.get("folder") is True:
+            kept["folder"] = True
         return kept
 
     def get(self, game_id: int) -> dict:
@@ -69,7 +71,7 @@ class SaveBackupSettingsStore:
         with self._lock:
             return {**DEFAULTS, **self._read(path)}
 
-    def set(self, game_id: int, *, interval=None, off=None):
+    def set(self, game_id: int, *, interval=None, off=None, folder=None):
         game_id = self.touch("backup_settings", game_id)
         path = self._path(game_id)
         if path is None or (interval is not None and (type(interval) is not int or interval not in INTERVALS)):
@@ -80,6 +82,8 @@ class SaveBackupSettingsStore:
                 row["interval"] = interval
             if off is not None:
                 row["off"] = bool(off)
+            if folder is not None:
+                row["folder"] = bool(folder)
             row = {key: value for key, value in row.items() if value != DEFAULTS[key]}
             try:
                 refuse_newer_file(path, CURRENT_SCHEMA_VERSION)

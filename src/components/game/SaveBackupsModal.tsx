@@ -21,6 +21,7 @@ import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { ToggleRow } from "../ui/ToggleRow";
 import { RestoreDriveModal } from "./RestoreDriveModal";
+import { SaveFolderRows } from "./SaveFolderRows";
 
 const INTERVALS = [0, 5, 10, 15, 30, 60, 120];
 const ROWS_INITIAL = 30;
@@ -37,10 +38,12 @@ const REASON_LABELS: Record<SaveBackupReason, string> = {
     mid: "Mid-session",
     "wii-copy-back": "Before Wii copy-back",
     restore: "Before restore",
-    rtc: "Before real-time clock conversion"
+    rtc: "Before real-time clock conversion",
+    folder: "Before save folder",
+    "folder-copy": "From the save folder"
 };
 
-const RESTORE_ERRORS: Record<string, string> = {
+export const RESTORE_ERRORS: Record<string, string> = {
     running: "Close the game first, then restore.",
     missing_folder: "This backup's save folder isn't there anymore, so it can't be restored.",
     missing_drive: "xemu's hard drive image isn't there anymore.",
@@ -192,13 +195,23 @@ export function SaveBackupsBody(props: {
         if (!info) {
             return;
         }
-        saveBackupsSetGame(gameId, nextInterval, nextOff)
+        saveBackupsSetGame(gameId, nextInterval, nextOff, null)
             .then((saved) => {
                 if (saved.ok) {
                     setInfo((was) => was && { ...was, interval: saved.interval ?? was.interval, off: saved.off ?? was.off });
                 }
             })
             .catch((e) => logError("save backups: couldn't save the game's backup settings", e));
+    }
+
+    function switchFolder(on: boolean) {
+        saveBackupsSetGame(gameId, null, null, on)
+            .then((saved) => {
+                if (saved.ok) {
+                    setInfo((was) => (was?.folder ? { ...was, folder: { ...was.folder, on: saved.folder === true } } : was));
+                }
+            })
+            .catch((e) => logError("save folder: couldn't save the game's switch", e));
     }
 
     function cycleInterval() {
@@ -295,6 +308,9 @@ export function SaveBackupsBody(props: {
                     <span style={{ flexShrink: 0 }}>{intervalLabel}</span>
                 </div>
             </FocusableItem>
+            {info?.folder && (
+                <SaveFolderRows language={language} folder={info.folder} onSwitch={switchFolder} onChosen={load} />
+            )}
             {info && !hasBackups && (
                 <div style={modalBodyStyle()}>{t(language, "No backups yet")}</div>
             )}

@@ -42,6 +42,7 @@ from services.data_transfer_service import DataTransferService
 from services.nearby_transfer_service import NearbyTransferService
 from services.multiplayer_service import MultiplayerService
 from services.save_backups import SaveBackups
+from services import xbox_folder
 from services.dolphin_game_mappings import DolphinGameMappings
 from dolphin_game_mappings_store import DolphinGameMappingsStore
 from save_backup_settings_store import SaveBackupSettingsStore
@@ -965,6 +966,15 @@ class Plugin(
             non_ra_index=self.non_ra_index,
         )
         self.save_backups.flush_drive = self.multiplayer_service.flush_drive
+        self.xbox_folder = xbox_folder.XboxFolder(
+            runtime_dir=self.runtime_dir,
+            settings_store=self.settings_store,
+            game_settings=self.save_backup_settings_store,
+            backups=self.save_backups,
+            title_of=self.multiplayer_service.game_title,
+            notify=self._toast_save_folder,
+        )
+        self.save_backups.ended = self._save_folder_after
         self.stream_setup.set_hosting(self.multiplayer_service.hosting_stream, self.multiplayer_service.stream_round_running)
         self.patch_service = PatchService(
             runtime_dir=self.runtime_dir,
@@ -1095,6 +1105,7 @@ class Plugin(
         self._comments_cache_lock = threading.Lock()
 
         self._asyncio_loop = None
+        self._folder_look = None
 
         self._background_tasks = set()
         self._store_call_lock = asyncio.Lock()
@@ -1250,6 +1261,9 @@ class Plugin(
             asyncio.run_coroutine_threadsafe(decky.emit(event, payload), loop)
         except Exception as exc:
             decky.logger.warning("%s: event emit failed (%s)", event, type(exc).__name__)
+
+    def _toast_save_folder(self, line: str, said: dict) -> None:
+        self._emit_from_thread(NOTIFICATION_EVENT, {"toast": True, "titleKey": "Save Folder", "lineKey": line, "vars": said})
 
     def _emit_freeze_incident(self) -> None:
         loop = getattr(self, "_asyncio_loop", None)
@@ -2269,10 +2283,12 @@ class Plugin(
         )
         return {"ok": True, "removed": removed}
 
-    def _empty_dir_contents(self, target: Path) -> None:
+    def _empty_dir_contents(self, target: Path, keep=()) -> None:
         if not target.exists():
             return
         for entry in target.iterdir():
+            if entry.name in keep:
+                continue
             if entry.is_dir() and not entry.is_symlink():
                 shutil.rmtree(entry, ignore_errors=True)
             else:
@@ -2303,7 +2319,7 @@ class Plugin(
                 self._delete_memories_media(media_root)
 
             def _wipe():
-                self._empty_dir_contents(self.runtime_dir)
+                self._empty_dir_contents(self.runtime_dir, keep=(xbox_folder.HOME,))
                 self._empty_dir_contents(self.settings_dir)
                 self.memories_store.set_videos_root(memories_video_root("", self.user_home))
 

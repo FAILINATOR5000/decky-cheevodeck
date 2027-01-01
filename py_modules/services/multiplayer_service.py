@@ -4195,6 +4195,16 @@ class MultiplayerService:
         route, _gate, _detail = self._play_route(game_id, choice=choice)
         return self._route_target(game_id, route) if route is not None else None
 
+    def round_backup_target(self):
+        if self._room is not None and self._room["mode"] in ("stream", "link"):
+            return self._backup_target(self._room["local"])
+        if self._joined is not None and self._joined["row"]["mode"] == "link" and self._joined["local"] is not None:
+            return self._backup_target(self._joined["local"])
+        return None
+
+    def game_title(self, game_id: int) -> str:
+        return ((self._library() or {}).get(game_id) or {}).get("title", "")
+
     def _route_target(self, game_id: int, route: dict):
         game = (self._library() or {}).get(game_id)
         if game is None:

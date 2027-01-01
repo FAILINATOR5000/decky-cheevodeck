@@ -31,14 +31,17 @@ ROOT = "save-backups"
 META = "backup.json"
 SCHEMA_VERSION = 1
 KEPT = 10
-REASONS = ("launch", "couch", "link", "stream", "end", "mid", "wii-copy-back", "restore", "rtc")
+REASONS = ("launch", "couch", "link", "stream", "end", "mid", "wii-copy-back", "restore", "rtc",
+           "folder", "folder-copy")
 CLOCK_SYSTEMS = (4, 6)
 TRIGGERS = ("play", "together", "restore")
 STEADY_SECONDS = 5
 STEADY_TRIES = 3
 OFF_RECHECK_MINUTES = 5
+ENDED_WAIT_SECONDS = 30
 TMP_SUFFIX = ".cheevodeck-tmp"
 RUNNING_NAMES = (b"retroarch", b"dolphin-emu")
+PUTS_BACK = ("restore", "folder")
 OWN_FOLDERS = ("azahar", "eden")
 DRIVES = ("xemu",)
 
@@ -63,6 +66,7 @@ class SaveBackups:
         self._restoring = threading.Lock()
         self.touch = keep_game_id
         self.flush_drive = lambda _path: False
+        self.ended = None
 
     def _debug(self, message: str, *args) -> None:
         try:
@@ -141,16 +145,23 @@ class SaveBackups:
             if reason == "mid":
                 sources = xbox_saves.live(target, self.flush_drive)
             else:
-                sources = xbox_saves.snapshot(target, wait=reason == "end", held=reason == "restore")
+                sources = xbox_saves.snapshot(target, wait=reason == "end", held=reason in PUTS_BACK)
         except xbox_saves.BadSave as e:
             decky.logger.warning("save backups: the save of %s can't be read, no copy of it (%s)", game_id, e)
-            return reason == "restore"
+            return reason in PUTS_BACK
         except xbox_saves.ERRORS as e:
             decky.logger.warning("save backups: couldn't read the save for %s (%s: %s)", game_id, type(e).__name__, e)
             return False
         if not sources:
             self._debug("%s has no save to copy now (%s)", game_id, reason)
         return self._store(target, group, reason, sources, spare)
+
+    def keep(self, target: dict, tree: dict, reason: str) -> bool:
+        target = {**target, "gameId": self.touch("save_backups", target["gameId"])}
+        group = group_name(target)
+        if group is None or not self._wanted(target, "restore"):
+            return True
+        return self._store(target, group, reason, xbox_saves.source(target["paths"][0], target["title"], tree), "")
 
     def _store(self, target: dict, group: str, reason: str, sources, spare: str) -> bool:
         if not sources:
@@ -322,6 +333,8 @@ class SaveBackups:
         target, trigger, task = found
         task.cancel()
         await asyncio.to_thread(self.back_up, target, "end", trigger)
+        if self.ended is not None:
+            await asyncio.wait([asyncio.ensure_future(self.ended(target))], timeout=ENDED_WAIT_SECONDS)
 
     def forget(self, key: str) -> None:
         found = self._follows.pop(key, None)
