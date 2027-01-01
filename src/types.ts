@@ -3636,6 +3636,9 @@ export type PlayInfo = {
     edenProfile?: string;
     edenProfileAll?: string;
     edenProfiles?: { id: string; name: string }[];
+    xboxWide?: string;
+    xboxWideAll?: string;
+    xboxStretch?: FakeHdr;
     fakeHdr?: { current: FakeHdr; stream: FakeHdr; own: boolean };
     skipBootLogo?: FakeHdr;
     bootLogoUsable?: boolean;
@@ -3684,7 +3687,8 @@ export type ShadersInfo = {
 };
 export type DolphinOption = "dolphinFakeHdr" | "streamDolphinFakeHdr";
 export type FaceSwap = "" | "ab" | "xy" | "abxy";
-export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast" | "motionControls" | "edenProfile" | "edenProfileAll";
+export type ControlsOption = "stickDpad" | "faceSwap" | "streamStickDpad" | "streamFaceSwap" | "builtInLast" | "motionControls" | "edenProfile" | "edenProfileAll"
+    | "xboxWide" | "xboxWideAll" | "xboxStretch";
 
 export type DolphinGameMappingSlot = "play" | "stream";
 

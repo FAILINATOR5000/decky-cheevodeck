@@ -9,6 +9,7 @@ import { modalSize } from "../../utils/scale";
 import { achievementGreen, modalBodyStyle } from "../../utils/style";
 import { ButtonPrompt, GlyphGroup } from "../ui/ButtonPrompt";
 import { FocusableItem } from "../ui/FocusableItem";
+import { ToggleRow } from "../ui/ToggleRow";
 
 const AUTO_LABELS: Record<string, string> = {
     team: "Multiplayer Adapter: Auto (Team Player with 3 or more controllers)",
@@ -298,6 +299,50 @@ export function EdenProfileRows(props: {
                 "Choose whose saves your Switch games use when you launch them from CheevoDeck. Your Eden settings aren't changed.",
                 "Your Eden setting")}
             {rowFor("edenProfile", own, "This Game", "Choose a different profile for this game only.", "Same as All Switch Games")}
+        </RowStack>
+    );
+}
+
+const WIDE_STEPS = ["", "on", "off"];
+const WIDE_LABELS: Record<string, string> = { on: "On", off: "Off" };
+
+export function XboxWideRows(props: {
+    language: LanguageCode;
+    gameId: number;
+    all: string;
+    own: string;
+    stretch: boolean;
+    onSaved: ControlsSaved;
+}) {
+    const { language, gameId, all, own, stretch, onSaved } = props;
+    const name = t(language, "Enable Widescreen Support");
+    const focusFallback = ["pgs:tab:emulator", "pgs:title"];
+    const rowFor = (key: "xboxWideAll" | "xboxWide", saved: string, scope: string, note: string, unset: string) => (
+        <OptionRow
+            focusKey={`pgs:${key}`}
+            focusFallback={focusFallback}
+            label={scoped(language, name, t(language, scope))}
+            note={t(language, note)}
+            value={t(language, WIDE_LABELS[saved] ?? unset)}
+            onClick={() => saveOption(gameId, key, nextStep(WIDE_STEPS, saved), onSaved)}
+        />
+    );
+    return (
+        <RowStack>
+            {rowFor("xboxWideAll", all, "All Xbox Games",
+                "Configures it so games that support widescreen are properly displayed in widescreen, while also ensuring 4:3 games display correctly as well. The first time you start xemu, it takes effect from the second launch.",
+                "Your xemu setting")}
+            {rowFor("xboxWide", own, "This Game", "Choose a different setting for this game only.", "Same as All Xbox Games")}
+            <ToggleRow
+                label={t(language, "Force Widescreen")}
+                value={stretch}
+                onChange={(on) => saveOption(gameId, "xboxStretch", on ? "on" : "", onSaved)}
+                controlled
+                focusKey="pgs:xboxStretch"
+                focusFallback={focusFallback}
+                help={t(language, "Stretches this game to 16:9, even if it doesn't support widescreen.")}
+                modalHelp
+            />
         </RowStack>
     );
 }

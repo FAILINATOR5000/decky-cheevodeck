@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -6,6 +7,7 @@ from pathlib import Path
 
 import decky
 import multiplayer_session as session
+import xbox_eeprom
 import xbox_lock
 import xemu_files
 import xemu_toml
@@ -26,6 +28,10 @@ SOCKET_PATH_MAX = 107
 AUTO_BIND = ("input", "auto_bind")
 BINDINGS = ("input", "bindings")
 WELCOME = ("general", "show_welcome")
+ASPECT = ("display", "ui", "aspect_ratio")
+FIT = ("display", "ui", "fit")
+EEPROM = ("sys", "files", "eeprom_path")
+EEPROM_NAME = "eeprom.bin"
 
 
 class XemuHome(AzaharHome):
@@ -60,7 +66,7 @@ class XemuHome(AzaharHome):
         except OSError:
             return False
 
-    def build(self, sid: str, shortcut, together: bool = False):
+    def build(self, sid: str, shortcut, together: bool = False, wide: str = "", stretch: bool = False):
         found = self._config(shortcut)
         if found is None:
             return None
@@ -70,14 +76,24 @@ class XemuHome(AzaharHome):
             own = self._own_text(real)
             places = xemu_files.places(self._user_home, install, own or "")
             changes = _changes(own or "", places, together)
-            made = xemu_toml.edited(own or "", changes)
+            if wide or stretch:
+                changes[ASPECT] = "'16x9'" if stretch else "'auto'"
+                changes[FIT] = "'scale'"
             _make_eeprom_folder(_file_path(own or "", "eeprom_path"))
+            eeprom = _own_eeprom(own or "", real) if wide else None
+            if eeprom is not None:
+                changes[EEPROM] = xemu_toml.quoted(str(home / EEPROM_NAME))
+            made = xemu_toml.edited(own or "", changes)
             for path in (self._session_dir, home):
                 ensure_dir(path)
                 chown_to_data_owner(path)
             drive = places.get("drive")
             note = {"install": install, "own": own, "together": together, "keys": sorted(changes),
                     "drive": drive.path if drive is not None else ""}
+            if eeprom is not None:
+                path, data = eeprom
+                note["eeprom"] = {"path": str(path), "was": hashlib.sha256(data).hexdigest()}
+                _write(home / EEPROM_NAME, xbox_eeprom.with_widescreen(data, wide == "on"))
             _write(home / NOTE_NAME, json.dumps(note).encode("utf-8"))
             _write(home / xemu_files.CONFIG_NAME, _encode(made))
         except (OSError, ValueError) as e:
@@ -176,6 +192,7 @@ class XemuHome(AzaharHome):
         return list(dict.fromkeys(folders))
 
     def _carry_back(self, home: Path) -> None:
+        self._carry_eeprom_back(home)
         try:
             note = json.loads(_read_owned(home / NOTE_NAME))
             own = note["own"]
@@ -200,6 +217,23 @@ class XemuHome(AzaharHome):
         if write_all_or_nothing([(real, change)], owner=child_owner(), chown=chown_to_data_owner, tag="xemu"):
             decky.logger.info("xemu: kept the settings changed in the emulator during the game")
 
+    def _carry_eeprom_back(self, home: Path) -> None:
+        try:
+            lent = json.loads(_read_owned(home / NOTE_NAME)).get("eeprom")
+            if lent is None:
+                return
+            real = Path(lent["path"])
+            own = _read_owned(user_file_target(real, child_owner()))
+            after = _read_owned(home / EEPROM_NAME)
+        except (OSError, ValueError, KeyError, AttributeError) as e:
+            decky.logger.warning("xemu: couldn't read the eeprom.bin a launch left (%s)", type(e).__name__)
+            return
+        if hashlib.sha256(own).hexdigest() != lent["was"] or not xbox_eeprom.sound(after):
+            return
+        kept = xbox_eeprom.with_widescreen(after, xbox_eeprom.widescreen(own))
+        if kept != own:
+            write_all_or_nothing([(real, kept)], owner=child_owner(), chown=chown_to_data_owner, tag="xemu")
+
 
 def _file_path(text: str, key: str) -> str:
     raw = xemu_toml.values(text).get(("sys", "files", key))
@@ -220,6 +254,19 @@ def _make_eeprom_folder(path: str) -> None:
             ensure_dir(above / folder.name, trusted=above)
     except OSError as e:
         decky.logger.warning("xemu: couldn't make the folder for its eeprom.bin (%s)", type(e).__name__)
+
+
+def _own_eeprom(text: str, real: Path):
+    path = Path(_file_path(text, "eeprom_path") or real.parent / EEPROM_NAME)
+    try:
+        data = _read_owned(user_file_target(path, child_owner()))
+    except OSError as e:
+        decky.logger.info("xemu: no eeprom.bin to copy (%s), xemu uses its own", type(e).__name__)
+        return None
+    if not xbox_eeprom.sound(data):
+        decky.logger.info("xemu: the eeprom.bin isn't a sound one, xemu gets it as it is")
+        return None
+    return path, data
 
 
 def _changes(text: str, places: dict, together: bool) -> dict:

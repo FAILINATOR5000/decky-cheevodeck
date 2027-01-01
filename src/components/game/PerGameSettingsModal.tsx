@@ -31,7 +31,7 @@ import { showManagedModal } from "../../utils/modalRegistry";
 import { problemText } from "../../utils/multiplayerProblems";
 import { anyGameRunning, launchInFlight, runningAppSnapshot, subscribeRunningApp } from "../../utils/multiplayerSession";
 import { playOkSound } from "../../utils/navSound";
-import { rememberControlsOption, rememberEdenProfileAll, rememberFakeHdr, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
+import { rememberControlsOption, rememberFakeHdr, rememberForAllGames, rememberPlayAdapter, rememberPlayInfo, rememberShaders, rememberSkipBootLogo } from "../../utils/playInfoCache";
 import { chooseVersion, launchPick } from "../../utils/playLaunch";
 import { isNonRaGame } from "../../utils/raGame";
 import { modalSize } from "../../utils/scale";
@@ -45,7 +45,7 @@ import { HeadingStop } from "../ui/HeadingStop";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { SubTabButton } from "../ui/SubTabButton";
 import { ToggleRow } from "../ui/ToggleRow";
-import { ControlsBody, ControlsSection, EdenProfileRows, FaceButtonsSection, saveOption, StickSection, type ControlsRows } from "./ControlsModal";
+import { ControlsBody, ControlsSection, EdenProfileRows, FaceButtonsSection, saveOption, StickSection, XboxWideRows, type ControlsRows } from "./ControlsModal";
 import { DolphinMappingsBody } from "./DolphinMappingsModal";
 import { EffectsBody } from "./EffectsBody";
 import { InfoBody } from "./InfoBody";
@@ -289,8 +289,8 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
     }
 
     function savedControls(key: ControlsOption, value: string) {
-        if (key === "edenProfileAll") {
-            rememberEdenProfileAll(value);
+        if (key === "edenProfileAll" || key === "xboxWideAll") {
+            rememberForAllGames(key, value);
         }
         else {
             rememberControlsOption(gameId, key, value);
@@ -548,6 +548,16 @@ function PerGameSettingsModal(props: PerGameSettingsProps & { launching: () => v
                         profiles={info.edenProfiles}
                         all={info.edenProfileAll ?? ""}
                         own={info.edenProfile ?? ""}
+                        onSaved={savedControls}
+                    />
+                )}
+                {info.xboxWideAll !== undefined && (
+                    <XboxWideRows
+                        language={language}
+                        gameId={gameId}
+                        all={info.xboxWideAll}
+                        own={info.xboxWide ?? ""}
+                        stretch={info.xboxStretch === "on"}
                         onSaved={savedControls}
                     />
                 )}

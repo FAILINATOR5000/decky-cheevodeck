@@ -70,10 +70,10 @@ export function rememberControlsOption(gameId: number, key: ControlsOption, valu
     changeLaunched(gameId, (cached) => ({ ...cached, [key]: value }));
 }
 
-export function rememberEdenProfileAll(profile: string) {
+export function rememberForAllGames(option: "edenProfileAll" | "xboxWideAll", value: string) {
     for (const [key, cached] of playInfos) {
-        if (cached.info.edenProfiles) {
-            playInfos.set(key, { gameId: cached.gameId, info: { ...cached.info, edenProfileAll: profile } });
+        if (cached.info[option] !== undefined) {
+            playInfos.set(key, { gameId: cached.gameId, info: { ...cached.info, [option]: value } });
         }
     }
 }

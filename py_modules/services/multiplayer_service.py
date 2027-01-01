@@ -351,7 +351,8 @@ GUEST_SLOT = ("name=Xbox One controller", f"VID={SUNSHINE_PAD[0]}", f"PID={SUNSH
 GUEST_SLOT_HANDLES = frozenset(f"0x{number}" for number in range(1, proto.MAX_SEATS + 1))
 TAP_NAMES = {"team": "Team Player", "4way": "4-Way Play", "port1": "the multitap on port 1",
              "port2": "the multitap on port 2", "on": "its multitap"}
-CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast", "motionControls", "edenProfile")
+CONTROLS_KEYS = ("stickDpad", "faceSwap", "streamStickDpad", "streamFaceSwap", "builtInLast", "motionControls", "edenProfile",
+                 "xboxWide", "xboxStretch")
 DOLPHIN_OPTION_KEYS = ("dolphinFakeHdr", "streamDolphinFakeHdr")
 BOOT_LOGO_OFF = {
     session.GAMBATTE: {"gambatte_gb_bootloader": "disabled"},
@@ -3639,7 +3640,8 @@ class MultiplayerService:
                     "backups": backups, "dolphinMappings": self._mapping_target(game_id, route) is not None,
                     **self._play_taps(game_id, route), **self._play_controls(game_id, route),
                     **self._play_fake_hdr(game_id, route), **self._play_shaders(game_id, route),
-                    **self._play_boot_logo(game_id, route), **self._play_profiles(route)}
+                    **self._play_boot_logo(game_id, route), **self._play_profiles(route),
+                    **self._play_widescreen(route)}
         if mode in proto.MODES:
             info.update(self._room_controls(game_id, mode))
         else:
@@ -3737,7 +3739,7 @@ class MultiplayerService:
 
     def _home_controls(self, game_id: int, route: dict, key: str, players: int = 1):
         if _route_emulator(route)[0] == "xemu":
-            return {"together": key != "faceSwap"}
+            return {"together": key != "faceSwap", **self._xbox_screen(game_id)}
         kind = self._own_swap(route)
         if not kind:
             return None
@@ -3773,6 +3775,13 @@ class MultiplayerService:
         own = bool(disc) and session.dolphin_sets_shader(session.dolphin_game_settings(self._user_home, install), disc)
         chosen = self._game_options.get(game_id)
         return {"fakeHdr": {"current": chosen["dolphinFakeHdr"], "stream": chosen["streamDolphinFakeHdr"], "own": own}}
+
+    def _xbox_screen(self, game_id: int) -> dict:
+        chosen = self._game_options.get(game_id)
+        return {"wide": chosen["xboxWide"] or self._game_options.xbox_wide(), "stretch": chosen["xboxStretch"] == "on"}
+
+    def _play_widescreen(self, route: dict) -> dict:
+        return {"xboxWideAll": self._game_options.xbox_wide()} if _route_emulator(route)[0] == "xemu" else {}
 
     def _play_profiles(self, route: dict) -> dict:
         if self._own_swap(route) != "eden":
@@ -4035,6 +4044,8 @@ class MultiplayerService:
     def set_controls_option(self, game_id: int, key: str, value: str) -> dict:
         if key == "edenProfileAll":
             return {"ok": self._game_options.set_eden_profile(value)}
+        if key == "xboxWideAll":
+            return {"ok": self._game_options.set_xbox_wide(value)}
         if key not in CONTROLS_KEYS or clean_option(key, value) is None:
             return {"ok": False, "error": ERROR_NOT_READY}
         return {"ok": self._game_options.set(game_id, {key: value})}
@@ -11611,7 +11622,9 @@ def _log_controls(tag: str, core: str, controls: dict) -> None:
 
 
 def _log_home_controls(tag: str, kind: str, controls: dict) -> None:
-    if "swap" not in controls:
+    if kind == "xemu":
+        decky.logger.info("%s: xemu's screen for this launch (widescreen support %s%s)", tag, controls["wide"] or "unchanged",
+                          ", stretched" if controls["stretch"] else "")
         return
     decky.logger.info("%s: %s gets its controls for this launch (swap %s, players %s%s%s)", tag, FALLBACK_NAMES[kind],
                       controls["swap"] or "off", controls.get("players", 1), ", motion" if controls.get("motion") else "",

@@ -25,6 +25,7 @@ from utils import (
 CURRENT_SCHEMA_VERSION = 1
 FOLDER = "multiplayer_game_options"
 EDEN_FILE = "eden.json"
+XBOX_FILE = "xemu.json"
 ADAPTERS = ("auto", "team", "4way", "port1", "port2", "off")
 VERSION_HASH = re.compile(r"[0-9a-f]{32}")
 SHADER_CHOICES = ("", "on", "off")
@@ -55,6 +56,8 @@ DEFAULTS = {
     "builtInLast": "",
     "motionControls": "",
     "edenProfile": "",
+    "xboxWide": "",
+    "xboxStretch": "",
 }
 
 
@@ -73,7 +76,7 @@ def clean_option(key: str, value):
         return value if value in STICK_CHOICES else None
     if key in ("faceSwap", "streamFaceSwap"):
         return value if value in SWAP_CHOICES else None
-    if key in ("dolphinFakeHdr", "streamDolphinFakeHdr", "skipBootLogo", "builtInLast", "motionControls"):
+    if key in ("dolphinFakeHdr", "streamDolphinFakeHdr", "skipBootLogo", "builtInLast", "motionControls", "xboxStretch"):
         return value if value in ("", "on") else None
     if key == "version":
         return value if isinstance(value, str) and (value == "" or VERSION_HASH.fullmatch(value)) else None
@@ -81,7 +84,7 @@ def clean_option(key: str, value):
         return value if isinstance(value, str) and (value == "" or EDEN_USER.fullmatch(value)) else None
     if key == "disc":
         return value if isinstance(value, str) and len(value) <= 4 and (value == "" or value.isalnum()) else None
-    if key in ("retroarchShaders", "retroarchOffBilinear"):
+    if key in ("retroarchShaders", "retroarchOffBilinear", "xboxWide"):
         return value if value in SHADER_CHOICES else None
     if key == "retroarchShaderRecord":
         return clean_shader_record(value)
@@ -183,22 +186,34 @@ class MultiplayerGameOptionsStore:
             return {**copy.deepcopy(DEFAULTS), **self._read(path)}
 
     def eden_profile(self) -> str:
-        path = self._eden_path()
+        return self._for_all(EDEN_FILE, "edenProfile")
+
+    def set_eden_profile(self, profile: str) -> bool:
+        return self._set_for_all(EDEN_FILE, "edenProfile", profile)
+
+    def xbox_wide(self) -> str:
+        return self._for_all(XBOX_FILE, "xboxWide")
+
+    def set_xbox_wide(self, choice: str) -> bool:
+        return self._set_for_all(XBOX_FILE, "xboxWide", choice)
+
+    def _for_all(self, name: str, key: str) -> str:
+        path = self._account_file(name)
         if path is None:
             return ""
         with self._lock:
-            return self._read(path).get("edenProfile", "")
+            return self._read(path).get(key, "")
 
-    def set_eden_profile(self, profile: str) -> bool:
-        path = self._eden_path()
-        if path is None or clean_option("edenProfile", profile) is None:
+    def _set_for_all(self, name: str, key: str, value: str) -> bool:
+        path = self._account_file(name)
+        if path is None or clean_option(key, value) is None:
             return False
         with self._lock:
-            return self._save(path, {"edenProfile": profile} if profile else {})
+            return self._save(path, {key: value} if value else {})
 
-    def _eden_path(self):
+    def _account_file(self, name: str):
         ulid = str(self._settings_store.load_config().get("activeUlid") or "")
-        return self._root / ulid / EDEN_FILE if is_ulid(ulid) else None
+        return self._root / ulid / name if is_ulid(ulid) else None
 
     def set(self, game_id: int, changes: dict) -> bool:
         game_id = self.touch("game_options", game_id)
