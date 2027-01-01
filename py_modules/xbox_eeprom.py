@@ -7,6 +7,7 @@ USER = slice(0x64, 0xC0)
 USER_SUM = 0x60
 FACTORY = slice(0x34, 0x60)
 FACTORY_SUM = 0x30
+ADDRESS = slice(0x40, 0x46)
 
 
 def sound(data: bytes) -> bool:
@@ -23,6 +24,13 @@ def with_widescreen(data: bytes, on: bool) -> bytes:
     flags = _word(out, VIDEO) & ~WIDESCREEN
     struct.pack_into("<I", out, VIDEO, flags | WIDESCREEN if on else flags)
     struct.pack_into("<I", out, USER_SUM, _checksum(out[USER]))
+    return bytes(out)
+
+
+def with_address(data: bytes, address: bytes) -> bytes:
+    out = bytearray(data)
+    out[ADDRESS] = address
+    struct.pack_into("<I", out, FACTORY_SUM, _checksum(out[FACTORY]))
     return bytes(out)
 
 

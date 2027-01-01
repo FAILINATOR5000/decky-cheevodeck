@@ -38,6 +38,7 @@ GAMBATTE_LINK_PORT = 56400
 PPSSPP_ADHOC_SERVER_PORT = 27312
 DOLPHIN_NETPLAY_PORT = 2626
 AZAHAR_ROOM_PORT = 24873
+XEMU_LINK_PORT = 24875
 
 NETPACKET_CORES = ("gpsp", "melondsds")
 
@@ -227,6 +228,8 @@ def tunnel_ports(mode: str, emulator: str, core: str) -> list:
         return [("udp", DOLPHIN_NETPLAY_PORT)] if mode == "couch" else []
     if emulator in ("azahar", "eden"):
         return [("udp", AZAHAR_ROOM_PORT)] if mode == "link" else []
+    if emulator == "xemu":
+        return [("udp", XEMU_LINK_PORT)] if mode == "link" else []
     if emulator != "retroarch":
         return []
     if mode == "couch" or core in NETPACKET_CORES:
@@ -238,6 +241,10 @@ def tunnel_ports(mode: str, emulator: str, core: str) -> list:
 
 def tunnel_token(key: bytes, port: int) -> str:
     return hmac.new(key, f"tunnel|{port}".encode("ascii"), hashlib.sha256).hexdigest()
+
+
+def link_tag(key: bytes, number: int) -> str:
+    return hmac.new(key, f"xemu|{number}".encode("ascii"), hashlib.sha256).hexdigest()[:16]
 
 
 def encode(message: dict) -> bytes:

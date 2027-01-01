@@ -40,6 +40,7 @@ RMG_FLATPAK = "com.github.Rosalie241.RMG"
 AZAHAR_FLATPAK = "org.azahar_emu.Azahar"
 EDEN_FLATPAK = "dev.eden_emu.eden"
 XEMU_FLATPAK = "app.xemu.xemu"
+XEMU_STANDALONE = "xemu-standalone"
 RMG_STANDALONE = "rmg-standalone"
 AZAHAR_STANDALONE = "azahar-standalone"
 EDEN_STANDALONE = "eden-standalone"
@@ -81,7 +82,7 @@ PSP_SYSTEM = 41
 
 LINK_CORES = {4: GAMBATTE, 6: GAMBATTE, GBA_SYSTEM: GPSP, DS_SYSTEM: MELONDS_DS, PSP_SYSTEM: PPSSPP_CORE,
               GAMECUBE_SYSTEM: DOLPHIN_STANDALONE, N3DS_SYSTEM: AZAHAR_STANDALONE,
-              SWITCH_SYSTEM: EDEN_STANDALONE}
+              SWITCH_SYSTEM: EDEN_STANDALONE, XBOX_SYSTEM: XEMU_STANDALONE}
 
 COUCH_CORES = {
     4: GAMBATTE, 6: GAMBATTE, GBA_SYSTEM: "mgba", NES_SYSTEM: "mesen", 3: "snes9x",
@@ -1163,6 +1164,11 @@ def _ini_pairs(path) -> list:
 def bba_mac(machine_id: str) -> str:
     digest = hashlib.sha256(f"cheevodeck-bba|{machine_id}".encode()).digest()
     return "00:09:bf:" + ":".join(f"{byte:02x}" for byte in digest[:3])
+
+
+def xbox_mac(machine_id: str, seat: int) -> bytes:
+    digest = hashlib.sha256(f"cheevodeck-xbox|{machine_id}".encode()).digest()
+    return b"\x00\x50\xf2" + digest[:2] + bytes([seat])
 
 
 def psp_mac(machine_id: str) -> str:

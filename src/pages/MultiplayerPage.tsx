@@ -138,6 +138,7 @@ const DOLPHIN_CONSOLES = ["GameCube", "Wii"];
 const GBA_SYSTEM = 5;
 const N3DS_SYSTEM = 62;
 const SWITCH_SYSTEM = 901;
+const XBOX_SYSTEM = 22;
 const LINK_INSTALLS: Record<string, { core: string; name: string }> = {
     link_needs_gambatte: { core: "gambatte", name: "Gambatte" },
     link_needs_gpsp: { core: "gpsp", name: "gpSP" },
@@ -680,6 +681,11 @@ function MultiplayerPage(props: MultiplayerPageProps) {
     const tips = [
         ...(mp.mode === "link" && systemId === SWITCH_SYSTEM
             ? [t(language, "Everyone needs the same version of the game. Open its local wireless menu to find each other.")] : []),
+        ...(mp.mode === "link" && systemId === XBOX_SYSTEM
+            ? [
+                t(language, "CheevoDeck connects your devices for you. Just open the game's multiplayer menu and pick the mode for connected consoles. Many games call it System Link, others LAN or Network. One player hosts, the others join. If you can't find each other, try the same version of the game."),
+                t(language, "How many devices can link is up to the game. Each one can have up to four players, if the game allows it.")
+            ] : []),
         ...(mp.mode === "link" ? [problemText(language, "link_system")] : []),
         ...(modeFact && modeFact.code !== "link_system" ? [problemText(language, modeFact.code, modeFact.detail)] : []),
         ...(mp.mode === "couch" && local?.emulator === "dolphin"

@@ -48,7 +48,7 @@ from multiplayer_protocol import decode, frame, read_frame
 from non_ra_index_store import picked_entry
 from nearby_protocol import FrameError, clean_title, is_nonce, verify
 from notifications import emit_notification
-from services import lobby_client, lobby_tunnel
+from services import lobby_client, lobby_tunnel, xemu_hub
 from services.azahar_home import SUFFIX as AZAHAR_SUFFIX, AzaharHome, player_names, qt_value
 from services.azahar_room import ROOM_NAME as LINK_ROOM_NAME, AzaharRoom, EdenRoom
 from services.cheevo_check_service import arcade_hash
@@ -126,7 +126,9 @@ INDEX_CHECK_SECONDS = 3600
 
 DOLPHIN_TUNNEL_PORT = 2627
 AZAHAR_TUNNEL_PORT = 24874
-GUEST_UDP_PORTS = {proto.DOLPHIN_NETPLAY_PORT: DOLPHIN_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT: AZAHAR_TUNNEL_PORT}
+XEMU_TUNNEL_PORT = 24876
+GUEST_UDP_PORTS = {proto.DOLPHIN_NETPLAY_PORT: DOLPHIN_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT: AZAHAR_TUNNEL_PORT,
+                   proto.XEMU_LINK_PORT: XEMU_TUNNEL_PORT}
 
 LIST_GRACE_SECONDS = 0.5
 PAGE_RENEW_ROUNDS = 3
@@ -249,7 +251,7 @@ RMG_TCP_PORTS = tuple(range(session.RMG_SERVER_PORT, session.RMG_SERVER_PORT + R
 RMG_UDP_PORTS = RMG_TCP_PORTS[1:]
 PIPE_TCP_PORTS = (proto.RETROARCH_NETPLAY_PORT, proto.GAMBATTE_LINK_PORT, *RMG_TCP_PORTS)
 PIPE_UDP_PORTS = ((DOLPHIN_TUNNEL_PORT, proto.DOLPHIN_NETPLAY_PORT), *RMG_UDP_PORTS,
-                  (AZAHAR_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT))
+                  (AZAHAR_TUNNEL_PORT, proto.AZAHAR_ROOM_PORT), (XEMU_TUNNEL_PORT, proto.XEMU_LINK_PORT))
 SESSION_SUFFIXES = {".cfg": "retroarch", ".ini": "ppsspp", ".dolphin": "dolphin", ".rmg": "rmg"}
 GUEST_SAVES = ".saves"
 ROUND_GAMES = ".games"
@@ -287,6 +289,7 @@ ERROR_NOT_LOBBY = "not_lobby"
 ERROR_LAUNCH_FAILED = "launch_failed"
 ERROR_RMG_SERVER = "rmg_server"
 ERROR_LINK_ROOM = {"azahar": "azahar_room", "eden": "eden_room"}
+ERROR_XEMU_LINK = "xemu_link"
 ERROR_CHAT = "chat_refused"
 ERROR_NO_LOBBY = "no_lobby"
 ERROR_LOBBY_UNREACHABLE = "lobby_unreachable"
@@ -2190,7 +2193,8 @@ class MultiplayerService:
             detected = session.detect(pick["shortcut"]["exe"], pick["shortcut"]["launchOptions"])
         n64_couch = mode == "couch" and system_id == session.N64_SYSTEM
         eden_link = mode == "link" and system_id == SWITCH_SYSTEM
-        if detected is None and not n64_couch and not eden_link:
+        xemu_link = mode == "link" and system_id == XBOX_SYSTEM
+        if detected is None and not n64_couch and not eden_link and not xemu_link:
             return None, "unsupported_emulator", {}
 
         local = {
@@ -2215,6 +2219,8 @@ class MultiplayerService:
             return self._rmg_couch_local(local, vehicle)
         if eden_link:
             return self._own_room_local("eden", local, pick["shortcut"], room is None)
+        if xemu_link:
+            return self._xemu_link_local(local, pick["shortcut"])
         emulator = detected["emulator"]
         if emulator == "pcsx2":
             return None, "pcsx2_no_multiplayer", {}
@@ -2448,6 +2454,28 @@ class MultiplayerService:
         )
         if kind == "azahar":
             local["gameCode"], local["downloadPlay"] = self._n3ds_facts(local["real"])
+        return local, None, {}
+
+    def _xemu_link_local(self, local: dict, shortcut: dict):
+        route = {"appid": shortcut["appid"], "fallback": False, "shortcut": shortcut, "rom": local["path"]}
+        if local["fallback"] or local["emulator"] != "xemu" or not self._xemu.links(shortcut):
+            shortcut = self._emulator_shortcut("xemu")
+            if shortcut is None or not self._xemu.links(shortcut):
+                return None, "no_emulator_shortcut", {"emulator": FALLBACK_NAMES["xemu"]}
+            route = {"appid": shortcut["appid"], "fallback": True, "kind": "xemu", "rom": local["path"], "corePath": ""}
+        gone = self._gone(shortcut)
+        if gone is not None:
+            return None, "emulator_missing", gone
+        overlay = self._overlay()
+        gate, detail = self._xemu.lacks(shortcut, overlay.drives if overlay is not None else ())
+        if gate:
+            return None, gate, detail
+        install = session.install_type("xemu", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+        local.update(
+            emulator="xemu", core=session.XEMU_STANDALONE, coreName=_emulator_label("xemu", install),
+            shortcutCoreName=FALLBACK_NAMES["xemu"], emuVersion="", install=install, route=route,
+            fallback=route["fallback"], gameAppid=local["appid"], appid=route["appid"],
+        )
         return local, None, {}
 
     def _shortcut_image(self, kind: str, shortcut) -> str:
@@ -4667,6 +4695,8 @@ class MultiplayerService:
             return ("azahar",)
         if system_id == SWITCH_SYSTEM and mode == "link":
             return ("eden",)
+        if system_id == XBOX_SYSTEM and mode == "link":
+            return ("xemu",)
         return ("retroarch",)
 
     def _play_kinds(self, system_id: int) -> tuple:
@@ -4860,7 +4890,7 @@ class MultiplayerService:
             elif room["systemId"] == session.DS_SYSTEM or system_id == session.DS_SYSTEM:
                 if room["systemId"] != system_id:
                     return ("different_game", {}), warnings
-            elif {room["systemId"], system_id} & {N3DS_SYSTEM, SWITCH_SYSTEM}:
+            elif {room["systemId"], system_id} & {N3DS_SYSTEM, SWITCH_SYSTEM, XBOX_SYSTEM}:
                 if room["systemId"] != system_id:
                     return ("different_game", {}), warnings
             elif room["systemId"] in GB_SYSTEMS or system_id in GB_SYSTEMS:
@@ -6607,6 +6637,8 @@ class MultiplayerService:
             return "playing"
         if room["emulator"] == "rmg":
             return "playing" if current.get("netplay") else "starting"
+        if room["emulator"] == "xemu":
+            return "playing" if _listening(proto.XEMU_LINK_PORT, udp=True) else "starting"
         if room["emulator"] in self._link_rooms:
             return "playing" if _listening(proto.AZAHAR_ROOM_PORT, udp=True) else "starting"
         if room["where"] == "online" and room["emulator"] == "ppsspp" and room.get("pspRound") != room["round"]:
@@ -9000,6 +9032,8 @@ class MultiplayerService:
             name = held["name"]
         if mode == "stream":
             return self._prepare_stream(role, local, original, held, screen, name, steam_input)
+        if local["emulator"] == "xemu" and self._xemu_drive_busy(local["route"]):
+            return {"ok": False, "error": ERROR_GATE, "gate": "xemu_drive_busy", "detail": {}}
         where = room["where"] if room is not None else joined["row"]["where"]
         if local["emulator"] == "rmg" and room is not None and where != "online" and not self._start_rmg_server(room):
             return {"ok": False, "error": ERROR_RMG_SERVER}
@@ -9156,6 +9190,20 @@ class MultiplayerService:
                 self._build_rmg_home(home, local, nick, rmg_server, rom)
                 files = [home]
                 options = session.rmg_launch_options(original, local["install"], home)
+            elif local["emulator"] == "xemu":
+                link = self._xemu_link(sid, room, joined, relayed, host_ip, relayed and not piped)
+                if link is None:
+                    if relayed:
+                        self._close_guest_tunnels_soon()
+                    return {"ok": False, "error": ERROR_XEMU_LINK}
+                shortcut = self._route_shortcut(local["route"])
+                picture = self._xbox_screen(local["gameId"])
+                home = self._xemu.build(sid, shortcut, together=True, link=link, **picture)
+                if home is None:
+                    raise OSError("no settings to link with")
+                files = [home]
+                options = self._xemu.launch_options(original, _route_args(local["route"]), shortcut, home, local["path"])
+                _log_home_controls("multiplayer", "xemu", picture)
             elif local["emulator"] in self._homes:
                 shortcut = self._route_shortcut(local["route"])
                 controls = self._home_controls(local["gameId"], local["route"], "faceSwap")
@@ -9279,6 +9327,21 @@ class MultiplayerService:
             decky.logger.info("azahar: another device here uses the same 3DS, joining with a stand-in id")
         return {"address": address, "port": AZAHAR_TUNNEL_PORT if relayed else proto.AZAHAR_ROOM_PORT,
                 "name": player_names(users)[seat], "standIn": self._machine_id() if shared else "", "rom": local["path"]}
+
+    def _xemu_link(self, sid: str, room, joined, relayed: bool, host_ip: str, lossless: bool):
+        ask = {"folder": str(self._session_dir / f"session-{sid}{XEMU_SUFFIX}"), "listen": 0}
+        if room is not None:
+            seat = 0
+            seats = [room["seats"][index] for index in room["roster"]]
+            ask["listen"] = proto.XEMU_LINK_PORT
+            ask["tags"] = [proto.link_tag(taken["key"], room["round"]) for taken in seats if taken is not None]
+        else:
+            seat = joined["seat"]
+            ask["to"] = [host_ip, XEMU_TUNNEL_PORT if relayed else proto.XEMU_LINK_PORT]
+            ask["tag"] = proto.link_tag(joined["key"], joined["status"]["round"])
+            ask["once"] = lossless
+        port = xemu_hub.start(ask)
+        return {"port": port, "address": session.xbox_mac(self._machine_id(), seat)} if port else None
 
     def _prepare_moonlight(self, local: dict, original: str, screen: str, name: str) -> dict:
         joined = self._joined
@@ -9976,7 +10039,7 @@ class MultiplayerService:
             else:
                 threading.Thread(target=self._work_netplay, args=(current, needle, session_name), name="netplay",
                                  daemon=True).start()
-        if current["emulator"] in self._homes:
+        if current["emulator"] in self._link_rooms:
             threading.Thread(target=self._join_own_room, args=(current, needle), name="room-join", daemon=True).start()
         if current.get("savePort"):
             self._spawn(self._ping_saves(current))

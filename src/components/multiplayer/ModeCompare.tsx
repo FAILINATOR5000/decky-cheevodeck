@@ -54,7 +54,7 @@ const COMPARE_ROWS: CompareRow[] = [
         id: "devices",
         label: "More Than One Player per Device?",
         cells: {
-            link: "No; each device counts as one player.",
+            link: "Usually not; each device counts as one player. On Xbox, up to four can play on each device, if the game allows it.",
             couch: "No; each device counts as one player.",
             stream: "Yes; plug extra controllers into any device in the room, host or guest, and those players join in too. Each extra controller takes one of the game's player slots, so if the room already fills the game's player count, someone ends up only watching."
         }

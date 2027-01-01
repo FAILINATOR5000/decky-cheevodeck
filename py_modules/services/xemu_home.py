@@ -31,6 +31,10 @@ WELCOME = ("general", "show_welcome")
 ASPECT = ("display", "ui", "aspect_ratio")
 FIT = ("display", "ui", "fit")
 EEPROM = ("sys", "files", "eeprom_path")
+NET_ENABLE = ("net", "enable")
+NET_BACKEND = ("net", "backend")
+NET_BIND = ("net", "udp", "bind_addr")
+NET_REMOTE = ("net", "udp", "remote_addr")
 EEPROM_NAME = "eeprom.bin"
 
 
@@ -54,6 +58,9 @@ class XemuHome(AzaharHome):
         install = self._install(shortcut)
         return xemu_files.lacks(self._user_home, install, install in planned_drives)
 
+    def links(self, shortcut) -> bool:
+        return self._config(shortcut) is not None
+
     def drive_busy(self, shortcut) -> bool:
         if self._names_settings(shortcut):
             return False
@@ -66,7 +73,8 @@ class XemuHome(AzaharHome):
         except OSError:
             return False
 
-    def build(self, sid: str, shortcut, together: bool = False, wide: str = "", stretch: bool = False):
+    def build(self, sid: str, shortcut, together: bool = False, wide: str = "", stretch: bool = False,
+              link=None):
         found = self._config(shortcut)
         if found is None:
             return None
@@ -79,8 +87,13 @@ class XemuHome(AzaharHome):
             if wide or stretch:
                 changes[ASPECT] = "'16x9'" if stretch else "'auto'"
                 changes[FIT] = "'scale'"
+            if link is not None:
+                changes[NET_ENABLE] = "true"
+                changes[NET_BACKEND] = "'udp'"
+                changes[NET_BIND] = "'127.0.0.1:0'"
+                changes[NET_REMOTE] = f"'127.0.0.1:{link['port']}'"
             _make_eeprom_folder(_file_path(own or "", "eeprom_path"))
-            eeprom = _own_eeprom(own or "", real) if wide else None
+            eeprom = _own_eeprom(own or "", real) if wide or link is not None else None
             if eeprom is not None:
                 changes[EEPROM] = xemu_toml.quoted(str(home / EEPROM_NAME))
             made = xemu_toml.edited(own or "", changes)
@@ -92,8 +105,12 @@ class XemuHome(AzaharHome):
                     "drive": drive.path if drive is not None else ""}
             if eeprom is not None:
                 path, data = eeprom
-                note["eeprom"] = {"path": str(path), "was": hashlib.sha256(data).hexdigest()}
-                _write(home / EEPROM_NAME, xbox_eeprom.with_widescreen(data, wide == "on"))
+                note["eeprom"] = {"path": str(path), "was": hashlib.sha256(data).hexdigest(), "wide": bool(wide)}
+                if wide:
+                    data = xbox_eeprom.with_widescreen(data, wide == "on")
+                if link is not None:
+                    data = xbox_eeprom.with_address(data, link["address"])
+                _write(home / EEPROM_NAME, data)
             _write(home / NOTE_NAME, json.dumps(note).encode("utf-8"))
             _write(home / xemu_files.CONFIG_NAME, _encode(made))
         except (OSError, ValueError) as e:
@@ -230,7 +247,9 @@ class XemuHome(AzaharHome):
             return
         if hashlib.sha256(own).hexdigest() != lent["was"] or not xbox_eeprom.sound(after):
             return
-        kept = xbox_eeprom.with_widescreen(after, xbox_eeprom.widescreen(own))
+        kept = xbox_eeprom.with_address(after, own[xbox_eeprom.ADDRESS])
+        if lent["wide"]:
+            kept = xbox_eeprom.with_widescreen(kept, xbox_eeprom.widescreen(own))
         if kept != own:
             write_all_or_nothing([(real, kept)], owner=child_owner(), chown=chown_to_data_owner, tag="xemu")
 
