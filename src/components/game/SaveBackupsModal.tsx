@@ -20,11 +20,13 @@ import { HeadingStop } from "../ui/HeadingStop";
 import { SlidingWindowRows } from "../ui/SlidingWindowRows";
 import { SnapshotHotkey } from "../ui/SnapshotHotkey";
 import { ToggleRow } from "../ui/ToggleRow";
+import { RestoreDriveModal } from "./RestoreDriveModal";
 
 const INTERVALS = [0, 5, 10, 15, 30, 60, 120];
 const ROWS_INITIAL = 30;
 const ROWS_STEP = 30;
 const NAV_ENTER_MAINTAIN_Y = 3;
+const RESTORE_POLL_MS = 3000;
 
 const REASON_LABELS: Record<SaveBackupReason, string> = {
     launch: "Before launch",
@@ -40,7 +42,12 @@ const REASON_LABELS: Record<SaveBackupReason, string> = {
 
 const RESTORE_ERRORS: Record<string, string> = {
     running: "Close the game first, then restore.",
-    missing_folder: "This backup's save folder isn't there anymore, so it can't be restored."
+    missing_folder: "This backup's save folder isn't there anymore, so it can't be restored.",
+    missing_drive: "xemu's hard drive image isn't there anymore.",
+    bad_drive: "CheevoDeck can't safely write to xemu's hard drive image. Nothing was changed.",
+    no_space: "There isn't enough free space. Nothing was changed.",
+    drive_full: "The Xbox's own drive is full. Delete a save in the game or in the Xbox dashboard first.",
+    restoring: "Another save is being put back right now. Try again when it's done."
 };
 
 const CLOCK_NAMES: Record<string, string> = { gambatte: "Gambatte", sameboy: "SameBoy" };
@@ -137,6 +144,14 @@ export function SaveBackupsBody(props: {
         }
     }, [info]);
 
+    useEffect(() => {
+        if (restoring || !info?.restoring) {
+            return;
+        }
+        const timer = window.setTimeout(load, RESTORE_POLL_MS);
+        return () => window.clearTimeout(timer);
+    }, [info, restoring]);
+
     const rows = useMemo(() => rowsOf(info), [info]);
     const list = useSlidingWindow({
         items: rows,
@@ -157,6 +172,7 @@ export function SaveBackupsBody(props: {
     const gameOff = info?.off === true;
     const interval = info?.interval ?? 60;
     const running = info?.running === true;
+    const busy = restoring || info?.restoring === true;
     const hasBackups = rows.length > 0;
 
     function toggleConsole(next: boolean) {
@@ -190,7 +206,7 @@ export function SaveBackupsBody(props: {
     }
 
     function pressBackup(id: string, otherProfile: string) {
-        if (restoring) {
+        if (busy) {
             return;
         }
         if (armed !== id) {
@@ -201,6 +217,12 @@ export function SaveBackupsBody(props: {
         if (otherProfile) {
             showManagedModal((close) => (
                 <OtherProfileModal language={language} name={otherProfile} onYes={() => restore(id)} close={close} />
+            ));
+        }
+        else if (info?.drive) {
+            const { needed, free } = info.drive;
+            showManagedModal((close) => (
+                <RestoreDriveModal language={language} needed={needed} free={free} onYes={() => restore(id)} close={close} />
             ));
         }
         else {
@@ -292,6 +314,11 @@ export function SaveBackupsBody(props: {
                             inline
                         />
                     </div>
+                    {busy && info?.drive && (
+                        <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
+                            {t(language, "Restoring. Don't start xemu until it's done.")}
+                        </div>
+                    )}
                     {running && (
                         <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
                             {t(language, "Close the game to restore a backup.")}

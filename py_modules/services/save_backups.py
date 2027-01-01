@@ -11,7 +11,7 @@ from pathlib import Path
 import decky
 import eden_saves
 import rtc_formats
-from services import emulator_service, wii_saves
+from services import emulator_service, wii_saves, xbox_saves
 from utils import (
     atomic_file,
     child_owner,
@@ -40,6 +40,7 @@ OFF_RECHECK_MINUTES = 5
 TMP_SUFFIX = ".cheevodeck-tmp"
 RUNNING_NAMES = (b"retroarch", b"dolphin-emu")
 OWN_FOLDERS = ("azahar", "eden")
+DRIVES = ("xemu",)
 
 _GROUP = re.compile(r"[a-z0-9_]{1,64}(-[a-z0-9_]{1,64}){0,2}")
 _STAMP = re.compile(r"(\d{14})-(" + "|".join(re.escape(reason) for reason in REASONS) + r")")
@@ -47,6 +48,7 @@ _SHA = re.compile(r"[0-9a-f]{64}")
 _CORE = re.compile(r"[a-z0-9_]{1,64}")
 _TITLE = re.compile(r"[0-9a-f]{16}")
 _USER = re.compile(r"[0-9a-f]{32}")
+_XBOX = re.compile(r"(3[0-9]|[46][1-9a-f]|[57][0-9a]){2}[0-9a-f]{4}")
 _MATCH = re.compile(r"[0-9A-Z]{2}-[0-9A-Z]{4}-")
 
 
@@ -58,7 +60,9 @@ class SaveBackups:
         self._game_settings = game_settings
         self._follows = {}
         self._lock = threading.RLock()
+        self._restoring = threading.Lock()
         self.touch = keep_game_id
+        self.flush_drive = lambda _path: False
 
     def _debug(self, message: str, *args) -> None:
         try:
@@ -104,6 +108,8 @@ class SaveBackups:
         group = group_name(target)
         if reason not in REASONS or group is None or not self._wanted(target, trigger):
             return True
+        if target["emulator"] in DRIVES:
+            return self._back_up_drive(target, group, reason, spare)
         reads = target["paths"]
         if reason == "mid":
             if "live" in target:
@@ -127,8 +133,30 @@ class SaveBackups:
             except (OSError, wii_saves.Refused) as e:
                 decky.logger.warning("save backups: couldn't read the save for %s (%s)", game_id, type(e).__name__)
                 return False
-            if not sources:
-                return True
+            return self._store(target, group, reason, sources, spare)
+
+    def _back_up_drive(self, target: dict, group: str, reason: str, spare: str) -> bool:
+        game_id = target["gameId"]
+        try:
+            if reason == "mid":
+                sources = xbox_saves.live(target, self.flush_drive)
+            else:
+                sources = xbox_saves.snapshot(target, wait=reason == "end", held=reason == "restore")
+        except xbox_saves.BadSave as e:
+            decky.logger.warning("save backups: the save of %s can't be read, no copy of it (%s)", game_id, e)
+            return reason == "restore"
+        except xbox_saves.ERRORS as e:
+            decky.logger.warning("save backups: couldn't read the save for %s (%s: %s)", game_id, type(e).__name__, e)
+            return False
+        if not sources:
+            self._debug("%s has no save to copy now (%s)", game_id, reason)
+        return self._store(target, group, reason, sources, spare)
+
+    def _store(self, target: dict, group: str, reason: str, sources, spare: str) -> bool:
+        if not sources:
+            return True
+        game_id = target["gameId"]
+        with self._lock:
             folder = self._root / str(game_id) / group
             newest = self._newest(folder, self._own_backups(folder, target))
             if reason != "restore" and newest is not None and _same(newest["sources"], sources):
@@ -197,7 +225,7 @@ class SaveBackups:
 
     def _own_backups(self, folder: Path, target: dict) -> list:
         names = self._backups_in(folder)
-        if target["emulator"] not in OWN_FOLDERS:
+        if target["emulator"] not in OWN_FOLDERS + DRIVES:
             return names
         parent = os.path.dirname(target["paths"][0])
         metas = {name: self._meta(folder / name) for name in names}
@@ -362,6 +390,8 @@ class SaveBackups:
             return {"ok": False, "error": "gone"}
         if emulator_running() or own_running([group]):
             return {"ok": False, "error": "running"}
+        if group.split("-")[0] in DRIVES:
+            return self._restore_drive(game_id, group, name)
         with self._lock:
             folder = self._root / str(game_id) / group / name
             meta = self._meta(folder) if self._inside(folder) else None
@@ -427,6 +457,64 @@ class SaveBackups:
                 return {"ok": False, "error": "failed"}
         decky.logger.info("save backups: restored %s/%s for %s", group, name, game_id)
         return {"ok": True}
+
+    def _restore_drive(self, game_id: int, group: str, name: str) -> dict:
+        folder = self._root / str(game_id) / group / name
+        meta = self._meta(folder) if self._inside(folder) else None
+        if meta is None or meta["raGameId"] != game_id:
+            return {"ok": False, "error": "gone"}
+        source = meta["sources"][0]
+        target = {"gameId": game_id, "systemId": meta["systemId"], "emulator": meta["emulator"],
+                  "install": meta["install"], "title": meta["title"], "paths": [Path(source["path"])]}
+        if group_name(target) != group or source["file"] != meta["title"]:
+            return {"ok": False, "error": "gone"}
+        marks = load_json_file(folder / META, {})["sources"][0].get("marks")
+        try:
+            tree = xbox_saves.stored(folder / source["file"], marks)
+        except xbox_saves.ERRORS as e:
+            decky.logger.warning("save backups: can't read backup %s for %s (%s: %s)", name, game_id, type(e).__name__, e)
+            return {"ok": False, "error": "failed"}
+        error = self.put_drive(target, tree, "restore", name)
+        if error:
+            return {"ok": False, "error": error}
+        decky.logger.info("save backups: restored %s/%s for %s", group, name, game_id)
+        return {"ok": True}
+
+    def put_drive(self, target: dict, tree: dict, reason: str, spare: str = "") -> str:
+        path = target["paths"][0]
+        if not os.path.isfile(path):
+            return "missing_drive"
+        if not self._restoring.acquire(blocking=False):
+            return "restoring"
+        try:
+            with xbox_saves.held(path) as (real, handle):
+                xbox_saves.known(handle)
+                room = xbox_saves.room(real, xbox_saves.size_of(tree))
+                if room["free"] < room["needed"]:
+                    return "no_space"
+                if not self.back_up(target, reason, "restore", spare=spare):
+                    return "failed"
+                xbox_saves.put(real, handle, target["title"], tree)
+        except (xbox_saves.Busy, *xbox_saves.ERRORS) as e:
+            decky.logger.warning("save backups: couldn't put a save into the drive image for %s (%s: %s)",
+                                 target["gameId"], type(e).__name__, e)
+            return xbox_saves.error_of(e)
+        finally:
+            self._restoring.release()
+        return ""
+
+    def restoring(self) -> bool:
+        return self._restoring.locked()
+
+    def drive_room(self, game_id: int, groups: list):
+        name = next((row["backups"][0]["id"] for row in groups if row["group"].split("-")[0] in DRIVES), None)
+        meta = self._meta(self._root / str(game_id) / name) if name is not None else None
+        if meta is None:
+            return None
+        try:
+            return xbox_saves.room(meta["sources"][0]["path"])
+        except OSError:
+            return None
 
     def clear_game(self, game_id: int) -> bool:
         game_id = self.touch("save_backups", game_id)
@@ -546,6 +634,8 @@ def group_name(target: dict):
         return group
     if emulator == "azahar" and target.get("install") in ("flatpak", "appimage"):
         return f"azahar-{target['install']}"
+    if emulator == "xemu" and target.get("install") in ("flatpak", "appimage") and _XBOX.fullmatch(str(target.get("title"))):
+        return f"xemu-{target['install']}"
     user = str(target.get("core") or "")
     if emulator == "eden" and target.get("install") in ("flatpak", "appimage") and _USER.fullmatch(user):
         return f"eden-{target['install']}-{user}"
@@ -555,7 +645,7 @@ def group_name(target: dict):
 def group_label(meta: dict) -> str:
     if meta["emulator"] == "retroarch":
         return f"RetroArch · {meta['coreName'] or meta['core']}"
-    name = {"azahar": "Azahar", "eden": "Eden"}.get(meta["emulator"], "Dolphin")
+    name = {"azahar": "Azahar", "eden": "Eden", "xemu": "xemu"}.get(meta["emulator"], "Dolphin")
     if meta["install"]:
         return f"{name} ({'Flatpak' if meta['install'] == 'flatpak' else 'AppImage'})"
     return name
@@ -571,7 +661,7 @@ def _place(meta: dict, source: dict) -> str:
 
 def own_running(groups) -> bool:
     kinds = {group.split("-")[0] for group in groups}
-    return any(kind in kinds and emulator_service.running(kind) for kind in OWN_FOLDERS)
+    return any(kind in kinds and emulator_service.running(kind) for kind in OWN_FOLDERS + DRIVES)
 
 
 def _plain_name(name: str) -> bool:
@@ -702,6 +792,8 @@ def _recorded(source: dict) -> dict:
     kept = {"path": source["path"], "file": source["file"], "kind": source["kind"], "sha256": source["sha256"]}
     if source.get("match"):
         kept["match"] = source["match"]
+    if "marks" in source:
+        kept["marks"] = source["marks"]
     return kept
 
 

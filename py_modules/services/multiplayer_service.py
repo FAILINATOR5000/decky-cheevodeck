@@ -4220,6 +4220,8 @@ class MultiplayerService:
             return self._azahar_target(local)
         if emulator == "eden" and system_id == SWITCH_SYSTEM:
             return self._eden_target(local)
+        if emulator == "xemu" and system_id == XBOX_SYSTEM:
+            return self._xemu_target(local)
         if emulator != "dolphin" or system_id not in session.DOLPHIN_SYSTEMS:
             return None
         install = local.get("install")
@@ -4267,6 +4269,18 @@ class MultiplayerService:
             self._debug("Azahar's SD card folder isn't there or can't be read, no save backup")
             return None
         return Path(chosen)
+
+    def _xemu_target(self, local: dict):
+        shortcut = self._route_shortcut(local.get("route"))
+        drive = self._homes["xemu"].drive(shortcut) if shortcut is not None else None
+        if drive is None or not os.path.isfile(drive):
+            return None
+        disc = xbox_titles.read_disc(local.get("real") or local.get("path") or "")
+        if disc is None or "program" in disc:
+            return None
+        install = session.install_type("xemu", shortcut["exe"], shortcut["launchOptions"], self._user_home)
+        return {"gameId": local["gameId"], "systemId": local["systemId"], "emulator": "xemu", "install": install,
+                "title": disc["titleId"], "paths": [drive]}
 
     def _eden_target(self, local: dict):
         shortcut = self._route_shortcut(local.get("route"))
@@ -4472,6 +4486,9 @@ class MultiplayerService:
             return {"ok": False, "error": "still_running"}
         decky.logger.info("safe close: %s exited after %d ms", kind, (time.monotonic() - began) * 1000)
         return {"ok": True}
+
+    def flush_drive(self, path: str) -> bool:
+        return self._xemu.flush(path)
 
     def _moonlight_round(self, appid: int) -> bool:
         current = self._session

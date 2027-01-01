@@ -104,6 +104,12 @@ class XemuHome(AzaharHome):
             swapped = _disc_word(shortcut, rom), disc
         return session.xemu_options(f"{composed} {more}".strip(), opened if direct else [], swapped)
 
+    def drive(self, shortcut):
+        if self._names_settings(shortcut):
+            return None
+        found = xemu_files.read_places(self._user_home, self._install(shortcut)).get("drive")
+        return Path(found.path) if found is not None else None
+
     def flush(self, image: str) -> bool:
         real = os.path.realpath(image)
         with self._keepers_lock:

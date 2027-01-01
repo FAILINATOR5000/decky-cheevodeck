@@ -964,6 +964,7 @@ class Plugin(
             set_index=self.set_index,
             non_ra_index=self.non_ra_index,
         )
+        self.save_backups.flush_drive = self.multiplayer_service.flush_drive
         self.stream_setup.set_hosting(self.multiplayer_service.hosting_stream, self.multiplayer_service.stream_round_running)
         self.patch_service = PatchService(
             runtime_dir=self.runtime_dir,

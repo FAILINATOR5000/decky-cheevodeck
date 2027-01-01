@@ -56,6 +56,8 @@ class SaveBackupsMixin(PluginContext):
             "consoleOff": self.save_backup_settings_store.console_off(system_id),
             "undoable": self.save_backups.restore_backs_up(game_id, system_id),
             "running": self._game_running() or own_running(row["group"] for row in groups),
+            "restoring": self.save_backups.restoring(),
+            "drive": self.save_backups.drive_room(game_id, groups),
         }
 
     async def save_backups_info(self, game_id: int = 0):

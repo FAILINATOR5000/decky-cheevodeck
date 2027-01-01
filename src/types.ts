@@ -3720,6 +3720,8 @@ export type SaveBackupsInfo = {
     consoleOff?: boolean;
     undoable?: boolean;
     running?: boolean;
+    restoring?: boolean;
+    drive?: { needed: number; free: number } | null;
 };
 
 export type MultiplayerGuestGame = { gameId: number; title: string; systemId: number; system: string; imageIcon: string; tags?: string[] };
