@@ -797,10 +797,10 @@ function RoomsModal(props: RoomsModalProps) {
     else {
         body = (
             <Focusable key="list" flow-children="column">
-                <Focusable flow-children="row" style={{ display: "flex", alignItems: "flex-end", gap: "8px" }}>
+                <div className="DialogLabel">{t(language, "Search rooms")}</div>
+                <Focusable flow-children="row" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <div ref={searchRef} data-focus-key="multiplayer:rooms:search" style={{ flex: 1, minWidth: 0 }}>
                         <TextField
-                            label={t(language, "Search rooms")}
                             value={query}
                             onChange={(e: any) => setQuery(String(e?.target?.value ?? ""))}
                         />
