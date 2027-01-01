@@ -31,7 +31,7 @@ export function RestoreDriveModal(props: RestoreDriveProps) {
         <ModalRoot onCancel={close} onEscKeypress={close}>
             <SnapshotHotkey language={language} />
             <Focusable scrollIntoViewType={SCROLL_WITH_STEAM_ANIMATION}>
-                <HeadingStop focusKey="savebackups:drive:title" outerStyle={{ marginBottom: "12px" }}
+                <HeadingStop focusKey="savebackups:drive:title" autoFocus outerStyle={{ marginBottom: "12px" }}
                     style={{ fontSize: `${modalSize(20)}px`, fontWeight: 700 }}>
                     {t(language, "Restore This Save?")}
                 </HeadingStop>
@@ -56,7 +56,7 @@ export function RestoreDriveModal(props: RestoreDriveProps) {
                         </DialogButton>
                     </FocusTarget>
                     <FocusTarget focusKey="savebackups:drive:no">
-                        <DialogButton onClick={close} autoFocus>{t(language, "Cancel")}</DialogButton>
+                        <DialogButton onClick={close}>{t(language, "Cancel")}</DialogButton>
                     </FocusTarget>
                 </Focusable>
             </Focusable>

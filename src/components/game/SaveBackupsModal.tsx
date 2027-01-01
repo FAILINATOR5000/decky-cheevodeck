@@ -28,6 +28,9 @@ const ROWS_INITIAL = 30;
 const ROWS_STEP = 30;
 const NAV_ENTER_MAINTAIN_Y = 3;
 const RESTORE_POLL_MS = 3000;
+const RESTORE_SLOW_MS = 500;
+
+let restoringRow = "";
 
 const REASON_LABELS: Record<SaveBackupReason, string> = {
     launch: "Before launch",
@@ -128,6 +131,7 @@ export function SaveBackupsBody(props: {
     const [info, setInfo] = useState<SaveBackupsInfo | null>(props.initial ?? null);
     const [armed, setArmed] = useState("");
     const [restoring, setRestoring] = useState(false);
+    const [slowRow, setSlowRow] = useState(restoringRow);
 
     function load() {
         saveBackupsInfo(gameId)
@@ -220,6 +224,9 @@ export function SaveBackupsBody(props: {
 
     function pressBackup(id: string, otherProfile: string) {
         if (busy) {
+            if (info?.drive && restoringRow !== `${gameId}:${id}`) {
+                showToastAfter({ title: t(language, "Save Backups"), body: t(language, RESTORE_ERRORS.restoring) }, PRESS_TOAST_DELAY_MS);
+            }
             return;
         }
         if (armed !== id) {
@@ -244,7 +251,11 @@ export function SaveBackupsBody(props: {
     }
 
     function restore(id: string) {
+        const key = `${gameId}:${id}`;
+        restoringRow = key;
         setRestoring(true);
+        setSlowRow("");
+        const slow = window.setTimeout(() => setSlowRow(key), RESTORE_SLOW_MS);
         saveBackupsRestore(gameId, id)
             .then((result) => {
                 const body = result.ok
@@ -254,6 +265,8 @@ export function SaveBackupsBody(props: {
             })
             .catch((e) => logError("save backups: the restore threw", e))
             .finally(() => {
+                window.clearTimeout(slow);
+                restoringRow = "";
                 setRestoring(false);
                 load();
             });
@@ -330,11 +343,6 @@ export function SaveBackupsBody(props: {
                             inline
                         />
                     </div>
-                    {busy && info?.drive && (
-                        <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
-                            {t(language, "Restoring. Don't start xemu until it's done.")}
-                        </div>
-                    )}
                     {running && (
                         <div style={{ ...modalBodyStyle(), color: warnAmber, opacity: 1 }}>
                             {t(language, "Close the game to restore a backup.")}
@@ -366,6 +374,7 @@ export function SaveBackupsBody(props: {
                             );
                         }
                         const isArmed = armed === row.id;
+                        const isRestoring = busy && Boolean(info?.drive) && slowRow === `${gameId}:${row.id}`;
                         const reason = t(language, REASON_LABELS[row.reason]);
                         const clockName = CLOCK_NAMES[row.clock];
                         const clockLine = !row.clock ? undefined : row.reason === "rtc"
@@ -391,6 +400,13 @@ export function SaveBackupsBody(props: {
                                     {isArmed ? (
                                         <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: confirmAmber }}>
                                             {t(language, "Press again to restore")}
+                                        </span>
+                                    ) : isRestoring ? (
+                                        <span style={{
+                                            flex: 1, minWidth: 0, fontSize: `${modalSize(15)}px`, color: warnAmber,
+                                            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
+                                        }}>
+                                            {t(language, "Restoring. Don't start xemu until it's done.")}
                                         </span>
                                     ) : (
                                         <>
