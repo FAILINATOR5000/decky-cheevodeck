@@ -39,6 +39,9 @@ CATALOG = (
      "via": "appimage"},
     {"kind": EDEN, "name": "Eden", "flatpak": session.EDEN_FLATPAK, "repo": EDEN_REPOS["nightly"], "tag": "",
      "asset": "", "fileName": "Eden.AppImage", "systems": (session.SWITCH_SYSTEM,), "achievements": False, "via": "appimage"},
+    {"kind": "xemu", "name": "xemu", "flatpak": session.XEMU_FLATPAK, "repo": "xemu-project/xemu", "tag": "",
+     "asset": "xemu-*[0-9]-x86_64.AppImage", "fileName": "xemu.AppImage", "systems": (session.XBOX_SYSTEM,),
+     "achievements": False, "via": "flatpak"},
 )
 BY_KIND = {row["kind"]: row for row in CATALOG}
 STANDALONES = tuple(row["kind"] for row in CATALOG if row["kind"] != RETROARCH)
@@ -79,6 +82,7 @@ _NAMES = (
     ("melonds", re.compile(r"melon[ _-]?ds", re.I)),
     ("azahar", re.compile(r"azahar(?![ _-]?room)", re.I)),
     (EDEN, re.compile(r"(?<![a-z])eden(?![a-z]|[ _-]?room)", re.I)),
+    ("xemu", re.compile(r"(?<![a-z])xemu(?![a-z])", re.I)),
 )
 _NOT_THESE = re.compile(r"primehack", re.I)
 _SKIPPED = re.compile(r"\.bak|\.old$|\.zsync$", re.I)

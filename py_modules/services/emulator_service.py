@@ -80,6 +80,7 @@ PROCESS_NAMES = {
     "melonds": ("melonDS",),
     "azahar": ("azahar",),
     "eden": ("eden", "eden-cli"),
+    "xemu": ("xemu",),
 }
 
 LINK_GATES = {"link_needs_gambatte": "gambatte", "link_needs_gpsp": "gpsp", "link_needs_melondsds": "melondsds",

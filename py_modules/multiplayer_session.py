@@ -39,6 +39,7 @@ DOLPHIN_FLATPAK = "org.DolphinEmu.dolphin-emu"
 RMG_FLATPAK = "com.github.Rosalie241.RMG"
 AZAHAR_FLATPAK = "org.azahar_emu.Azahar"
 EDEN_FLATPAK = "dev.eden_emu.eden"
+XEMU_FLATPAK = "app.xemu.xemu"
 RMG_STANDALONE = "rmg-standalone"
 AZAHAR_STANDALONE = "azahar-standalone"
 EDEN_STANDALONE = "eden-standalone"
@@ -71,6 +72,7 @@ DS_SYSTEM = 18
 GAMECUBE_SYSTEM = 16
 N3DS_SYSTEM = 62
 SWITCH_SYSTEM = 901
+XBOX_SYSTEM = 22
 PS1_SYSTEM = 12
 BEETLE_PSX_HW = "mednafen_psx_hw"
 WII_SYSTEM = 19
@@ -287,6 +289,7 @@ _STANDALONE_NAMES = (
     ("rmg", ("rmg", "rmg.sh", "rosaliesmupengui", "rosaliesmupengui.sh", "com.github.rosalie241.rmg")),
     ("azahar", ("azahar", "azahar.sh", "org.azahar_emu.azahar")),
     ("eden", ("eden", "eden.sh", "dev.eden_emu.eden")),
+    ("xemu", ("xemu", "xemu.sh", "xemu-emu.sh", "app.xemu.xemu")),
 )
 _CPU_FLAGS = {0: "-i", 1: "-j", 2: "-r", 3: "-J"}
 _SAVE_FLAGS = {"savefiles_in_content_dir": "inContentDir", "sort_savefiles_enable": "byCore",
@@ -804,7 +807,7 @@ def _script_install(path, emulator: str, flatpak_id: str, wrapper_arm: bool) -> 
 _FLATPAKS = {
     "dolphin": DOLPHIN_FLATPAK, "rmg": RMG_FLATPAK, "ppsspp": PPSSPP_FLATPAK,
     "duckstation": "org.duckstation.DuckStation", "pcsx2": "net.pcsx2.PCSX2", "melonds": "net.kuribo64.melonDS",
-    "azahar": AZAHAR_FLATPAK, "eden": EDEN_FLATPAK,
+    "azahar": AZAHAR_FLATPAK, "eden": EDEN_FLATPAK, "xemu": XEMU_FLATPAK,
 }
 
 

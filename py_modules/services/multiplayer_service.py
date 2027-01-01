@@ -219,7 +219,7 @@ DIR_CACHE_MAX = 64
 
 FALLBACK_NAMES = {"retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG",
                   "duckstation": "DuckStation", "pcsx2": "PCSX2", "melonds": "melonDS", "azahar": "Azahar",
-                  "eden": "Eden"}
+                  "eden": "Eden", "xemu": "xemu"}
 SAFE_CLOSE = {"retroarch": "retroarch", "duckstation-qt": "duckstation", "pcsx2-qt": "pcsx2", "PPSSPPSDL": "ppsspp",
               "PPSSPPQt": "ppsspp", "dolphin-emu": "dolphin", "RMG": "rmg", "melonDS": "melonds",
               "azahar": "azahar", "eden": "eden"}
@@ -372,7 +372,7 @@ BOOT_ROM_SUFFIX = "_boot.bin"
 BOOT_LOGO_SYSTEMS = (*session.GB_SYSTEMS, session.GBA_SYSTEM, session.DS_SYSTEM, MASTER_SYSTEM)
 STREAM_EMULATOR_NAMES = {
     "retroarch": "RetroArch", "ppsspp": "PPSSPP", "dolphin": "Dolphin", "rmg": "RMG", "duckstation": "DuckStation",
-    "pcsx2": "PCSX2", "melonds": "melonDS", "azahar": "Azahar", "eden": "Eden",
+    "pcsx2": "PCSX2", "melonds": "melonDS", "azahar": "Azahar", "eden": "Eden", "xemu": "xemu",
 }
 SETUP_GATES = {
     "stream_not_set_up", "stream_needs_update", "no_play_core", "emulator_missing", "retroarch_first_run", "needs_dolphin",

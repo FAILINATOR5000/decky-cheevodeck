@@ -16,7 +16,7 @@ from utils import (
 
 CURRENT_SCHEMA_VERSION = 1
 FILENAME = "emulators.json"
-KINDS = ("retroarch", "dolphin", "pcsx2", "duckstation", "ppsspp", "rmg", "melonds", "azahar", "eden")
+KINDS = ("retroarch", "dolphin", "pcsx2", "duckstation", "ppsspp", "rmg", "melonds", "azahar", "eden", "xemu")
 PATHS_PER_KIND = 8
 
 _CORE = re.compile(r"^[A-Za-z0-9_+.-]{1,64}$")
