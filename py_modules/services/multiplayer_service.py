@@ -99,6 +99,7 @@ ADDRESS_GRACE_SECONDS = 60
 HOST_GONE_GRACE_SECONDS = 60
 
 CLOSED_TAIL_SECONDS = 10
+UNLIST_SECONDS = 1
 JOIN_TOAST_SECONDS = 5
 
 LAUNCH_WAIT_SECONDS = 300
@@ -6158,9 +6159,11 @@ class MultiplayerService:
         if self._stopping or loop is None or loop.is_closed() or self._server is None:
             self._shut()
         else:
-            tail = {"room": room["id"]}
+            tail = {"room": room["id"], "unheard": {index for index, seat in enumerate(room["seats"]) if index > 0 and seat is not None}}
             self._closed_tail = tail
             loop.call_later(CLOSED_TAIL_SECONDS, self._end_tail, tail)
+            if not tail["unheard"]:
+                self._unlist(tail)
         decky.logger.info("multiplayer: room closed%s", f" ({reason})" if reason else "")
         self._announce()
         self._steady_release_if_idle()
@@ -6553,6 +6556,18 @@ class MultiplayerService:
             decky.logger.warning("stream: restarting Sunshine failed (%s)", type(e).__name__)
             return "sunshine_failed"
 
+    def _unlist(self, tail: dict) -> None:
+        if self._closed_tail is tail and self._room is None and self._link is not None:
+            self._link.close()
+            self._link = None
+
+    def _told_closed(self, tail, seat) -> None:
+        if tail is None or type(seat) is not int or seat not in tail["unheard"]:
+            return
+        tail["unheard"].discard(seat)
+        if not tail["unheard"]:
+            self._loop.call_later(UNLIST_SECONDS, self._unlist, tail)
+
     def _end_tail(self, tail: dict) -> None:
         if self._closed_tail is tail and self._room is None:
             self._shut()
@@ -6908,8 +6923,10 @@ class MultiplayerService:
             return
         op, opened = hello
         if room is None:
-            if self._closed_tail is not None and op in proto.TAGGED_OPS:
+            tail = self._closed_tail
+            if tail is not None and op in proto.TAGGED_OPS:
                 await conversation.say({"ok": False, "error": "closed"})
+                self._told_closed(tail, opening.get("seat"))
             return
         if op == "info":
             if room["friends"] and self._friend_pair(proto.seek_asker(opening)) is None:
@@ -7958,7 +7975,7 @@ class MultiplayerService:
                 del self._rooms[room_id]
 
     async def _rooms_reply(self) -> dict:
-        own = self._room["id"] if self._room is not None else None
+        own = (self._room or {}).get("id") or (self._closed_tail or {}).get("room")
         for room_id, (row, _seen, _manual) in list(self._rooms.items()):
             if row["door"] == "server" and room_id not in self._online:
                 del self._rooms[room_id]
